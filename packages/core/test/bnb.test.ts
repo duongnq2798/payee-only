@@ -291,8 +291,9 @@ describe('readDestinationTx and findTransferToInvoice', () => {
   const args = { txHash: HASH, token: terms.token, invoiceAddress: VAULT };
   it('sums the transfers of the token to the invoice address inside one transaction', async () => {
     const c = chain({ tx: { block: 7n, time: 123456, logs: [{ value: 5n }, { value: 7n }, { to: OTHER, value: 100n }, { token: OTHER, value: 100n }] } });
-    expect(await readDestinationTx(c, args)).toEqual({ state: 'success', kind: 'erc20', amount: 12n, blockNumber: 7n, blockTime: 123456 });
-    expect(await findTransferToInvoice(c, args)).toEqual({ kind: 'erc20', amount: 12n, blockNumber: 7n, blockTime: 123456 });
+    // round 3 (R4-F8): the position of the last transfer to the invoice address (log index 1) and of the transaction
+    expect(await readDestinationTx(c, args)).toEqual({ state: 'success', kind: 'erc20', amount: 12n, blockNumber: 7n, blockTime: 123456, logIndex: 1, transactionIndex: 0 });
+    expect(await findTransferToInvoice(c, args)).toEqual({ kind: 'erc20', amount: 12n, blockNumber: 7n, blockTime: 123456, logIndex: 1, transactionIndex: 0 });
   });
   it('tells apart: unknown transaction, reverted transaction, a transaction that moved nothing there', async () => {
     expect(await readDestinationTx(chain({ tx: { missing: true } }), args)).toEqual({ state: 'not-found' });

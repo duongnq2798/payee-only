@@ -283,12 +283,29 @@ describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQu
     expect(names).toContain('buildQuoteRequest');
     for (const hidden of ['checkQuoteAgainstAddress', 'nowMsOf', 'parseIsoTime']) expect(names, hidden).not.toContain(hidden);
   });
-  it('CHARACTERISATION (not in the SPEC list of echoed fields): an echo that carries routing fields the request never sent still validates', () => {
-    // The real status record echoes virtualChainRecipient, virtualChainRefundRecipient and referral as null
-    // (test/fixtures/route-status-unfunded.json). A value there is not looked at.
+  // Draft 4 (R4-F10): this test was the CHARACTERISATION "(not in the SPEC list of echoed fields): an echo that carries
+  // routing fields the request never sent still validates". SPEC draft 4, section 6 step 5, now says: the echoed
+  // request names no other routing; virtualChainRecipient, virtualChainRefundRecipient and customRecipientMsg are
+  // absent or null. Rewritten by the fix round: such an echo is refused, with one problem per key.
+  it('Draft 4 (R4-F10), was CHARACTERISATION (not in the SPEC list of echoed fields): an echo that names other routing is refused, one problem per key', () => {
     const r = answer();
     Object.assign(r.quoteRequest, { virtualChainRecipient: '0x1111111111111111111111111111111111111111', virtualChainRefundRecipient: 'x', customRecipientMsg: 'x', referral: 'someone' });
-    expect(codes(request, r, ctx)).toEqual([]);
+    expect(codes(request, r, ctx)).toEqual(['VIRTUAL_CHAIN_RECIPIENT', 'VIRTUAL_CHAIN_REFUND_RECIPIENT', 'CUSTOM_RECIPIENT_MSG']);
+    for (const [key, code] of [['virtualChainRecipient', 'VIRTUAL_CHAIN_RECIPIENT'], ['virtualChainRefundRecipient', 'VIRTUAL_CHAIN_REFUND_RECIPIENT'], ['customRecipientMsg', 'CUSTOM_RECIPIENT_MSG']] as const) {
+      for (const value of ['0x1111111111111111111111111111111111111111', 'x', '', 0, false, {}, []]) {
+        const one = answer();
+        one.quoteRequest[key] = value;
+        expect(codes(request, one, ctx), `${key} ${JSON.stringify(value)}`).toEqual([code]);
+      }
+      // The real status record echoes these keys as null (test/fixtures/route-status-unfunded.json): null and absent pass.
+      const asNull = answer();
+      asNull.quoteRequest[key] = null;
+      expect(codes(request, asNull, ctx), `${key} null`).toEqual([]);
+    }
+    // referral is not in the SPEC list: a value there is still not looked at
+    const referral = answer();
+    referral.quoteRequest.referral = 'someone';
+    expect(codes(request, referral, ctx)).toEqual([]);
   });
 });
 
@@ -1061,12 +1078,31 @@ describe('O-1 attacks: "settled" for a receipt (SIMULATED chain)', () => {
       expect(actualOf(r, 'settlement')).toContain('it cannot be told whether the record covers this payment');
     }
   });
-  it('CHARACTERISATION (the SPEC compares blocks, not positions inside a block): a settle that ran BEFORE the transfer in the same block counts as settled', async () => {
+  // Draft 4 (R4-F8): this test was the CHARACTERISATION "(the SPEC compares blocks, not positions inside a block): a
+  // settle that ran BEFORE the transfer in the same block counts as settled", and it expected PAID_ON_TIME_SHIELDED.
+  // SPEC draft 4, section 7, row settlement: when the last settle and the last transfer of the receipt are in one
+  // block, the last InvoiceSettled event of that block must come after that transfer (log positions). Rewritten by the
+  // fix round: the same world now reads AWAITING_SETTLEMENT.
+  it('Draft 4 (R4-F8), was CHARACTERISATION (the SPEC compares blocks, not positions inside a block): a settle that ran BEFORE the transfer in the same block does not count as settled', async () => {
     // An earlier payer filled the record. One base unit is settled in the block of this receipt's transfer, ahead of it.
-    // The funds of this payment are still at the invoice address (statusOf.pending says so) and the verdict is a paid one.
-    const r = await verifyWorld(world((w) => { w.chain.settles = [{ block: B_TRANSFER - 50n, swept: A }, { block: B_TRANSFER, swept: 1n }]; w.chain.pending = A; }));
-    expect(r.verdict, line(r)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: ['OVERPAID'] });
+    // The funds of this payment are still at the invoice address (statusOf.pending says so).
+    const w = world((x) => { x.chain.settles = [{ block: B_TRANSFER - 50n, swept: A }, { block: B_TRANSFER, swept: 1n }]; x.chain.pending = A; });
+    const s = sourcesOf(w);
+    // The SIMULATED chain gives the InvoiceSettled log of the second settle the log index 4. The Transfer log of this
+    // receipt is placed at log index `first`: 9 is behind that settle, 2 is ahead of it.
+    const transferAt = (first: number): BnbReader =>
+      ({ ...s.bnb, getTransactionReceipt: (async (a: never) => {
+        const receipt = (await s.bnb.getTransactionReceipt(a)) as unknown as { logs: object[] };
+        return { ...receipt, logs: receipt.logs.map((l, i) => ({ ...l, logIndex: first + i })) };
+      }) as never }) as BnbReader;
+    const r = await verifyReceipt({ terms: w.terms, depositAddress: DEPOSIT, zcashTxid: TXID }, { ...s, bnb: transferAt(9) });
+    expect(r.verdict, line(r)).toMatchObject({ code: 'AWAITING_SETTLEMENT', flags: ['OVERPAID'] });
+    expect(statusOf(r, 'settlement')).toBe('pending');
+    expect(r.verdict.reason).toMatch(/ran BEFORE the transfer of this receipt in the same block/);
     expect(actualOf(r, 'settlement')).toContain(`${A} waiting at the invoice address`);
+    // the mirror: the same settle BEHIND the transfer swept this payment too, and counts
+    const after = await verifyReceipt({ terms: w.terms, depositAddress: DEPOSIT, zcashTxid: TXID }, { ...s, bnb: transferAt(2) });
+    expect(after.verdict, line(after)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: ['OVERPAID'] });
   });
 });
 

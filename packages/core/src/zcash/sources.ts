@@ -149,7 +149,11 @@ async function getJson(name: string, fetchFn: FetchFn, url: string): Promise<{ s
   }
 }
 
-/** Blockchair: CORS open, about 30 requests a minute per address, then HTTP 430. It returns parsed fields, not bytes. */
+/**
+ * Blockchair: CORS open, about 30 requests a minute per address, then HTTP 430. It returns parsed fields, not bytes.
+ * An answer is read only with the service's own status code 200 (context.code); a coinbase transaction (is_coinbase
+ * true) counts as one transparent input.
+ */
 export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
   const name = 'blockchair';
   return {
@@ -161,10 +165,12 @@ export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
       if (!TXID_RE.test(txid)) throw new SourceError(name, 'invalid transaction id');
       const { status, json } = await getJson(name, fetchFn, `${BLOCKCHAIR_ZCASH_TX_URL}${txid}`);
       if (status === 404) return null;
-      // The service's own status code: anything but 200 is "the source could not answer", also when data is null or
-      // empty. It is never read as "the transaction is unknown".
+      // The service's own status code (SPEC section 7): the answer is read only when it carries context.code 200.
+      // Anything else (another code, no code, no context object) is "the source could not answer", also when data is
+      // null or empty. It is never read as "the transaction is unknown".
       const context = isRecord(json) ? json.context : undefined;
-      if (isRecord(context) && context.code !== undefined && context.code !== 200) throw new SourceError(name, `the service reports its own status code ${String(context.code)}`);
+      if (!isRecord(context)) throw new SourceError(name, 'the answer carries no context object with the status code of the service');
+      if (context.code !== 200) throw new SourceError(name, context.code === undefined ? 'the answer carries no status code of the service' : `the service reports its own status code ${String(context.code)}`);
       const data = isRecord(json) ? json.data : undefined;
       const entry = isRecord(data) ? data[txid] : undefined;
       if (entry === undefined || entry === null) return null;
@@ -201,7 +207,11 @@ export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
         const address = typeof o.recipient === 'string' && isMainnetTransparentAddress(o.recipient) ? o.recipient : null;
         outputs.push({ address, valueZat });
       }
-      const info: ZcashTxInfo = { txid, version: t.version, height, blockTime, transparentInputs: t.input_count, outputs, idCheckedFromBytes: false };
+      // A coinbase transaction counts as one transparent input, as in the byte parser: its funds do not come from a
+      // shielded pool, so "no input listed" must not read as "no transparent input".
+      if (t.is_coinbase !== undefined && t.is_coinbase !== null && typeof t.is_coinbase !== 'boolean') throw new SourceError(name, 'is_coinbase is neither true nor false');
+      const transparentInputs = t.is_coinbase === true && t.input_count === 0 ? 1 : t.input_count;
+      const info: ZcashTxInfo = { txid, version: t.version, height, blockTime, transparentInputs, outputs, idCheckedFromBytes: false };
       const problem = txInfoProblem(info, txid);
       if (problem) throw new SourceError(name, problem);
       return info;

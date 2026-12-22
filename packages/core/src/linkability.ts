@@ -114,6 +114,44 @@ function historyFields(fields: Record<string, unknown>, shows: FieldSpec, neutra
 /** A stale mark in a status text ("stale", "Stale index", ...). */
 const saysStale = (v: unknown): boolean => typeof v === 'string' && /stale/i.test(v);
 
+/** An answer older than this many seconds, by its own statement, is not current (SPEC section 7, "Linkability"). */
+export const MAX_ANSWER_AGE_SECONDS = 900;
+/** The freshness status values recorded from the live ZecBlock service. Any other value is a stale mark. */
+export const ZECBLOCK_FRESHNESS_STATUS_RECORDED: readonly string[] = ['unknown'];
+
+/**
+ * The stale marks of a ZecBlock address answer (SPEC section 7, "Linkability"). Returns the first one found, in words,
+ * or null. An answer with a stale mark is never read as "no history":
+ * - `meta.stale` is true;
+ * - the freshness or the cache part, or its status text, says "stale", or carries `stale: true`;
+ * - a freshness status other than the values recorded from the live service (today only "unknown");
+ * - an `ageSeconds` above 900 in the freshness or the cache part, or one that is neither null nor a non-negative number
+ *   (an age that cannot be read is not an age of zero);
+ * - an index height of the data source itself (`meta.source.indexedHeight`) below the floor, or one that is neither
+ *   null nor a height.
+ */
+function zecblockStaleMark(meta: Record<string, unknown>, floor: number): string | null {
+  if (meta.stale === true) return 'the answer is marked stale (meta.stale)';
+  for (const part of ['freshness', 'cache'] as const) {
+    const m = meta[part];
+    if (saysStale(m) || (isRecord(m) && (saysStale(m.status) || m.stale === true))) return `the answer is marked stale (meta.${part})`;
+    if (!isRecord(m)) continue;
+    if (part === 'freshness' && m.status !== undefined && !(typeof m.status === 'string' && ZECBLOCK_FRESHNESS_STATUS_RECORDED.includes(m.status))) {
+      return 'the answer carries a freshness status this check does not know as current (meta.freshness.status)';
+    }
+    const age = m.ageSeconds;
+    if (age === undefined || age === null) continue;
+    if (typeof age !== 'number' || !Number.isFinite(age) || age < 0) return `the age of the answer cannot be read (meta.${part}.ageSeconds)`;
+    if (age > MAX_ANSWER_AGE_SECONDS) return `the answer says it is more than ${MAX_ANSWER_AGE_SECONDS} seconds old (meta.${part}.ageSeconds)`;
+  }
+  const source = meta.source;
+  if (isRecord(source) && source.indexedHeight !== undefined && source.indexedHeight !== null) {
+    if (!isCount(source.indexedHeight)) return 'the index height of the data source cannot be read (meta.source.indexedHeight)';
+    if (source.indexedHeight < floor) return `the index height of the data source, ${source.indexedHeight}, is below ${floor} (meta.source.indexedHeight)`;
+  }
+  return null;
+}
+
 async function readJson(fetchFn: FetchFn, url: string): Promise<{ ok: true; json: unknown } | { ok: false; why: string }> {
   let res: Response;
   try {
@@ -141,7 +179,7 @@ const ZECBLOCK_NEUTRAL = ['address', 'type', 'note', 'pagination.page', 'paginat
  * - one field that shows use (a transaction count, a listed transaction, a received, sent or held amount, a first-seen
  *   or last-seen time, a first funding, a pagination total) gives "has history";
  * - "no history seen" needs a current answer (HTTP 200, mainnet, a transparent address, an index at or above the
- *   height floor, no stale mark in meta.freshness or meta.cache) in which txCount is 0, the transaction list is empty,
+ *   height floor, no stale mark: see zecblockStaleMark) in which txCount is 0, the transaction list is empty,
  *   the received amount and the balance are stated as zero, and EVERY other field about the address is zero or empty;
  * - anything else is "could not check".
  */
@@ -169,10 +207,8 @@ export function zecblockAddressSource(fetchFn: FetchFn = defaultFetch, opts: { m
       const meta = isRecord(j.meta) ? j.meta : {};
       if (meta.network !== 'mainnet') return no('the answer does not say it is for mainnet');
       if (!isCount(meta.indexedHeight) || meta.indexedHeight < floor) return no(`the index height ${String(meta.indexedHeight)} is missing or below ${floor}`);
-      for (const part of ['freshness', 'cache']) {
-        const m = meta[part];
-        if (saysStale(m) || (isRecord(m) && (saysStale(m.status) || m.stale === true))) return no(`the answer is marked stale (meta.${part})`);
-      }
+      const staleMark = zecblockStaleMark(meta, floor);
+      if (staleMark !== null) return no(staleMark);
       return { outcome: 'NO_HISTORY_SEEN', txCount: 0, source: name, detail: `every history field is zero or empty at index height ${meta.indexedHeight}` };
     },
   };
@@ -190,8 +226,8 @@ const BLOCKCHAIR_NEUTRAL = ['address.type', 'address.script_hex', 'address.scrip
  * Blockchair address dashboard. A real answer can carry transaction_count null while output_count and received are set
  * (recorded 2026-12-22), so history is derived from every field that shows activity. SPEC section 7, last paragraph:
  * the service's own status code must be 200 for any outcome; one field that shows use gives "has history";
- * "no history seen" needs output_count 0 and received 0 as numbers, EVERY other field of the entry zero or empty, and
- * an index at or above the height floor. An answer without an entry for the address is "could not check".
+ * "no history seen" needs output_count 0 and received 0 as numbers, EVERY other field of the entry zero or empty, an
+ * index at or above the height floor, and no stale mark (context.cache.live false). An answer without an entry for the address is "could not check".
  */
 export function blockchairAddressSource(fetchFn: FetchFn = defaultFetch, opts: { minIndexedHeight?: number } = {}): AddressHistorySource {
   const name = 'blockchair';
@@ -215,6 +251,8 @@ export function blockchairAddressSource(fetchFn: FetchFn = defaultFetch, opts: {
       if (unknown.length > 0) return no(`the answer carries a value this check cannot read as "no use": ${unknown.join(', ')}`);
       if (a.output_count !== 0 || a.received !== 0) return no('the answer does not state output_count 0 and received 0');
       if (!isCount(context.state) || context.state < floor) return no(`the index height ${String(context.state)} is missing or below ${floor}`);
+      // Stale mark of this service (SPEC section 7, "Linkability"): the answer says it was not computed live.
+      if (isRecord(context.cache) && context.cache.live === false) return no('the answer is marked as not live (context.cache.live is false)');
       return { outcome: 'NO_HISTORY_SEEN', txCount: 0, source: name, detail: `every history field is zero or empty at index height ${context.state}` };
     },
   };

@@ -67,10 +67,11 @@ describe('validateQuoteResponse on the recorded real quote', () => {
   // The fixture is a real quote (dry: false), so the indicative amount is required: its own amountIn is supplied.
   const ctx: QuoteContext = { terms, invoiceAddress: INVOICE, now: NOW, indicativeAmountIn: 4321005n };
   const clone = (): any => structuredClone(response);
-  /** The same answer as the answer to a dry request: the echo says dry too. */
+  /** The same answer as the answer to a dry request: the echo says dry too, and (round 3, R4-F3) it carries no deposit address. */
   const asDry = (r: any): any => {
     const c = structuredClone(r);
     c.quoteRequest.dry = true;
+    delete c.quote.depositAddress;
     return c;
   };
   const problemsOf = (res: unknown, req: QuoteRequest = request, c: QuoteContext = ctx): QuoteProblem['code'][] => {

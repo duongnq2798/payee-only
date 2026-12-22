@@ -108,7 +108,12 @@ describe.skipIf(!RPC)('review 4: O-1 and rule 9 against the real factory on a lo
     expect(b2.settlement.history!.events.map((e) => [e.amountSwept, e.totalPaid, e.previousSettledBlock, e.status])).toEqual([[A, A, 0n, 'Paid'], [A, 2n * A, s1.blockNumber, 'Overpaid']]);
   }, 120_000);
 
-  it('O-1 CHARACTERISATION (the SPEC compares blocks): a settle that ran before the transfer INSIDE the same block counts as settled while the funds of this receipt are still at the invoice address', async () => {
+  // Draft 4 (R4-F8): this test was "O-1 CHARACTERISATION (the SPEC compares blocks): a settle that ran before the
+  // transfer INSIDE the same block counts as settled while the funds of this receipt are still at the invoice address",
+  // and it expected PAID_ON_TIME_SHIELDED. SPEC draft 4, section 7, row settlement: inside one block the last
+  // InvoiceSettled event must come after the transfer of the receipt (log positions). Rewritten by the fix round: the
+  // same block now reads AWAITING_SETTLEMENT, and a paid verdict follows only after a settle that sweeps this payment.
+  it('Draft 4 (R4-F8), was O-1 CHARACTERISATION (the SPEC compares blocks): a settle that ran before the transfer INSIDE the same block does not count as settled; the next settle does', async () => {
     const t = await freshTerms();
     const vault = invoiceAddress(t, PIN);
     await run({ to: USDT, data: transferData(vault, A) }); // an earlier payer
@@ -131,9 +136,18 @@ describe.skipIf(!RPC)('review 4: O-1 and rule 9 against the real factory on a lo
     expect(await pub.readContract({ address: USDT, abi: erc20, functionName: 'balanceOf', args: [vault] })).toBe(A);
     const r = await verify(t, [rs[2]!.transactionHash]);
     console.log('R4-ANVIL same block        ', line(r), '|', actualOf(r, 'settlement'));
-    // what the library says today, following the block-level rule of the SPEC
-    expect(r.verdict, line(r)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: ['OVERPAID'] });
+    // Draft 4 (R4-F8): the settle of this block ran before the transfer (real log indexes of the local node)
+    expect(rs[1]!.logs[rs[1]!.logs.length - 1]!.logIndex).toBeLessThan(rs[2]!.logs[0]!.logIndex);
+    expect(r.verdict, line(r)).toMatchObject({ code: 'AWAITING_SETTLEMENT', flags: ['OVERPAID'] });
+    expect(statusOf(r, 'settlement')).toBe('pending');
+    expect(r.verdict.reason).toMatch(/ran BEFORE the transfer of this receipt in the same block/);
     expect(actualOf(r, 'settlement')).toContain(`${A} waiting at the invoice address`);
+    // anyone settles again: the funds of this receipt move to the payee, and the receipt is paid
+    await run({ to: FACTORY, data: settleData(t) });
+    expect(await pub.readContract({ address: USDT, abi: erc20, functionName: 'balanceOf', args: [vault] })).toBe(0n);
+    const later = await verify(t, [rs[2]!.transactionHash]);
+    console.log('R4-ANVIL same block, settled', line(later));
+    expect(later.verdict, line(later)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: ['OVERPAID'] });
   }, 120_000);
 
   it('rule 9: 28 settles in 28 blocks; the reader stops at 25 blocks, reads the block of the first settlement as well, and the verdict is unchanged', async () => {

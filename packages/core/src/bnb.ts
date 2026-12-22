@@ -53,6 +53,8 @@ const MAX_UINT64 = (1n << 64n) - 1n;
 const isUint256 = (v: unknown): v is bigint => isUint(v) && v <= MAX_UINT256;
 const isUint64 = (v: unknown): v is bigint => isUint(v) && v <= MAX_UINT64;
 const TX_HASH_RE = /^0x[0-9a-f]{64}$/;
+/** A position inside a block (a log index or a transaction index) as viem reports it; null for anything else. */
+const positionOf = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
 /** InvoiceFactory._status: the status that belongs to a running total. */
 const statusIndexOf = (totalPaid: bigint, amountDue: bigint): number => (totalPaid === 0n ? 0 : totalPaid < amountDue ? 1 : totalPaid === amountDue ? 2 : 3);
 
@@ -86,6 +88,15 @@ export interface TransferFound {
   blockNumber: bigint;
   /** Block timestamp, unix seconds. */
   blockTime: number;
+  /**
+   * Where in the block the value arrived, for the order rule of SPEC section 7 (row settlement).
+   * ERC-20: the log index of the LAST Transfer log of the token that moves a value above zero to the invoice address.
+   * Null when no such log exists, when one of them carries no usable log index, and for native transfers (a plain
+   * transfer has no log; its place in the block is `transactionIndex`).
+   */
+  logIndex: number | null;
+  /** The index of the transaction in its block, as the receipt states it; null when the receipt states none. */
+  transactionIndex: number | null;
 }
 
 export type DestinationTx =
@@ -100,8 +111,10 @@ export type DestinationTx =
  * ERC-20: Transfer logs of `token` with `to == invoiceAddress`. Native (token == address(0)): the transaction's own
  * value when `to == invoiceAddress`; transfers made by contract calls (internal transfers) are not visible without
  * traces, so a zero amount for native does not prove that nothing arrived.
- * The receipt must be the receipt of the hash asked for: an RPC that answers with the receipt of another transaction
- * is an RPC that failed. Throws when the RPC fails or answers with an unexpected shape.
+ * The receipt must be the receipt of the hash asked for, and the block must be the block asked for (its number is
+ * compared; a block answer without a number is not the block asked for): an RPC that answers with the receipt of
+ * another transaction, or with another block, is an RPC that failed. Throws when the RPC fails or answers with an
+ * unexpected shape.
  */
 export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; token: Address; invoiceAddress: Address }): Promise<DestinationTx> {
   const { txHash, token, invoiceAddress } = args;
@@ -113,12 +126,15 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
     throw e;
   }
   if (receipt === null || receipt === undefined) return { state: 'not-found' };
-  const r = receipt as { status?: unknown; blockNumber?: unknown; logs?: unknown; transactionHash?: unknown };
+  const r = receipt as { status?: unknown; blockNumber?: unknown; logs?: unknown; transactionHash?: unknown; transactionIndex?: unknown };
   if ((r.status !== 'success' && r.status !== 'reverted') || !isUint(r.blockNumber) || !Array.isArray(r.logs)) throw new Error('unexpected receipt shape');
   if (!same(r.transactionHash, txHash)) throw new Error('the receipt returned is not the receipt of the transaction asked for');
   if (r.status === 'reverted') return { state: 'reverted', blockNumber: r.blockNumber };
   let amount = 0n;
   let kind: TransferFound['kind'];
+  /** The highest log index among the transfers found; `positionKnown` turns false when one of them carries none. */
+  let lastLog: number | null = null;
+  let positionKnown = true;
   if (token === zeroAddress) {
     kind = 'native';
     const tx = (await client.getTransaction({ hash: txHash })) as { to?: unknown; value?: unknown; hash?: unknown } | null;
@@ -127,26 +143,39 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
     if (same(tx.to, invoiceAddress)) amount = tx.value;
   } else {
     kind = 'erc20';
-    for (const raw of r.logs as Array<{ address?: unknown; topics?: unknown; data?: unknown }>) {
+    for (const raw of r.logs as Array<{ address?: unknown; topics?: unknown; data?: unknown; logIndex?: unknown }>) {
       if (!raw || !same(raw.address, token) || !Array.isArray(raw.topics) || !same(raw.topics[0], TRANSFER_TOPIC)) continue;
       try {
         const ev = decodeEventLog({ abi: [transferEvent], topics: raw.topics as [Hex, ...Hex[]], data: raw.data as Hex, strict: true });
-        if (same(ev.args.to, invoiceAddress)) amount += ev.args.value;
+        if (same(ev.args.to, invoiceAddress)) {
+          amount += ev.args.value;
+          if (ev.args.value > 0n) {
+            const at = positionOf(raw.logIndex);
+            if (at === null) positionKnown = false;
+            else if (lastLog === null || at > lastLog) lastLog = at;
+          }
+        }
       } catch {
         // Not a standard Transfer log: it cannot count as a transfer to the invoice address.
       }
     }
   }
-  const block = (await client.getBlock({ blockNumber: r.blockNumber })) as { timestamp?: unknown } | null;
+  const block = (await client.getBlock({ blockNumber: r.blockNumber })) as { timestamp?: unknown; number?: unknown } | null;
   if (!block || !isUint(block.timestamp) || block.timestamp === 0n || block.timestamp > 0xffffffffffn) throw new Error('unexpected block shape');
-  return { state: 'success', kind, amount, blockNumber: r.blockNumber, blockTime: Number(block.timestamp) };
+  // The time of this block decides "on time" and the two-hour rule: it must be the block asked for (SPEC section 7).
+  const isBlockAskedFor = block.number === r.blockNumber || (positionOf(block.number) !== null && BigInt(block.number as number) === r.blockNumber);
+  if (!isBlockAskedFor) throw new Error('the block returned is not the block asked for');
+  return {
+    state: 'success', kind, amount, blockNumber: r.blockNumber, blockTime: Number(block.timestamp),
+    logIndex: positionKnown ? lastLog : null, transactionIndex: positionOf(r.transactionIndex),
+  };
 }
 
 /** readDestinationTx reduced to "a transfer was found": null when the transaction is unknown, failed, or moved nothing there. */
 export async function findTransferToInvoice(client: BnbReader, args: { txHash: Hex; token: Address; invoiceAddress: Address }): Promise<TransferFound | null> {
   const d = await readDestinationTx(client, args);
   if (d.state !== 'success' || d.amount === 0n) return null;
-  return { kind: d.kind, amount: d.amount, blockNumber: d.blockNumber, blockTime: d.blockTime };
+  return { kind: d.kind, amount: d.amount, blockNumber: d.blockNumber, blockTime: d.blockTime, logIndex: d.logIndex, transactionIndex: d.transactionIndex };
 }
 
 // ---- Settlement record (contract storage) ----
@@ -218,7 +247,10 @@ export interface Settlement {
   previousSettledBlock: bigint;
   blockNumber: bigint;
   txHash: Hex | null;
+  /** The position of the log in its block; null when the log carries no usable log index. */
   logIndex: number | null;
+  /** The index of the log's transaction in its block; null when the log does not state one. */
+  transactionIndex: number | null;
 }
 
 export type HistoryStatus = 'complete' | 'partial' | 'unavailable';
@@ -244,8 +276,9 @@ export interface HistoryArgs {
   factory: Address;
   invoiceId: Hex;
   /**
-   * The record of the invoice. With `firstSettledBlock` given, a walk that stops at the bound also reads that block,
-   * so that the first settlement is always shown (SPEC section 5, rule 9); the status stays partial.
+   * The record of the invoice. With `firstSettledBlock` given, a walk that stops at the bound also reads that block
+   * (SPEC section 5, rule 9); the status stays partial. The reason says that the first settlement was read only when
+   * an event with previousSettledBlock 0 was found there.
    */
   record: Pick<SettlementRecord, 'totalPaid' | 'lastSettledBlock' | 'settlements'> & Partial<Pick<SettlementRecord, 'firstSettledBlock'>>;
   /** When given, an event whose fields differ from these is ignored. */
@@ -260,6 +293,7 @@ interface RawLog {
   data?: unknown;
   blockNumber?: unknown;
   transactionHash?: unknown;
+  transactionIndex?: unknown;
   logIndex?: unknown;
   removed?: unknown;
 }
@@ -299,8 +333,9 @@ async function logsOfBlock(client: BnbReader, factory: Address, invoiceId: Hex, 
 /**
  * Reads the InvoiceSettled events of one invoice by following the chain of blocks: the record's lastSettledBlock, then
  * the previousSettledBlock of each event, at most `maxHops` blocks. When the walk stops at that bound and the record
- * names its firstSettledBlock, that one block is read as well, so the first settlement is shown; the history is then
- * still partial. Every log is re-checked here (the emitter is the pinned factory, topic0 is InvoiceSettled, the invoice
+ * names its firstSettledBlock, that one block is read as well; the history is then still partial, and the reason claims
+ * the first settlement only when an event with previousSettledBlock 0 was found in that block (otherwise it says that
+ * the block named as first holds no first settlement). Every log is re-checked here (the emitter is the pinned factory, topic0 is InvoiceSettled, the invoice
  * id, the terms when given, and a status that fits the log's own total), whatever the RPC filtered.
  * It never throws and never decides whether an invoice is paid: that is the record's job.
  */
@@ -351,14 +386,14 @@ export async function readSettlementHistory(client: BnbReader, args: HistoryArgs
       }
       // A transaction hash that is not 0x + 64 lowercase hex is not passed on: a reader builds a link from it.
       const txHash = typeof raw.transactionHash === 'string' && TX_HASH_RE.test(raw.transactionHash) ? (raw.transactionHash as Hex) : null;
-      const logIndex = typeof raw.logIndex === 'number' ? raw.logIndex : null;
+      const logIndex = positionOf(raw.logIndex);
       const key = `${at}:${txHash ?? '-'}:${logIndex ?? '-'}:${a.totalPaid}`;
       if (seen.has(key)) continue;
       seen.add(key);
       here.push({
         invoiceId: a.invoiceId, payee: a.payee, token: a.token, amountDue: a.amountDue, amountSwept: a.amountSwept, totalPaid: a.totalPaid,
         status: statusName as SettlementStatus, expiry: a.expiry, refHash: a.refHash, vault: a.vault, previousSettledBlock: a.previousSettledBlock,
-        blockNumber: at, txHash, logIndex,
+        blockNumber: at, txHash, logIndex, transactionIndex: positionOf(raw.transactionIndex),
       });
     }
     // Within one block the running total gives the order.
@@ -375,10 +410,13 @@ export async function readSettlementHistory(client: BnbReader, args: HistoryArgs
         if (typeof first === 'bigint' && first > 0n && first <= block) {
           const got = await eventsOf(first);
           if ('error' in got) reason += `; the block of the first settlement (${first}) could not be read: ${got.error}`;
-          else if (got.here.length === 0) reason += `; the block of the first settlement (${first}) holds no InvoiceSettled event of this invoice that passes the checks`;
+          else if (got.here.length === 0) reason += `; the block named as first (${first}) holds no first settlement: no InvoiceSettled event of this invoice there passes the checks`;
           else {
             events.unshift(...got.here);
-            reason += `; the block of the first settlement (${first}) was read as well`;
+            // The first settlement is claimed only when it was found: an event with previousSettledBlock 0 in that block.
+            reason += got.here.some((e) => e.previousSettledBlock === 0n)
+              ? `; the block of the first settlement (${first}) was read as well`
+              : `; the block named as first (${first}) holds no first settlement: no event of this invoice there has previousSettledBlock 0`;
           }
         }
         break;

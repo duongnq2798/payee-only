@@ -20,6 +20,13 @@ export interface FakeTransferTx {
   /** Native transfers: the transaction's own `to` and `value`. */
   nativeTo?: Address;
   nativeValue?: bigint;
+  /**
+   * Round 3 (R4-F8), positions inside the block. The Transfer logs carry the log indexes `firstLogIndex`,
+   * `firstLogIndex + 1`, ... (default 0, 1, ...); null: the logs carry no log index at all.
+   */
+  firstLogIndex?: number | null;
+  /** The transaction index the receipt states. Default 0; null: the receipt states none. */
+  transactionIndex?: number | null;
 }
 
 export interface FakeLogFields {
@@ -47,6 +54,13 @@ export interface FakeSettlement {
   totalPaid?: bigint;
   /** Overrides of the emitted log; null: the RPC returns no log for this settle. */
   log?: Partial<FakeLogFields> | null;
+  /**
+   * Round 3 (R4-F8): the log index of the InvoiceSettled log. Default 100 + index, so that by default a settle comes
+   * after the Transfer logs of a destination transaction in the same block; null: the log carries no log index.
+   */
+  logIndex?: number | null;
+  /** The transaction index the log states. Default 1 + index; null: the log states none. */
+  transactionIndex?: number | null;
 }
 
 export interface FakeChainCalls {
@@ -104,17 +118,24 @@ interface RawLog {
   data: Hex;
   blockNumber: bigint;
   transactionHash: Hex;
-  logIndex: number;
+  logIndex?: number;
+  transactionIndex?: number;
   removed: boolean;
 }
 
-export function settledLog(f: FakeLogFields, block: bigint, n: number): RawLog {
+/** `n` numbers the transaction hash; the log index is 100 + n and the transaction index 1 + n unless `at` says otherwise. */
+export function settledLog(f: FakeLogFields, block: bigint, n: number, at: { logIndex?: number | null; transactionIndex?: number | null } = {}): RawLog {
   const topics = encodeEventTopics({ abi: [invoiceSettledEvent], eventName: 'InvoiceSettled', args: { invoiceId: f.invoiceId, payee: f.payee, token: f.token } }) as Hex[];
   const data = encodeAbiParameters(
     [{ type: 'uint256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint8' }, { type: 'uint64' }, { type: 'bytes32' }, { type: 'address' }, { type: 'uint64' }],
     [f.amountDue, f.amountSwept, f.totalPaid, f.status, f.expiry, f.refHash, f.vault, f.previousSettledBlock],
   );
-  return { address: f.emitter, topics, data, blockNumber: block, transactionHash: `0x${(0x2200 + n).toString(16).padStart(64, '0')}`, logIndex: n, removed: f.removed };
+  const logIndex = at.logIndex === undefined ? 100 + n : at.logIndex;
+  const transactionIndex = at.transactionIndex === undefined ? 1 + n : at.transactionIndex;
+  return {
+    address: f.emitter, topics, data, blockNumber: block, transactionHash: `0x${(0x2200 + n).toString(16).padStart(64, '0')}`,
+    ...(logIndex === null ? {} : { logIndex }), ...(transactionIndex === null ? {} : { transactionIndex }), removed: f.removed,
+  };
 }
 
 export function fakeChain(o: FakeChainOptions): BnbReader {
@@ -136,7 +157,7 @@ export function fakeChain(o: FakeChainOptions): BnbReader {
       emitter: o.factory, invoiceId: o.invoiceId, payee: o.payee, token: o.token, amountDue: o.amountDue, amountSwept: swept, totalPaid: after,
       status: after < o.amountDue ? 1 : after === o.amountDue ? 2 : 3, expiry: o.expiry, refHash: o.refHash, vault: o.vault, previousSettledBlock: last, removed: false,
     };
-    if (s.log !== null) put(settledLog({ ...base, ...s.log }, block, n));
+    if (s.log !== null) put(settledLog({ ...base, ...s.log }, block, n, { logIndex: s.logIndex, transactionIndex: s.transactionIndex }));
     total = after;
     if (first === 0n) first = block;
     last = block;
@@ -164,12 +185,15 @@ export function fakeChain(o: FakeChainOptions): BnbReader {
       if (t.missing) throw Object.assign(new Error(`Transaction receipt with hash "${hash}" could not be found.`), { name: 'TransactionReceiptNotFoundError' });
       const block = t.block ?? 5000n;
       times.set(block, t.time ?? o.defaultTime);
-      const logs = (t.logs ?? [{}]).map((l) => ({
+      const firstLogIndex = t.firstLogIndex === undefined ? 0 : t.firstLogIndex;
+      const logs = (t.logs ?? [{}]).map((l, i) => ({
         address: l.token ?? o.token,
         topics: encodeEventTopics({ abi: [transferEvent], eventName: 'Transfer', args: { from: SOMEONE, to: l.to ?? o.vault } }),
         data: encodeAbiParameters([{ type: 'uint256' }], [l.value ?? o.amountDue]),
+        ...(firstLogIndex === null ? {} : { logIndex: firstLogIndex + i }),
       }));
-      return { status: t.status ?? 'success', blockNumber: block, logs, transactionHash: o.receiptHash ?? hash };
+      const transactionIndex = t.transactionIndex === undefined ? 0 : t.transactionIndex;
+      return { status: t.status ?? 'success', blockNumber: block, logs, transactionHash: o.receiptHash ?? hash, ...(transactionIndex === null ? {} : { transactionIndex }) };
     },
     getTransaction: async ({ hash }: { hash: Hex }) => {
       const t = txOf(hash);
@@ -177,7 +201,8 @@ export function fakeChain(o: FakeChainOptions): BnbReader {
     },
     getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
       if (o.throwBlock) throw new Error('rpc down');
-      return { timestamp: BigInt(times.get(blockNumber) ?? o.defaultTime) };
+      // round 3 (R4-F6): a block answer names its number; readDestinationTx compares it with the block asked for
+      return { number: blockNumber, timestamp: BigInt(times.get(blockNumber) ?? o.defaultTime) };
     },
     readContract: async ({ functionName }: { functionName: string }) => {
       o.calls?.contract.push(functionName);

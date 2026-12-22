@@ -67,6 +67,10 @@ export interface QuoteResponse {
     depositMode?: string;
     confidentiality?: string;
     appFees?: unknown[] | null;
+    /** Other routing. Must be absent or null in the echo (SPEC section 6 step 5). */
+    virtualChainRecipient?: unknown;
+    virtualChainRefundRecipient?: unknown;
+    customRecipientMsg?: unknown;
   };
   signature?: string;
   timestamp?: string;
@@ -83,8 +87,12 @@ export interface StatusResponse {
   updatedAt?: string;
   correlationId?: string;
   swapDetails: {
-    originChainTxHashes: TxDetails[];
-    destinationChainTxHashes: TxDetails[];
+    /**
+     * The two hash lists, EXACTLY as the route sent them: absent, null, a list of `TxDetails`, or anything else. Nothing
+     * is filtered and nothing is defaulted, so the type is `unknown`. Read them with `readRouteHashes`, never directly.
+     */
+    originChainTxHashes?: unknown;
+    destinationChainTxHashes?: unknown;
     depositedAmount?: string | null;
     amountIn?: string | null;
     amountOut?: string | null;
@@ -170,7 +178,12 @@ export class RouteClient {
   }
 }
 
-/** Shape check of a status response; throws RouteError BAD_RESPONSE. Hash lists default to empty. */
+/**
+ * Shape check of a status response; throws RouteError BAD_RESPONSE when it is not an object or names no known state.
+ * The two hash lists (swapDetails.originChainTxHashes, swapDetails.destinationChainTxHashes) are kept exactly as the
+ * route sent them: no entry is dropped, a value that is not a list stays what it is, an absent list stays absent
+ * (SPEC section 7, row route). `readRouteHashes` turns such a value into hashes and problems.
+ */
 export function parseStatusResponse(j: unknown): StatusResponse {
   if (typeof j !== 'object' || j === null) throw new RouteError('BAD_RESPONSE', 'status response is not an object');
   const o = j as Record<string, unknown>;
@@ -178,13 +191,62 @@ export function parseStatusResponse(j: unknown): StatusResponse {
     throw new RouteError('BAD_RESPONSE', `unknown route state ${JSON.stringify(o.status)}`);
   }
   const sd = (typeof o.swapDetails === 'object' && o.swapDetails !== null ? o.swapDetails : {}) as Record<string, unknown>;
-  const hashes = (v: unknown): TxDetails[] =>
-    Array.isArray(v) ? v.filter((x): x is TxDetails => typeof x === 'object' && x !== null && typeof (x as TxDetails).hash === 'string') : [];
-  return {
-    ...(o as object),
-    status: o.status as RouteState,
-    swapDetails: { ...sd, originChainTxHashes: hashes(sd.originChainTxHashes), destinationChainTxHashes: hashes(sd.destinationChainTxHashes) },
-  } as StatusResponse;
+  return { ...(o as object), status: o.status as RouteState, swapDetails: { ...sd } } as StatusResponse;
+}
+
+/** Which of the two hash lists of a status record a value is. */
+export type RouteHashListName = 'origin' | 'destination';
+
+export interface RouteHashes {
+  /** The text hashes of the entries that are objects with a text `hash`, as the route sent them, in list order. */
+  hashes: string[];
+  /** For each of `hashes`, the position of its entry in the list, counting from 1. */
+  positions: number[];
+  /**
+   * What could not be read, one text per problem. Each names the list, the position (counting from 1) and the KIND of
+   * value found there. It never contains the value: that text is chosen by the route.
+   */
+  problems: string[];
+}
+
+/** The kind of a value, in words that say nothing about the value itself (a text is described by its length). */
+function kindOfValue(v: unknown): string {
+  if (v === null) return 'null';
+  if (v === undefined) return 'nothing';
+  if (typeof v === 'string') return `a text of ${v.length} characters`;
+  if (typeof v === 'number') return 'a number';
+  if (typeof v === 'boolean') return 'a truth value';
+  if (Array.isArray(v)) return 'a list';
+  if (typeof v === 'object') return 'an object';
+  return `a value of type ${typeof v}`;
+}
+
+/**
+ * The ONE reader of a hash list of a route status record (`swapDetails.originChainTxHashes` or
+ * `swapDetails.destinationChainTxHashes`, as parseStatusResponse hands them out). SPEC section 7, row route:
+ * - absent or null: the route has not reported the list yet. No hashes, no problem;
+ * - a value that is not a list: one problem ("the list itself: ...");
+ * - an entry that is not an object with a text `hash`: one problem ("entry N: ...").
+ * Nothing is dropped without a word: a caller that finds `problems` must not state anything from the list. Whether a
+ * text hash is a transaction id of its chain is not judged here.
+ */
+export function readRouteHashes(value: unknown, list: RouteHashListName): RouteHashes {
+  const name = `${list === 'origin' ? 'origin' : 'destination'} hash list`;
+  const out: RouteHashes = { hashes: [], positions: [], problems: [] };
+  if (value === undefined || value === null) return out;
+  if (!Array.isArray(value)) {
+    out.problems.push(`the list itself: ${kindOfValue(value)} in place of the ${name}`);
+    return out;
+  }
+  for (let i = 0; i < value.length; i++) {
+    const x: unknown = value[i];
+    const isObject = typeof x === 'object' && x !== null && !Array.isArray(x);
+    if (isObject && typeof (x as { hash?: unknown }).hash === 'string') {
+      out.hashes.push((x as { hash: string }).hash);
+      out.positions.push(i + 1);
+    } else out.problems.push(`entry ${i + 1}: ${isObject ? 'an object without a text hash' : kindOfValue(x)} in the ${name}`);
+  }
+  return out;
 }
 
 export interface QuoteProblem {
@@ -208,7 +270,11 @@ export interface QuoteProblem {
     | 'SLIPPAGE'
     | 'CONFIDENTIALITY'
     | 'APP_FEES'
+    | 'VIRTUAL_CHAIN_RECIPIENT'
+    | 'VIRTUAL_CHAIN_REFUND_RECIPIENT'
+    | 'CUSTOM_RECIPIENT_MSG'
     | 'DEPOSIT_ADDRESS'
+    | 'DRY_DEPOSIT_ADDRESS'
     | 'DEPOSIT_MEMO'
     | 'AMOUNT_IN'
     | 'AMOUNT_IN_TOO_HIGH'
@@ -228,7 +294,7 @@ export class QuoteValidationError extends Error {
 }
 
 export interface ValidatedQuote {
-  /** Null for an indicative (dry) quote. */
+  /** Always null for an indicative (dry) quote: an answer to a dry request that carries one is refused. */
   depositAddress: string | null;
   amountInZat: bigint;
   /** The amount to pass to the wallet, in ZEC: formatted here from amountInZat, not the route's string. */
@@ -303,6 +369,12 @@ export interface QuoteRulesContext {
 }
 
 const isUint = (s: unknown): s is string => typeof s === 'string' && /^[0-9]+$/.test(s);
+/** SPEC section 6 step 5: the echoed request names no other routing. One problem code per key. */
+const OTHER_ROUTING_KEYS = [
+  ['virtualChainRecipient', 'VIRTUAL_CHAIN_RECIPIENT'],
+  ['virtualChainRefundRecipient', 'VIRTUAL_CHAIN_REFUND_RECIPIENT'],
+  ['customRecipientMsg', 'CUSTOM_RECIPIENT_MSG'],
+] as const;
 const ZEC_FORMAT_RE = /^(0|[1-9][0-9]*)(\.[0-9]{1,8})?$/;
 
 /** Exact zatoshi value of a decimal ZEC string that matches ZEC_FORMAT_RE. No rounding. */
@@ -372,6 +444,12 @@ export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknow
   else if (q.slippageTolerance !== request.slippageTolerance) add('SLIPPAGE', String(request.slippageTolerance), q.slippageTolerance);
   if (q.confidentiality !== undefined && q.confidentiality !== 'public') add('CONFIDENTIALITY', 'public', q.confidentiality);
   if (q.appFees !== undefined && q.appFees !== null && (!Array.isArray(q.appFees) || q.appFees.length > 0)) add('APP_FEES', 'none', q.appFees);
+  // No other routing: these three keys are absent or null in the echo, and in the request the caller holds.
+  for (const [key, code] of OTHER_ROUTING_KEYS) {
+    for (const side of [q, request] as Array<Record<string, unknown>>) {
+      if (side[key] !== undefined && side[key] !== null) add(code, `no ${key} (absent or null)`, side[key]);
+    }
+  }
 
   // Times. The request belongs to the terms in time: now is before the expiry, and the request deadline lies after
   // now and not after the expiry. The quote's own deadline lies after now. Deadlines are strict ISO times with a zone.
@@ -421,8 +499,11 @@ export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknow
   if (quote.depositMemo !== undefined && quote.depositMemo !== null) add('DEPOSIT_MEMO', 'no deposit memo', quote.depositMemo);
   let depositAddress: string | null = null;
   if (quote.depositAddress !== undefined && quote.depositAddress !== null) {
-    if (typeof quote.depositAddress === 'string' && isMainnetTransparentAddress(quote.depositAddress)) depositAddress = quote.depositAddress;
-    else add('DEPOSIT_ADDRESS', 'mainnet t1/t3 address', quote.depositAddress);
+    if (!(typeof quote.depositAddress === 'string' && isMainnetTransparentAddress(quote.depositAddress))) add('DEPOSIT_ADDRESS', 'mainnet t1/t3 address', quote.depositAddress);
+    // An answer to a dry request carries no deposit address: the 110% bound is not required of a dry request, so a
+    // deposit address may only ever come out of a real quote that passed every bound.
+    else if (request.dry === true) add('DRY_DEPOSIT_ADDRESS', 'no deposit address in the answer to a dry request', quote.depositAddress);
+    else depositAddress = quote.depositAddress;
   } else if (request.dry !== true) {
     add('DEPOSIT_ADDRESS', 'mainnet t1/t3 address', undefined);
   }
@@ -510,7 +591,9 @@ export interface QuoteContext {
  * - the response echoes the request and the terms: recipient (the invoice address), recipient type, destination asset,
  *   amount, swap type, origin asset, refund address, refund type, deposit type, deposit mode, deadline, dry and
  *   slippage tolerance;
- * - public swap, no app fees, no deposit memo; the deposit address (real quotes) is a mainnet t1/t3 address;
+ * - public swap, no app fees, no deposit memo, no other routing (virtualChainRecipient, virtualChainRefundRecipient
+ *   and customRecipientMsg absent or null); the deposit address (real quotes) is a mainnet t1/t3 address, and an
+ *   answer to a dry request carries none;
  * - amountOut and minAmountOut cover the terms amount;
  * - amountIn is a positive integer, at most 21 million ZEC, and at most 110% of the indicative amount. A real quote
  *   (dry false) without the indicative amount is refused;

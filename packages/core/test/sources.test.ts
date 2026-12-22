@@ -248,6 +248,7 @@ describe('blockchairSource (SIMULATED answers): further range checks', () => {
   const TX = V[5].txid;
   const body = (tx: Record<string, unknown> = {}, outputs: unknown[] = [{ recipient: 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr', value: 5 }]): unknown => ({
     data: { [TX]: { transaction: { hash: TX, version: 5, block_id: 3_693_577, time: '2026-12-19 15:05:10', input_count: 0, ...tx }, inputs: [], outputs } },
+    context: { code: 200 }, // round 3 (R4-F5): an answer is read only with the service's own status code 200
   });
   it('time is read as UTC and only for a mined transaction', async () => {
     expect((await blockchairSource(jsonFetch(200, body())).getTx(TX))!.blockTime).toBe(Date.UTC(2026, 11, 19, 15, 5, 10) / 1000);

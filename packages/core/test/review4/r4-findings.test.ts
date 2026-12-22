@@ -103,7 +103,7 @@ describe('R4-F2 (P1): through the RouteClient, a destination entry that cannot b
   it('parseStatusResponse itself: the unreadable entry is either kept for the verifier or refused, not removed', () => {
     let kept: number | string;
     try {
-      kept = parseStatusResponse(routeBody({ dest: [{ hash: DEST }, { hash: 12345 }] })).swapDetails!.destinationChainTxHashes!.length;
+      kept = (parseStatusResponse(routeBody({ dest: [{ hash: DEST }, { hash: 12345 }] })).swapDetails!.destinationChainTxHashes as unknown[]).length; // round 3: the type of the list is now `unknown` (a cast, nothing else)
     } catch (e) {
       kept = `refused: ${(e as Error).message}`;
     }

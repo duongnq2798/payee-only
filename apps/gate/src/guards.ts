@@ -1,5 +1,5 @@
 // Pure rules of the page, with no browser or network imports, so that scripts/check-guards.ts can test them in Node.
-import { isMainnetTransparentAddress, routeAssetIdOf, ASSET_ID_ZEC, type QuoteRequest, type VerifyResult } from '@zecpay/core';
+import { isMainnetTransparentAddress, readRouteHashes, routeAssetIdOf, ASSET_ID_ZEC, type QuoteRequest, type RouteHashListName, type VerifyResult } from '@zecpay/core';
 import type { Address, Hex } from 'viem';
 
 /** Per-run cap: 0.01 ZEC in zatoshi. */
@@ -93,6 +93,29 @@ export function txidFromAnswer(v: unknown): string | null {
   if (typeof s !== 'string') return null;
   const t = s.toLowerCase();
   return /^[0-9a-f]{64}$/.test(t) ? t : null;
+}
+
+/** A hash list of a route status record, as the page may show and store it. */
+export interface RouteHashColumn {
+  /** The entries that have the form of a transaction hash (64 hex digits, with or without 0x), trimmed. */
+  hashes: string[];
+  /** One text per entry, or for the list itself, that cannot be read: its position and the kind of value, never the value. */
+  unreadable: string[];
+}
+const TX_HASH_FORM = /^(0x)?[0-9a-fA-F]{64}$/;
+/**
+ * SPEC section 7, row route: the lists arrive exactly as the route sent them. Nothing is dropped without a word, and
+ * no text that the route chose is passed on: an unreadable entry is named by position and kind only.
+ */
+export function routeHashColumn(value: unknown, list: RouteHashListName): RouteHashColumn {
+  const r = readRouteHashes(value, list);
+  const out: RouteHashColumn = { hashes: [], unreadable: [...r.problems] };
+  r.hashes.forEach((h, i) => {
+    const t = h.trim();
+    if (TX_HASH_FORM.test(t)) out.hashes.push(t);
+    else out.unreadable.push(`entry ${r.positions[i]}: a text of ${h.length} characters that is not a transaction hash in the ${list} hash list`);
+  });
+  return out;
 }
 
 /** Name and code of an error, for the evidence file: a wallet's message text can contain amounts. */

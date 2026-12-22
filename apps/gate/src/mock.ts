@@ -2,7 +2,7 @@
 // Nothing here talks to a network. Every value is fictional and the page labels every step as a simulation.
 import { UserRejectedError } from '@rhea-finance/zcash-wallet-adapter/core';
 import type { QuoteRequest, QuoteResponse, StatusResponse, Terms, ZcashSource } from '@zecpay/core';
-import { USDT_BNB, formatZatoshi, invoiceSettledEvent, routeAssetIdOf, scriptToAddress } from '@zecpay/core';
+import { CREATE2_DEPLOYER, USDT_BNB, formatZatoshi, invoiceSettledEvent, routeAssetIdOf, scriptToAddress } from '@zecpay/core';
 import {
   encodeAbiParameters,
   encodeEventTopics,
@@ -20,9 +20,16 @@ const MOCK_T_ADDR = 't1WbXzjCJuhPCDtotWZZFHQFUTLLsiumtiy';
 /** Another public test address (scripts/synthetic-link.ts), for the simulated account switch. */
 const MOCK_T_ADDR_2 = 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr';
 const BACKEND_KEY = 'gate.mockbackend.v1';
+/** Present with the value "absent" while the SIMULATED chain has no code at the factory address. */
+const FACTORY_KEY = 'gate.mockfactory.v1';
 export const MOCK_ZEC_TXID = 'a1'.repeat(32);
 const MOCK_BSC_TX = `0x${'b2'.repeat(32)}` as Hex;
 export const MOCK_SETTLE_TX = `0x${'c3'.repeat(32)}` as Hex;
+/** SIMULATED deployment transaction, and the one "mined instead" when it is replaced or cancelled. */
+export const MOCK_DEPLOY_TX = `0x${'d4'.repeat(32)}` as Hex;
+const MOCK_DEPLOY_OTHER_TX = `0x${'e5'.repeat(32)}` as Hex;
+/** Text that only the SIMULATED route chose: it must never reach an evidence file. */
+export const MOCK_ROUTE_TEXT = 'TEXT-CHOSEN-BY-THE-SIMULATED-ROUTE';
 export const MOCK_BLOCK = 50_000_000n;
 const ASSET_ID_USDT_BNB = routeAssetIdOf(USDT_BNB) as string;
 const transferEvent = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
@@ -48,7 +55,16 @@ export type MockFault =
   | 'preflight-garbage'
   | 'preflight-low'
   | 'clock-skew'
-  | 'linkability';
+  | 'linkability'
+  /** The route answers a dry request with a deposit address. */
+  | 'dry-with-deposit'
+  /** The route's hash lists hold entries that cannot be read. */
+  | 'route-bad-lists'
+  /** A sent deployment transaction: no receipt in time, cancelled, replaced, reverted. */
+  | 'deploy-pending'
+  | 'deploy-cancelled'
+  | 'deploy-replaced'
+  | 'deploy-reverted';
 
 export interface MockEnv extends GateEnv {
   /** The pinned implementation address, known before any request exists. */
@@ -59,6 +75,11 @@ export interface MockEnv extends GateEnv {
   walletCalls(): number;
   /** The simulated wallet changes its account. */
   switchAccount(): void;
+  /** The simulated wallet prompt stays open (no answer) from the next send until releaseWallet. */
+  holdWallet(): void;
+  releaseWallet(): void;
+  /** The SIMULATED chain has, or has not, code at the factory address. Kept across a reload. */
+  setFactoryAbsent(absent: boolean): void;
 }
 
 /** What a real route and chain would remember across a reload of the page. */
@@ -87,6 +108,9 @@ export function mockEnv(): MockEnv {
   const t0 = Math.floor(Date.now() / 1000);
   const listeners = new Map<string, Array<() => void>>();
   let account = MOCK_T_ADDR;
+  let held: Promise<void> | null = null;
+  let release: () => void = () => {};
+  const factoryAbsent = () => localStorage.getItem(FACTORY_KEY) === 'absent';
 
   const wallet: WalletLike = {
     chainId: 'zcash:mainnet',
@@ -108,6 +132,7 @@ export function mockEnv(): MockEnv {
     async signAndSendTransaction() {
       calls++;
       await new Promise((r) => setTimeout(r, 200));
+      if (held) await held;
       if (fault === 'wallet-reject') throw new UserRejectedError('simulated: declined in the wallet', { code: 4001 });
       if (fault === 'wallet-reject-5000') throw new UserRejectedError('simulated: a rejection with code 5000', { code: 5000 });
       if (fault === 'wallet-object') return { txid: MOCK_ZEC_TXID } as unknown as string;
@@ -120,7 +145,7 @@ export function mockEnv(): MockEnv {
     async quote(req: QuoteRequest) {
       const dry = req.dry;
       const amountIn = fault === 'quote-over-cap' ? '1000001' : fault === 'quote-over-bound' && !dry ? '182441' : '4321005';
-      const deposit = dry ? null : randomTAddr();
+      const deposit = dry && fault !== 'dry-with-deposit' ? null : randomTAddr();
       const res: QuoteResponse = {
         quote: {
           amountIn,
@@ -134,7 +159,7 @@ export function mockEnv(): MockEnv {
         quoteRequest: { ...req },
         timestamp: new Date(Date.now() + offsetMs - (fault === 'clock-skew' ? 10 * 60_000 : 0)).toISOString(),
       };
-      if (deposit) put({ deposit, amountInZat: amountIn, quote: res, polls: 0, settled: false });
+      if (deposit && !dry) put({ deposit, amountInZat: amountIn, quote: res, polls: 0, settled: false });
       return res;
     },
     async status(addr: string): Promise<StatusResponse> {
@@ -157,10 +182,13 @@ export function mockEnv(): MockEnv {
       return {
         status,
         updatedAt: new Date().toISOString(),
-        swapDetails: {
-          originChainTxHashes: n >= 1 ? [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }] : [],
-          destinationChainTxHashes: status === 'SUCCESS' ? [{ hash: MOCK_BSC_TX, explorerUrl: '' }] : [],
-        },
+        swapDetails:
+          fault === 'route-bad-lists'
+            ? { originChainTxHashes: [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }, 7, { hash: MOCK_ROUTE_TEXT }], destinationChainTxHashes: MOCK_ROUTE_TEXT }
+            : {
+                originChainTxHashes: n >= 1 ? [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }] : [],
+                destinationChainTxHashes: status === 'SUCCESS' ? [{ hash: MOCK_BSC_TX, explorerUrl: '' }] : [],
+              },
         ...(quoteResponse ? { quoteResponse } : {}),
       };
     },
@@ -207,7 +235,7 @@ export function mockEnv(): MockEnv {
 
   const chain = {
     getChainId: async () => 56,
-    getCode: async () => '0x6080604052' as Hex,
+    getCode: async () => (factoryAbsent() ? '0x' : '0x6080604052') as Hex,
     getBlockNumber: async () => MOCK_BLOCK + 20n,
     async readContract(a: { functionName: string }) {
       const settled = store().settled;
@@ -224,16 +252,26 @@ export function mockEnv(): MockEnv {
       if (a.hash === MOCK_SETTLE_TX) {
         return { status: 'success', blockNumber: MOCK_BLOCK + 10n, logs: [settledLog()], transactionHash: MOCK_SETTLE_TX };
       }
+      if (a.hash === MOCK_DEPLOY_TX || a.hash === MOCK_DEPLOY_OTHER_TX) {
+        return { status: fault === 'deploy-reverted' ? 'reverted' : 'success', blockNumber: MOCK_BLOCK - 100n, logs: [], transactionHash: a.hash };
+      }
       return { status: 'success', blockNumber: MOCK_BLOCK, logs: [transferLog()], transactionHash: a.hash };
     },
     getTransaction: async () => ({ to: null, value: 0n }),
-    // The transfer arrives one minute after the page loads, well before the expiry.
-    getBlock: async () => ({ timestamp: BigInt(t0 + 60) }),
+    // The transfer arrives one minute after the page loads, well before the expiry. The block answered is the block asked for.
+    getBlock: async (a: { blockNumber?: bigint }) => ({ number: a.blockNumber ?? MOCK_BLOCK, timestamp: BigInt(t0 + 60) }),
     async getBlockReceipts(a: { blockNumber: bigint }) {
       const logs = store().settled && a.blockNumber === MOCK_BLOCK + 10n ? [settledLog()] : [];
       return [{ blockNumber: a.blockNumber, logs }];
     },
-    async waitForTransactionReceipt(a: { hash: Hex }) {
+    async waitForTransactionReceipt(a: { hash: Hex; onReplaced?: (r: { reason: string }) => void }) {
+      if (a.hash === MOCK_DEPLOY_TX) {
+        if (fault === 'deploy-pending') throw new Error('simulated: timed out while waiting for the transaction');
+        if (fault === 'deploy-cancelled' || fault === 'deploy-replaced') {
+          a.onReplaced?.({ reason: fault === 'deploy-cancelled' ? 'cancelled' : 'replaced' });
+          return chain.getTransactionReceipt({ hash: MOCK_DEPLOY_OTHER_TX });
+        }
+      }
       return chain.getTransactionReceipt(a);
     },
   } as unknown as ChainLike;
@@ -241,7 +279,12 @@ export function mockEnv(): MockEnv {
   const evm: EvmLike = {
     simulated: true,
     prepare: async () => '0x000000000000000000000000000000000000dEaD',
-    async send() {
+    async send(tx) {
+      if (tx.to.toLowerCase() === CREATE2_DEPLOYER.toLowerCase()) {
+        // SIMULATED deployment: the factory gets code only when nothing goes wrong with the transaction.
+        if (fault === null || !fault.startsWith('deploy-')) localStorage.removeItem(FACTORY_KEY);
+        return MOCK_DEPLOY_TX;
+      }
       put({ settled: true });
       return MOCK_SETTLE_TX;
     },
@@ -296,6 +339,17 @@ export function mockEnv(): MockEnv {
       account = account === MOCK_T_ADDR ? MOCK_T_ADDR_2 : MOCK_T_ADDR;
       (wallet as { transparentAddress: string | null }).transparentAddress = account;
       for (const cb of listeners.get('accountChanged') ?? []) cb();
+    },
+    holdWallet() {
+      held = new Promise((r) => (release = r));
+    },
+    releaseWallet() {
+      held = null;
+      release();
+    },
+    setFactoryAbsent(absent) {
+      if (absent) localStorage.setItem(FACTORY_KEY, 'absent');
+      else localStorage.removeItem(FACTORY_KEY);
     },
   };
 }

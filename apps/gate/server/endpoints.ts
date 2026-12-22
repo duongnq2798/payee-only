@@ -25,7 +25,11 @@ export interface PinReader {
   getTransaction(a: { hash: Hex }): Promise<{ input: Hex }>;
   getCode(a: { address: Address }): Promise<Hex | undefined>;
   readContract(a: { address: Address; abi: typeof abi; functionName: 'vaultImplementation' }): Promise<unknown>;
+  /** The node's own name (`web3_clientVersion`). */
+  request(a: { method: 'web3_clientVersion' }): Promise<unknown>;
 }
+/** Names of development nodes, as in contracts/script/Pin.s.sol. Such a node can claim any chain id. */
+export const DEVELOPMENT_NODES = ['anvil', 'hardhat', 'ganache', 'tenderly'] as const;
 
 export interface Dirs {
   evidenceDir: string;
@@ -46,12 +50,22 @@ const reason = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : 
 
 /**
  * SPEC section 5, rule 11: the writer of 56.json reads the deployment transaction from the node itself. The block is
- * the receipt's block; nothing the page says about it is used.
+ * the receipt's block; nothing the page says about it is used. A local development node is refused by its name, and so
+ * is a node that does not give a name: chain id 56 alone proves nothing.
  */
 export async function checkPin(rpc: PinReader, p: Predicted, initCode: Hex, hash: Hex): Promise<{ block: number } | { error: string }> {
   try {
     const chainId = await rpc.getChainId();
     if (chainId !== 56) return { error: `the RPC endpoint is on chain id ${chainId}, not 56` };
+    let client: unknown;
+    try {
+      client = await rpc.request({ method: 'web3_clientVersion' });
+    } catch (e) {
+      return { error: `the RPC endpoint did not give its client version, so a development node cannot be ruled out: ${reason(e)}` };
+    }
+    if (typeof client !== 'string' || client.trim() === '') return { error: 'the RPC endpoint gave no readable client version, so a development node cannot be ruled out' };
+    const development = DEVELOPMENT_NODES.find((n) => client.toLowerCase().includes(n));
+    if (development) return { error: `the RPC endpoint is a development node (${development}), not BNB Chain: nothing is written` };
     let rc: Awaited<ReturnType<PinReader['getTransactionReceipt']>>;
     try {
       rc = await rpc.getTransactionReceipt({ hash });

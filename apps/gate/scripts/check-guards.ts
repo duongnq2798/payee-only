@@ -23,13 +23,15 @@ import {
   readPreflight,
   realQuoteProblem,
   releasesSendLock,
+  routeHashColumn,
   sendTimeLeft,
   txidFromAnswer,
   zatoshiFromString,
   type ReceiptLike,
 } from '../src/guards';
+import { EvidenceLog } from '../src/evidence';
 import { RPC_URLS, readTransport } from '../src/rpc';
-import { fingerprint, invoiceLockKey, isLocked, loadRun, readLocks, setLocks } from '../src/store';
+import { deploySentKey, dropDiscarded, fingerprint, invoiceLockKey, isLocked, loadDeploySent, loadRun, peekDiscarded, readLocks, saveDeploySent, saveDiscarded, setLocks } from '../src/store';
 import { chooseWallet, type Announced } from '../src/wallets';
 
 assert.equal(overCap(MAX_ZAT_PER_RUN), false);
@@ -188,11 +190,96 @@ for (const bad of ['{"savedAt":1', '{}', '"x"']) {
   mem.set('gate.run.v1.mock', bad);
   assert.equal(loadRun(true).state, 'unreadable', bad);
 }
+// A sent deployment transaction is kept under its own key, apart for the simulation; anything else stored there is "unreadable".
+const DEPLOY = `0x${'d4'.repeat(32)}` as Hex;
+assert.deepEqual(loadDeploySent(false), { hash: null, unreadable: null });
+saveDeploySent(false, DEPLOY, 0);
+assert.deepEqual(loadDeploySent(false), { hash: DEPLOY, unreadable: null });
+assert.deepEqual(loadDeploySent(true), { hash: null, unreadable: null }, 'the simulation has its own key');
+assert.notEqual(deploySentKey(true), deploySentKey(false));
+saveDeploySent(false, null, 0);
+assert.equal(mem.has(deploySentKey(false)), false);
+for (const bad of ['{oops', '"x"', '{}', '{"hash":"0x12"}', `{"hash":"${DEPLOY.toUpperCase()}"}`]) {
+  mem.set(deploySentKey(false), bad);
+  const got = loadDeploySent(false);
+  assert.ok(got.hash === null && got.unreadable !== null, bad);
+}
+mem.delete(deploySentKey(false));
+
+// The note of a discarded run stays stored until it is in an evidence file; a newer note is not removed by an older one.
+const note = (at: string) => ({ depositAddress: null, invoiceId: null, zcashTxid: null, walletWasAsked: true, evidenceFiles: [], at });
+saveDiscarded(true, note('first'));
+assert.equal(peekDiscarded(true)?.at, 'first');
+assert.equal(peekDiscarded(true)?.at, 'first', 'reading the note does not remove it');
+saveDiscarded(true, note('second'));
+dropDiscarded(true, note('first'));
+assert.equal(peekDiscarded(true)?.at, 'second');
+dropDiscarded(true, note('second'));
+assert.equal(peekDiscarded(true), null);
+
 (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => { throw new Error('denied'); } };
+assert.ok(loadDeploySent(false).unreadable !== null);
 assert.equal(loadRun(true).state, 'unreadable');
 assert.equal(isLocked(true, null, null), true);
 assert.equal(fingerprint('{"savedAt":"a","evidenceFiles":["x"],"txid":""}'), fingerprint('{"savedAt":"b","evidenceFiles":[],"txid":""}'));
 assert.notEqual(fingerprint('{"txid":""}'), fingerprint('{"txid":"a"}'));
+
+// Hash lists of the route (SPEC section 7, row route): as sent; an unreadable entry is named by position and kind, never by value.
+const ZEC = 'a1'.repeat(32);
+const BSC = `0x${'B2'.repeat(32)}`;
+const TEXT = 'TEXT-SENT-BY-THE-ROUTE';
+assert.deepEqual(routeHashColumn(undefined, 'origin'), { hashes: [], unreadable: [] });
+assert.deepEqual(routeHashColumn(null, 'destination'), { hashes: [], unreadable: [] });
+assert.deepEqual(routeHashColumn([{ hash: ZEC }, { hash: ` ${BSC} ` }], 'origin'), { hashes: [ZEC, BSC], unreadable: [] });
+const mixed = routeHashColumn([{ hash: ZEC }, 7, { hash: TEXT }, { hash: 5 }, null, [TEXT], TEXT], 'origin');
+assert.deepEqual(mixed.hashes, [ZEC]);
+assert.deepEqual(mixed.unreadable, [
+  'entry 2: a number in the origin hash list',
+  'entry 4: an object without a text hash in the origin hash list',
+  'entry 5: null in the origin hash list',
+  'entry 6: a list in the origin hash list',
+  `entry 7: a text of ${TEXT.length} characters in the origin hash list`,
+  `entry 3: a text of ${TEXT.length} characters that is not a transaction hash in the origin hash list`,
+]);
+for (const notAList of [TEXT, { hash: ZEC }, 7, true]) {
+  const got = routeHashColumn(notAList, 'destination');
+  assert.deepEqual([got.hashes.length, got.unreadable.length], [0, 1], JSON.stringify(notAList));
+  assert.match(got.unreadable[0] as string, /^the list itself: .+ in place of the destination hash list$/);
+}
+assert.ok(!JSON.stringify([mixed, routeHashColumn(TEXT, 'destination')]).includes(TEXT), 'no text of the route is passed on');
+
+// Evidence log: nothing is posted before the operator's first click; the first entry after it carries the earlier ones.
+{
+  const posted: Array<{ entries: Array<{ event: string }> }> = [];
+  const realFetch = globalThis.fetch;
+  let fail = false;
+  globalThis.fetch = (async (_url: unknown, init: { body: string }) => {
+    posted.push((JSON.parse(init.body) as { log: { entries: Array<{ event: string }> } }).log);
+    return { ok: !fail, status: fail ? 500 : 200, json: async () => (fail ? { error: 'simulated disk failure' } : { file: 'evidence/g1/sim-run-x.json' }) };
+  }) as unknown as typeof fetch;
+  try {
+    const log = new EvidenceLog(true, () => null);
+    log.add(0, 'run.restored');
+    log.add(1, 'deployment.check');
+    await log.written();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual([posted.length, log.held, log.file], [0, 2, null], 'a page that is only looked at posts nothing');
+    log.arm();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(posted.length, 0, 'the click alone posts nothing');
+    log.add(2, 'request.created');
+    await log.written();
+    assert.deepEqual(posted.map((x) => x.entries.map((e) => e.event)), [['run.restored', 'deployment.check', 'request.created']]);
+    assert.deepEqual([log.held, log.file, log.lastError], [0, 'evidence/g1/sim-run-x.json', null]);
+    // A failed write is still reported, as the Pay blocker needs it.
+    fail = true;
+    log.add(6, 'pay.send');
+    await log.written();
+    assert.equal(log.lastError, 'simulated disk failure');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
 
 // SPEC section 2: forbidden words appear in no user-facing text or README.
 const files = [...readdirSync(new URL('../src/', import.meta.url)).map((f) => `../src/${f}`), '../README.md', '../index.html', '../../../evidence/g1/README.md'];

@@ -164,13 +164,43 @@ export function saveDiscarded(mock: boolean, d: Discarded): void {
     /* the old evidence file holds the same data */
   }
 }
-export function takeDiscarded(mock: boolean): Discarded | null {
+/** The note of a discarded run. It stays stored until dropDiscarded: a page that is only looked at loses nothing. */
+export function peekDiscarded(mock: boolean): Discarded | null {
   try {
     const raw = localStorage.getItem(discardedKey(mock));
-    if (!raw) return null;
-    localStorage.removeItem(discardedKey(mock));
-    return JSON.parse(raw) as Discarded;
+    return raw ? (JSON.parse(raw) as Discarded) : null;
   } catch {
     return null;
   }
+}
+/** Called once the note is in an evidence file. A newer note (another discard in between) is kept. */
+export function dropDiscarded(mock: boolean, written: Discarded): void {
+  try {
+    const now = peekDiscarded(mock);
+    if (now && now.at === written.at) localStorage.removeItem(discardedKey(mock));
+  } catch {
+    /* the next page load records the note once more */
+  }
+}
+
+/**
+ * A deployment transaction that was sent and is not known to be over. Kept under its own key so that a reload does
+ * not re-enable the deployment button. Mock runs use their own key and never touch the real one.
+ */
+export const deploySentKey = (mock: boolean) => (mock ? 'gate.deploysent.v1.mock' : 'gate.deploysent.v1');
+export function loadDeploySent(mock: boolean): { hash: Hex | null; unreadable: string | null } {
+  try {
+    const raw = localStorage.getItem(deploySentKey(mock));
+    if (raw === null) return { hash: null, unreadable: null };
+    const j = JSON.parse(raw) as { hash?: unknown };
+    if (typeof j !== 'object' || j === null || typeof j.hash !== 'string' || !/^0x[0-9a-f]{64}$/.test(j.hash)) return { hash: null, unreadable: 'not a transaction hash' };
+    return { hash: j.hash as Hex, unreadable: null };
+  } catch (e) {
+    return { hash: null, unreadable: why(e) };
+  }
+}
+/** Store or clear the note. Throws when it cannot be stored; the caller tells the operator. */
+export function saveDeploySent(mock: boolean, hash: Hex | null, now: number): void {
+  if (hash === null) localStorage.removeItem(deploySentKey(mock));
+  else localStorage.setItem(deploySentKey(mock), JSON.stringify({ hash, at: new Date(now).toISOString() }));
 }

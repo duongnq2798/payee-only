@@ -25,6 +25,8 @@ writeFileSync(join(tmp, 'artifact.json'), JSON.stringify({ bytecode: { object: i
 // SIMULATED chain: one field at a time is made wrong.
 const GOOD = {
   chainId: 56,
+  // The form a public BNB Chain node answers with (a fixed SIMULATED text here).
+  clientVersion: 'Geth/v1.5.7/linux-amd64/go1.24' as unknown,
   known: true,
   status: 'success',
   to: predicted.deployer as Address,
@@ -43,6 +45,11 @@ const reader: PinReader = {
   getTransaction: async () => ({ input: chain.input }),
   getCode: async () => chain.code,
   readContract: async () => chain.implementation,
+  request: async ({ method }) => {
+    assert.equal(method, 'web3_clientVersion');
+    if (chain.clientVersion instanceof Error) throw chain.clientVersion;
+    return chain.clientVersion;
+  },
 };
 
 const handler = gateHandler({ evidenceDir, deployDir: tmp, artifact: join(tmp, 'artifact.json'), reader });
@@ -112,6 +119,14 @@ try {
     [{ code: '0x' as Hex }, /no code at the predicted factory/],
     [{ implementation: '0x3333333333333333333333333333333333333333' }, /not the predicted implementation/],
     [{ chainId: 97 }, /chain id 97, not 56/],
+    // SPEC section 5, rule 11: a development node that claims chain id 56 is refused by its name.
+    [{ clientVersion: 'anvil/v1.0.0' }, /development node \(anvil\)/],
+    [{ clientVersion: 'HardhatNetwork/2.22.0/@nomicfoundation/ethereumjs-vm' }, /development node \(hardhat\)/],
+    [{ clientVersion: 'Ganache/v7.9.1/EthereumJS TestRPC' }, /development node \(ganache\)/],
+    [{ clientVersion: 'Tenderly/1.0' }, /development node \(tenderly\)/],
+    [{ clientVersion: '' }, /no readable client version/],
+    [{ clientVersion: 56 }, /no readable client version/],
+    [{ clientVersion: new Error('method not found') }, /did not give its client version/],
   ] as const) {
     chain = { ...GOOD, ...change };
     const r = await post('/__gate/deployment', body);
@@ -127,7 +142,7 @@ try {
   const written = JSON.parse(readFileSync(pinFile, 'utf8')) as { blockNumber: number };
   assert.equal(written.blockNumber, 123456, 'the block is the block of the receipt, not the one the page sent');
   assert.equal((await post('/__gate/deployment', body)).status, 409);
-  console.log('ok  the pin is refused for: unknown hash, reverted, another address, other input, empty code, other implementation, other chain id; the good case writes the receipt block and is never overwritten');
+  console.log('ok  the pin is refused for: unknown hash, reverted, another address, other input, empty code, other implementation, other chain id, a development node (anvil, hardhat, ganache, tenderly) with chain id 56, a node without a readable client version; the good case writes the receipt block and is never overwritten');
 } finally {
   server.closeAllConnections();
   server.close();

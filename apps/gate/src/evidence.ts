@@ -1,4 +1,5 @@
 // Evidence log: public data only. Posted to the local dev-server endpoint, which writes evidence/g1/[sim-]run-<UTC>.json.
+// Nothing is posted before the operator's first click: a page that is only looked at leaves no file.
 import { browserName } from './guards';
 
 export const ADAPTER_PACKAGE = '@rhea-finance/zcash-wallet-adapter';
@@ -27,6 +28,8 @@ export class EvidenceLog {
   file: string | null = null;
   lastError: string | null = null;
   onChange: () => void = () => {};
+  /** False until the operator's first click. Until then entries are kept in memory only. */
+  private armed = false;
 
   constructor(readonly simulated: boolean, walletVersion: () => string | null) {
     this.header = {
@@ -42,7 +45,21 @@ export class EvidenceLog {
 
   add(step: number, event: string, data?: unknown): void {
     this.entries.push({ at: new Date().toISOString(), step, event, ...(data === undefined ? {} : { data }) });
-    this.flush();
+    if (this.armed) this.flush();
+    else queueMicrotask(() => this.onChange());
+  }
+
+  /**
+   * The operator clicked something. Nothing is written by this alone: the next entry is posted together with every
+   * entry that was added before the click.
+   */
+  arm(): void {
+    this.armed = true;
+  }
+
+  /** Entries that wait in memory for the first click; 0 once the operator has clicked. */
+  get held(): number {
+    return this.armed ? 0 : this.entries.length;
   }
 
   /** Resolves when every entry added so far has been posted (or has failed). */

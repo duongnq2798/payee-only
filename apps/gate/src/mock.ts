@@ -1,0 +1,301 @@
+// Mock mode (?mock=1): fakes for the wallet adapter, the route, the chain and the Zcash sources.
+// Nothing here talks to a network. Every value is fictional and the page labels every step as a simulation.
+import { UserRejectedError } from '@rhea-finance/zcash-wallet-adapter/core';
+import type { QuoteRequest, QuoteResponse, StatusResponse, Terms, ZcashSource } from '@zecpay/core';
+import { USDT_BNB, formatZatoshi, invoiceSettledEvent, routeAssetIdOf, scriptToAddress } from '@zecpay/core';
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  parseAbiItem,
+  zeroAddress,
+  type Address,
+  type Hex,
+} from 'viem';
+import type { ChainLike, EvmLike, GateEnv, RouteLike, WalletLike } from './env';
+import { RPC_URLS } from './rpc';
+
+export const SIM_LABEL = 'SIMULATION: no real transaction';
+// Valid-looking addresses taken from public spike evidence; no key belongs to this project.
+const MOCK_T_ADDR = 't1WbXzjCJuhPCDtotWZZFHQFUTLLsiumtiy';
+/** Another public test address (scripts/synthetic-link.ts), for the simulated account switch. */
+const MOCK_T_ADDR_2 = 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr';
+const BACKEND_KEY = 'gate.mockbackend.v1';
+export const MOCK_ZEC_TXID = 'a1'.repeat(32);
+const MOCK_BSC_TX = `0x${'b2'.repeat(32)}` as Hex;
+export const MOCK_SETTLE_TX = `0x${'c3'.repeat(32)}` as Hex;
+export const MOCK_BLOCK = 50_000_000n;
+const ASSET_ID_USDT_BNB = routeAssetIdOf(USDT_BNB) as string;
+const transferEvent = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
+
+export interface MockBind {
+  terms: Terms;
+  factory: Address;
+  implementation: Address;
+  invoice: Address;
+  refHash: Hex;
+  invoiceId: Hex;
+}
+
+/** Faults the headless driver can switch on. */
+export type MockFault =
+  | 'wallet-unknown'
+  | 'wallet-reject'
+  | 'wallet-reject-5000'
+  | 'wallet-object'
+  | 'account-silent'
+  | 'quote-over-cap'
+  | 'quote-over-bound'
+  | 'preflight-garbage'
+  | 'preflight-low'
+  | 'clock-skew'
+  | 'linkability';
+
+export interface MockEnv extends GateEnv {
+  /** The pinned implementation address, known before any request exists. */
+  setImplementation(impl: Address): void;
+  bind(b: MockBind): void;
+  setFault(f: MockFault | null): void;
+  advanceMinutes(n: number): void;
+  walletCalls(): number;
+  /** The simulated wallet changes its account. */
+  switchAccount(): void;
+}
+
+/** What a real route and chain would remember across a reload of the page. */
+interface Backend {
+  invoice: string;
+  deposit: string;
+  amountInZat: string;
+  quote: QuoteResponse | null;
+  settled: boolean;
+  polls: number;
+}
+const emptyBackend = (): Backend => ({ invoice: '', deposit: '', amountInZat: '4321005', quote: null, settled: false, polls: 0 });
+
+/** A new, checksum-valid transparent address from random bytes. Nobody holds a key for it. */
+const randomTAddr = () => scriptToAddress(Uint8Array.from([0x76, 0xa9, 20, ...crypto.getRandomValues(new Uint8Array(20)), 0x88, 0xac])) as string;
+
+export function mockEnv(): MockEnv {
+  let b: MockBind | null = null;
+  let implAddr: Address = zeroAddress;
+  let fault: MockFault | null = null;
+  let offsetMs = 0;
+  let calls = 0;
+  const store = (): Backend => ({ ...emptyBackend(), ...(JSON.parse(localStorage.getItem(BACKEND_KEY) ?? '{}') as Partial<Backend>) });
+  const put = (p: Partial<Backend>) => localStorage.setItem(BACKEND_KEY, JSON.stringify({ ...store(), ...p }));
+  const routeDone = () => store().polls >= 4;
+  const t0 = Math.floor(Date.now() / 1000);
+  const listeners = new Map<string, Array<() => void>>();
+  let account = MOCK_T_ADDR;
+
+  const wallet: WalletLike = {
+    chainId: 'zcash:mainnet',
+    transparentAddress: null,
+    shieldedAddress: null,
+    extensionVersion: 'simulated-0.0',
+    detect: async () => true,
+    async connect() {
+      (wallet as { transparentAddress: string | null }).transparentAddress = account;
+      (wallet as { shieldedAddress: string | null }).shieldedAddress = 'u1SIMULATIONSIMULATIONSIMULATIONSIMULATION';
+      return {};
+    },
+    getBalance: async () => ({ transparent: '0', shielded: '0.05', total: '0.05', spendable: '0.05', available: '0.05' }),
+    getMaxTransfer: async () => ({ maxAmount: fault === 'preflight-garbage' ? 'not a number' : fault === 'preflight-low' ? '0.001' : '0.0499', fee: '0.0001' }),
+    getAccounts: async () => ({ transparent: fault === 'account-silent' ? MOCK_T_ADDR_2 : account }),
+    on(event, cb) {
+      listeners.set(event, [...(listeners.get(event) ?? []), cb]);
+    },
+    async signAndSendTransaction() {
+      calls++;
+      await new Promise((r) => setTimeout(r, 200));
+      if (fault === 'wallet-reject') throw new UserRejectedError('simulated: declined in the wallet', { code: 4001 });
+      if (fault === 'wallet-reject-5000') throw new UserRejectedError('simulated: a rejection with code 5000', { code: 5000 });
+      if (fault === 'wallet-object') return { txid: MOCK_ZEC_TXID } as unknown as string;
+      if (fault === 'wallet-unknown') throw new Error('simulated: the wallet window closed without an answer');
+      return MOCK_ZEC_TXID;
+    },
+  };
+
+  const route: RouteLike = {
+    async quote(req: QuoteRequest) {
+      const dry = req.dry;
+      const amountIn = fault === 'quote-over-cap' ? '1000001' : fault === 'quote-over-bound' && !dry ? '182441' : '4321005';
+      const deposit = dry ? null : randomTAddr();
+      const res: QuoteResponse = {
+        quote: {
+          amountIn,
+          amountInFormatted: formatZatoshi(BigInt(amountIn)),
+          amountOut: req.amount,
+          minAmountOut: req.amount,
+          ...(deposit ? { depositAddress: deposit } : {}),
+          deadline: req.deadline,
+          timeEstimate: 460,
+        },
+        quoteRequest: { ...req },
+        timestamp: new Date(Date.now() + offsetMs - (fault === 'clock-skew' ? 10 * 60_000 : 0)).toISOString(),
+      };
+      if (deposit) put({ deposit, amountInZat: amountIn, quote: res, polls: 0, settled: false });
+      return res;
+    },
+    async status(addr: string): Promise<StatusResponse> {
+      const st = store();
+      const n = st.polls;
+      put({ polls: n + 1 });
+      const states = ['PENDING_DEPOSIT', 'KNOWN_DEPOSIT_TX', 'PROCESSING', 'SUCCESS'] as const;
+      const status = states[Math.min(n, 3)] ?? 'SUCCESS';
+      // A page that was never given the quote (resume from a receipt link) still gets a record for the bound invoice.
+      if (st.deposit !== addr) put({ deposit: addr });
+      const quoteResponse: QuoteResponse | null =
+        st.quote && st.deposit === addr
+          ? st.quote
+          : b
+            ? {
+                quote: { amountIn: st.amountInZat, amountInFormatted: formatZatoshi(BigInt(st.amountInZat)), amountOut: b.terms.amount.toString(), depositAddress: addr },
+                quoteRequest: { swapType: 'EXACT_OUTPUT', originAsset: 'nep141:zec.omft.near', destinationAsset: ASSET_ID_USDT_BNB, amount: b.terms.amount.toString(), recipient: b.invoice },
+              }
+            : null;
+      return {
+        status,
+        updatedAt: new Date().toISOString(),
+        swapDetails: {
+          originChainTxHashes: n >= 1 ? [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }] : [],
+          destinationChainTxHashes: status === 'SUCCESS' ? [{ hash: MOCK_BSC_TX, explorerUrl: '' }] : [],
+        },
+        ...(quoteResponse ? { quoteResponse } : {}),
+      };
+    },
+    async submitDeposit(a) {
+      return this.status(a.depositAddress);
+    },
+  };
+
+  const transferLog = () => {
+    const bb = b as MockBind;
+    return {
+      address: bb.terms.token,
+      topics: encodeEventTopics({ abi: [transferEvent], eventName: 'Transfer', args: { from: zeroAddress, to: bb.invoice } }),
+      data: encodeAbiParameters([{ type: 'uint256' }], [bb.terms.amount]),
+      blockNumber: MOCK_BLOCK,
+      transactionHash: MOCK_BSC_TX,
+      logIndex: 0,
+      transactionIndex: 0,
+      blockHash: `0x${'00'.repeat(32)}` as Hex,
+      removed: false,
+    };
+  };
+  const settledLog = () => {
+    const bb = b as MockBind;
+    return {
+      address: bb.factory,
+      topics: encodeEventTopics({
+        abi: [invoiceSettledEvent],
+        eventName: 'InvoiceSettled',
+        args: { invoiceId: bb.invoiceId, payee: bb.terms.payee, token: bb.terms.token },
+      }),
+      data: encodeAbiParameters(
+        [{ type: 'uint256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint8' }, { type: 'uint64' }, { type: 'bytes32' }, { type: 'address' }, { type: 'uint64' }],
+        [bb.terms.amount, bb.terms.amount, bb.terms.amount, 2, bb.terms.expiry, bb.refHash, bb.invoice, 0n],
+      ),
+      blockNumber: MOCK_BLOCK + 10n,
+      transactionHash: MOCK_SETTLE_TX,
+      logIndex: 0,
+      transactionIndex: 0,
+      blockHash: `0x${'00'.repeat(32)}` as Hex,
+      removed: false,
+    };
+  };
+
+  const chain = {
+    getChainId: async () => 56,
+    getCode: async () => '0x6080604052' as Hex,
+    getBlockNumber: async () => MOCK_BLOCK + 20n,
+    async readContract(a: { functionName: string }) {
+      const settled = store().settled;
+      const amount = b?.terms.amount ?? 0n;
+      const held = routeDone() && !settled ? amount : 0n;
+      if (a.functionName === 'vaultImplementation') return implAddr;
+      if (a.functionName === 'isSanctioned') return false;
+      if (a.functionName === 'balanceOf') return held;
+      if (a.functionName === 'invoices') return settled ? [amount, MOCK_BLOCK + 10n, MOCK_BLOCK + 10n, 1n] : [0n, 0n, 0n, 0n];
+      if (a.functionName === 'statusOf') return [settled ? 2 : 0, settled ? amount : 0n, held];
+      throw new Error(`mock chain: unexpected read ${a.functionName}`);
+    },
+    async getTransactionReceipt(a: { hash: Hex }) {
+      if (a.hash === MOCK_SETTLE_TX) {
+        return { status: 'success', blockNumber: MOCK_BLOCK + 10n, logs: [settledLog()], transactionHash: MOCK_SETTLE_TX };
+      }
+      return { status: 'success', blockNumber: MOCK_BLOCK, logs: [transferLog()], transactionHash: a.hash };
+    },
+    getTransaction: async () => ({ to: null, value: 0n }),
+    // The transfer arrives one minute after the page loads, well before the expiry.
+    getBlock: async () => ({ timestamp: BigInt(t0 + 60) }),
+    async getBlockReceipts(a: { blockNumber: bigint }) {
+      const logs = store().settled && a.blockNumber === MOCK_BLOCK + 10n ? [settledLog()] : [];
+      return [{ blockNumber: a.blockNumber, logs }];
+    },
+    async waitForTransactionReceipt(a: { hash: Hex }) {
+      return chain.getTransactionReceipt(a);
+    },
+  } as unknown as ChainLike;
+
+  const evm: EvmLike = {
+    simulated: true,
+    prepare: async () => '0x000000000000000000000000000000000000dEaD',
+    async send() {
+      put({ settled: true });
+      return MOCK_SETTLE_TX;
+    },
+  };
+
+  const zsrc = (name: string): ZcashSource => ({
+    name,
+    url: () => 'https://example.invalid/simulation',
+    async getTx(txid: string) {
+      if (txid !== MOCK_ZEC_TXID) return null;
+      const st = store();
+      return {
+        txid,
+        version: 6,
+        height: 3_700_000,
+        blockTime: t0 + 30,
+        transparentInputs: 0,
+        outputs: [{ address: st.deposit, valueZat: BigInt(st.amountInZat) }],
+      };
+    },
+  });
+
+  return {
+    mock: true,
+    wallet,
+    route,
+    chain,
+    evm,
+    zcash: [zsrc('simulated-A'), zsrc('simulated-B')],
+    rpcUrls: RPC_URLS,
+    linkability: async () =>
+      fault === 'linkability'
+        ? { outcome: 'COULD_NOT_CHECK', hasHistory: null, txCount: null, source: null, answers: [{ outcome: 'COULD_NOT_CHECK', txCount: null, source: 'simulated', detail: 'simulated failure' }] }
+        : { outcome: 'NO_HISTORY_SEEN', hasHistory: false, txCount: 0, source: 'simulated', answers: [{ outcome: 'NO_HISTORY_SEEN', txCount: 0, source: 'simulated', detail: 'simulated' }] },
+    now: () => Date.now() + offsetMs,
+    pollMs: 1500,
+    setImplementation(impl) {
+      implAddr = impl;
+    },
+    bind(x) {
+      if (store().invoice !== x.invoice) localStorage.setItem(BACKEND_KEY, JSON.stringify({ ...emptyBackend(), invoice: x.invoice }));
+      b = x;
+    },
+    setFault(f) {
+      fault = f;
+    },
+    advanceMinutes(n) {
+      offsetMs += n * 60_000;
+    },
+    walletCalls: () => calls,
+    switchAccount() {
+      account = account === MOCK_T_ADDR ? MOCK_T_ADDR_2 : MOCK_T_ADDR;
+      (wallet as { transparentAddress: string | null }).transparentAddress = account;
+      for (const cb of listeners.get('accountChanged') ?? []) cb();
+    },
+  };
+}

@@ -1,0 +1,323 @@
+# Product and technical specification
+
+Status: draft 3, 2026-12-22 (after the second independent reviews; the change lists are in sections 11 and 12). Owner of this file: the orchestrator. Working title of the product: "ZecPay Vaults" (the public name is chosen in the design phase after a collision check; do not put the working title into user-facing text).
+
+This file is the single source of truth for interfaces. If code and this file disagree, stop and report it; do not silently pick one.
+
+## 1. What it is
+
+A payment-request layer for BNB Chain that is paid from shielded ZEC.
+
+- A payee on BNB Chain creates a payment request: token, amount, payee address, expiry, reference.
+- The request is a link. Its terms are committed in an **invoice address** on BNB Chain (a CREATE2 address derived from the terms). No server stores the request.
+- The payer opens the link in desktop Chrome with Noir Wallet, approves once, and pays from shielded ZEC. A cross-chain route (NEAR Intents 1Click API, public swaps) converts ZEC to the requested token and delivers it to the invoice address.
+- Anyone can call `settle` on BNB Chain. Whatever reaches an invoice address can only ever move to the payee committed in the terms. The contract keeps a record and emits an event for reconciliation.
+- Anyone can verify a receipt from public data, with no wallet: the Zcash transaction, the route record, the BNB Chain transfer and the settlement record.
+
+Track: Shielded Labs x NoirWallet (BNB Privacy Hackathon). Judged on functionality, ZEC adoption, BNB Chain value, user experience, adoption potential.
+
+### What it is not
+
+- Not a swap tool. Noir Wallet's own Swap and Zashi CrossPay already let a payer convert shielded ZEC and type a destination. This product is the payee-side request, settlement and verification layer.
+- Not custody. No contract owner, no admin key, no upgrade path, no fee, no backend holding user data.
+- Not an anonymity tool. See section 2.
+
+## 2. Privacy claim (exact wording, do not strengthen it)
+
+> The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
+
+Forbidden words in any user-facing or submission text: anonymous, untraceable, private payment, zero risk, production secure, guaranteed.
+
+Who sees what:
+
+| Observer | Sees | Does not see |
+|---|---|---|
+| Anyone watching Zcash | A transaction with zero transparent inputs paying X ZEC to a transparent deposit address at time T | Which shielded notes or account funded it |
+| Anyone who knows the deposit address (so: anyone) | Through the route's public status endpoint: the BNB Chain recipient (the invoice address) and the payer's transparent refund address | The payer's shielded balance and history |
+| The route operator | Both legs, the refund address, the payer's IP address | The payer's shielded history |
+| Anyone watching BNB Chain | Token transfer from the bridge to the invoice address, then to the payee; the salted hash of the reference | The reference text |
+| The payee | Everything above | Who the payer is, unless the refund address is already tied to an identity |
+| This app | Nothing is stored. Static pages; the terms live after `#` in the URL and are not sent to the host | - |
+
+Product consequence: before the payer pays, the app looks up the public history of the transparent address that will be used as refund address and warns when it has history ("linkability check"). The check has three outcomes: has history, no history seen, could not check. "Could not check" is shown as a warning, never as "no history".
+
+## 3. Constants
+
+| Name | Value |
+|---|---|
+| BNB Chain mainnet chain id | 56 |
+| USDT on BNB Chain | `0x55d398326f99059fF775485246999027B3197955` (18 decimals) |
+| 1Click asset id, USDT on BNB Chain | `nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near` |
+| 1Click asset id, native BNB | `nep141:bnb.omdep.near` |
+| 1Click asset id, ZEC | `nep141:zec.omft.near` (8 decimals; transparent `t1`/`t3` addresses only, no memo) |
+| 1Click base URL | `https://1click.chaindefuser.com` (`/v0/tokens`, `/v0/quote`, `/v0/status`, `/v0/deposit/submit`); CORS open; no API key used |
+| Sanctions oracle on BNB Chain | `0x40C57923924B5c5c5455c48D93317139ADDaC8fb`, `isSanctioned(address) returns (bool)` |
+| Deterministic CREATE2 deployer | `0x4e59b44847b379578588920cA78FbF26c0B4956C` (present on BNB Chain mainnet, 69 bytes of code) |
+| Factory deployment salt | `keccak256("invoice-factory.v1")` |
+| Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` (present on BNB Chain mainnet, 3808 bytes of code); used for batch settlement |
+| Public RPC, default | `https://bsc-dataseed.bnbchain.org` |
+| Public RPC, alternates | `https://bsc-dataseed1.defibit.io`, `https://bsc-dataseed1.ninicoin.io`, `https://bsc-rpc.publicnode.com` |
+| Zcash data, browser, first | ZecBlock (formerly CipherScan) API: `https://api.zecblock.com/v1/transactions/<txid>/verbose` and `https://api.zecblock.com/v1/addresses/<t-address>` (CORS open, no key, 600 requests per 60 s in its response headers; spike 05) |
+| Zcash data, browser, second | Blockchair API `https://api.blockchair.com/zcash/dashboards/transaction/<txid>` and `.../dashboards/address/<address>` (CORS open; about 30 requests a minute per address, then HTTP 430) |
+| Zcash data, browser, fallback | ChainSafe gRPC-web proxy `https://zcash-mainnet.chainsafe.dev` (`GetTransaction`, `GetBlock`). No documented terms or limits, and it appears to forward to zec.rocks: its operator is recorded as `zec.rocks`, so it never counts as independent of the Node source |
+| Zcash data, Node | lightwalletd gRPC `zec.rocks:443` (no CORS, not callable from a browser) |
+| Longest settlement history walk | 25 blocks (section 5, rule 9) |
+| Noir adapter | `@rhea-finance/zcash-wallet-adapter` pinned to exactly `0.2.13` |
+| Smallest route amount | 132000 zatoshi (0.00132 ZEC) |
+
+EVM: Shanghai and Cancun opcodes are live on BNB Chain mainnet (probed 2026-12-22 with creation calls for PUSH0, MCOPY, TSTORE/TLOAD).
+
+Public RPC behaviour (probed 2026-12-22 with an `Origin` header): all four endpoints above answer with CORS `*` and serve `eth_call`, `eth_getTransactionReceipt`, `eth_getBlockByNumber` and `eth_getBlockReceipts`. **The three `dataseed` endpoints refuse `eth_getLogs`** (`-32005 limit exceeded`, even for a one-block range); `bsc-rpc.publicnode.com` serves it for a one-block range. Nothing in the product may depend on `eth_getLogs` over a block range.
+
+## 4. Terms, identifiers, links
+
+```
+Terms {
+  chainId   uint256   56
+  token     address   ERC-20 on BNB Chain; address(0) means native BNB
+  payee     address   non-zero; not the factory, not the vault implementation, not the token
+  amount    uint256   amount due in token base units, > 0
+  expiry    uint64    unix seconds
+  reference string    free text shown to the payer, 0..140 UTF-8 bytes; never on-chain
+  salt      bytes32   random; never on-chain
+}
+```
+
+- `refHash = keccak256(abi.encodePacked(salt, bytes(reference)))`
+- `invoiceId = keccak256(abi.encode(uint256 chainId, address factory, address token, address payee, uint256 amount, uint64 expiry, bytes32 refHash))`
+- Invoice address (vault) = EIP-1167 minimal proxy of the vault implementation, created by the factory with CREATE2 and `salt = invoiceId` (OpenZeppelin `Clones.predictDeterministicAddress(implementation, invoiceId, factory)`).
+
+Links (terms and receipts live in the URL fragment, so the host never receives them):
+
+- Pay link: `<origin>/pay#v1.<base64url(utf8(JSON))>` with JSON keys in this order: `{"c":56,"t":"0x..","p":"0x..","a":"<decimal string>","e":<number>,"r":"<reference>","s":"0x<64 hex>"}`. Addresses are EIP-55 checksummed.
+- Receipt link: `<origin>/r#v1.<same terms blob>.<depositAddress>.<zcashTxid>`.
+
+Decoding is strict and canonical (a link that decodes re-encodes to the identical string). It rejects, each with a specific error: an unknown version; a bad checksum; a zero payee; a zero amount; a token outside the allow list; an expiry outside `1 .. 8640000000000`; a reference over 140 bytes; a reference that contains a character the payer cannot see or that changes the reading order. The rule is by Unicode property, not by a list: refuse every code point of general category Cc, Cf, Cs, Co, Zl or Zp, every Zs other than U+0020, every code point with the property Default_Ignorable_Code_Point, and U+2800. This covers the C0 and C1 controls, the line and paragraph separators, zero-width and direction marks (U+200B to U+200F, U+202A to U+202E, U+2060 to U+206F, U+061C, U+FEFF), the soft hyphen, the Hangul fillers, variation selectors and tag characters. `validateTerms` applies the same rule. A receipt link does not decode as a pay link and a pay link does not decode as a receipt link. The origin of a link must be `https:`, or `http:` on a loopback host.
+
+`invoiceId` and the invoice address accept any `uint64` expiry (the contract does not restrict it); only links restrict it.
+
+The chain id is part of the invoice id on purpose (decision of 2026-12-22, final before deployment). The factory has the same address on every chain that has the deterministic deployer, test networks included. Because the id commits the chain, a settlement record or an `InvoiceSettled` event for an invoice id can exist only on the chain the terms name: a payment made with test-network coins or on another chain can never be presented as payment of this invoice, even to an integrator who matches events by factory address and invoice id. The price is a known limit, stated in the app: **an invoice address is valid on BNB Chain only; funds sent to it on another network cannot be recovered**, because no terms on that network produce the same address.
+
+Token allow list of the app: **USDT only** for now. Native BNB is supported by the contracts but stays off the app's allow list until an evidence run shows the route delivering native BNB both to a fresh invoice address and to one that already has code (section 5, rule 7). Never allow-list a fee-on-transfer token, a rebasing token or a token with more than one contract address for the same balances: the record would not equal what the payee received.
+
+The factory address and the vault implementation address are **never** taken from a link. They come from the app's pinned deployment file.
+
+## 5. Contracts (`contracts/`, Foundry, Solidity 0.8.27, EVM cancun)
+
+Two contracts, no owner, no upgradeability, no fees, no batch function.
+
+```solidity
+struct Terms { address token; address payee; uint256 amount; uint64 expiry; bytes32 refHash; }
+
+contract InvoiceFactory {
+    address public immutable vaultImplementation;   // deployed in the constructor: new InvoiceVault(address(this))
+
+    enum Status { None, Partial, Paid, Overpaid }
+
+    event InvoiceSettled(
+        bytes32 indexed invoiceId, address indexed payee, address indexed token,
+        uint256 amountDue, uint256 amountSwept, uint256 totalPaid,
+        Status status, uint64 expiry, bytes32 refHash, address vault,
+        uint64 previousSettledBlock     // block of the previous settle of this invoice, 0 for the first
+    );
+    event AssetRecovered(
+        bytes32 indexed invoiceId, address indexed payee, address indexed asset,
+        uint256 amount, address vault
+    );
+
+    error InvalidTerms();      // amount == 0, or payee is zero, the factory, the vault implementation or the token
+    error NothingToSettle();   // the invoice address holds none of the asset
+    error NotRecoverable();    // recover() was called with the invoice's own token
+
+    function invoiceId(Terms calldata t) public view returns (bytes32);
+    function vaultOf(Terms calldata t) public view returns (address);
+    function settle(Terms calldata t) external returns (uint256 swept);                     // anyone; nonReentrant
+    function recover(Terms calldata t, address asset) external returns (uint256 amount);    // anyone; nonReentrant
+    function invoices(bytes32 id) external view returns (
+        uint256 totalPaid, uint64 firstSettledBlock, uint64 lastSettledBlock, uint64 settlements
+    );
+    function statusOf(Terms calldata t) external view returns (Status status, uint256 totalPaid, uint256 pending);
+}
+
+contract InvoiceVault {            // implementation behind the clones
+    address public immutable factory;
+    error OnlyFactory();
+    error NativeTransferFailed();
+    error NotAnInvoiceAddress();   // native BNB sent to the implementation itself
+    function sweep(address asset, address to, uint256 amount) external;   // only the factory; asset == address(0) is native BNB
+    receive() external payable;    // accepts BNB on a clone, reverts on the implementation
+}
+```
+
+Rules:
+
+1. `settle` works in this order (checks, effects, interactions): validate the terms; read the balance of `t.token` at the invoice address (a token that does not answer `balanceOf` counts as zero); revert `NothingToSettle` when it is zero; update the record and emit `InvoiceSettled`; deploy the clone if the invoice address has no code; call `sweep(t.token, t.payee, amount)` for exactly the amount that was read. Views therefore show the new record inside any token or payee callback.
+2. Whatever reaches an invoice address can only move to the payee in the terms that produce that address. Changing any field of the terms produces a different address.
+3. `status` after a settle: `totalPaid < amount` is Partial, `== amount` is Paid, `> amount` is Overpaid. `settle` may be called again when more funds arrive. `totalPaid` saturates at the maximum instead of reverting.
+4. The contract does not judge lateness. It cannot know when funds arrived. `expiry` is committed and emitted; the verifier compares it with the timestamp of the transfer into the invoice address. `firstSettledBlock` and `lastSettledBlock` are settlement blocks, never arrival times.
+5. ERC-20 transfers use OpenZeppelin `SafeERC20`. `settle` and `recover` share one re-entrancy guard.
+6. `recover(t, asset)` moves the invoice address's whole balance of any asset other than `t.token` (native BNB is `address(0)`) to `t.payee`, emits `AssetRecovered` and leaves the record untouched. It reverts `NotRecoverable` for `asset == t.token` and `NothingToSettle` for a zero balance. So a wrong token or stray BNB sent to an invoice address is not stuck: it can only go to the committed payee. Known exception: a native transfer to a payee contract that refuses BNB reverts, and that BNB stays.
+7. Native BNB. Before the first `settle` or `recover` an invoice address has no code and any transfer reaches it. Afterwards it is a contract, and receiving BNB costs about 2,700 gas of execution: a transfer sent with a gas limit of exactly 21,000, or from a contract that forwards only the 2,300 stipend, reverts. Nothing is lost, the transfer bounces. Anyone who holds a pay link can put the address in that state: with one base unit of the token (or 1 wei on a native invoice) and a `settle`, or with no funds at all by calling `recover` with any contract that reports a balance for the invoice address. Measured cost of receiving BNB on a clone: 2,740 gas. For this reason native BNB stays off the app's allow list until tested with the route (section 4).
+8. No batch function. `settle` is permissionless and does not depend on the caller, so a batch is a Multicall3 `aggregate3` call with `allowFailure` set.
+9. History without log queries. `invoices(id).lastSettledBlock`, the `previousSettledBlock` of each event and the `settlements` count form a chain: a reader fetches the receipts of `lastSettledBlock`, takes every `InvoiceSettled` log of the invoice in that block, and continues at the **smallest** `previousSettledBlock` among them (a second settle of the same invoice inside one block points at its own block; the smallest value is always a lower block, or 0 at the start). It knows the history is complete when it has `settlements` events whose `amountSwept` sum to `totalPaid`, whose running totals add up, and of which exactly one has `previousSettledBlock == 0`. The chain has no upper length: anyone can add a link with one base unit of the token and a `settle`. A reader therefore walks at most 25 blocks and then reports the history as partial; when it stops at that bound it also reads the block of `firstSettledBlock`, so the first settlement is always shown. The length of the chain never affects the verdict, which rests on `totalPaid` in storage.
+10. `statusOf` calls the token (for `pending`). An on-chain consumer that only needs the settled amount uses `invoices(id)`, which reads storage only.
+11. Deployment. The factory is deployed through the deterministic CREATE2 deployer with the salt in section 3, so its address is known before deployment. The build carries no metadata hash (`bytecode_hash = "none"`, `cbor_metadata = false`), so the address depends on the compiled code and not on comments or line endings. `contracts/deployments/predicted.json` is committed; the deploy script refuses any chain id other than 56, never rewrites the prediction, and compares its own build with the committed prediction and with the factory address in the test vectors. After a real deployment the address, the implementation and the code are checked on chain before `contracts/deployments/56.json` is written with the address, the deployment transaction hash and the block. That check reads the receipt of the deployment transaction from the node (status success, sent to the deterministic deployer, the block taken from the receipt, never from the operator), and refuses a local development node: a rehearsal on a fork writes a file with another name, never `56.json`. The gate page's local endpoint applies the same checks itself, through its own RPC call, before it writes the file. The factory must be deployed before any real payment is sent to an invoice address.
+12. `AssetRecovered` can be emitted by anyone for any contract address and any amount that contract reports. A reader trusts it only for assets it already knows. The record and `InvoiceSettled` cannot be touched this way.
+
+Required tests: address prediction equals the deployed clone; exact, under and over payment; cumulative settles with the block chain of rule 9 (`previousSettledBlock`, `settlements`, first and last block); event contents; zero-balance settle reverts and leaves no code; any caller can settle and the payee still receives the funds; altered terms cannot reach the funds; direct `sweep` by a non-factory caller reverts; a re-entering token and a re-entering native payee (state-changing re-entry reverts, views inside the callback already show the new record); every `InvalidTerms` case; `recover` for another token and for native BNB on a token invoice, before and after the clone exists, with its own-token, zero-balance and altered-terms cases; the implementation refuses BNB and a clone accepts it; a token without code and a token that answers with short data settle as `NothingToSettle`; a token that reports more than it can transfer reverts and records nothing; native BNB invoices including the rule 7 behaviour, run in isolated mode; fuzzing of amounts; invariants for payee binding and for accounting; a fork test on BNB Chain mainnet with the real USDT contract paid to a counterfactual invoice address; a fork test of a Multicall3 batch in which one invoice fails and the others settle. Test vectors (terms, `refHash`, `invoiceId`, invoice address) are exported to `contracts/test-vectors/invoices.json` for the TypeScript library. A mutation check (each mutation caught by a named test) covers the new code paths.
+
+## 6. Payer flow
+
+1. Open the pay link. Decode and validate the terms. Derive `invoiceId` and the invoice address from the pinned factory. Refuse when the invoice is expired, when the payee is flagged by the sanctions oracle, or when the pinned factory has no code on chain.
+2. Show the terms and the terms of use; the payer must accept before any quote is requested.
+3. Connect Noir Wallet through the adapter (`detect`, `connect`). Refuse unless the wallet network is Zcash mainnet (the adapter does not check it: require a mainnet `t1`/`t3` transparent address and a mainnet shielded address). Read addresses and balances.
+4. Linkability check on the transparent address that will be the refund address (section 2).
+5. Indicative quote (`dry: true`), then on "Pay" a real quote:
+
+```json
+{ "dry": false, "swapType": "EXACT_OUTPUT", "slippageTolerance": 100,
+  "originAsset": "nep141:zec.omft.near", "depositType": "ORIGIN_CHAIN",
+  "destinationAsset": "<asset id of terms.token>", "amount": "<terms.amount>",
+  "refundTo": "<payer's own transparent address, from the wallet>", "refundType": "ORIGIN_CHAIN",
+  "recipient": "<invoice address>", "recipientType": "DESTINATION_CHAIN",
+  "deadline": "<ISO time: the earlier of terms.expiry and now + 2 hours>", "depositMode": "SIMPLE" }
+```
+
+   Never send `confidentiality`, `appFees` or an intermediary refund address. Validate the response before showing a wallet prompt. All of these must hold, and every failure is reported:
+   - the deposit address is a mainnet `t1`/`t3` address and the response carries no deposit memo;
+   - the echoed request equals what was sent: recipient (the invoice address), recipient type, destination asset, amount, swap type, origin asset, refund address, refund type, deposit type, deposit mode, deadline;
+   - `amountOut` and `minAmountOut` are at least the terms amount;
+   - `amountIn` is a positive integer string, and is not more than 110% of the indicative quote's `amountIn` shown to the payer (otherwise the payer is asked to look at a fresh quote). A real quote is never validated without that indicative amount: the validation refuses instead of skipping the bound;
+   - `amountInFormatted` matches `^(0|[1-9][0-9]*)(\.[0-9]{1,8})?$` and equals `amountIn / 10^8` exactly;
+   - the quote's own deadline has not passed;
+   - the request belongs to the terms in time: the current time is before `terms.expiry` and the request deadline is not after it;
+   - the echoed `dry` and `slippageTolerance` equal what was sent.
+
+   The validation derives the invoice address itself from the terms and the pinned factory; it does not take it from the caller. Times are strict: the current time is given in milliseconds (a value below 10^12 is refused), and a deadline must be an ISO 8601 date and time with a zone (`YYYY-MM-DDTHH:MM:SS[.fff](Z|+hh:mm)`).
+6. Pre-flight with `getMaxTransfer({ to, fundingSource: 'shielded' })`. Then `signAndSendTransaction({ to: depositAddress, amount, fundingSource: 'shielded' })`. No memo. `fundingSource` is always passed explicitly. `amount` is the decimal string **formatted locally from the integer `amountIn`** (8 decimals, no trailing zeros), never the server's formatted string. **The wallet is asked at most once per deposit address.** The lock is taken and stored before the wallet is called. Only an explicit rejection by the user in the wallet releases it; after any other outcome (an error, an answer that is not a transaction id, a closed page) the app never asks again for that deposit address: the payer checks the wallet history and either supplies the transaction id or starts over with a new quote.
+7. Submit the transaction id to `/v0/deposit/submit`, then poll `/v0/status` (every 15 s, up to 60 minutes). Route states: `PENDING_DEPOSIT`, `KNOWN_DEPOSIT_TX`, `INCOMPLETE_DEPOSIT`, `PROCESSING`, `SUCCESS`, `REFUNDED`, `FAILED`.
+8. Show the receipt link as soon as the Zcash transaction id exists. The page can be closed; the receipt link reconstructs the state from public data.
+
+A payer without Noir Wallet can pay the deposit address from any Zcash wallet (ZIP-321 URI and QR). That path is labelled "not verified by the wallet adapter", and the payer must supply a refund address.
+
+## 7. Receipt verification (pure function over injected data sources)
+
+`verifyReceipt({ terms, depositAddress, zcashTxid }, sources)` returns an ordered list of checks, a verdict and a statement of which sources it rests on. Each check has `id`, `status` (`pass`, `fail`, `pending`, `unavailable`), `expected`, `actual`, `source`, `url`. The function never reads the clock and never throws on malformed source data: a source that fails or answers with an unexpected shape makes its check `unavailable`.
+
+`sources` = the route status reader, a list of one or more Zcash sources with distinct names, a BNB Chain reader, and the pinned factory and vault implementation.
+
+| id | Check |
+|---|---|
+| `terms` | The terms, the deposit address and the transaction id are well formed; `refHash`, `invoiceId` and the invoice address are recomputed from the pinned factory |
+| `route` | The status record is the record of this deposit address (its own deposit address equals the receipt's); swap type `EXACT_OUTPUT`; origin asset ZEC; echoed recipient equals the invoice address; destination asset and amount equal the terms; quoted `amountIn` is a positive integer; status `SUCCESS`; origin hashes contain `zcashTxid` (required for `SUCCESS` and for `REFUNDED`); at least one destination hash |
+| `zcash-a` | The first Zcash source that answers: the transaction it returns is the one asked for; mined; zero transparent inputs (funded from a shielded pool); at least one output pays the deposit address at least the quoted amount |
+| `zcash-b` | An independent second source (another name and another operator, both compared after trimming and lowercasing) reports the same height, the same number of transparent inputs and the same outputs. The comparison is structural (the sorted list of address and value pairs), never a joined string, and an output address is either absent or a valid mainnet `t1`/`t3` address. `unavailable` when no independent second source answered |
+| `bnb-transfer` | The BNB Chain reader reports chain id 56 (otherwise every BNB Chain check is `unavailable`). Each distinct destination transaction succeeded and contains a transfer of `terms.token` to the invoice address; the receipt returned is the receipt of the hash asked for. Hashes are trimmed, lowercased and deduplicated before use; an entry that is still not `0x` + 64 hex makes this check `unavailable` and is named in it, because a verdict is never stated from a record that was only partly read. The transfers sum to at least `terms.amount`; the block time at which the sum is reached is compared with `terms.expiry`; the Zcash block time is not later than that block time plus two hours. The Zcash block time is the **latest** one reported by the sources in use; when none of them reports a block time the check is `unavailable` |
+| `settlement` | The record of `invoiceId` in the pinned factory, read with `eth_call` (`invoices`, `statusOf`): `totalPaid >= amount`, and `lastSettledBlock` is not lower than the block of the last destination transfer of this receipt (so the funds of this payment, not only those of an earlier payer, have been moved to the payee). The settlement events, read through rule 9 of section 5 with `eth_getBlockReceipts` (fallback: `eth_getLogs` on one block), are detail: each event must come from the pinned factory, carry this `invoiceId` and match the terms; the history is reported as complete, partial or unavailable and never decides the verdict on its own. Complete also requires that the running totals of the events add up, that the last event's total equals the record's, and that exactly one event has `previousSettledBlock == 0`. A transaction hash of a log that is not `0x` + 64 hex is not passed on |
+
+Native BNB delivered inside a contract call is not visible without traces; the `bnb-transfer` check is then `unavailable`. Native inflows never produce a log.
+
+Verdict, first match wins:
+
+| Code | Headline | When |
+|---|---|---|
+| `NOT_VERIFIABLE` | Not verifiable (with the reason) | A check that the statement depends on is `fail` or `unavailable` for a reason not listed below: the route record is missing or does not match the terms or the deposit address; the Zcash sources disagree; the transaction does not pay the deposit address the quoted amount; a BNB Chain read failed; the settlement record could not be read; the route reports `FAILED` |
+| `REFUNDED` | Refunded by the route | Route status `REFUNDED` on a record that matches the terms and lists `zcashTxid` among its origin hashes. Without that the verdict is `NOT_VERIFIABLE`: the statement would be about the deposit address, not about this transaction |
+| `IN_PROGRESS` | Payment in progress | The record matches and the route is in `PENDING_DEPOSIT`, `KNOWN_DEPOSIT_TX`, `INCOMPLETE_DEPOSIT` or `PROCESSING`, or the route reports `SUCCESS` and the destination transfer is not visible yet |
+| `PARTIALLY_PAID` | Partially paid | The transfers to the invoice address sum to less than the amount |
+| `AWAITING_SETTLEMENT` | Delivered to the invoice address, not yet settled to the payee | Transfers reach the amount, and `totalPaid < amount` or `lastSettledBlock` is lower than the block of the last destination transfer of this receipt |
+| `PAID_LATE` | Paid after the expiry | Settled; the amount was reached after `expiry` |
+| `PAID_FROM_TRANSPARENT` | Paid from transparent funds (the payer's address is visible) | Settled on time; the Zcash transaction has transparent inputs |
+| `PAID_ON_TIME_SHIELDED_ONE_SOURCE` | Paid on time; shielded funding seen by one Zcash source only | Settled on time; `zcash-a` passes; `zcash-b` is `unavailable` |
+| `PAID_ON_TIME_SHIELDED` | Paid on time from shielded funds | All six checks pass |
+
+Flags carry every fact that the headline does not: `LATE`, `FUNDED_FROM_TRANSPARENT`, `SINGLE_ZCASH_SOURCE`, `OVERPAID`, `HISTORY_INCOMPLETE`. A verdict that states a fact is never derived from a check that is `unavailable`. The same source passed twice, or two sources with the same name or the same operator, count as one source. `SINGLE_ZCASH_SOURCE` is set exactly when the Zcash facts in use rest on one independent source; it is never set when two independent sources answered and agree, whatever the other checks say. The sentence that names the sources distinguishes three cases: one source answered; two agree; two answered and differ.
+
+Linkability (section 2): "no history seen" is returned only when the answer is current (HTTP 200, the service's own status code 200, an index height at or above the known floor, no stale mark) and every field of the answer that can show use is zero or empty (transaction counts, output counts, first and last seen, received and sent totals, pagination totals). One field that shows use gives "has history"; anything else gives "could not check".
+
+Zcash transaction reading: a prefix parser reads the header and the transparent bundle only. Version 4 (version group `0x892F2085`): transparent bundle at byte 8. Version 5 (`0x26A7270A`) and version 6 (`0xD884B698`, observed on mainnet, pool name "Ironwood"): transparent bundle at byte 20. Any other version group is `unsupported`, never guessed. Output values above 21 million ZEC are rejected. The transaction id of a v4 transaction is recomputed from the bytes (double SHA-256) wherever the bytes are available. The transaction id of v5+ cannot be recomputed without parsing every bundle, so the verifier states which sources it trusted for the id-to-bytes mapping. A source's answer is range-checked (non-negative integers, the echoed id equals the requested id) before it is used.
+
+## 8. Compliance requirements (from the 1Click API Terms of Use)
+
+- Public swaps only. No confidential swaps.
+- Every quote carries the payer's own transparent address as `refundTo`. No proxy, mixer or intermediary address.
+- Terms-of-use page with the required flow-down clauses, accepted before any quote: irreversibility, network fees, slippage and bridging risk, no guarantee of price or execution, funds may be delayed, held or refunded, no direct contract between the user and the route provider, restricted persons and jurisdictions may not use the app.
+- Screen the payee address with the sanctions oracle before quoting.
+- Describe the route provider only as a technology provider. No "powered by" marketing, no implied partnership.
+- Do not store route API data. Static transaction identifiers inside a receipt link are fine.
+- Do not expose a proxy of the route API.
+
+## 9. Repository layout
+
+```
+contracts/            Foundry project (section 5)
+packages/core/        TypeScript library: terms, links, invoice ids, route client, Zcash reader, verification
+apps/gate/            Local-only page that runs one real payment end to end and writes evidence (Gate G1)
+apps/web/             The real app (after the design pick)
+design/               Design brief and concept rounds
+docs/                 This spec, the build plan, runbooks
+evidence/             Evidence of real runs (public data only)
+research/, spikes/    Research and technical spikes
+```
+
+Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN at runtime; pinned dependency versions with a lockfile; anything simulated is labelled as simulated in the UI and in file names.
+
+## 10. Open points
+
+- Whether a shielded-funded deposit is credited by the route (Gate G1).
+- Exact amount received at the invoice address for an exact-output quote, and what happens to unused ZEC.
+- Whether the amount passed to the wallet is the amount received by the recipient (fee on top) or includes the fee.
+- How long the route keeps a status record for an old deposit address.
+- Whether the route provider confirms that keyless use with shielded-funded deposits is acceptable (owner asks in the hackathon channel).
+- How the route delivers native BNB (plain transfer or contract call, and with what gas limit). Decides whether native BNB joins the allow list.
+- Whether the route ever lists a transaction in `destinationChainTxHashes` that does not pay the recipient. The verifier refuses such a record; to be confirmed on the first real completed swap.
+- A receipt can be re-verified only while the route keeps its record. Afterwards the settlement record on BNB Chain still shows the invoice as paid, but the Zcash side can no longer be linked. The real app must show the invoice status from the contract next to the receipt verdict.
+- The ChainSafe proxy has no documented terms or limits. It is a fallback only; ask ChainSafe or drop it before launch.
+- The route needs about 8 to 15 minutes. An invoice whose expiry is nearer than that cannot be paid on time; the real app needs a rule for the shortest expiry it accepts.
+- Paying after the expiry. As specified, the app refuses an expired invoice and a quote whose deadline is after the expiry, so a payment made through the app is late only when the route itself is slow. A payee would usually rather be paid late than not at all. Proposal for the real app (to decide in the product phase, not needed for Gate G1): an explicit "pay anyway" step for an expired invoice, acknowledged by the payer, which passes an opt-in flag to the quote validation and whose receipt says "paid after the expiry". Evidence run 6 depends on it.
+- Blockchair's answer for a transaction has only been tested with simulated answers since the service started refusing this machine (HTTP 430).
+
+## 11. Changes from draft 1 (2026-12-22, after the independent reviews)
+
+Contracts:
+
+- `settleMany` removed. Its failure isolation was not gas-safe (a successful transaction could skip a funded invoice; one gas-burning invoice starved the rest). Multicall3 does the same job.
+- `settle` reordered to checks, effects, interactions; `sweep` takes the exact amount and returns nothing.
+- `recover` and `AssetRecovered` added, so a wrong asset at an invoice address is not stuck.
+- The record keeps blocks instead of timestamps and counts settlements; `InvoiceSettled` carries `previousSettledBlock`. Reason: the public RPC endpoints refuse `eth_getLogs`.
+- `InvalidTerms` also covers a payee equal to the factory, the vault implementation or the token.
+- The vault implementation refuses native BNB sent to itself.
+- Deployment: no metadata hash; the deploy script checks the chain id and compares with the committed prediction; neutral salt string.
+- Native BNB is off the app's allow list; the behaviour of an invoice address that already has code is documented (rule 7).
+
+Library and verification:
+
+- Destination hashes are normalised and deduplicated (a hash listed twice was counted twice).
+- Settlement is read from contract storage with `eth_call`; events are detail. An unreadable settlement record gives `NOT_VERIFIABLE`, never "awaiting settlement".
+- Zcash sources are a list; one source gives the distinct verdict `PAID_ON_TIME_SHIELDED_ONE_SOURCE`; the same source twice counts once. `IN_PROGRESS` added.
+- The route record must be the record of the receipt's deposit address, an `EXACT_OUTPUT` swap from ZEC, with a positive quoted amount.
+- The amount string given to the wallet is formatted locally from the integer; the quote validation checks every echoed field and bounds the quoted amount.
+- The linkability check derives history from the fields a real answer carries, and reports "could not check" instead of "no history" when unsure.
+- Link decoding rejects invisible characters in the reference and an out-of-range expiry.
+
+## 12. Changes from draft 2 (2026-12-22, after the second independent reviews)
+
+Decisions on the points the reviewers left to the orchestrator:
+
+- The chain id stays in the invoice id (section 4). Funds sent to an invoice address on another network are not recoverable; in exchange a payment on another chain can never count as payment of this invoice.
+- The history chain is unbounded by design; the reader is bounded (25 blocks) and reports partial (rule 9).
+- `REFUNDED` needs the receipt's transaction among the origin hashes.
+- A destination hash that cannot be read makes `bnb-transfer` unavailable instead of being dropped without a word.
+- The reference rule is by Unicode property, not by a list of code points.
+- The two-hour order rule is never skipped: no block time from any source in use means `unavailable`. The ChainSafe source fetches the block time with `GetBlock`.
+
+Other changes:
+
+- `Pin.s.sol` and the gate page's endpoint read the deployment receipt from the node and refuse a local development node (rule 11).
+- "Settled" for a receipt also needs `lastSettledBlock` at or after the receipt's last destination transfer.
+- A real quote is never validated without the indicative amount; strict time formats; expiry compared; the invoice address is derived inside the validation.
+- One wallet request per deposit address is a rule of the product (section 6, step 6), not only of the gate page.
+- Zcash sources: structural comparison, validated output addresses, names and operators normalised, fields of one answer checked against each other.
+- History completeness also checks running totals; linkability returns "no history seen" only from a current answer with every history field empty.
+- The BNB Chain reader must report chain id 56.
+- Browser Zcash sources chosen (spike 05): ZecBlock first, Blockchair second, the ChainSafe proxy as fallback.

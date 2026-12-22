@@ -1,0 +1,9 @@
+{
+  "source": "chainsafe",
+  "url": "https://zcash-mainnet.chainsafe.dev/cash.z.wallet.sdk.rpc.CompactTxStreamer/GetTransaction",
+  "method": "POST",
+  "at": "2026-12-22T06:27:10.296Z",
+  "status": 200,
+  "requestBase64": "AAAAACIaIMvDHZlNXw/fwbthPTGFPrQ6HJw5bjv5HlS2NO04NLjm",
+  "bodyBase64": "AAAAAgYK/wMEAACAhSAviQABmK7mDgAAAAAZdqkUam999YSkRH3m56To5D3AtPClMIeIrAAAAABsdxsAgLLmDgAAAAABRdwEE5mVtPDj10J3hhnkbXdivmQWG8+UqF7NpEKOUonHA2iHxyW/7g3Z2pPAi2TW9Rx9eLGTnbzjPlt3+AP+KI86PQfBx8klVwN1yXJiASPyuUQIgOS3o08ci/ZFm0rgOpol6vn2Hox0EwEW9wJALkz9Nxiq9DvN6r21yYha9QuO0Fhc0tUi9V9nlDp/4V68E3bRiOzFMDWedEEw+Xpz0A5aHSYM+D4ypsW2w7Avmf2n0KMFj5buLWFcSHjuP7R+r4Im2riB0yxRSpBf/nXk0l/3dYsGcqq9vh9AwdpDveEPyDRmFFGZb2mkHqLO3MCR5tX9HNHwCOYQ0SvAxE/oA3d9eYkj6wbr+lniImjAa0Gnn6HGNzwvobRMjjZ5OiteZgQSuweU+BX4GD/KAeDhhUwffgBVvaxJYkdDuhZWixjc7lsaUckpNG+rpygHWOnLZXSZG1qMPhf64KgIjAeK2NQpcAxt7CdHeE4nIc6s124G88OaQ4sN5TKDERijce0MAAAlpV8qDVrDkAWu5p0PNBkA700plKSc/9xBuf08fjXG4ylsuQRyWFy/F21XfU8s5zgIMH4O7y7SGuei+qel0GkHEMTubYAAAAAQZ3JwYy1zdGF0dXM6IDANCg=="
+}

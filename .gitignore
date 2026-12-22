@@ -1,0 +1,24 @@
+# dependencies and build output
+node_modules/
+dist/
+out/
+cache/
+coverage/
+*.tsbuildinfo
+
+# secrets: never tracked
+.env
+.env.*
+*.keystore
+keystore/
+
+# local tool state
+.playwright-mcp/
+.impeccable/
+
+# third-party checkouts made by spikes (cloned for reading, not ours)
+spikes/**/vendor/
+
+# local rehearsal records and broadcast logs of forge scripts
+contracts/broadcast/
+contracts/deployments/rehearsal-*.json

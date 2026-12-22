@@ -1,0 +1,33 @@
+// Subset of the zcash lightwallet-protocol (service.proto, compact_formats.proto): only what the
+// verifier calls. Field numbers are those of the upstream files; unknown fields are ignored on decode.
+syntax = "proto3";
+package cash.z.wallet.sdk.rpc;
+
+message BlockID {
+    uint64 height = 1;
+    bytes hash = 2;
+}
+
+message TxFilter {
+    BlockID block = 1;
+    uint64 index = 2;
+    bytes hash = 3;
+}
+
+message RawTransaction {
+    bytes data = 1;
+    uint64 height = 2;
+}
+
+message CompactBlock {
+    reserved 1;
+    uint64 height = 2;
+    bytes hash = 3;
+    bytes prevHash = 4;
+    uint32 time = 5;
+}
+
+service CompactTxStreamer {
+    rpc GetBlock(BlockID) returns (CompactBlock) {}
+    rpc GetTransaction(TxFilter) returns (RawTransaction) {}
+}

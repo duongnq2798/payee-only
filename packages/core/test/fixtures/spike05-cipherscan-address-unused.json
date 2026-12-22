@@ -1,0 +1,52 @@
+{
+  "source": "cipherscan",
+  "url": "https://api.zecblock.com/v1/addresses/t1RAknE9sqzzt4LbEexipLw6icrY6nfWTPP",
+  "at": "2026-12-22T06:26:43.636Z",
+  "status": 200,
+  "body": {
+    "data": {
+      "address": "t1RAknE9sqzzt4LbEexipLw6icrY6nfWTPP",
+      "type": "transparent",
+      "balance": "0",
+      "totalReceived": "0",
+      "totalSent": "0",
+      "txCount": 0,
+      "firstSeen": null,
+      "lastSeen": null,
+      "transactions": [],
+      "pagination": {
+        "page": 1,
+        "limit": 25,
+        "total": 0,
+        "totalPages": 0,
+        "hasNext": false,
+        "hasPrev": false
+      },
+      "note": "This address has no transaction history yet."
+    },
+    "meta": {
+      "requestId": "763c8bae-5500-4726-8f7b-91c6263b7ed3",
+      "network": "mainnet",
+      "generatedAt": "2026-12-22T06:26:44.461Z",
+      "indexedHeight": 3702722,
+      "source": {
+        "indexedHeight": null,
+        "observedAt": null
+      },
+      "cache": {
+        "status": "unknown",
+        "ageSeconds": null
+      },
+      "freshness": {
+        "status": "unknown",
+        "ageSeconds": null
+      },
+      "units": {
+        "authoritativeMonetary": "zatoshi",
+        "authoritativeEncoding": "decimal-string",
+        "zatoshiPerZec": "100000000",
+        "legacyFormattedFields": "field-defined"
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+ "note": "Real Blockchair response recorded by the R2 review on 2026-12-22: GET https://api.blockchair.com/zcash/dashboards/address/t1SmWZNNQBAAKCz45GwLbwhboGYNrHVpVJv?limit=0 (HTTP 200). The library calls the same endpoint without the limit parameter; that exact call answered HTTP 430 (rate limit) during the review. Context trimmed to code, limit, offset, results, state. USD fields removed.",
+ "response": {
+  "data": {
+   "t1SmWZNNQBAAKCz45GwLbwhboGYNrHVpVJv": {
+    "address": {
+     "type": "pubkeyhash",
+     "script_hex": "76a914619216ba0936a97a2ac5ccafe947c46def7a9ce388ac",
+     "balance": 169879249,
+     "received": 169879249,
+     "spent": 0,
+     "output_count": 4,
+     "unspent_output_count": 4,
+     "first_seen_receiving": "2026-11-15 05:19:29",
+     "last_seen_receiving": "2026-12-19 15:05:10",
+     "first_seen_spending": null,
+     "last_seen_spending": "2026-01-01 00:00:00",
+     "scripthash_type": null,
+     "transaction_count": null
+    },
+    "transactions": [],
+    "utxo": []
+   }
+  },
+  "context": {
+   "code": 200,
+   "limit": "0,0",
+   "offset": "0,0",
+   "results": 0,
+   "state": 3702527
+  }
+ }
+}

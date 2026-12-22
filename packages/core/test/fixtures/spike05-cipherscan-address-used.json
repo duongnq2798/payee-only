@@ -1,0 +1,134 @@
+{
+  "source": "cipherscan",
+  "url": "https://api.zecblock.com/v1/addresses/t1SmWZNNQBAAKCz45GwLbwhboGYNrHVpVJv",
+  "at": "2026-12-22T06:26:43.273Z",
+  "status": 200,
+  "body": {
+    "data": {
+      "address": "t1SmWZNNQBAAKCz45GwLbwhboGYNrHVpVJv",
+      "balance": "169879249",
+      "balanceZat": "169879249",
+      "totalReceived": "169879249",
+      "totalReceivedZat": "169879249",
+      "totalSent": "0",
+      "totalSentZat": "0",
+      "txCount": 4,
+      "firstSeen": "1794719969",
+      "lastSeen": "1797692710",
+      "firstFunding": {
+        "txid": "923b0bdab7c60d417437413435f5f16dcf24669cac633d3e97181fd070ad3565",
+        "blockTime": 1794719969,
+        "amountZec": 0.62,
+        "funderAddress": null,
+        "funderLabel": null,
+        "isCoinbase": false
+      },
+      "transactions": [
+        {
+          "txid": "607dfdb0cad75a764d4bc1e9d1f166fbfc2b5a07ff53790228e61bd44072fb55",
+          "blockHeight": 3693577,
+          "blockTime": "1797692710",
+          "size": 3115,
+          "txIndex": 1,
+          "hasSapling": true,
+          "hasOrchard": false,
+          "hasIronwood": false,
+          "hasBonsai": false,
+          "inputValue": 0,
+          "outputValue": 74903608,
+          "netChange": 74903608,
+          "counterparty": null,
+          "senderCount": 0,
+          "recipientCount": 0
+        },
+        {
+          "txid": "66916ec2941687adef309fe05112daed110c5856af0c2efab93a7fc43f9726d1",
+          "blockHeight": 3578336,
+          "blockTime": "1794810188",
+          "size": 3115,
+          "txIndex": 1,
+          "hasSapling": true,
+          "hasOrchard": false,
+          "hasIronwood": false,
+          "hasBonsai": false,
+          "inputValue": 0,
+          "outputValue": 32750836,
+          "netChange": 32750836,
+          "counterparty": null,
+          "senderCount": 0,
+          "recipientCount": 0
+        },
+        {
+          "txid": "3579501eca466617b48f9ca153722d04d97272c87369c472a88d882cb7a11f61",
+          "blockHeight": 3574733,
+          "blockTime": "1794720106",
+          "size": 3819,
+          "txIndex": 4,
+          "hasSapling": true,
+          "hasOrchard": false,
+          "hasIronwood": false,
+          "hasBonsai": false,
+          "inputValue": 0,
+          "outputValue": 224805,
+          "netChange": 224805,
+          "counterparty": null,
+          "senderCount": 0,
+          "recipientCount": 0
+        },
+        {
+          "txid": "923b0bdab7c60d417437413435f5f16dcf24669cac633d3e97181fd070ad3565",
+          "blockHeight": 3574729,
+          "blockTime": "1794719969",
+          "size": 9099,
+          "txIndex": 2,
+          "hasSapling": true,
+          "hasOrchard": false,
+          "hasIronwood": false,
+          "hasBonsai": false,
+          "inputValue": 0,
+          "outputValue": 62000000,
+          "netChange": 62000000,
+          "counterparty": null,
+          "senderCount": 0,
+          "recipientCount": 0
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "limit": 25,
+        "total": 4,
+        "totalPages": 1,
+        "hasNext": false,
+        "hasPrev": false,
+        "nextCursor": null,
+        "prevCursor": null,
+        "lastCursor": null,
+        "snapshotHeight": 3702722
+      }
+    },
+    "meta": {
+      "requestId": "3a0a7336-6a4e-4ac1-b91e-0eaa4f7ffd2d",
+      "network": "mainnet",
+      "generatedAt": "2026-12-22T06:26:44.096Z",
+      "indexedHeight": 3702722,
+      "source": {
+        "indexedHeight": null,
+        "observedAt": null
+      },
+      "cache": {
+        "status": "unknown",
+        "ageSeconds": null
+      },
+      "freshness": {
+        "status": "unknown",
+        "ageSeconds": null
+      },
+      "units": {
+        "authoritativeMonetary": "zatoshi",
+        "authoritativeEncoding": "decimal-string",
+        "zatoshiPerZec": "100000000",
+        "legacyFormattedFields": "field-defined"
+      }
+    }
+  }
+}

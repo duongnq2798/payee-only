@@ -1,0 +1,33 @@
+{
+  "name": "gate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gate G1 runner: local-only page that runs one real payment end to end and writes evidence.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5174 --strictPort",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "start": "pnpm run build && vite preview --host 127.0.0.1 --port 5174 --strictPort",
+    "check:guards": "tsx scripts/check-guards.ts && tsx scripts/check-endpoints.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "verify": "tsx scripts/verify.ts",
+    "test:mock": "tsx scripts/drive-mock.ts"
+  },
+  "dependencies": {
+    "@rhea-finance/zcash-wallet-adapter": "0.2.13",
+    "@zecpay/core": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright-core": "1.66.1",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

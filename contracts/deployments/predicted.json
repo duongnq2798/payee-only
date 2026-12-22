@@ -1,0 +1,16 @@
+{
+  "chainId": 56,
+  "compiler": {
+    "bytecodeHash": "none",
+    "cborMetadata": false,
+    "evmVersion": "cancun",
+    "optimizerRuns": 10000,
+    "solc": "0.8.27+commit.40a35a09"
+  },
+  "deployer": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+  "factory": "0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97",
+  "initCodeHash": "0x8a42ef45af063bb21210ce7a40c12b8906b4c46e4e06e6bbb5bc7b5ea2e63403",
+  "salt": "0x2526207df2bfd69fca57da67dd652ee446da225ddc4b861ebcee0deb03006223",
+  "saltText": "invoice-factory.v1",
+  "vaultImplementation": "0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4"
+}

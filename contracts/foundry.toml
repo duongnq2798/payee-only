@@ -1,0 +1,35 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib", "node_modules"]
+test = "test"
+script = "script"
+solc_version = "0.8.27"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 10000
+# No metadata hash in the bytecode: the factory address depends on the compiled code only,
+# not on comments, file paths or line endings.
+bytecode_hash = "none"
+cbor_metadata = false
+# Every top-level call of a test runs as its own transaction (cold accounts, real transaction
+# boundaries). The native BNB tests of SPEC section 5, rule 7 need this.
+isolate = true
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+]
+fs_permissions = [
+  { access = "read-write", path = "./deployments" },
+  { access = "read-write", path = "./test-vectors" },
+  { access = "read", path = "./out" },
+]
+
+[invariant]
+runs = 64
+depth = 32
+fail_on_revert = false
+
+[lint]
+# style-only notes; the immutable names are fixed by the SPEC interface
+exclude_lints = ["screaming-snake-case-immutable", "asm-keccak256", "mixed-case-variable", "mixed-case-function", "unsafe-typecast", "unsafe-cheatcode"]

@@ -1,0 +1,90 @@
+{
+  "source": "cipherscan",
+  "url": "https://api.zecblock.com/v1/transactions/e6b83438ed34b6541ef93b6e399c1c3ab43e85313d61bbc1df0f5f4d991dc3cb/verbose",
+  "method": "GET",
+  "at": "2026-12-22T06:26:40.993Z",
+  "status": 200,
+  "body": {
+    "data": {
+      "txid": "e6b83438ed34b6541ef93b6e399c1c3ab43e85313d61bbc1df0f5f4d991dc3cb",
+      "hex": "0400008085202f89000198aee60e000000001976a9146a6f7df584a4447de6e7a4e8e43dc0b4f0a5308788ac000000006c771b0080b2e60e000000000145dc04139995b4f0e3d742778619e46d7762be64161bcf94a85ecda4428e5289c7036887c725bfee0dd9da93c08b64d6f51c7d78b1939dbce33e5b77f803fe288f3a3d07c1c7c925570375c972620123f2b9440880e4b7a34f1c8bf6459b4ae03a9a25eaf9f61e8c74130116f702402e4cfd3718aaf43bcdeabdb5c9885af50b8ed0585cd2d522f55f67943a7fe15ebc1376d188ecc530359e744130f97a73d00e5a1d260cf83e32a6c5b6c3b02f99fda7d0a3058f96ee2d615c4878ee3fb47eaf8226dab881d32c514a905ffe75e4d25ff7758b0672aabdbe1f40c1da43bde10fc834661451996f69a41ea2cedcc091e6d5fd1cd1f008e610d12bc0c44fe803777d798923eb06ebfa59e22268c06b41a79fa1c6373c2fa1b44c8e36793a2b5e660412bb0794f815f8183fca01e0e1854c1f7e0055bdac49624743ba16568b18dcee5b1a51c929346faba7280758e9cb6574991b5a8c3e17fae0a8088c078ad8d429700c6dec2747784e2721ceacd76e06f3c39a438b0de532831118a371ed0c000025a55f2a0d5ac39005aee69d0f341900ef4d2994a49cffdc41b9fd3c7e35c6e3296cb90472585cbf176d577d4f2ce73808307e0eef2ed21ae7a2faa7a5d06907",
+      "decoded": {
+        "in_active_chain": true,
+        "hex": "0400008085202f89000198aee60e000000001976a9146a6f7df584a4447de6e7a4e8e43dc0b4f0a5308788ac000000006c771b0080b2e60e000000000145dc04139995b4f0e3d742778619e46d7762be64161bcf94a85ecda4428e5289c7036887c725bfee0dd9da93c08b64d6f51c7d78b1939dbce33e5b77f803fe288f3a3d07c1c7c925570375c972620123f2b9440880e4b7a34f1c8bf6459b4ae03a9a25eaf9f61e8c74130116f702402e4cfd3718aaf43bcdeabdb5c9885af50b8ed0585cd2d522f55f67943a7fe15ebc1376d188ecc530359e744130f97a73d00e5a1d260cf83e32a6c5b6c3b02f99fda7d0a3058f96ee2d615c4878ee3fb47eaf8226dab881d32c514a905ffe75e4d25ff7758b0672aabdbe1f40c1da43bde10fc834661451996f69a41ea2cedcc091e6d5fd1cd1f008e610d12bc0c44fe803777d798923eb06ebfa59e22268c06b41a79fa1c6373c2fa1b44c8e36793a2b5e660412bb0794f815f8183fca01e0e1854c1f7e0055bdac49624743ba16568b18dcee5b1a51c929346faba7280758e9cb6574991b5a8c3e17fae0a8088c078ad8d429700c6dec2747784e2721ceacd76e06f3c39a438b0de532831118a371ed0c000025a55f2a0d5ac39005aee69d0f341900ef4d2994a49cffdc41b9fd3c7e35c6e3296cb90472585cbf176d577d4f2ce73808307e0eef2ed21ae7a2faa7a5d06907",
+        "height": 1800004,
+        "confirmations": 1902719,
+        "vin": [],
+        "vout": [
+          {
+            "value": 2.49999,
+            "valueZat": 249999000,
+            "n": 0,
+            "scriptPubKey": {
+              "asm": "OP_DUP OP_HASH160 6a6f7df584a4447de6e7a4e8e43dc0b4f0a53087 OP_EQUALVERIFY OP_CHECKSIG",
+              "hex": "76a9146a6f7df584a4447de6e7a4e8e43dc0b4f0a5308788ac",
+              "reqSigs": 1,
+              "type": "pubkeyhash",
+              "addresses": [
+                "t1TaPCGhXXutxNthL3nhUyg5ZFdsyCsnwRy"
+              ]
+            }
+          }
+        ],
+        "vShieldedSpend": [
+          {
+            "cv": "89528e42a4cd5ea894cf1b1664be62776de419867742d7e3f0b495991304dc45",
+            "anchor": "28fe03f8775b3ee3bc9d93b1787d1cf5d6648bc093dad90deebf25c7876803c7",
+            "nullifier": "e04a9b45f68b1c4fa3b7e4800844b9f223016272c975035725c9c7c1073d3a8f",
+            "rk": "0bf55a88c9b5bdeacd3bf4aa1837fd4c2e4002f7160113748c1ef6f9ea259a3a",
+            "proof": "8ed0585cd2d522f55f67943a7fe15ebc1376d188ecc530359e744130f97a73d00e5a1d260cf83e32a6c5b6c3b02f99fda7d0a3058f96ee2d615c4878ee3fb47eaf8226dab881d32c514a905ffe75e4d25ff7758b0672aabdbe1f40c1da43bde10fc834661451996f69a41ea2cedcc091e6d5fd1cd1f008e610d12bc0c44fe803777d798923eb06ebfa59e22268c06b41a79fa1c6373c2fa1b44c8e36793a2b5e660412bb0794f815f8183fca01e0e1854c1f7e0055bdac49624743ba16568b18",
+            "spendAuthSig": "dcee5b1a51c929346faba7280758e9cb6574991b5a8c3e17fae0a8088c078ad8d429700c6dec2747784e2721ceacd76e06f3c39a438b0de532831118a371ed0c"
+          }
+        ],
+        "vShieldedOutput": [],
+        "vjoinsplit": [],
+        "bindingSig": "25a55f2a0d5ac39005aee69d0f341900ef4d2994a49cffdc41b9fd3c7e35c6e3296cb90472585cbf176d577d4f2ce73808307e0eef2ed21ae7a2faa7a5d06907",
+        "orchard": {
+          "actions": [],
+          "valueBalance": 0,
+          "valueBalanceZat": 0
+        },
+        "valueBalance": 2.5,
+        "valueBalanceZat": 250000000,
+        "size": 511,
+        "time": 1662530232,
+        "txid": "e6b83438ed34b6541ef93b6e399c1c3ab43e85313d61bbc1df0f5f4d991dc3cb",
+        "overwintered": true,
+        "version": 4,
+        "versiongroupid": "892f2085",
+        "locktime": 0,
+        "expiryheight": 1800044,
+        "blockhash": "00000000002da1764f3962530da5067d8b599569760aafa345076de6da12ea40",
+        "blocktime": 1662530232
+      }
+    },
+    "meta": {
+      "requestId": "76f16f61-cdd0-415e-a805-c41e20eb8a83",
+      "network": "mainnet",
+      "generatedAt": "2026-12-22T06:26:42.628Z",
+      "indexedHeight": 3702722,
+      "source": {
+        "indexedHeight": null,
+        "observedAt": null
+      },
+      "cache": {
+        "status": "unknown",
+        "ageSeconds": null
+      },
+      "freshness": {
+        "status": "unknown",
+        "ageSeconds": null
+      },
+      "units": {
+        "authoritativeMonetary": "zatoshi",
+        "authoritativeEncoding": "decimal-string",
+        "zatoshiPerZec": "100000000",
+        "legacyFormattedFields": "field-defined"
+      }
+    }
+  }
+}

@@ -1,1 +1,9 @@
-*.sol text eol=lf
+# One line-ending form for every checkout, so that file hashes are the same on every machine.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.ico binary
+*.woff2 binary

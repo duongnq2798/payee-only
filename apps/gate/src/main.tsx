@@ -47,8 +47,23 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: string |
   }
 }
 
+/**
+ * R1: the one address of the real mode. Noir Wallet's content scripts match https pages and http://localhost only (read
+ * from its source, manifest.config.ts), and stored runs and send locks belong to one origin: two usable origins would be
+ * two sets of locks. Decided before anything of the runner is rendered, so nothing is read, stored or asked for.
+ */
+const wrongHost = mockValue !== '1' && location.hostname !== 'localhost';
+const rightAddress = `http://localhost${location.port ? `:${location.port}` : ''}${location.pathname}${location.hash}`;
+
 createRoot(document.getElementById('root') as HTMLElement).render(
-  mockValue !== null && mockValue !== '1' ? (
+  wrongHost ? (
+    <main>
+      <p className="err">This page works only at http://localhost:5174/. Noir Wallet answers pages on https and on http://localhost, not this address. Nothing was started.</p>
+      <p>
+        <a href={rightAddress}>{rightAddress}</a>
+      </p>
+    </main>
+  ) : mockValue !== null && mockValue !== '1' ? (
     <main>
       <h1>Gate G1 runner</h1>
       <p className="err">Unknown mock value. Use ?mock=1 for the simulation, or remove the parameter for a real run. Nothing was started.</p>

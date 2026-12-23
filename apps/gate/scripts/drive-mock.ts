@@ -1,5 +1,5 @@
 // Headless drive of the page. Usage: tsx scripts/drive-mock.ts mock|real [--screenshots] [--write-sample]
-// (the page must already be served on 127.0.0.1:5174)
+// (the page must already be served on localhost:5174)
 // mock: SIMULATED. Every step with fakes, plus the guards. Every scenario, the complete run included, answers the
 //       evidence endpoint inside the browser. One part (pinAfterEntries) opens the page in real mode, with a SIMULATED EVM
 //       wallet and a SIMULATED chain answered inside the page: the simulation never asks for 56.json.
@@ -45,7 +45,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const PAYEE = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'; // anvil account 1: a public address, no key used
 const REFUND = 't1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ'; // public throwaway address from spike evidence, dry quote only
 const OTHER_T = 't1QB647tKsHkF5Y3L4eJyYuNz3TrSFmxPsM'; // public test address of scripts/synthetic-link.ts
-const REAL_URL = 'http://127.0.0.1:5174/';
+/** R1 (docs/gate-feedback-6.md): the real mode works at localhost only. */
+const REAL_URL = 'http://localhost:5174/';
 const URL_ = mode === 'mock' ? `${REAL_URL}?mock=1` : REAL_URL;
 const SHOTS = resolve(root, 'apps/gate/evidence-of-build');
 const FORBIDDEN = /anonymous|untraceable|private payment|zero risk|production secure|guaranteed/i;
@@ -114,6 +115,9 @@ const announce = (names: string[]) =>
 
 async function newContext(opts: { wallets?: string[]; capture?: boolean } = {}): Promise<Ctx> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  // On a computer whose processors are all busy, Chrome needs seconds to start the process of a new page (measured
+  // 2026-12-23: up to 4.7 s, twice more than 30 s; the server answered in 35 ms at most). The drive tests the page, not the speed.
+  context.setDefaultNavigationTimeout(90_000);
   await context.addInitScript(TRACK_FETCH);
   if (opts.wallets?.length) await context.addInitScript(announce(opts.wallets));
   const files = new Map<string, Snapshot>();
@@ -204,7 +208,7 @@ async function open(c: Ctx, url = URL_) {
 }
 const button = (p: Page, name: string | RegExp) => p.getByRole('button', { name }).first();
 const click = (p: Page, name: string | RegExp) => button(p, name).click();
-const text = (p: Page, t: string | RegExp, timeout = 20000) => p.getByText(t).first().waitFor({ timeout });
+const text = (p: Page, t: string | RegExp, timeout = 45000) => p.getByText(t).first().waitFor({ timeout });
 const has = async (p: Page, t: string | RegExp) => (await p.getByText(t).count()) > 0;
 const mockCall = <T>(p: Page, js: string) => p.evaluate(`window.__gateMock.${js}`) as Promise<T>;
 const payDisabled = (p: Page) => p.locator('#pay').isDisabled();
@@ -361,11 +365,13 @@ async function guards() {
   ok('quote older than 10 minutes needs a second tick');
 
   // W8: the deliberate decline of the first attempt, and what it means when the page does not recognise it.
-  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. .+ Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline\. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made\. That is an expected outcome of the first attempt, not a fault\. If the page did not show code 4001 after your decline, do not decline again in the next request: approve it\.$/;
+  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. The page should then say that nothing was sent and that you can press Pay again\. If a box with steps appears instead, follow it\.$/; // R3 (docs/gate-feedback-6.md)
   assert.match((await p.locator('#first-decline').innerText()).replace(/\s+/g, ' '), FIRST);
   await mockCall(p, `setFault('wallet-reject')`);
   await click(p, 'Pay from shielded funds');
-  await text(p, /You declined the request/);
+  await text(p, /The wallet reports that this payment was declined, or that its window closed without an answer\. Nothing was sent\. You can press Pay again\./); // R2
+  await until(() => c.events().some((e) => e.event === 'pay.declined'), 'the entry pay.declined');
+  assert.deepEqual(c.events().find((e) => e.event === 'pay.declined')?.data, { providerCode: 4001, recognisedBy: 'code' });
   assert.equal(await payDisabled(p), false);
   assert.equal(await p.locator('#first-decline').count(), 1);
   ok('user rejection (provider code 4001) releases the lock: Pay enabled again; the hint about the deliberate decline of the first attempt stands above Pay');
@@ -379,14 +385,20 @@ async function guards() {
   assert.equal(await payDisabled(p), true);
   ok('two synchronous pay() calls made one wallet call; unknown error leaves Pay disabled');
 
-  const STEPS = [/Open the wallet's history\. A shielded send takes time to build and can appear late: wait at least 15 minutes/, /If the transaction is there, or the route shows one, paste its id below\./, /Only if it is still not there after that, discard this run and start a new request \(new deposit address\)\./];
+  // R3 (docs/gate-feedback-6.md): the steps, with what decides before a run is discarded.
+  const STEPS = [
+    /Open Activity in Noir Wallet and let the wallet finish syncing\. An entry marked Pending, Submitted or Confirming means that the payment may be on its way or has gone out: wait, and do not discard this run\. Wait at least 30 minutes after the attempt \(made .+\) before you conclude that nothing was sent\./,
+    /If Activity shows a transaction id for this payment, or the route shows one, paste it below\./,
+    /Discard this run only when all four are true: at least 30 minutes have passed since the attempt; the wallet has finished syncing; Activity has no entry for this payment, or shows it as Cancelled or Failed; the shielded balance has not gone down\. Then start a new request \(new deposit address\)\./,
+  ];
+  assert.equal(await p.locator('#step-6 p.err').first().innerText(), 'The wallet reported an error: simulated: the wallet window closed without an answer. Do not send again before you have followed the steps below.');
   for (const s of STEPS) assert.equal(await has(p, s), true, String(s));
   await click(p, 'Check the route for this deposit address');
   await text(p, /The route reports no deposit yet/);
   // W8: inside the box of the three steps, and nowhere else while the outcome is unclear.
   assert.match(
     (await p.locator('#unclear #decline-note').innerText()).replace(/\s+/g, ' '),
-    /^If you declined the request in the wallet yourself and this box appeared all the same: Noir Wallet's documentation does not promise stable numeric error codes, so the page may not have recognised your decline \(only provider code 4001 counts as one\)\. The three steps still apply\. After your own decline, with nothing in the wallet history, discard this run and start a new request\. On a first attempt this is an expected outcome, not a fault\.$/,
+    /^If you declined in the wallet yourself and this box appeared all the same, the wallet gave an answer that this page does not know\. After your own decline, with nothing new in Activity and an unchanged shielded balance, you can discard this run at once\.$/,
   );
   assert.equal(await p.locator('#first-decline').count(), 0);
   ok('unclear outcome: the three steps and the route check are on the page; the note on a decline the page did not recognise is inside the box of the three steps');
@@ -447,6 +459,7 @@ async function guards() {
   await until(() => dialogs.length > 0, 'the question before a run with a send lock is discarded');
   assert.equal(dialogs.length, 1);
   assert.match(dialogs[0] as string, /may have sent a payment to t1\w+ and this page has no transaction id/);
+  assert.match(dialogs[0] as string, /only when all four are true: at least 30 minutes have passed since the attempt; the wallet has finished syncing; Activity has no entry for this payment, or shows it as Cancelled or Failed; the shielded balance has not gone down\./); // R3
   assert.ok((dialogs[0] as string).includes(oldDeposit));
   assert.notEqual(await stored(p, 'gate.run.v1.mock'), null);
   acceptDialogs = true;
@@ -479,7 +492,7 @@ async function guards() {
   await preflightAndConfirm(p);
   await mockCall(p, `setFault('wallet-reject-5000')`);
   await click(p, 'Pay from shielded funds');
-  await text(p, /rejection with provider code 5000\. Only code 4001 releases the send lock/);
+  await text(p, /The wallet reported an error: simulated: a rejection with code 5000\. Do not send again before you have followed the steps below\./); // R3
   assert.equal(await payDisabled(p), true);
   await until(() => (c.events().filter((e) => e.event === 'pay.error').at(-1)?.data as { providerCode?: number } | undefined)?.providerCode === 5000, 'provider code 5000 in the evidence snapshot');
   assert.equal((c.events().filter((e) => e.event === 'pay.error').at(-1)?.data as { providerCode: number }).providerCode, 5000);
@@ -595,7 +608,7 @@ async function twoTabs() {
   const invoiceId = /invoiceId: +(0x[0-9a-f]{64})/.exec(await p.locator('pre', { hasText: 'invoiceId:' }).first().innerText())?.[1];
   await toRealQuote(p);
   await preflightAndConfirm(p);
-  const q = await open(e, 'http://127.0.0.1:5174/?mock=2');
+  const q = await open(e, 'http://localhost:5174/?mock=2');
   await text(q, /Unknown mock value/);
   ok('?mock=2 stops with a notice instead of running real mode');
   await q.evaluate(`void navigator.locks.request('gate.pay.mock.${invoiceId}', () => new Promise(() => {}))`);
@@ -634,11 +647,11 @@ async function restoreAndStorage() {
   await p.getByLabel(/Wallet shows the transaction but this page has no id/).fill('cd'.repeat(32));
   await click(p, 'Use this id');
   await text(p, /Zcash transaction id:/);
-  assert.match(await row1(p), /pending manual: id entered by the operator, adapter returned none/);
+  assert.match(await row1(p), /fail the id was typed in: the wallet did not return it to this page/); // R9
   await click(p, 'Add criteria to the evidence log');
   await p.reload();
   await text(p, /Restored run from/);
-  assert.match(await row1(p), /pending manual: id entered by the operator, adapter returned none/);
+  assert.match(await row1(p), /fail the id was typed in: the wallet did not return it to this page/); // R9
   assert.equal((JSON.parse((await stored(p, 'gate.run.v1.mock')) as string) as { txidSource: string }).txidSource, 'manual');
   ok('a transaction id typed by hand does not pass criterion 1, also after a reload');
 
@@ -729,7 +742,7 @@ async function resumeWithTwoWallets(receipt: string) {
   ok('the picked wallet is shown next to the EVM preview');
   await click(q, 'Cancel');
   await settleAndVerify(q);
-  assert.match(await row1(q), /pending restored from a receipt link/);
+  assert.match(await row1(q), /pending cannot be judged: restored from a receipt link, this page did not send it/); // R9
   ok('resume from the receipt link in a fresh page: settle and verify work, quote and pay stay off');
   await shut(c);
 }
@@ -852,7 +865,7 @@ async function restoredQuoteIsNotPaid() {
   }
 
   await mockCall(a, 'releaseWallet()'); // the operator declines in the first tab: provider code 4001
-  await text(a, /You declined the request in the wallet \(provider code 4001\)/);
+  await text(a, /The wallet reports that this payment was declined/); // R2
   assert.equal(await lockCount(a), 0);
 
   await text(b, /This run changed in another tab/);
@@ -1235,7 +1248,7 @@ async function hostileWalletText() {
   await click(p, 'Pay from shielded funds');
   await text(p, /this page has no transaction id/);
   const shown = await p.locator('#step-6 p.err').first().innerText();
-  assert.equal(shown, `simulated: \\u202E${'wallet-text '.repeat(20).slice(0, 68)}… (253 characters).`);
+  assert.equal(shown, `The wallet reported an error: simulated: \\u202E${'wallet-text '.repeat(20).slice(0, 68)}… (253 characters). Do not send again before you have followed the steps below.`); // R3
   const body = await p.locator('body').innerText();
   assert.doesNotMatch(body, HIDDEN);
   await until(() => c.events().some((e) => e.event === 'pay.error'), 'the pay.error entry');
@@ -1404,7 +1417,7 @@ async function editedStoredRequest() {
       const run = JSON.parse(localStorage.getItem('gate.run.v1.mock') as string) as Record<string, unknown> & { request: Record<string, string> };
       Object.assign(run, { txid: '', txidSource: null, txidAt: null, successAt: null, real: null, depositAddress: null });
       run.request[f] = `0x${'ab'.repeat(32)}`;
-      run.request.payLink = 'http://127.0.0.1:5174/pay#SIMULATED-link-of-other-terms';
+      run.request.payLink = 'http://localhost:5174/pay#SIMULATED-link-of-other-terms';
       localStorage.setItem('gate.run.v1.mock', JSON.stringify(run));
     }, field);
     await p.reload();
@@ -1529,7 +1542,7 @@ async function deployTwoTabs() {
   await text(x, /check: PASS/);
   await click(x, /Prepare deployment transaction/);
   await text(x, /Check this against your wallet prompt/);
-  const holder = await open(e, 'http://127.0.0.1:5174/?mock=2');
+  const holder = await open(e, 'http://localhost:5174/?mock=2');
   await text(holder, /Unknown mock value/);
   await holder.evaluate(`void navigator.locks.request('gate.deploy.mock', () => new Promise(() => {}))`);
   await click(x, 'Open wallet to sign');
@@ -1642,7 +1655,7 @@ async function quoteInFlight() {
   await notice(6).waitFor({ state: 'hidden' });
   await mockCall(p, 'holdWallet()');
   await click(p, 'Pay from shielded funds');
-  await text(p, /Waiting for the wallet\. Answer in the wallet window/);
+  await text(p, /Waiting for the wallet \(\d:\d\d\)\. Answer in the wallet window within 2 minutes/); // R3
   assert.deepEqual([await calls(p), await lockCount(p), await p.locator('.waits').count()], [1, 2, 0]);
   await mockCall(p, 'releaseWallet()');
   await text(p, /Zcash transaction id:/);
@@ -1696,7 +1709,8 @@ async function pinAfterEntries() {
 async function hostileEvmWallet() {
   const NAME = `EVM\u202E${'wallet-name '.repeat(20)}\u0007`; // 245 characters, chosen by a SIMULATED wallet
   const SHOWN = `EVM\\u202E${'wallet-name '.repeat(20).slice(0, 76)}… (245 characters)`;
-  const ANSWER = /the wallet answered with something that is not a transaction hash \(simulated: \\u202E(wallet-text )+wallet-t… \(253 characters\)\)\. It may have sent the transaction: look at its history before another try/;
+  // R6 (docs/gate-feedback-6.md): the same sentence after every error of an EVM wallet that was asked to send.
+  const ANSWER = /The EVM wallet reported an error: the wallet answered with something that is not a transaction hash \(simulated: \\u202E(wallet-text )+wallet-t… \(253 characters\)\)\. It may have sent the transaction all the same: look at its history before you try again\./;
   const c = await newContext({ wallets: [NAME, 'SIMULATED Wallet B'] });
   const p = await open(c);
   await text(p, /factory has code/);
@@ -1743,8 +1757,8 @@ async function hostileEvmWallet() {
   await click(p, 'Open wallet to sign');
   await text(p, /Settle transaction:/);
   await until(() => c.events().some((e) => e.event === 'settle.txhash'), 'the settle in the evidence snapshot');
-  const unclear = { name: 'PageError', code: 'NOT_A_TRANSACTION_HASH', providerCode: null };
-  assert.deepEqual(c.events().filter((e) => /^(deploy|settle)\.error$/.test(e.event)).map((e) => [e.event, e.data]), [['deploy.error', unclear], ['settle.error', unclear]]);
+  const unclear = { name: 'PageError', code: 'NOT_A_TRANSACTION_HASH', providerCode: null, walletAsked: true };
+  assert.deepEqual(c.events().filter((e) => /^(deploy|settle)\.error$/.test(e.event)).map((e) => [e.event, e.data]), [['deploy.error', unclear], ['settle.error', { ...unclear, over: false }]]);
   assert.deepEqual([c.events().filter((e) => e.event === 'deploy.txhash').length, c.events().filter((e) => e.event === 'settle.txhash').length], [0, 1]);
   assert.doesNotMatch(JSON.stringify([...c.files.values()]), /wallet-text|wallet-name/);
   ok('the EVM wallet: a name of 245 characters with U+202E and U+0007 is shown cut and written out in the picker and in the preview; an answer that is no transaction hash ends in an error at the deployment and at the settle (shown cut and written out), closes the preview and leaves an entry with a code of the page; nothing of it is stored as a note, used as a link or in the evidence');
@@ -1836,7 +1850,7 @@ async function realNoWallet(quote: boolean) {
     return r.abort(); // this part of the drive needs nothing else from the route
   });
   const p = await open(c, REAL_URL);
-  await text(p, 'Noir Wallet not found', 15000);
+  await text(p, /Noir Wallet was not found\. Open this page in the Chrome profile in which the wallet is installed and switched on, then reload it\./, 15000); // R1
   console.log('ok  install message shown');
   await text(p, /keccak256\(init code\)|factory has code/, 30000);
   await newRequest(p);
@@ -1986,7 +2000,8 @@ try {
     await Promise.race([exited, new Promise((r) => setTimeout(r, 5000))]);
   }
   // Helper processes of the browser (GPU, network, crash handler) can outlive it and hold a file of the profile for
-  // some seconds: seen once, where the folder could be removed a minute later. So the retry waits for them, up to 40 s.
+  // some seconds, and for minutes on a computer at full load. So the retry waits for them, up to 40 s. A folder that is
+  // still there is named; it says nothing about the page, so it does not change the exit code.
   let left = removeProfile();
   let waited = 0;
   while (left !== null && waited < 40) {
@@ -1997,7 +2012,6 @@ try {
   console.log(
     left === null
       ? `closed browser ${proc.pid}; its profile folder in the temp directory was removed${waited > 0 ? ` (after waiting ${waited} s for the browser's helper processes)` : ''}`
-      : `closed browser ${proc.pid}; its profile folder in the temp directory was NOT removed after ${waited} s (${left}): ${profile}`,
+      : `NOTE: closed browser ${proc.pid}, but its profile folder in the temp directory was NOT removed after ${waited} s (${left}). Remove it by hand: ${profile}`,
   );
-  if (left !== null) process.exitCode = 1;
 }

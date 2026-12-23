@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { UserRejectedError } from '@rhea-finance/zcash-wallet-adapter/core';
 import { NoirZcashWalletAdapter } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
 import { QuoteValidationError, REMOTE_TEXT_MAX, RouteError, invoiceAddress, invoiceId, parseStatusResponse, refHash, remoteText, type Terms, type VerifyResult } from '@zecpay/core';
-import { createPublicClient, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, custom, type Address, type Hex } from 'viem';
 import { bsc } from 'viem/chains';
 import {
   MAX_ZAT_PER_RUN,
@@ -15,13 +15,17 @@ import {
   TxFailed,
   addressKind,
   browserName,
+  clock,
   clockSkewMs,
   confirmTx,
   ensureChain,
   errorKind,
   errorText,
+  evmAskedText,
   evmHashFromAnswer,
+  evmWalletCode,
   forEvidence,
+  openOutcomeText,
   overCap,
   preflightSufficient,
   readPreflight,
@@ -30,6 +34,7 @@ import {
   remoteJson,
   remoteValue,
   requestMatchesDeployment,
+  requestTimeProblem,
   routeHashColumn,
   sendTimeLeft,
   txidFromAnswer,
@@ -86,6 +91,68 @@ for (const [code, released] of [[4001, true], [5000, false], [-32002, false], [-
   assert.equal(errorKind(e).providerCode, code ?? null, `recorded provider code ${code}`);
 }
 assert.equal(releasesSendLock(new UserRejectedError('no cause'), true), false);
+
+// R2: the wallet's own decline. Every case goes through the shipped adapter, as at Pay; the last three do not.
+const SAID = 'User rejected the transaction';
+const rpc = (message: unknown, code?: unknown) => Object.assign(new Error(message as string), code === undefined ? {} : { code });
+const declines: Array<[what: string, thrown: unknown, released: boolean]> = [
+  ['code 4001', rpc('declined', 4001), true],
+  ['code 4001 with the text', rpc(SAID, 4001), true],
+  ['code -32603 with exactly the text', rpc(SAID, -32603), true],
+  ['the text, code 5000', rpc(SAID, 5000), false],
+  ['the text, code 4900', rpc(SAID, 4900), false],
+  ['the text, code 4100', rpc(SAID, 4100), false],
+  ['the text, code -32000', rpc(SAID, -32000), false],
+  ['the text, code "-32603" as a string', rpc(SAID, '-32603'), false],
+  ['the text, no code', rpc(SAID), false],
+  ['-32603, lower case', rpc('user rejected the transaction', -32603), false],
+  ['-32603, a full stop behind', rpc(`${SAID}.`, -32603), false],
+  ['-32603, a word behind', rpc(`${SAID} request`, -32603), false],
+  ['-32603, a word before', rpc(`Error: ${SAID}`, -32603), false],
+  ['-32603, a space behind', rpc(`${SAID} `, -32603), false],
+  ['-32603, a space before', rpc(` ${SAID}`, -32603), false],
+  ['-32603, two spaces inside', rpc('User rejected  the transaction', -32603), false],
+  ['-32603, a line break behind', rpc(`${SAID}\n`, -32603), false],
+  ['-32603, empty text', rpc('', -32603), false],
+  ['-32603, the decline of a connection', rpc('User rejected the request', -32603), false],
+  ['-32603, the decline of a hardware wallet', rpc('User cancelled the transaction', -32603), false],
+  ['-32603, uncertain broadcast', rpc('Transaction status is not available yet. Check Activity before trying again.', -32603), false],
+  ['4900, no answer in time', rpc('Noir Wallet request timed out.', 4900), false],
+  ['a text instead of an error', SAID, false],
+  ['nothing', undefined, false],
+];
+for (const [what, thrown, released] of declines) {
+  const e = await thrownBy(thrown);
+  assert.equal(releasesSendLock(e, e instanceof UserRejectedError), released, `R2, ${what}`);
+}
+for (const e of [{ code: -32603, message: SAID }, { providerCode: -32603, message: SAID }, null]) assert.equal(releasesSendLock(e, false), false, `R2, not an error: ${JSON.stringify(e)}`);
+
+// R3: the text for an outcome that stays open.
+const openText = async (thrown: unknown) => openOutcomeText(await thrownBy(thrown));
+assert.match(await openText(rpc('x', 4900)), /^The wallet gave no answer within 5 minutes\. /);
+assert.match(await openText(rpc('Noir Wallet request timed out.', -32603)), /^The wallet gave no answer within 5 minutes\. /);
+assert.match(await openText(rpc('Transaction status is not available yet. Check Activity before trying again.', -32603)), /^The wallet reports that this payment may have been sent /);
+assert.equal(await openText(rpc('Could not connect to Zcash. Try again in a moment.', -32603)), 'The wallet reported an error: Could not connect to Zcash. Try again in a moment. Do not send again before you have followed the steps below.');
+// An id at the end of a long text of the wallet is named, although the text itself is cut before it.
+const PARTLY = `Transfer was partially submitted (1/2). Wait for wallet sync before retrying. Submitted transaction IDs: ${'ab'.repeat(32)}`;
+assert.match(await openText(rpc(PARTLY, -32603)), new RegExp(`^The wallet reported an error: Transfer was partially .*\\. It names this transaction id: ${'ab'.repeat(32)}\\. Do not discard this run\\. Do not send again before you have followed the steps below\\.$`));
+assert.deepEqual([0, 59_999, 60_000, 361_000, -5].map(clock), ['0:00', '0:59', '1:00', '6:01', '0:00']);
+
+// R6: the EVM wallet's own code decides, not the one viem makes of it (viem reports 5000 as 4001).
+const evmThrown = async (error: unknown) => {
+  const c = createWalletClient({ chain: bsc, transport: custom({ request: async ({ method }: { method: string }) => { if (method === 'eth_chainId') return '0x38'; throw error; } }) });
+  return c.sendTransaction({ account: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', to: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', value: 0n }).then(() => null, (e: unknown) => e);
+};
+for (const [code, final] of [[4001, true], [5000, false], [4900, false], [-32603, false], [-32000, false], [undefined, false]] as const) {
+  const e = await evmThrown(rpc('SIMULATED text', code));
+  assert.equal(evmWalletCode(e), code ?? null, `EVM code ${code}`);
+  assert.match(evmAskedText(e), final ? /^You declined in the EVM wallet\. Nothing was sent\.$/ : /^The EVM wallet reported an error: SIMULATED text\. It may have sent the transaction all the same: look at its history before you try again\.$/, `EVM code ${code}`);
+}
+
+// R8: the rule of Pay (30 minutes), asked before the quote.
+const EXP = 1_800_000_000n;
+const left = (ms: number) => requestTimeProblem(EXP, Number(EXP) * 1000 - ms);
+assert.deepEqual([left(120 * 60_000), left(30 * 60_000), left(30 * 60_000 - 1), left(1), left(0), left(-1)], [null, null, 'short', 'short', 'passed', 'passed']);
 
 assert.equal(txidFromAnswer('AB'.repeat(32)), 'ab'.repeat(32));
 assert.equal(txidFromAnswer({ txid: 'ab'.repeat(32) }), 'ab'.repeat(32));
@@ -215,7 +282,7 @@ assert.equal(evmHashFromAnswer(`0x${'aB'.repeat(32)}`), `0x${'ab'.repeat(32)}`);
 for (const bad of [undefined, null, 5, {}, '', '0x', 'ab'.repeat(32), `0X${'ab'.repeat(32)}`, `0x${'ab'.repeat(33)}`, ` 0x${'ab'.repeat(32)}`, `0x${'ab'.repeat(32)}\n`, [`0x${'ab'.repeat(32)}`], { hash: `0x${'ab'.repeat(32)}` }]) {
   assert.throws(() => evmHashFromAnswer(bad), (e: unknown) => e instanceof PageError && errorKind(e).code === 'NOT_A_TRANSACTION_HASH' && e.message.startsWith('the wallet answered with something that is not a transaction hash ('), String(bad));
 }
-assert.throws(() => evmHashFromAnswer(`\u202E${'x'.repeat(200)}`), (e: unknown) => errorText(e) === `the wallet answered with something that is not a transaction hash (\\u202E${'x'.repeat(79)}… (201 characters)). It may have sent the transaction: look at its history before another try`);
+assert.throws(() => evmHashFromAnswer(`\u202E${'x'.repeat(200)}`), (e: unknown) => errorText(e) === `the wallet answered with something that is not a transaction hash (\\u202E${'x'.repeat(79)}… (201 characters))`);
 
 // Reads: the first endpoint fails, the second answers.
 const hits: string[] = [];

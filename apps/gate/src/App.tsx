@@ -51,13 +51,18 @@ import {
   UNCLEAR_WAIT_MS,
   TxFailed,
   addressKind,
+  clock,
   clockSkewMs,
   PageError,
   confirmTx,
   errorKind,
+  evmAskedText,
+  evmErrorKind,
+  evmWalletCode,
   errorText,
   forEvidence,
   minutes,
+  openOutcomeText,
   overCap,
   providerCode,
   readPreflight,
@@ -66,6 +71,7 @@ import {
   remoteJson,
   remoteValue,
   requestMatchesDeployment,
+  requestTimeProblem,
   routeHashColumn,
   sendTimeLeft,
   txidFromAnswer,
@@ -106,7 +112,7 @@ const MAX_USDT = 2;
 const GATE_USDT = '1.5';
 const TRACK_LIMIT_MS = 60 * 60 * 1000;
 const TERMINAL = ['SUCCESS', 'REFUNDED', 'FAILED'];
-const ORIGIN = typeof location === 'undefined' ? 'http://127.0.0.1:5174' : location.origin;
+const ORIGIN = typeof location === 'undefined' ? 'http://localhost:5174' : location.origin;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Reason lines of steps 5 and 6. While the outcome of Pay is unclear, the first one stands alone. */
 const UNCLEAR = 'the wallet was already asked to pay this deposit address or invoice: follow the three steps in step 6';
@@ -114,6 +120,13 @@ const RESTORED = 'this quote was restored from this browser and is shown only: c
 const MISMATCH = 'the deployment file does not pass its own checks (step 1)';
 const NO_MATCH = 'the saved request does not match the deployment file; discard the run';
 const NOT_WRITTEN = 'the evidence file could not be written (last write failed)';
+/** R3: when an unclear run may be discarded; in the box of the steps and in the question before it is discarded. */
+const DISCARD_ONLY =
+  `Discard this run only when all four are true: at least ${UNCLEAR_WAIT_MS / 60_000} minutes have passed since the attempt; the wallet has finished syncing; Activity has no entry for this payment, or shows it as Cancelled or Failed; the shielded balance has not gone down.`;
+/** The wallet stops answering after 5 minutes (Noir Wallet 2.3.0, inject-provider.ts line 186, read from source). */
+const ANSWER_OVERDUE_MS = 6 * 60 * 1000;
+/** R4 */
+const WALLET_SILENT = 'Noir Wallet is locked, or this page is no longer connected to it. Nothing was sent. Unlock the wallet, press Connect Noir Wallet in step 3, then press Pay again.';
 
 interface Deployment {
   source: string;
@@ -282,6 +295,7 @@ function HashCell({ c, link }: { c: RouteHashColumn; link: ((h: string) => strin
 function WalletPicker({ choice, wallets, picked, simulated, onPick }: { choice: WalletChoice; wallets: Announced[]; picked: string | null; simulated: boolean; onPick: (uuid: string) => void }) {
   return (
     <div className="wallet-choice">
+      <p className="muted">Noir Wallet is also an EVM wallet. Use the wallet that holds your BNB.</p>
       {choice.state === 'one' && <p>EVM wallet: {choice.label}, the only one announced.</p>}
       {choice.state === 'fallback' && <p className="warn">EVM wallet: no wallet announced itself (EIP-6963). Using window.ethereum, which any extension may have set: check which wallet opens.</p>}
       {choice.state === 'none' && <p className="muted">EVM wallet: none announced (EIP-6963) and no window.ethereum.{simulated ? ' The simulated wallet is used.' : ''}</p>}
@@ -402,6 +416,8 @@ export function App() {
   }, [mock]);
   /** A confirmed deployment for which 56.json is not written yet. */
   const [pinPending, setPinPending] = useState<Hex | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const pinning = useRef(false);
   // EVM wallets announced by EIP-6963
   const [wallets, setWallets] = useState<Announced[]>([]);
   const [pickedWallet, setPickedWallet] = useState<string | null>(null);
@@ -419,9 +435,14 @@ export function App() {
   const [detected, setDetected] = useState<boolean | null>(null);
   const [conn, setConn] = useState<{ transparent: string; shielded: string } | null>(null);
   const [balance, setBalance] = useState<unknown>(null);
+  const [balanceErr, setBalanceErr] = useState('');
+  /** R4: the wallet said that this page is no longer connected; cleared by the next connection. */
+  const [walletGone, setWalletGone] = useState(false);
   const [walletErr, setWalletErr] = useState('');
   const [link, setLink] = useState<RefundAddressAssessment | null>(null);
   const [linkAck, setLinkAck] = useState(false);
+  /** The address the acknowledgement above was made for: it goes when another account is connected. */
+  const linkedTo = useRef('');
   const [manualRefund, setManualRefund] = useState('');
   // 4/5 quote
   const [ack, setAck] = useState(false);
@@ -442,6 +463,8 @@ export function App() {
   const [manualTx, setManualTx] = useState('');
   const [payErr, setPayErr] = useState('');
   const [paying, setPaying] = useState(false);
+  /** When the wallet was asked to pay, on the clock of the page. */
+  const [askedPay, setAskedPay] = useState(0);
   const sendingRef = useRef(false);
   /** X5: a quote, real or indicative, is being requested. Set in the same tick as the press, before any state. */
   const quotingRef = useRef(false);
@@ -464,15 +487,18 @@ export function App() {
   // 9 verify
   const [ver, setVer] = useState<VerifyResult | null>(null);
   const [verErr, setVerErr] = useState('');
+  const [verBusy, setVerBusy] = useState(false);
+  const [critNote, setCritNote] = useState('');
 
   // The saved address stands in only for a run without a quote on screen that was sent, locked or restored from a link.
   const depositAddr = real?.ok.depositAddress ?? (saved && (saved.resumed || saved.txid || savedLocked) ? saved.depositAddress : null);
-  // Redraw every second while a real quote is waiting to be paid, so that the time left and the age stay current.
+  // Redraw every second while a request is waiting to be paid, so that the time left, the age of the quote and the time
+  // the wallet has been asked for stay current.
   useEffect(() => {
-    if (!real || txid) return;
+    if (!request || txid) return;
     const h = setInterval(rerender, 1000);
     return () => clearInterval(h);
-  }, [real, txid, rerender]);
+  }, [request, txid, rerender]);
 
   // Keep the run across reloads. A tab writes only when the user changed something in it (opening a tab writes
   // nothing), and never over a run that another tab has changed. Removing the run is only done by the discard button.
@@ -601,16 +627,20 @@ export function App() {
         L(1, 'deployment.check', { source: dd.source, factory, implementation, onChain: false });
         return;
       }
-      // The factory has code: no deployment transaction is waited for any more.
-      setDepSent(null);
       const onChainImpl = (await env.chain.readContract({ address: factory, abi: invoiceFactoryAbi, functionName: 'vaultImplementation' })) as Address;
       const same = getAddress(onChainImpl) === implementation;
+      // The factory has code: no deployment transaction is waited for any more. R7: while 56.json does not exist, the
+      // hash this browser holds is still needed for it, and the note stays until the file is written.
+      const sent = same && !env.mock && !dd.pinned ? loadDeploySent(false).hash : null;
+      if (!sent) setDepSent(null);
+      if (dd.pinned) setPinPending(null);
       setDepCheck(
         same
           ? { state: 'deployed', detail: `factory has code; vaultImplementation() = ${onChainImpl}` }
           : { state: 'mismatch', detail: `vaultImplementation() on chain is ${onChainImpl}, file says ${implementation}` },
       );
       L(1, 'deployment.check', { source: dd.source, factory, implementation, onChain: true, onChainImplementation: onChainImpl, match: same });
+      if (sent && (await pinDeployment(sent, dd))) await checkDeployment();
     } catch (e) {
       setDepCheck({ state: 'error', detail: msg(e) });
     }
@@ -711,13 +741,27 @@ export function App() {
     }
   }
 
-  /** Ask the endpoint to write 56.json; it reads the transaction from the node itself. */
-  async function pinDeployment(hash: Hex) {
-    if (!dep) return;
+  /**
+   * Ask the endpoint to write 56.json; it reads the transaction from the node itself. True when the file exists now.
+   * Called after a confirmed deployment, by "Try to write 56.json again", and (R7) once by a check that finds the factory
+   * while this browser still holds the hash of the deployment.
+   */
+  async function pinDeployment(hash: Hex, d: Deployment): Promise<boolean> {
     if (mock) {
       setDepMsg(`SIMULATED deployment ${hash}: a simulation never writes 56.json`);
-      return;
+      return false;
     }
+    if (pinning.current) return false;
+    pinning.current = true;
+    setPinBusy(true);
+    try {
+      return await askForPin(hash, d);
+    } finally {
+      pinning.current = false;
+      setPinBusy(false);
+    }
+  }
+  async function askForPin(hash: Hex, d: Deployment): Promise<boolean> {
     setPinPending(hash);
     // X7: the entries of the transaction hash and the receipt come first. When that write fails the pin is asked all
     // the same: the hash must not get lost.
@@ -730,7 +774,7 @@ export function App() {
         r = await fetch('/__gate/deployment', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-gate': '1' },
-          body: toJson({ simulated: mock, chainId: 56, factory: dep.factory, implementation: dep.implementation, transactionHash: hash }),
+          body: toJson({ simulated: mock, chainId: 56, factory: d.factory, implementation: d.implementation, transactionHash: hash }),
         });
         j = (await r.json()) as typeof j;
       } catch (e) {
@@ -740,8 +784,16 @@ export function App() {
       }
       if (r.ok) {
         setPinPending(null);
+        setDepSent(null);
         setDepMsg(`deployed (${hash}); wrote ${j.file}`);
-        return;
+        return true;
+      }
+      if (r.status === 409) {
+        // Another tab, or an earlier request without an answer, has written it.
+        setPinPending(null);
+        setDepSent(null);
+        setDepMsg(`deployed (${hash}); 56.json already exists`);
+        return true;
       }
       why = j.error ?? `HTTP ${r.status}`;
       if (r.status !== 422) break;
@@ -749,6 +801,7 @@ export function App() {
     }
     L(1, 'deploy.pin.refused', { hash, reason: why });
     setDepMsg(`deployed (${hash}) but 56.json was not written: ${why}`);
+    return false;
   }
   async function followDeploy(hash: Hex) {
     if (!dep) return;
@@ -765,7 +818,7 @@ export function App() {
         return;
       }
       setDepSent(null);
-      await pinDeployment(rc.transactionHash);
+      await pinDeployment(rc.transactionHash, dep);
       await checkDeployment();
     } catch (e) {
       // Cancelled, replaced or reverted: the transaction sent did not deploy the factory. It is not recorded as the
@@ -795,6 +848,7 @@ export function App() {
     setDepBusy(true);
     setDepMsg('');
     let following = false;
+    let asked = false;
     try {
       L(1, 'deploy.send', { to: p.to, from: p.account, dataBytes: (p.data.length - 2) / 2, salt: dep.salt, initCodeHash: dep.initCodeHash });
       // W1: the wallet is asked only after this entry is in a written file.
@@ -815,7 +869,7 @@ export function App() {
           return { stop: `BNB Chain could not be read (${msg(e)})` };
         }
         waitFor('deploy', 'wallet');
-        const hash = await env.evm.send(p, p.provider);
+        const hash = await env.evm.send(p, p.provider, () => (asked = true));
         setDepSent(hash); // stored before the lock is released
         return { hash };
       });
@@ -833,8 +887,8 @@ export function App() {
     } catch (e) {
       // A new try starts with a new preview, and the file says how this one ended.
       setPreview(null);
-      setDepMsg(`failed: ${msg(e)}`);
-      L(1, 'deploy.error', errorKind(e));
+      setDepMsg(asked ? evmAskedText(e) : `failed: ${msg(e)}`);
+      L(1, 'deploy.error', { ...evmErrorKind(e), walletAsked: asked });
     } finally {
       waitFor('deploy');
       // followDeploy ends the busy state itself.
@@ -898,7 +952,7 @@ export function App() {
       if (anyTxid || asked || cur.state === 'unreadable') {
         const text = anyTxid
           ? `A payment was sent for this run (transaction id ${anyTxid}). Discard it anyway? Copy the receipt link and keep the evidence files first.`
-          : `The wallet may have sent a payment to ${deposits[0] ?? 'the deposit address of this run'} and this page has no transaction id. Look at the wallet history again, at least ${UNCLEAR_WAIT_MS / 60_000} minutes after the attempt, and check the route for that address before you discard. A new request gets a new deposit address: paying it can be a second payment. Discard anyway?`;
+          : `The wallet may have sent a payment to ${deposits[0] ?? 'the deposit address of this run'} and this page has no transaction id. ${DISCARD_ONLY} Check the route for that address first. A new request gets a new deposit address: paying it can be a second payment. Discard anyway?`;
         if (!window.confirm(text)) return;
       }
       const depositAddress = stored?.depositAddress ?? depositAddr;
@@ -959,7 +1013,8 @@ export function App() {
   const netOk = !!conn && env.wallet.chainId === 'zcash:mainnet' && isMainnetTransparentAddress(conn.transparent) && /^(u1|zs1)/.test(conn.shielded);
   async function checkLinkability(transparent: string) {
     setLink(null);
-    setLinkAck(false);
+    if (linkedTo.current !== transparent) setLinkAck(false);
+    linkedTo.current = transparent;
     const a = await env.linkability(transparent);
     setLink(a);
     L(3, 'wallet.linkability', { outcome: a.outcome, txCount: a.txCount, source: a.source, asked: a.answers.map((x) => ({ source: x.source, outcome: x.outcome })) });
@@ -971,8 +1026,9 @@ export function App() {
       const t = env.wallet.transparentAddress ?? c.transparent ?? '';
       const s = env.wallet.shieldedAddress ?? c.shielded ?? '';
       setConn({ transparent: t, shielded: s });
-      const b = await env.wallet.getBalance();
-      setBalance(b);
+      setWalletGone(false);
+      // Not waited for: a wallet that is syncing answers late or with an error, and neither ends the connection.
+      void readWalletBalance(t);
       const ok = env.wallet.chainId === 'zcash:mainnet' && isMainnetTransparentAddress(t) && /^(u1|zs1)/.test(s);
       // Balances and the shielded address are shown on screen only: nothing that reveals them goes into the evidence file.
       // What the wallet reports is cut and written out; a mainnet address passes unchanged.
@@ -983,6 +1039,20 @@ export function App() {
       setWalletErr(msg(e));
     }
   }
+  async function readWalletBalance(transparent: string) {
+    setBalanceErr('');
+    let b: unknown = null;
+    let err = '';
+    try {
+      b = await env.wallet.getBalance();
+    } catch (e) {
+      err = `The balance could not be read (${msg(e)}). The wallet may still be syncing: wait, then press Refresh.`;
+    }
+    // An answer for an account that is no longer connected is dropped.
+    if (env.wallet.transparentAddress !== transparent) return;
+    setBalance(b);
+    setBalanceErr(err);
+  }
   // The wallet changed its account or disconnected: what the page shows about it is read again.
   const walletEvent = useRef<(kind: 'account' | 'disconnect') => void>(() => {});
   walletEvent.current = (kind) => {
@@ -990,7 +1060,10 @@ export function App() {
     const s = env.wallet.shieldedAddress;
     L(3, `wallet.${kind}`, { transparent: remoteValue(t) });
     setBalance(null);
-    if (kind === 'disconnect' || !t || !s) {
+    setBalanceErr('');
+    const gone = kind === 'disconnect' || !t || !s;
+    setWalletGone(gone);
+    if (gone) {
       setConn(null);
       setLink(null);
       return;
@@ -1027,6 +1100,11 @@ export function App() {
   if (!request) blockersDry.push('create the request (step 2)');
   else if (dep && !requestMatches) blockersDry.push(NO_MATCH);
   if (!ack) blockersDry.push('accept the terms (step 4)');
+  // R8: named before the quote, by the rule that Pay uses. A run that was sent, or restored from a link, needs no quote.
+  const late = request && !resumed && !txid ? requestTimeProblem(request.terms.expiry, env.now()) : null;
+  const PASSED = 'a new request: the deadline of this one has passed';
+  // While the outcome of Pay is unclear the three steps are the only thing to do, also after the deadline.
+  if (late === 'passed') blockersDry.push(locked ? UNCLEAR : PASSED);
   if (!isMainnetTransparentAddress(refundTo)) blockersDry.push('a mainnet transparent refund address (connect the wallet, or type one for an indicative quote)');
   const blockersReal: string[] = [];
   if (resumed) blockersReal.push('restored from a receipt link');
@@ -1035,6 +1113,7 @@ export function App() {
   if (!ack) blockersReal.push('accept the terms (step 4)');
   if (depCheck.state === 'mismatch') blockersReal.push(MISMATCH);
   else if (!deployed) blockersReal.push('the factory is not confirmed on chain (step 1)');
+  if (late) blockersReal.push(late === 'passed' ? PASSED : `a new request: less than ${MIN_SEND_MARGIN_MS / 60_000} minutes are left before the deadline of this one`);
   if (!netOk) blockersReal.push('Noir Wallet connected on Zcash mainnet (step 3)');
   if (!dry) blockersReal.push('an indicative quote first: it bounds the real one at 110%');
   else if (dry.skewMs !== null && Math.abs(dry.skewMs) > CLOCK_BLOCK_MS) blockersReal.push('a correct clock on this computer (see the note under the indicative quote)');
@@ -1120,7 +1199,7 @@ export function App() {
     if (real === restoredReal) out.push(RESTORED);
     if (dep && !requestMatches) out.push(NO_MATCH);
     else if (!deployed) out.push('the factory is not confirmed for this request (step 1)');
-    if (!netOk || env.wallet.chainId !== 'zcash:mainnet') out.push('connect Noir Wallet on Zcash mainnet (step 3)');
+    if (!netOk || env.wallet.chainId !== 'zcash:mainnet' || !env.wallet.transparentAddress) out.push('connect Noir Wallet on Zcash mainnet (step 3)');
     else if (real.req.refundTo !== env.wallet.transparentAddress) out.push('the quote refunds to another address than the connected wallet; create a new quote');
     const wrong = realQuoteProblem({ req: real.req, depositAddress: real.ok.depositAddress }, { invoice: request.invoice, amount: request.terms.amount, expiry: request.terms.expiry, token: request.terms.token });
     if (wrong) out.push(`${wrong}; create a new quote`);
@@ -1147,7 +1226,7 @@ export function App() {
     try {
       answer = await env.wallet.getMaxTransfer({ to: walletArgs.to, fundingSource: 'shielded' });
     } catch (e) {
-      setPayErr(`pre-flight: the wallet did not give its maximum (${msg(e)})`);
+      setPayErr(`pre-flight: the wallet did not give its maximum (${msg(e)}). If the wallet is locked, unlock it. If it is syncing, wait. If step 3 shows the button Connect Noir Wallet, press it. Then run the pre-flight again.`);
       L(6, 'preflight.error', errorKind(e));
     }
     const p = readPreflight(answer, real.ok.amountInZat);
@@ -1159,17 +1238,25 @@ export function App() {
   /** The wallet is called from here only, while this tab holds the lock of the invoice. */
   async function sendOnce(args: NonNullable<typeof walletArgs>, id: Hex, refund: string) {
     waitFor('pay', 'check');
-    // The adapter caches addresses; ask the wallet again. If it cannot be asked, the check above on the cache stands.
-    let fresh: { transparent?: string } | null | undefined;
-    try {
-      fresh = await env.wallet.getAccounts?.();
-    } catch (e) {
-      L(6, 'pay.accounts.not-read', errorKind(e));
-    }
-    if (fresh !== undefined && fresh?.transparent !== refund) {
-      setPayErr('The wallet now reports another account than the one of this quote. Nothing was sent. Press Refresh in step 3 and create a new quote.');
-      L(6, 'pay.not-sent', { reason: 'account changed' });
-      return;
+    // The adapter caches addresses; ask the wallet again. R4: a locked wallet, or one that revoked this page, answers null.
+    if (env.wallet.getAccounts) {
+      let fresh: { transparent?: string } | null = null;
+      let failed: ReturnType<typeof errorKind> | null = null;
+      try {
+        fresh = await env.wallet.getAccounts();
+      } catch (e) {
+        failed = errorKind(e);
+      }
+      if (!fresh) {
+        setPayErr(WALLET_SILENT);
+        L(6, 'pay.not-sent', failed ? { reason: 'the accounts of the wallet could not be read', error: failed } : { reason: 'the wallet is locked or no longer connected to this page' });
+        return;
+      }
+      if (fresh.transparent !== refund) {
+        setPayErr('The wallet now reports another account than the one of this quote. Nothing was sent. Press Refresh in step 3 and create a new quote.');
+        L(6, 'pay.not-sent', { reason: 'account changed' });
+        return;
+      }
     }
     L(6, 'pay.send', { walletArgs: args });
     // The wallet is called only after this entry is in the file: a failed write, or no write at all, stops here.
@@ -1190,25 +1277,29 @@ export function App() {
       return;
     }
     // The text about the open wallet window appears only now: the lock is stored and the wallet is asked.
+    setAskedPay(env.now());
     waitFor('pay', 'wallet');
+    let t: string | null;
     try {
       const answer: unknown = await env.wallet.signAndSendTransaction(args);
-      waitFor('pay');
-      const t = txidFromAnswer(answer);
+      t = txidFromAnswer(answer);
       if (!t) throw new PageError(`the wallet returned something that is not a transaction id: ${remoteText(answer)}`);
-      L(6, 'pay.txid', { txid: t, fundingSource: 'shielded', to: args.to, amount: args.amount });
-      await acceptTxid(t, 'adapter', env.now());
     } catch (e) {
-      const rejected = e instanceof UserRejectedError;
-      const code = providerCode(e);
-      if (releasesSendLock(e, rejected)) {
+      // R2: the only place that releases the send locks of a payment, and the only rule for it.
+      if (releasesSendLock(e, e instanceof UserRejectedError)) {
+        const code = providerCode(e);
+        L(6, 'pay.declined', { providerCode: code, recognisedBy: code === 4001 ? 'code' : 'text' });
         setLocks(mock, keys, false, env.now());
-        setPayErr('You declined the request in the wallet (provider code 4001). Nothing was sent.');
-      } else if (rejected) {
-        setPayErr(`The wallet reported a rejection with provider code ${code ?? 'none'}. Only code 4001 releases the send lock: follow the steps below.`);
-      } else setPayErr(`${msg(e)}.`);
+        setPayErr('The wallet reports that this payment was declined, or that its window closed without an answer. Nothing was sent. You can press Pay again.');
+        return;
+      }
+      setPayErr(openOutcomeText(e));
       L(6, 'pay.error', errorKind(e));
+      return;
     }
+    waitFor('pay');
+    L(6, 'pay.txid', { txid: t, fundingSource: 'shielded', to: args.to, amount: args.amount });
+    await acceptTxid(t, 'adapter', env.now());
   }
   async function pay() {
     // Taken synchronously, before any await: a second call in the same tick stops here.
@@ -1446,12 +1537,14 @@ export function App() {
     if (!request) return;
     setSettleBusy(true);
     setSettleErr('');
+    let asked = false;
+    let sent: Hex | null = null;
     try {
       L(8, 'settle.send', { to: p.to, from: p.account, terms: request.terms });
       // W1: the wallet is asked only after this entry is in a written file.
       if (!(await entryWritten('settle', 8, 'settle.not-sent'))) return;
       waitFor('settle', 'wallet');
-      const sent = await env.evm.send(p, p.provider);
+      sent = await env.evm.send(p, p.provider, () => (asked = true));
       waitFor('settle');
       setPreview(null);
       setSettleTx(sent);
@@ -1465,8 +1558,10 @@ export function App() {
       await readBalance();
     } catch (e) {
       setPreview(null);
-      setSettleErr(msg(e));
-      L(8, 'settle.error', errorKind(e));
+      setSettleErr(asked && !sent ? evmAskedText(e) : msg(e));
+      // `over`: it is certain that this attempt did not settle and will not, as in deploy.unconfirmed.
+      const over = sent ? e instanceof TxFailed && e.over : !asked || evmWalletCode(e) === 4001;
+      L(8, 'settle.error', { ...evmErrorKind(e), walletAsked: asked, ...(sent ? { sent } : {}), over });
     } finally {
       waitFor('settle');
       setSettleBusy(false);
@@ -1476,7 +1571,11 @@ export function App() {
   // Step 9: verify.
   async function runVerify() {
     if (!request || !dep || !depositAddr || !txid) return;
+    // The earlier verdict goes at the press: criteria added while a check runs are never those of the check before.
+    setVer(null);
     setVerErr('');
+    setCritNote('');
+    setVerBusy(true);
     try {
       const r = await verifyReceipt(
         { terms: request.terms, depositAddress: depositAddr, zcashTxid: txid },
@@ -1486,10 +1585,20 @@ export function App() {
       L(9, 'verify.result', forEvidence(r));
     } catch (e) {
       setVerErr(msg(e));
+    } finally {
+      setVerBusy(false);
     }
   }
   const receiptLink = request && depositAddr && txid ? encodeReceiptLink(ORIGIN, { terms: request.terms, depositAddress: depositAddr, zcashTxid: txid }) : '';
 
+  const NOT_JUDGED = 'cannot be judged: restored from a receipt link, this page did not send it';
+  async function addCriteria() {
+    setCritNote('');
+    L(9, 'snapshot', { criteria: crit() });
+    const at = new Date(env.now()).toTimeString().slice(0, 8);
+    await log.written();
+    setCritNote(log.inFile ? `Criteria added to the evidence log at ${at}.` : `The criteria are not in the evidence file yet (${log.lastError ?? 'nothing was written'}): press "Write again" at the top of the page.`);
+  }
   const checkOf = (id: string) => ver?.checks.find((c) => c.id === id)?.status;
   const crit = (): Array<{ n: number; text: string; s: Crit; note: string }> => {
     const c2a = checkOf('zcash-a');
@@ -1497,7 +1606,7 @@ export function App() {
     const c2: Crit = c2a === 'fail' || c2b === 'fail' ? 'fail' : c2a === 'pass' && c2b === 'pass' ? 'pass' : 'pending';
     const within = txidAt !== null && successAt !== null ? successAt - txidAt <= TRACK_LIMIT_MS : null;
     const rc = checkOf('route');
-    const c3: Crit = rc === 'fail' || within === false ? 'fail' : rc === 'pass' && within === true ? 'pass' : 'pending';
+    const c3: Crit = resumed ? 'pending' : rc === 'fail' || within === false ? 'fail' : rc === 'pass' && within === true ? 'pass' : 'pending';
     const b = checkOf('bnb-transfer');
     const st = checkOf('settlement');
     const hist = ver?.settlement.history;
@@ -1506,19 +1615,19 @@ export function App() {
       {
         n: 1,
         text: "The wallet was asked with fundingSource 'shielded' and returned a transaction id (whether the funds were shielded is criterion 2)",
-        s: txid && !resumed && txidSource === 'adapter' ? 'pass' : 'pending',
+        s: resumed || !txid ? 'pending' : txidSource === 'adapter' ? 'pass' : txidSource === 'manual' ? 'fail' : 'pending',
         note: resumed
-          ? 'restored from a receipt link: this page did not send it'
+          ? NOT_JUDGED
           : !txid
             ? 'no transaction yet'
             : txidSource === 'adapter'
               ? `txid ${txid}`
               : txidSource === 'manual'
-                ? 'manual: id entered by the operator, adapter returned none'
+                ? 'the id was typed in: the wallet did not return it to this page'
                 : 'the saved run does not record where the id came from',
       },
       { n: 2, text: 'The Zcash transaction has no transparent input, on two public sources', s: c2, note: `zcash-a ${c2a ?? 'not run'}, zcash-b ${c2b ?? 'not run'}` },
-      { n: 3, text: 'Route status SUCCESS within 60 minutes, with transaction ids at both ends', s: c3, note: `route check ${rc ?? 'not run'}; deposit to SUCCESS as observed by this page: ${within === null ? (txidSource === 'manual' && txidAt === null ? 'not measured (the time of the send is not known)' : 'n/a') : within ? 'within 60 min' : 'over 60 min'}` },
+      { n: 3, text: 'Route status SUCCESS within 60 minutes, with transaction ids at both ends', s: c3, note: resumed ? NOT_JUDGED : `route check ${rc ?? 'not run'}; deposit to SUCCESS as observed by this page: ${within === null ? (txidSource === 'manual' && txidAt === null ? 'not measured (the time of the send is not known)' : 'n/a') : within ? 'within 60 min' : 'over 60 min'}` },
       { n: 4, text: 'USDT reached the precomputed invoice address on BNB Chain, full amount', s: b === 'pass' ? 'pass' : b === 'fail' ? 'fail' : 'pending', note: `bnb-transfer ${b ?? 'not run'}` },
       { n: 5, text: 'settle paid the payee and emitted InvoiceSettled', s: st === 'pass' && events > 0 ? 'pass' : st === 'fail' ? 'fail' : 'pending', note: `settlement ${st ?? 'not run'}; event history ${hist ? `${hist.status}, ${events} event(s)` : 'not read'}` },
     ];
@@ -1607,6 +1716,7 @@ export function App() {
               Prepare deployment transaction{mock ? ' [simulated]' : ''}
             </button>
             {!evmReady && <span className="muted"> disabled: {evmChoice.label}</span>}
+            <p className="muted">This asks the EVM wallet to connect and to switch to BNB Smart Chain. It costs nothing. The transaction is shown here before you sign it.</p>
             {depSent && !depBusy && (
               <p className="warn" id="deploy-sent">
                 A deployment transaction was sent: <code>{depSent}</code>. Do not send another one. This note is kept across a reload until the factory has code or the transaction is known to be cancelled, replaced or reverted.{' '}
@@ -1627,7 +1737,9 @@ export function App() {
         {depMsg && <p id="dep-msg">{depMsg}</p>}
         <Waits on={waits.deploy} slow=" This can take up to three minutes when BNB Chain does not answer." />
         {notWritten('deploy')}
-        {pinPending && !depBusy && <button onClick={() => void pinDeployment(pinPending)}>Try to write 56.json again</button>}
+        {pinPending && dep && !depBusy && !pinBusy && (
+          <button onClick={() => void pinDeployment(pinPending, dep).then((ok) => (ok ? checkDeployment() : undefined))}>Try to write 56.json again</button>
+        )}
         {depCheck.state === 'deployed' && !dep?.pinned && <p className="muted">contracts/deployments/56.json does not exist; the predicted address was verified on chain instead. Create 56.json with the deployment transaction hash and block when convenient.</p>}
       </Step>
 
@@ -1668,15 +1780,16 @@ export function App() {
         {detected === null && <p>Looking for Noir Wallet...</p>}
         {detected === false && (
           <p className="warn">
-            Noir Wallet not found. Install it from the official page: <a href={NOIR_INSTALL} target="_blank" rel="noreferrer">{NOIR_INSTALL}</a>, then reload this page.
+            Noir Wallet was not found. Open this page in the Chrome profile in which the wallet is installed and switched on, then reload it. Official page of the wallet: <a href={NOIR_INSTALL} target="_blank" rel="noreferrer">{NOIR_INSTALL}</a>
           </p>
         )}
+        {walletGone && !conn && <p className="warn" id="wallet-gone">Noir Wallet is locked or disconnected. Unlock it and press Connect Noir Wallet.</p>}
         {detected && !conn && <button onClick={() => void connectWallet()}>Connect Noir Wallet</button>}
         {walletErr && <p className="err">{walletErr}</p>}
         {conn && (
           <div>
             <pre>{`adapter chain id:   ${remoteText(env.wallet.chainId)}\ntransparent (refund address): ${remoteText(conn.transparent)}\nshielded:           ${remoteText(short(conn.shielded))} (shortened; only its kind is recorded)\nwallet version:     ${env.wallet.extensionVersion === null || env.wallet.extensionVersion === undefined ? 'not reported' : remoteText(env.wallet.extensionVersion)}`}</pre>
-            <Raw title="balances (strings from the wallet)" v={balance} remote />
+            {balanceErr ? <p className="warn" id="balance-error">{balanceErr}</p> : <Raw title="balances (strings from the wallet)" v={balance} remote />}
             <p>
               Network: <Tag s={netOk ? 'pass' : 'fail'} />{' '}
               {netOk ? 'Zcash mainnet' : 'NOT Zcash mainnet (chain id, t1/t3 address and u1/zs1 address are all checked). Stop: the page refuses to continue.'}
@@ -1805,7 +1918,7 @@ export function App() {
             )}
             {!txid && !locked && !paying && real !== restoredReal && (
               <p className="muted" id="first-decline">
-                At your first Pay, decline once in the wallet on purpose before you approve. The page should then say "You declined the request in the wallet (provider code 4001)", and Pay works again for the same quote. Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made. That is an expected outcome of the first attempt, not a fault. If the page did not show code 4001 after your decline, do not decline again in the next request: approve it.
+                At your first Pay, decline once in the wallet on purpose before you approve. The page should then say that nothing was sent and that you can press Pay again. If a box with steps appears instead, follow it.
               </p>
             )}
             <button id="pay" disabled={paying || quoteBusy || payBlockers().length > 0} onClick={() => void pay()}>
@@ -1818,23 +1931,26 @@ export function App() {
         {notWritten('pay')}
         {waits.pay !== 'wallet' && <Waits on={waits.pay} />}
         {waits.pay === 'wallet' && (
-          <p className="warn">
-            Waiting for the wallet. Answer in the wallet window; do not close or reload this page while it is open. If you closed the wallet window and this message stays, reload the page: the send lock is kept, and the steps for an unclear outcome appear here.
-          </p>
+          <div className="warn" id="pay-wait">
+            <p>
+              Waiting for the wallet ({clock(env.now() - askedPay)}). Answer in the wallet window within 2 minutes: after that it closes by itself and counts as declined. After you approve, building the payment can take a few minutes. The wallet stops answering this page 5 minutes after the request. Do not close or reload this page.
+            </p>
+            {env.now() - askedPay >= ANSWER_OVERDUE_MS && <p>The wallet should have answered by now. Reload this page: the send lock is kept, and the steps for an unclear outcome appear here.</p>}
+          </div>
         )}
         {locked && !txid && !paying && !!depositAddr && (
           <div id="unclear" className="warn">
             <p>The wallet was asked to pay this deposit address and this page has no transaction id. Do not send again. Do these in order:</p>
             <ol>
               <li>
-                Open the wallet's history. A shielded send takes time to build and can appear late: wait at least {UNCLEAR_WAIT_MS / 60_000} minutes after the attempt{askedAt ? ` (made ${utc(new Date(askedAt))})` : ''} and look again.{' '}
+                Open Activity in Noir Wallet and let the wallet finish syncing. An entry marked Pending, Submitted or Confirming means that the payment may be on its way or has gone out: wait, and do not discard this run. Wait at least {UNCLEAR_WAIT_MS / 60_000} minutes after the attempt{askedAt ? ` (made at ${new Date(askedAt).toTimeString().slice(0, 5)} on the clock of this computer, ${utc(new Date(askedAt))})` : ''} before you conclude that nothing was sent.{' '}
                 <button onClick={() => void checkRoute()}>Check the route for this deposit address</button>
               </li>
-              <li>If the transaction is there, or the route shows one, paste its id below.</li>
-              <li>Only if it is still not there after that, discard this run and start a new request (new deposit address).</li>
+              <li>If Activity shows a transaction id for this payment, or the route shows one, paste it below.</li>
+              <li>{DISCARD_ONLY} Then start a new request (new deposit address).</li>
             </ol>
             <p id="decline-note">
-              If you declined the request in the wallet yourself and this box appeared all the same: Noir Wallet's documentation does not promise stable numeric error codes, so the page may not have recognised your decline (only provider code 4001 counts as one). The three steps still apply. After your own decline, with nothing in the wallet history, discard this run and start a new request. On a first attempt this is an expected outcome, not a fault.
+              If you declined in the wallet yourself and this box appeared all the same, the wallet gave an answer that this page does not know. After your own decline, with nothing new in Activity and an unchanged shielded balance, you can discard this run at once.
             </p>
             {routeSeen && <p id="route-seen">{routeSeen}</p>}
           </div>
@@ -1969,9 +2085,10 @@ export function App() {
       </Step>
 
       <Step n={9} title="Verify" sim={mock}>
-        <button disabled={!txid || !request} onClick={() => void runVerify()}>
+        <button disabled={!txid || !request || verBusy} onClick={() => void runVerify()}>
           Run verifyReceipt (Zcash sources: {env.zcash.map((z) => z.name).join(', ')})
         </button>
+        {verBusy && <p id="verify-busy">Asking the public sources. This can take a minute. If nothing appears within five minutes, reload this page and press the button again: the run is kept.</p>}
         {verErr && <p className="err">{verErr}</p>}
         {ver && (
           <div>
@@ -2022,7 +2139,8 @@ export function App() {
         </table>
         <p>Node check with every Zcash source, lightwalletd included:</p>
         <pre>{receiptLink ? `pnpm --filter gate verify -- "${receiptLink}"` : 'available after the payment'}</pre>
-        <button onClick={() => L(9, 'snapshot', { criteria: crit() })}>Add criteria to the evidence log</button>
+        <button disabled={verBusy} onClick={() => void addCriteria()}>Add criteria to the evidence log</button>
+        {critNote && <p id="criteria-added">{critNote}</p>}
       </Step>
     </main>
   );

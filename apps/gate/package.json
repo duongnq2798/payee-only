@@ -11,7 +11,8 @@
     "check:guards": "tsx scripts/check-guards.ts && tsx scripts/check-endpoints.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify": "tsx scripts/verify.ts",
-    "test:mock": "tsx scripts/drive-mock.ts"
+    "test:mock": "tsx scripts/drive-mock.ts",
+    "drive:noir-sim": "tsx scripts/drive-noir-sim.ts"
   },
   "dependencies": {
     "@rhea-finance/zcash-wallet-adapter": "0.2.13",

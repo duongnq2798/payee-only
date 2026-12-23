@@ -19,7 +19,7 @@ import {
   type Terms,
   type VerifyResult,
 } from '@zecpay/core';
-import type { Address, Hex } from 'viem';
+import { BaseError, type Address, type Hex } from 'viem';
 
 /**
  * An error whose words this page wrote itself. A remote part of its message (a text of a wallet or of a node) went
@@ -73,7 +73,7 @@ export const STALE_QUOTE_MS = 10 * 60 * 1000;
 export const CLOCK_WARN_MS = 60 * 1000;
 export const CLOCK_BLOCK_MS = 5 * 60 * 1000;
 /** After an unclear Pay outcome: how long to wait before the wallet history is trusted to be complete. */
-export const UNCLEAR_WAIT_MS = 15 * 60 * 1000;
+export const UNCLEAR_WAIT_MS = 30 * 60 * 1000;
 
 export const overCap = (amountInZat: bigint): boolean => amountInZat <= 0n || amountInZat > MAX_ZAT_PER_RUN;
 
@@ -115,6 +115,12 @@ export function readPreflight(answer: unknown, amountInZat: bigint): Preflight {
 /** The pre-flight passes only when the wallet's maximum parses and is at least the amount. */
 export const preflightSufficient = (maxAmount: unknown, amountInZat: bigint): boolean => readPreflight({ maxAmount }, amountInZat).state === 'sufficient';
 
+/** R8: why a quote for a request with this expiry (the latest deadline a quote can carry) cannot be paid any more. The rule of Pay. */
+export function requestTimeProblem(expiry: bigint, now: number): 'passed' | 'short' | null {
+  const left = sendTimeLeft(new Date(Number(expiry) * 1000).toISOString(), null, now);
+  return left <= 0 ? 'passed' : left < MIN_SEND_MARGIN_MS ? 'short' : null;
+}
+
 /** Milliseconds left before the earlier of the request deadline and the quote's own deadline; 0 or less when unreadable. */
 export function sendTimeLeft(requestDeadline: string, quoteDeadline: string | null, now: number): number {
   const a = Date.parse(requestDeadline);
@@ -128,6 +134,8 @@ export function clockSkewMs(timestamp: unknown, now: number): number | null {
   return Number.isFinite(t) ? now - t : null;
 }
 
+/** Elapsed time as M:SS. */
+export const clock = (ms: number): string => `${Math.floor(Math.max(ms, 0) / 60_000)}:${String(Math.floor((Math.max(ms, 0) % 60_000) / 1000)).padStart(2, '0')}`;
 export const minutes = (ms: number): string => `${Math.floor(ms / 60_000)} min ${String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')} s`;
 
 /** Browser name and major version only: the full user agent string names the operating system. */
@@ -146,8 +154,63 @@ export function providerCode(e: unknown): number | null {
   return typeof c === 'number' ? c : null;
 }
 
-/** Only a user rejection with provider code 4001 releases the send lock (the adapter also maps 5000 to a rejection). */
-export const releasesSendLock = (e: unknown, isUserRejection: boolean): boolean => isUserRejection && providerCode(e) === 4001;
+/**
+ * Texts of Noir Wallet 2.3.0, read from its public source (background/dapp-handler.ts line 1270, inject-provider.ts
+ * line 265, transaction-status-copy.ts line 20), not observed in the running extension. They are compared character by
+ * character. A changed text in a later version is not recognised, and then the send lock stays.
+ */
+export const NOIR_DECLINED = 'User rejected the transaction';
+export const NOIR_TIMED_OUT = 'Noir Wallet request timed out.';
+export const NOIR_STATUS_UNKNOWN = 'Transaction status is not available yet. Check Activity before trying again.';
+
+const messageOf = (e: unknown): string | null => (e instanceof Error && typeof e.message === 'string' ? e.message : null);
+
+/**
+ * The one rule that releases the send lock of a payment (R2): the wallet itself says that the payment was declined.
+ * True for a user rejection with provider code 4001 (the adapter also maps 5000 to a rejection: that one is not), and
+ * for provider code -32603 together with exactly NOIR_DECLINED: Noir Wallet throws that text before anything is built
+ * or recorded, on a decline and when its approval window closes. Everything else keeps the lock.
+ * For the payment with Noir Wallet only, never for the EVM wallet.
+ */
+export function releasesSendLock(e: unknown, isUserRejection: boolean): boolean {
+  const code = providerCode(e);
+  return (isUserRejection && code === 4001) || (code === -32603 && messageOf(e) === NOIR_DECLINED);
+}
+
+const withoutStop = (t: string): string => t.replace(/\.$/, '');
+
+/** What the page says when the wallet was asked to pay and its answer leaves the outcome open (R3). */
+export function openOutcomeText(e: unknown): string {
+  const text = messageOf(e);
+  if (providerCode(e) === 4900 || text === NOIR_TIMED_OUT) return 'The wallet gave no answer within 5 minutes. It may still be building or sending this payment. If a window of the wallet for this payment is still open, or opens now, decline it. Do not send again: follow the steps below.';
+  if (text === NOIR_STATUS_UNKNOWN) return 'The wallet reports that this payment may have been sent and that its status is not known yet. Do not send again: follow the steps below.';
+  // The error of a partly submitted transfer ends with the ids that went out (core/zcash/transfer-result.ts), behind the
+  // place where a remote text is cut.
+  const id = /\b[0-9a-f]{64}\b/i.exec(text ?? '')?.[0].toLowerCase();
+  return `The wallet reported an error: ${withoutStop(errorText(e))}. ${id ? `It names this transaction id: ${id}. Do not discard this run. ` : ''}Do not send again before you have followed the steps below.`;
+}
+
+/** What the EVM wallet itself threw: the first error in the chain that viem did not make (else the error as it is). */
+function evmWalletError(e: unknown): unknown {
+  let x: unknown = e;
+  for (let i = 0; i < 10 && x instanceof BaseError && x.cause; i++) x = x.cause;
+  return x;
+}
+/** The code of that error; viem reports a rejection with code 5000 as its own code 4001. Null when there is none. */
+export function evmWalletCode(e: unknown): number | null {
+  try {
+    const x = evmWalletError(e);
+    const c = x instanceof BaseError ? null : (x as { code?: unknown } | null | undefined)?.code;
+    return typeof c === 'number' ? c : null;
+  } catch {
+    return null;
+  }
+}
+/** What the page says when the EVM wallet was asked to send and gave no transaction hash (R6). */
+export const evmAskedText = (e: unknown): string =>
+  evmWalletCode(e) === 4001
+    ? 'You declined in the EVM wallet. Nothing was sent.'
+    : `The EVM wallet reported an error: ${withoutStop(errorText(evmWalletError(e)))}. It may have sent the transaction all the same: look at its history before you try again.`;
 
 /** The transaction id of a wallet answer: a string, or an object with a string txid. */
 export function txidFromAnswer(v: unknown): string | null {
@@ -157,7 +220,10 @@ export function txidFromAnswer(v: unknown): string | null {
   return /^[0-9a-f]{64}$/.test(t) ? t : null;
 }
 
-/** Code of the error below. After it the wallet may have sent the transaction; after any other code of a send it said no or was not asked. */
+/**
+ * Code of the error below. It is not the one unclear case (R6): after any error of an EVM wallet that was asked to send,
+ * provider code 4001 excepted, the wallet may have sent the transaction; its history and the chain decide.
+ */
 export const NOT_A_HASH = 'NOT_A_TRANSACTION_HASH';
 /**
  * The transaction hash in the answer of the EVM wallet (X3): `0x` and 64 hexadecimal digits, and nothing else. In lower
@@ -167,7 +233,7 @@ export const NOT_A_HASH = 'NOT_A_TRANSACTION_HASH';
 export function evmHashFromAnswer(v: unknown): Hex {
   if (typeof v === 'string' && /^0x[0-9a-fA-F]{64}$/.test(v)) return v.toLowerCase() as Hex;
   // The code is what the evidence file keeps of it (errorKind): nothing the wallet chose.
-  throw Object.assign(new PageError(`the wallet answered with something that is not a transaction hash (${remoteText(v)}). It may have sent the transaction: look at its history before another try`), { code: NOT_A_HASH });
+  throw Object.assign(new PageError(`the wallet answered with something that is not a transaction hash (${remoteText(v)})`), { code: NOT_A_HASH });
 }
 
 /** A hash list of a route status record, as the page may show and store it. */
@@ -212,6 +278,9 @@ export function errorKind(e: unknown): { name: string; code: string | number | n
     providerCode: providerCode(e),
   };
 }
+
+/** The same for an error of a deployment or of a settle: with the code that the EVM wallet itself gave. */
+export const evmErrorKind = (e: unknown) => ({ ...errorKind(e), providerCode: evmWalletCode(e) });
 
 /** What a shielded address is, without any of its characters. */
 export function addressKind(shielded: string): { shieldedKind: string; shieldedLength: number } {

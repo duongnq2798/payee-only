@@ -54,9 +54,10 @@ export interface EvmLike {
   prepare(provider: Eip1193 | null): Promise<Address>;
   /**
    * Opens the wallet prompt for exactly this transaction, with value 0, after checking chain id and account again.
-   * Returns a transaction hash and nothing else: any other answer of the wallet throws.
+   * Returns a transaction hash and nothing else: any other answer of the wallet throws. `asked` is called at the moment
+   * the transaction is handed to the wallet: an error before it means that nothing was sent (R6).
    */
-  send(tx: EvmTx, provider: Eip1193 | null): Promise<Hex>;
+  send(tx: EvmTx, provider: Eip1193 | null, asked: () => void): Promise<Hex>;
 }
 
 export interface GateEnv {
@@ -94,11 +95,22 @@ function realEvm(): EvmLike {
       await assertChain(provider);
       return account;
     },
-    async send({ account, to, data }, provider) {
+    async send({ account, to, data }, provider, asked) {
       await assertChain(provider);
       const [now] = await client(provider).getAddresses();
       if (now !== account) throw new PageError('the connected account changed since the preview; prepare the transaction again');
-      return evmHashFromAnswer(await client(provider).sendTransaction({ account, chain: bsc, to, data, value: 0n }));
+      // viem asks for the chain id once more by itself, so the hand-over is seen at the provider. After some errors of
+      // eth_sendTransaction viem asks again with wallet_sendTransaction: a second window for one press, whose answer would
+      // hide that the first request may have gone out. It is refused here with "method not found"; viem then throws the
+      // first error.
+      const watched: Eip1193 = {
+        async request(a) {
+          if (a.method === 'wallet_sendTransaction') throw Object.assign(new Error('not asked: one wallet window for one press'), { code: -32601 });
+          if (a.method === 'eth_sendTransaction') asked();
+          return (provider as Eip1193).request(a);
+        },
+      };
+      return evmHashFromAnswer(await client(watched).sendTransaction({ account, chain: bsc, to, data, value: 0n }));
     },
   };
 }

@@ -5,7 +5,7 @@
 // POST /__gate/deployment) are answered INSIDE THE PAGE by an injected script, so such a request never exists on the
 // network. (Round 3b found that a request which is only held by a route handler of the test is let through to the
 // real endpoint when its page is closed; a request that never leaves the page cannot do that.) As a second barrier
-// every POST to /__gate/ and every request to a host other than 127.0.0.1 is aborted at the browser.
+// every POST to /__gate/ and every request to a host other than localhost is aborted at the browser.
 //
 // REAL-MODE pages (no ?mock) are driven with a SIMULATED Noir provider, a SIMULATED EVM wallet (EIP-6963), a SIMULATED
 // route and a SIMULATED BNB Chain, all answered inside the page (the method of review3/real-attack.ts). Nothing leaves
@@ -251,13 +251,14 @@ export interface Guarded {
   /** Requests the second barrier had to stop (0 means the page-side simulation caught everything). */
   aborted(): string[];
 }
-/** A context whose pages can reach 127.0.0.1 only, and cannot POST to the local write endpoints. */
+/** A context whose pages can reach localhost only, and cannot POST to the local write endpoints. */
 export async function guarded(browser: Browser, init: string): Promise<Guarded> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const aborted: string[] = [];
   await ctx.route('**/*', (r) => {
     const u = new URL(r.request().url());
-    if (u.hostname === '127.0.0.1' && !(u.pathname.startsWith('/__gate/') && r.request().method() === 'POST')) return r.continue();
+    // R1 (docs/gate-feedback-6.md): the page is opened at localhost.
+    if (u.hostname === 'localhost' && !(u.pathname.startsWith('/__gate/') && r.request().method() === 'POST')) return r.continue();
     aborted.push(`${r.request().method()} ${u.hostname}${u.pathname}`);
     return r.abort();
   });

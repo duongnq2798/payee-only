@@ -323,7 +323,10 @@ export function mockEnv(): MockEnv {
     simulated: true,
     prepare: async () => '0x000000000000000000000000000000000000dEaD',
     // The same check of the answer as in the send function of the real adapter (src/env.ts).
-    send: async (tx) => evmHashFromAnswer(await evmAnswer(tx.to)),
+    send: async (tx, _provider, asked) => {
+      asked();
+      return evmHashFromAnswer(await evmAnswer(tx.to));
+    },
   };
 
   const zsrc = (name: string): ZcashSource => ({

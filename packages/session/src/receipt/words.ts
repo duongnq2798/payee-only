@@ -103,7 +103,7 @@ function routeWords(x: Checked, { status, actual }: Check): Found {
   if (x.answers.none) return say('The route has no record of this payment. It may keep its records for a limited time only.');
   if (record === null) return say('The route gave no answer that can be used.');
   if (status === 'unavailable') return say('The record of the route cannot be read in full, so nothing is concluded from it.');
-  if (status === 'pass') return say('Delivered, with this address, this amount and this transaction');
+  if (status === 'pass') return say('Done, with this address, this amount and this transaction');
   if (actual.endsWith('no destination transaction hash was read')) return say('The route is done, and what it names on BNB Chain cannot be read.');
   if (status === 'pending') return say(ROUTE_WAITS[record.status as keyof typeof ROUTE_WAITS] ?? 'The route is not done yet.');
   // The library ends the text there when the record fits this receipt and the route itself ended the payment.

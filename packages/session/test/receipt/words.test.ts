@@ -97,7 +97,7 @@ describe('every way a check can end', () => {
 
 describe('the sentences', () => {
   const FOUND: Array<[string, Partial<Scene>, CheckId, string]> = [
-    ['all is well', {}, 'route', 'Delivered, with this address, this amount and this transaction'],
+    ['all is well', {}, 'route', 'Done, with this address, this amount and this transaction'],
     ['all is well', {}, 'zcash-a', '0.0692 ZEC, no transparent input, in block 3702500'],
     ['all is well', {}, 'zcash-b', 'The same'],
     ['all is well', {}, 'bnb-transfer', '48.50 USDT on 5 Jan 2027, 09:00 UTC'],

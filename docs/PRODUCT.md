@@ -8,14 +8,14 @@ Request a payment on BNB Chain; get paid from shielded ZEC; check it without a w
 
 ## The problem
 
-Someone who holds ZEC in shielded form has two ways to pay a bill priced in a stablecoin on BNB Chain today, and both are poor:
+Someone who holds ZEC in shielded form has two ways to pay a bill priced in a stablecoin on BNB Chain today, and both leave a gap:
 
 1. Send the ZEC to an exchange, sell it, withdraw the stablecoin. That takes an account, exposes the holder's deposits to the exchange, and takes long.
-2. Use the swap inside a wallet and type the seller's address. That works, but the seller receives an unlabelled transfer from a bridge address. Nothing ties it to an order, the amount is whatever the swap produced, and the payer has nothing to show as a receipt.
+2. Pay from the wallet through a swap service. This works well for the payer: Zodl's CrossPay delivers the exact amount that the payer types. But the seller receives a transfer from a bridge address, and nothing in it says which order it pays. What the payer can show is a line in their own wallet, not something the seller can check.
 
 The seller's side is worse. A seller on BNB Chain who would take money from ZEC holders does not want to hold ZEC, run Zcash infrastructure or build a backend. The seller wants the exact amount in USDT in their own wallet, a way to tell which order was paid, and proof that support staff or an accountant can check.
 
-Wallet swaps (Noir Wallet's Swap, Zashi CrossPay) are payer-side tools. Nobody in this track has built the payee side: the request, the settlement and the proof. (Checked against the four entries in the track gallery on 2026-12-22: `research/04-competitor-and-winner-analysis.md`, section 3.3.)
+Swaps in a wallet (Noir Wallet's swap, Zodl's CrossPay) are tools for the payer. Since November 2026 CrossPay also reads payment codes that carry an amount, for BTC, LTC, ETH and SOL. In the public pages of these wallets we found no request for BNB Chain, no record that a contract can read and no receipt that a third person can check (`research/evidence/wallet-payments-2026-12-23.md`). Nobody in this track has built the payee's side either (the four entries in the gallery on 2026-12-22: `research/04-competitor-and-winner-analysis.md`, section 3.3).
 
 ## Who it is for
 
@@ -25,7 +25,7 @@ Wallet swaps (Noir Wallet's Swap, Zashi CrossPay) are payer-side tools. Nobody i
 | Payer | A ZEC holder with Noir Wallet on desktop Chrome | Pay an exact bill from shielded funds with one approval, without BNB and without an EVM wallet; know what the payment reveals before sending |
 | Second reader | The person who lives with the outcome without choosing it: an accountant, a support agent, an auditor, a counterparty in a dispute | Check a payment from a link, with no wallet and no account |
 
-## What it does that a wallet swap does not
+## What it adds to a swap in a wallet
 
 - **Committed terms.** Token, amount, payee, expiry and reference are fixed in the invoice address itself. The payer cannot alter them and does not have to trust a server.
 - **Funds can only go to the payee.** The invoice address is a contract address with one possible destination. No owner, no admin key, no fee.

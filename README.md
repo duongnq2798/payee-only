@@ -26,16 +26,16 @@ The name: a cheque crossed with two parallel strokes and the words "account paye
 
 ## The problem
 
-Somebody who holds shielded ZEC and gets a bill in USDT has two ways today. They can sell on an exchange and withdraw. Or they can use the swap in their wallet and type the seller's address: the seller then receives an unlabelled transfer from a bridge, in whatever amount the swap produced, and the payer has nothing to show for it.
+Somebody who holds shielded ZEC and gets a bill in USDT has two ways today. They can sell on an exchange and withdraw. Or they can pay from their wallet through a swap service: Zodl's CrossPay, for example, delivers the exact amount that the payer types ([what we read](research/evidence/wallet-payments-2026-12-23.md)).
 
-Wallet swaps are tools for the payer. What is missing is the side of the payee: the request, the settlement and the proof.
+That solves the payer's half. The seller gets a transfer from a bridge, and a USDT transfer has no field that says which bill it pays. What the payer can show afterwards is a line in their own wallet. The payee's half is missing: a request whose terms nobody can alter, a settlement that a contract can read, and a receipt that a third person can check.
 
 | | |
 |---|---|
 | **For ZEC** | Shielded ZEC can pay anything that is priced in USDT on BNB Chain, with one approval. The payer does not have to move the ZEC to a transparent address of their own first |
 | **For BNB Chain** | Sellers and contracts on BNB Chain get paid by people who hold no BNB. The contract's record is public: any other contract can wait for it |
 
-## What a wallet swap does not give you
+## What a payment request adds
 
 - **The terms are the address.** Token, amount, payee, expiry and a salted hash of the reference are hashed into it. Change the amount by one cent and it is another address.
 - **One way out.** Two small contracts without owner, fee, pause or upgrade path. Anyone may press settle; only the payee can receive. A wrong token sent there is not stuck, it goes to the same payee.

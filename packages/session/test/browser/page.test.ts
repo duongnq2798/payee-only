@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserPorts } from '../../src/browser/index.js';
 import { browserClock, browserPage, browserStore, browserTabs } from '../../src/browser/page.js';
+import { payerPorts } from '../../src/browser/payer.js';
+import { sourcePorts } from '../../src/browser/sources.js';
+import type { Ports } from '../../src/ports.js';
 import { settled } from '../clock.js';
 import { fakeLocalStorage, fakeWindow } from './fakes.js';
 
@@ -91,18 +94,16 @@ it('tells when the page becomes visible, not when it is hidden', () => {
   expect([page.visible(), seen]).toEqual([true, 1]);
 });
 
-describe('browserPorts', () => {
+describe('the real ports', () => {
   afterEach(() => vi.unstubAllGlobals());
-  const parts = (fetch: unknown) => ({
-    fetch, crypto: globalThis.crypto, localStorage: fakeLocalStorage(), navigator: { locks: fakeLocks() }, location: { origin: 'https://pay.example' },
-    document: Object.assign(new EventTarget(), { visibilityState: 'visible' }),
-  });
 
-  it('loads without a window, and asks nobody anything when it is made', async () => {
+  it('load without a window, ask nobody anything when they are made, and are all of them in three parts', async () => {
     expect(typeof window).toBe('undefined');
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    const ports = browserPorts({ window: fakeWindow(parts(fetch)) });
+    const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const win = fakeWindow({ fetch, crypto: globalThis.crypto, localStorage: fakeLocalStorage(), navigator: { locks: fakeLocks() }, location: { origin: 'https://pay.example' }, document });
+    const ports: Ports = { ...browserPorts(win), ...sourcePorts(win), ...payerPorts(win) };
     await settled();
     expect(fetch).not.toHaveBeenCalled();
     expect(ports.simulated).toBe(false);
@@ -111,14 +112,13 @@ describe('browserPorts', () => {
     for (const s of salts) expect(s).toMatch(/^0x[0-9a-f]{64}$/);
     expect(salts[0]).not.toBe(salts[1]);
   });
-  it('gives every question to the route a time limit', async () => {
+  it('give every question to the route a time limit', async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('[]'));
-    const ports = browserPorts({ window: fakeWindow(parts(fetch)) });
-    expect(await ports.route.tokens()).toEqual([]);
+    expect(await sourcePorts(fakeWindow({ fetch })).route.tokens()).toEqual([]);
     expect(fetch.mock.calls[0]?.[1].signal).toBeInstanceOf(AbortSignal);
   });
   it('T2 a history that cannot be looked up is COULD_NOT_CHECK, never an error and never "no history"', async () => {
-    const ports = browserPorts({ window: fakeWindow(parts(async () => { throw new Error('offline'); })) });
+    const ports = payerPorts(fakeWindow({ fetch: async () => { throw new Error('offline'); } }));
     expect((await ports.history('t1SmWZNNQBAAKCz45GwLbwhboGYNrHVpVJv')).outcome).toBe('COULD_NOT_CHECK');
     expect((await ports.history('no address')).outcome).toBe('COULD_NOT_CHECK');
   });

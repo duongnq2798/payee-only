@@ -1,7 +1,7 @@
 // What a snapshot, a stored value, a link or a table holds, and who is asked what. Every address, id and amount is synthetic.
 import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../src/config.js';
-import { addressHistory } from '../src/browser/index.js';
+import { addressHistory } from '../src/browser/history.js';
 import { factsOf } from '../src/links.js';
 import { createBook } from '../src/payee/book.js';
 import { createSettleSession } from '../src/payee/settle.js';

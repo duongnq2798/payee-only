@@ -1,6 +1,6 @@
 // The simulated public sources: two for Zcash transactions, and the history of an address.
 import { SourceError, type AddressHistorySource, type HistoryOutcome, type RefundAddressAssessment, type ZcashSource } from '@zecpay/core';
-import { addressHistory } from '../browser/index.js';
+import { addressHistory } from '../browser/history.js';
 import { ZCASH_CHAIN } from '../config.js';
 import type { SimulatedFault } from './control.js';
 import { fundingOf, paymentsTo } from './route.js';

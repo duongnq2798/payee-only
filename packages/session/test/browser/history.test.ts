@@ -1,10 +1,11 @@
 // How new an index of the Zcash chain has to be before its "nothing" counts (docs/SESSION.md section 5.5).
 import { ZCASH_INDEX_HEIGHT_FLOOR } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
-import { browserPorts, zcashHeightAt } from '../../src/browser/index.js';
+import { zcashHeightAt } from '../../src/browser/history.js';
+import { payerPorts } from '../../src/browser/payer.js';
 import { ZCASH_CHAIN } from '../../src/config.js';
 import { tAddress } from '../pay/world.js';
-import { fakeLocalStorage, fakeWindow } from './fakes.js';
+import { fakeWindow } from './fakes.js';
 
 const DAY = 24 * 60 * 60_000;
 const address = tAddress(7);
@@ -16,8 +17,7 @@ function portWith(indexedHeight: number) {
     const data = { address, type: 'transparent', txCount: 0, transactions: [], totalReceived: 0, balance: 0 };
     return new Response(JSON.stringify({ data, meta: { network: 'mainnet', indexedHeight } }));
   };
-  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
-  return browserPorts({ window: fakeWindow({ fetch, crypto: globalThis.crypto, localStorage: fakeLocalStorage(), navigator: {}, location: { origin: 'https://pay.example' }, document }) });
+  return payerPorts(fakeWindow({ fetch }));
 }
 
 describe('T2 "nothing" out of an index that ends before the payment', () => {

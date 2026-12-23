@@ -2,7 +2,7 @@
 // it: the regular reading of an unclear payment, giving up, and M7.
 import { ZCASH_INDEX_HEIGHT_FLOOR } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
-import { addressHistory, zcashHeightAt } from '../../src/browser/index.js';
+import { addressHistory, zcashHeightAt } from '../../src/browser/history.js';
 import { LIMITS } from '../../src/config.js';
 import { ROUTE_SAYS, UNCLEAR } from '../../src/texts.js';
 import { settled } from '../clock.js';

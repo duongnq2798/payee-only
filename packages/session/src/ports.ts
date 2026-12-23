@@ -138,3 +138,10 @@ export interface Ports {
   /** 32 random bytes as 0x and 64 lowercase hexadecimal digits. */
   salt(): Hex;
 }
+
+/** What only the page of the payer asks. */
+export type PayerPorts = Pick<Ports, 'wallet' | 'history' | 'bridge'>;
+/** What can say how a payment went: for the page of the payer and for a receipt. */
+export type SourcePorts = Pick<Ports, 'route' | 'zcash'>;
+/** What every page needs: this browser, and BNB Chain with the wallet for it. Enough to create, list and settle requests. */
+export type BasePorts = Omit<Ports, keyof PayerPorts | keyof SourcePorts>;

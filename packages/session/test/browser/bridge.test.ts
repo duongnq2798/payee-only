@@ -1,10 +1,11 @@
 // The real port for the bridge over a synthetic NEAR node: the shapes were seen on 2026-12-23 (spikes/08-bridge-pulse).
 import { afterEach, describe, expect, it, test, vi } from 'vitest';
 import { bridgePulse } from '../../src/browser/bridge.js';
-import { browserPorts } from '../../src/browser/index.js';
+import { payerPorts } from '../../src/browser/payer.js';
+import { sourcePorts } from '../../src/browser/sources.js';
 import { BRIDGE, LIMITS } from '../../src/config.js';
 import { settled } from '../clock.js';
-import { fakeLocalStorage, fakeWindow } from './fakes.js';
+import { fakeWindow } from './fakes.js';
 
 const MINUTE = 60_000;
 const NOW = Date.UTC(2026, 11, 23, 13, 0, 0);
@@ -289,10 +290,9 @@ describe('the time for an answer', () => {
       signals.push([new URL(url).host, init.signal as AbortSignal]);
       throw new Error('synthetic: offline');
     };
-    const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
-    const ports = browserPorts({ window: fakeWindow({ fetch, crypto: globalThis.crypto, localStorage: fakeLocalStorage(), navigator: {}, location: { origin: 'https://pay.example' }, document }) });
-    await expect(ports.bridge()).rejects.toThrow('offline');
-    await expect(ports.route.tokens()).rejects.toThrow();
+    const win = fakeWindow({ fetch });
+    await expect(payerPorts(win).bridge()).rejects.toThrow('offline');
+    await expect(sourcePorts(win).route.tokens()).rejects.toThrow();
     expect(signals[0]).toEqual(['near.api.pocket.network', all.get(LIMITS.bridgeAnswerMs)?.signal]);
     expect(signals[1]?.[1]).toBe(all.get(LIMITS.answerWithinMs)?.signal);
   });

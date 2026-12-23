@@ -1,0 +1,166 @@
+{
+  "what": "Independent check of survey.mjs over the same NEAR blocks. Totals only.",
+  "data_read_utc": "2026-12-23, 11:30 to 13:05",
+  "sources": {
+    "registrations": "nearblocks",
+    "receipts_and_state": "dRPC (near.org archival RPC for the configuration)",
+    "zcash": "own byte reader and ZecBlock",
+    "onward_lists": "FastNEAR"
+  },
+  "window": {
+    "from_block": 230155274,
+    "to_block_not_included": 230306274,
+    "from_utc": "2026-12-22T08:49:32Z",
+    "to_utc": "2026-12-23T08:49:59Z"
+  },
+  "totals": {
+    "registrations": 797,
+    "repeats_of_an_accepted_deposit": 3,
+    "deposits": 794,
+    "credited_in_full": {
+      "direct, transparent input": "2 of 2",
+      "hex64, no transparent input": "472 of 473",
+      "hex64, transparent input": "270 of 270",
+      "named, no transparent input": "6 of 6",
+      "named, transparent input": "43 of 43"
+    },
+    "failures": {
+      "Smart contract panicked: Already deposit utxo": 3,
+      "Smart contract panicked: Deposit amount is less than the minimum": 1
+    },
+    "no_transparent_input": "479 of 794",
+    "share_percent": 60.3,
+    "credited_with_a_fee": 0,
+    "coinbase": 0,
+    "versions": {
+      "v6": 509,
+      "v5": 285
+    },
+    "paying_pools_without_transparent_input": {
+      "ironwood": 474,
+      "sapling": 4,
+      "orchard+ironwood": 1
+    },
+    "pools_cover_all_outputs": "479 of 479",
+    "transparent_input_and_a_paying_pool": 8,
+    "shielded_hex64": {
+      "from_0_0015_to_0_0025_zec": "34 of 34",
+      "at_or_below_0_005_zec": "70 of 71",
+      "median_zec": "0.1874",
+      "refund_address": {
+        "u1": 388,
+        "t1": 54,
+        "none": 31
+      },
+      "different_accounts": 463
+    }
+  },
+  "also_in_the_fastnear_list": 797,
+  "zecblock": {
+    "no_transparent_input_asked": 478,
+    "same_bytes": 478,
+    "vin_empty": 478,
+    "paying_pools": {
+      "ironwood": 473,
+      "sapling": 4,
+      "orchard+ironwood": 1
+    },
+    "pools_cover_outputs": 478,
+    "transparent_funded_asked": 60,
+    "same_number_of_inputs": 60
+  },
+  "balance_on_near_intents_rose_by_exactly_the_output": "40 of 40 random deposits (mt_balance_of in the block of the mint and in the one before)",
+  "seconds_from_zcash_block_to_credit_all_shielded_hex64": {
+    "deposits": 472,
+    "median": 72,
+    "p90": 136,
+    "p95": 156,
+    "shortest": 21,
+    "longest": 249,
+    "share_within_129_s_percent": 87.7
+  },
+  "connector_at_block_230320500": {
+    "time_utc": "2026-12-23T11:05:19Z",
+    "min_deposit_zatoshi": 100000,
+    "confirmations_for_0_002_zec_white_listed_relayer": 3,
+    "confirmations_for_0_002_zec_other_relayer_asked_at_12_00_utc": 8
+  },
+  "uncredited_deposits_known_to_the_connector": {
+    "refund_requests": {
+      "window_start": 0,
+      "window_end": 0,
+      "at_12_00_utc": 0
+    },
+    "deposits_in_progress": {
+      "window_start": 0,
+      "window_end": 0,
+      "at_12_00_utc": 0
+    }
+  },
+  "onward_same_120_accounts": {
+    "result": {
+      "swapped and withdrawn": 107,
+      "passed on, no output": 11,
+      "ZEC to another recipient": 1,
+      "called returned to the refund address by the survey": 1
+    },
+    "usdt_on_bnb_chain_resolved_in_full": 8,
+    "withdrawals_resolved_in_full": "124 of 124",
+    "the_case_the_survey_calls_returned": "under 1% of the ZEC went to the refund address, about 99% to another recipient on another chain: not a refund"
+  },
+  "onward_own_80_random_accounts": {
+    "result": {
+      "withdrew another asset": 70,
+      "ZEC passed on, no output seen": 6,
+      "withdrew the ZEC on another chain, a small rest refunded": 2,
+      "older account, not a one-time address": 1,
+      "all of the ZEC refunded after about two hours": 1
+    },
+    "usdt_on_bnb_chain": 4,
+    "also_in_the_survey_sample": 22
+  },
+  "usdt_transfers_completed_on_bnb_chain": {
+    "rule": "completedTransfers(destination nonce) of the Omni Bridge contract on BNB Chain, latest block, two public RPCs, a far future nonce as control (false)",
+    "survey_sample": "8 of 8",
+    "own_sample": "4 of 4",
+    "together_without_the_double": "11 of 11"
+  },
+  "silence": {
+    "registrations": {
+      "blocks": 12287,
+      "after_block": 230301573,
+      "before_block": 230313860
+    },
+    "connector_last_call_before": {
+      "block": 230301572,
+      "utc": "2026-12-23T08:05:22Z"
+    },
+    "connector_first_call_after": {
+      "block": 230313701,
+      "utc": "2026-12-23T10:00:40Z"
+    },
+    "state_unchanged_from_230301602_to_230313696": true,
+    "blocks_of_the_window_inside_it": 4702,
+    "relayer_transactions_per_1000_blocks": {
+      "before": 116,
+      "inside": 11,
+      "after": 306
+    },
+    "zcash_blocks_mined_between_the_two_registrations": 266,
+    "connector_calls_per_1000_blocks_in_the_window": 37
+  },
+  "lookalike_payments": {
+    "rule": "shielded-only payment of at least 0.001 ZEC to a t1 address used once, unspent, not registered on NEAR",
+    "in_the_121_minutes_before": 4,
+    "in_114_minutes_of_the_silence": 13,
+    "in_the_80_minutes_after": 1,
+    "last_look": {
+      "utc": "2026-12-23T12:58Z",
+      "payments": 13,
+      "registered_on_near": 0,
+      "still_unspent": 13,
+      "moved_on": 0
+    },
+    "meaning": "a hint only: nothing public shows whose addresses these are"
+  }
+}

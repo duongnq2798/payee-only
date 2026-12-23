@@ -49,6 +49,8 @@ Wallet swaps are tools for the payer. What is missing is the side of the payee: 
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
+| Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
+| Can a payer be warned when the bridge stands still? | Yes, from public data, in the browser. The rule would have warned twice in 26 hours, both times in real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
 | Factory on BNB Chain | `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`, predicted, **not deployed yet** | [contracts/deployments/](contracts/deployments/predicted.json) |
 | Payments on mainnet | **None yet.** The first one is planned before 2026-12-28; this row then names the transactions on both chains | |
 
@@ -105,7 +107,7 @@ Before a payer pays, the app looks up whether their refund address already has a
 - The payment itself is public.
 - The payer needs Noir Wallet in desktop Chrome.
 - The route is a third party. It can delay, hold, refuse or refund a transfer, it stops at times, and it excludes some countries.
-- We expect a payment to take roughly 8 to 15 minutes. That is an estimate, not a measurement.
+- We expect a payment to take roughly 8 to 15 minutes. That is an estimate, not a measurement on payments of our own.
 - The contracts are small and tested, but not audited.
 - An address of a request is valid on BNB Chain only. Money sent to it on another network is lost.
 - A receipt trusts two Zcash services for what a transaction contains, and the route for which transactions belong together. It names them.

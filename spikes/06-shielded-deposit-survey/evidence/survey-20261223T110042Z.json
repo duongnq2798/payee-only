@@ -1,0 +1,230 @@
+{
+  "survey": "ZEC deposits registered on NEAR by zcash-connector.bridge.near",
+  "run": {
+    "started_utc": "2026-12-23T11:00:42Z",
+    "finished_utc": "2026-12-23T11:10:24Z",
+    "requests": {
+      "tx.main.fastnear.com": 452,
+      "api.zecblock.com": 169,
+      "free.rpc.fastnear.com": 4
+    },
+    "retries": 0,
+    "answers_429": 0,
+    "transactions_read_again": 0,
+    "transactions_still_incomplete": 0
+  },
+  "window": {
+    "near_from_block": 230155274,
+    "near_to_block_not_included": 230306274,
+    "from_utc": "2026-12-22T08:49:32Z",
+    "to_utc": "2026-12-23T08:49:59Z"
+  },
+  "totals": {
+    "connector_transactions": {
+      "read": 5636,
+      "by_call": {
+        "other": 10,
+        "sign_btc_transaction": 3191,
+        "submit_transfer_to_utxo_chain_connector": 823,
+        "verify_deposit_v2": 797,
+        "verify_withdraw_v2": 815
+      }
+    },
+    "registrations": {
+      "all": 797,
+      "credited": 793,
+      "refused": 1,
+      "repeat": 3
+    },
+    "distinct_deposits": 794,
+    "registered_more_than_once": 3,
+    "no_transparent_input": {
+      "deposits": 479,
+      "share_percent": 60.3
+    },
+    "groups": [
+      {
+        "recipient": "direct",
+        "funding": "transparent",
+        "deposits": 2,
+        "credited": 2
+      },
+      {
+        "recipient": "one_click_style",
+        "funding": "shielded",
+        "deposits": 473,
+        "credited": 472,
+        "refused": 1
+      },
+      {
+        "recipient": "one_click_style",
+        "funding": "transparent",
+        "deposits": 270,
+        "credited": 270
+      },
+      {
+        "recipient": "other_account",
+        "funding": "shielded",
+        "deposits": 6,
+        "credited": 6
+      },
+      {
+        "recipient": "other_account",
+        "funding": "transparent",
+        "deposits": 43,
+        "credited": 43
+      }
+    ],
+    "not_credited": [
+      {
+        "recipient": "one_click_style",
+        "funding": "shielded",
+        "reason": "Smart contract panicked: Deposit amount is less than the minimum",
+        "deposits": 1
+      }
+    ],
+    "credited_with_a_fee": 0,
+    "versions": {
+      "v4": 0,
+      "v5": 285,
+      "v6": 509,
+      "v7": 0,
+      "other": 0
+    },
+    "versions_without_transparent_input": {
+      "v6": 479
+    },
+    "coinbase": 0,
+    "zcash_confirmations_when_registered": {
+      "3": 511,
+      "4": 210,
+      "5": 65,
+      "6": 6,
+      "7": 1
+    },
+    "shielded_one_click_style": {
+      "deposits": 473,
+      "credited": 472,
+      "refund_address_in_the_deposit_message": {
+        "with_refund_address": 442,
+        "none": 31,
+        "transparent_t": 54,
+        "unified_u1": 388
+      },
+      "sizes": {
+        "median_zec": "0.1874",
+        "p10_zec": "0.0027",
+        "p90_zec": "9.7628",
+        "at_or_below_0_002_zec": {
+          "deposits": 31,
+          "credited": 30
+        },
+        "at_or_below_0_005_zec": {
+          "deposits": 71,
+          "credited": 70
+        },
+        "from_0_0015_to_0_0025_zec": {
+          "deposits": 34,
+          "credited": 34
+        },
+        "smallest_credited_zec_rounded": "0.0014"
+      },
+      "time_to_credit_seconds": {
+        "sample": 150,
+        "block_hash_differs_from_the_proof": 0,
+        "median": 72,
+        "p90": 129,
+        "shortest": 21,
+        "longest": 243
+      },
+      "second_reader": {
+        "sample": 20,
+        "same_bytes": 20,
+        "no_transparent_input": 20,
+        "shielded_pools_pay_all_outputs": 20,
+        "paying_pool": {
+          "ironwood": 20
+        }
+      }
+    },
+    "onward": {
+      "accounts_to_choose_from": 463,
+      "followed": 120,
+      "first_seen_on_near_with_this_deposit": 120,
+      "zec_went_to_one_common_account": 118,
+      "result": {
+        "swapped_and_withdrawn": 107,
+        "zec_passed_on_no_output_seen_here": 11,
+        "zec_returned_to_the_refund_address": 1,
+        "zec_withdrawn_to_another_recipient": 1
+      },
+      "result_when_the_deposit_message_has_a_refund_address": {
+        "swapped_and_withdrawn": 107,
+        "zec_passed_on_no_output_seen_here": 8,
+        "zec_returned_to_the_refund_address": 1,
+        "zec_withdrawn_to_another_recipient": 1
+      },
+      "swapped": 107,
+      "swapped_into_usdt_on_bnb_chain": 8,
+      "usdt_withdrawn_to_bnb_chain": 8,
+      "swapped_into_another_bnb_chain_token": 1,
+      "part_of_the_zec_returned_beside_a_swap": {
+        "accounts": 14,
+        "largest_share_percent": 3.5
+      },
+      "withdrawals": {
+        "all": 124,
+        "completed_on_near": 124
+      },
+      "at_or_below_0_005_zec": {
+        "followed": 20,
+        "swapped": 20,
+        "into_usdt_on_bnb_chain": 2
+      },
+      "seconds_from_credit_to_first_withdrawal": {
+        "sample": 109,
+        "median": 29,
+        "p90": 39
+      }
+    }
+  },
+  "connector_config": {
+    "contract_version": "0.9.12",
+    "source": "https://github.com/Near-One/btc-bridge/tree/de9e030b33864fc4fafd0d645ba553e366a4bb1f",
+    "min_deposit_zec": "0.0010",
+    "confirmations_while_recent_deposits_stay_below_zec": [
+      {
+        "below_zec": 600,
+        "confirmations": 3
+      },
+      {
+        "below_zec": 1200,
+        "confirmations": 5
+      },
+      {
+        "below_zec": 2400,
+        "confirmations": 10
+      },
+      {
+        "below_zec": 6000,
+        "confirmations": 15
+      },
+      {
+        "below_zec": 21000000,
+        "confirmations": 50
+      }
+    ],
+    "extra_confirmations_for_relayers_not_on_the_white_list": 5,
+    "confirmations_asked_now_for_0_002_zec": 3,
+    "configured_deposit_fee": {
+      "minimum_zec": "0.0001",
+      "rate": 0
+    },
+    "refund_wait_hours": 48
+  },
+  "compared_with": {
+    "file": "survey-20261223T104951Z.json",
+    "same_window": true,
+    "differences_in_totals": []
+  }
+}

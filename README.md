@@ -1,0 +1,124 @@
+# Payee Only
+
+Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone can check without a wallet.
+
+**Status, 2026-12-23.** Contracts, library and a complete test page are built and tested. The web app is being built. The contracts are not deployed yet, no mainnet payment has been made yet, and nothing here is audited. This line changes when that changes.
+
+Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
+
+## What it does
+
+A seller asks for an exact amount in USDT and sends a link. The payer opens it with Noir Wallet and approves once; the money comes out of shielded ZEC. A public cross-chain route changes the ZEC and delivers exact USDT to an address on BNB Chain that was computed from the terms of the request. From that address the money can go to one place: the payee named in the terms.
+
+```mermaid
+flowchart LR
+  A["Payee<br/>amount, reference, expiry"] -->|"address computed in the browser"| B["Pay link<br/>terms after the #"]
+  B --> C["Payer<br/>Noir Wallet, one approval"]
+  C -->|"shielded ZEC"| D["One-time deposit address<br/>on Zcash"]
+  D -->|"NEAR Intents route"| E["Address of the request<br/>on BNB Chain"]
+  E -->|"settle, by anyone"| F["Payee's own wallet<br/>exact USDT"]
+  F -.-> G["Receipt link<br/>six checks on public data"]
+```
+
+There is no account, no fee, no server that stores anything and no admin key. The payer needs no BNB. The payee needs no ZEC and no Zcash software.
+
+The name: a cheque crossed with two parallel strokes and the words "account payee" can be paid to the named payee and to nobody else. The contract does the same to an address.
+
+## The problem
+
+Somebody who holds shielded ZEC and gets a bill in USDT has two ways today. They can sell on an exchange and withdraw. Or they can use the swap in their wallet and type the seller's address: the seller then receives an unlabelled transfer from a bridge, in whatever amount the swap produced, and the payer has nothing to show for it.
+
+Wallet swaps are tools for the payer. What is missing is the side of the payee: the request, the settlement and the proof.
+
+| | |
+|---|---|
+| **For ZEC** | Shielded ZEC can pay anything that is priced in USDT on BNB Chain, with one approval. The payer does not have to move the ZEC to a transparent address of their own first |
+| **For BNB Chain** | Sellers and contracts on BNB Chain get paid by people who hold no BNB. The contract's record is public: any other contract can wait for it |
+
+## What a wallet swap does not give you
+
+- **The terms are the address.** Token, amount, payee, expiry and a salted hash of the reference are hashed into it. Change the amount by one cent and it is another address.
+- **One way out.** Two small contracts without owner, fee, pause or upgrade path. Anyone may press settle; only the payee can receive. A wrong token sent there is not stuck, it goes to the same payee.
+- **One payment, not two.** The wallet is asked once per deposit address. After an unclear answer the app does not ask again and says how to find out.
+- **A receipt that does not overclaim.** It recomputes the address on the reader's device, reads the route's record, two independent Zcash sources and BNB Chain, and says which of nine verdicts the data supports. With one source missing it says so in the verdict.
+
+## What is proven today
+
+| What | Fact | Where |
+|---|---|---|
+| Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
+| Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
+| Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
+| Factory on BNB Chain | `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`, predicted, **not deployed yet** | [contracts/deployments/](contracts/deployments/predicted.json) |
+| Payments on mainnet | **None yet.** The first one is planned before 2026-12-28; this row then names the transactions on both chains | |
+
+## Try it
+
+Node 24 or newer, pnpm 10, and Foundry for the contracts.
+
+```sh
+pnpm install
+pnpm --filter @zecpay/core build
+pnpm --filter @zecpay/core test
+
+cd contracts && npm ci && forge test && cd ..     # SKIP_FORK=1 forge test: without network
+
+pnpm --filter gate start                          # then open http://localhost:5174/?mock=1
+```
+
+The last line is the engineering page of the project with `?mock=1`: the whole path from request to receipt as a labelled simulation, without a wallet and without money. How the page is used with real money: [apps/gate/README.md](apps/gate/README.md).
+
+## For developers
+
+A payment is a link, and "paid" is one read of a public contract.
+
+```ts
+import { encodePayLink, invoiceAddress } from '@zecpay/core'
+
+const address = invoiceAddress(terms, deployment)   // computed, not asked for
+const link = encodePayLink('https://shop.example', terms, deployment)
+```
+
+```solidity
+(uint256 totalPaid,,,) = factory.invoices(invoiceId);
+if (totalPaid < amountDue) revert NotPaidYet();
+```
+
+The packages are not on npm yet. `@zecpay/*` is a working title that changes to `@payeeonly/*`.
+
+## Who sees what
+
+> The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
+
+| Who | Sees | Does not see |
+|---|---|---|
+| Anyone watching Zcash | A transaction without transparent inputs that pays an amount to a one-time address | Which shielded funds paid it |
+| Anyone who has that address | The address of the request on BNB Chain and the payer's refund address, through the route's public status | The payer's shielded balance and history |
+| The route's operator | Both sides, the refund address and the payer's IP address | The payer's shielded history |
+| Anyone watching BNB Chain | USDT from the bridge to the address of the request, then to the payee; a salted hash of the reference | The text of the reference |
+| Us | Nothing. The terms stand after the `#` of the link, which a browser does not send | |
+
+Before a payer pays, the app looks up whether their refund address already has a public history, and says so.
+
+## Limits
+
+- The payment itself is public.
+- The payer needs Noir Wallet in desktop Chrome.
+- The route is a third party. It can delay, hold, refuse or refund a transfer, it stops at times, and it excludes some countries.
+- We expect a payment to take roughly 8 to 15 minutes. That is an estimate, not a measurement.
+- The contracts are small and tested, but not audited.
+- An address of a request is valid on BNB Chain only. Money sent to it on another network is lost.
+- A receipt trusts two Zcash services for what a transaction contains, and the route for which transactions belong together. It names them.
+
+## What is where
+
+| Folder | What |
+|---|---|
+| `contracts/` | The two contracts, their tests, the address prediction, the deployment scripts |
+| `packages/core/` | Terms, links, addresses, the route client, readers for Zcash and BNB Chain, the receipt check |
+| `apps/gate/` | The engineering page for the first real payments |
+| `docs/` | [Specification](docs/SPEC.md), [positioning](docs/PRODUCT.md), [plan](docs/PLAN.md) |
+| `research/`, `spikes/` | What was looked at before building, with sources and dates, and small experiments with their results |
+| `design/` | Brief and concept rounds for the web app |
+
+Work on the project is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).

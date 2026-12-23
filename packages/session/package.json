@@ -9,6 +9,7 @@
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./browser": { "types": "./dist/browser/index.d.ts", "import": "./dist/browser/index.js" },
+    "./page": { "types": "./dist/browser/page.d.ts", "import": "./dist/browser/page.js" },
     "./sim": { "types": "./dist/sim/index.d.ts", "import": "./dist/sim/index.js" }
   },
   "scripts": {

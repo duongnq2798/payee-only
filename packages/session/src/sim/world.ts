@@ -14,7 +14,7 @@ export interface Deposit {
   quote: QuoteResponse;
   end: 'delivered' | 'refunded' | 'failed';
 }
-/** A simulated Zcash transaction. Its times are fixed when it is sent; the state of everything follows from the clock. */
+/** A simulated Zcash transaction. Its times are fixed when it is sent, for as long as the bridge moves; the state of everything follows from the clock. */
 export interface Payment {
   txid: string;
   to: string;
@@ -62,19 +62,22 @@ export interface World {
   offsetMs: number;
   connected: boolean;
   account: 0 | 1;
+  /** Since when the bridge stands still. Null: it moves. */
+  bridgeStoppedAt: number | null;
   deposits: Deposit[];
   payments: Payment[];
   transfers: Transfer[];
   settles: SettleTx[];
 }
 
-export const emptyWorld = (seq = 0): World => ({ v: 1, seq, offsetMs: 0, connected: false, account: 0, deposits: [], payments: [], transfers: [], settles: [] });
+export const emptyWorld = (seq = 0): World => ({ v: 1, seq, offsetMs: 0, connected: false, account: 0, bridgeStoppedAt: null, deposits: [], payments: [], transfers: [], settles: [] });
 
 /** Always a fresh copy: a reader may change it without changing the world. */
 export function readWorld(store: Store): World {
   try {
     const w = JSON.parse(store.get(WORLD_KEY) ?? 'null') as World | null;
-    return w?.v === 1 ? w : emptyWorld();
+    // A world that an earlier version of the app left knows no bridge: it moves.
+    return w?.v === 1 ? { ...emptyWorld(), ...w } : emptyWorld();
   } catch {
     return emptyWorld();
   }

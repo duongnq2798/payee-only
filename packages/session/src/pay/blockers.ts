@@ -1,6 +1,6 @@
 // Why `pay()` would refuse now, in the order a payer solves the reasons (docs/SESSION.md section 5.4). Everything is
 // read from the snapshot, so what the screen shows and what the press decides by are the same.
-import { note } from '../texts.js';
+import { forAtLeast, note } from '../texts.js';
 import type { Note, PaySnapshot, RefundView } from '../types.js';
 
 /** The address a refund would go to, once it may be used: the wallet's, or a typed one the payer called their own. */
@@ -22,6 +22,9 @@ function quoteBlocker({ quote }: PaySnapshot): Note | null {
   return quote.clock?.code === 'CLOCK' ? quote.clock : null;
 }
 
+/** M13: the payer has not accepted that the bridge stands still. */
+export const bridgeBlocker = ({ bridge }: PaySnapshot): Note | null => (bridge.at === 'still' && !bridge.accepted ? note('BRIDGE_STILL', forAtLeast(bridge.quietMs)) : null);
+
 const storageBlocker = ({ storage }: PaySnapshot): Note[] => (storage ? [{ code: 'STORAGE', text: storage.text }] : []);
 
 /** All reasons but those that lie in the payment under way itself. */
@@ -41,7 +44,7 @@ export function openPoints(s: PaySnapshot): Note[] {
   if (h.at === 'known') {
     if (h.outcome !== 'NO_HISTORY_SEEN' && !s.refund.accepted) out.push(note('HISTORY_ACCEPT', h.outcome === 'HAS_HISTORY'));
   } else if (h.at === 'asking' || (s.terms.accepted && refundInUse(s.refund))) out.push(note('HISTORY_ASKING'));
-  out.push(quoteBlocker(s));
+  out.push(quoteBlocker(s), bridgeBlocker(s));
   return out.filter((n) => n !== null);
 }
 

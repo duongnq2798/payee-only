@@ -1,5 +1,6 @@
 // The payer's session (docs/SESSION.md section 5): one request, from the link to its receipt. This file starts, stops
-// and connects the parts; prepare.ts holds what comes before the press, press.ts the press, follow.ts what comes after.
+// and connects the parts; prepare.ts holds what comes before the press, press.ts the press, follow.ts what comes after,
+// bridge.ts the look at the bridge that all three need.
 import { TERMS_VERSION, keyPrefix, type Deployment } from '../config.js';
 import { isSimulatedRequest, readPayLink } from '../links.js';
 import { createLive } from '../live.js';
@@ -8,11 +9,12 @@ import { requestTime } from '../rules.js';
 import { note } from '../texts.js';
 import type { PaySession, PaySnapshot, RequestFacts } from '../types.js';
 import { blockersOf } from './blockers.js';
+import { bridgeOnScreen, createBridge, nothingKnown, type BridgeKnown } from './bridge.js';
 import { sameRun, type PayContext } from './context.js';
 import { createFollow } from './follow.js';
 import { createPrepare, noRefund } from './prepare.js';
 import { createPress } from './press.js';
-import { recordBox, recordKey } from './record.js';
+import { lateKey, recordBox, recordKey, type PayRecord } from './record.js';
 
 /** The clock is looked at this often, for everything that passes with time. */
 const LOOK_MS = 1000;
@@ -22,6 +24,7 @@ export function createPaySession(a: { link: string; deployment: Deployment; port
   const link = readPayLink(a.link, deployment, ports.page.origin);
   // T5: a request out of a demonstration is not paid with real money.
   const refused = link.at === 'ok' && !ports.simulated && isSimulatedRequest(link.terms.reference);
+  const known = nothingKnown();
   const live = createLive<PaySnapshot>(
     {
       simulated: ports.simulated,
@@ -33,16 +36,20 @@ export function createPaySession(a: { link: string; deployment: Deployment; port
       wallet: { at: 'looking' },
       refund: noRefund(null),
       quote: { at: 'none' },
+      bridge: { at: 'none' },
       pay: { at: 'idle', notice: null },
       earlier: null,
       walletBusy: false,
       blockers: [],
       storage: null,
     },
-    (s) => ({ blockers: blockersOf(s) }),
+    (s) => {
+      const bridge = bridgeOnScreen(known, s.pay);
+      return { bridge, blockers: blockersOf({ ...s, bridge }) };
+    },
   );
   const shared = { getSnapshot: live.get, subscribe: live.subscribe };
-  return link.at === 'ok' && !refused ? { ...shared, ...sessionOf(link, deployment, ports, live) } : { ...shared, ...noSession };
+  return link.at === 'ok' && !refused ? { ...shared, ...sessionOf(link, deployment, ports, live, known) } : { ...shared, ...noSession };
 }
 
 /** A link or a request that is refused: nothing is read, nothing is asked, no action does anything. */
@@ -54,6 +61,7 @@ const noSession: Omit<PaySession, 'getSnapshot' | 'subscribe'> = {
   connect: async () => {},
   useRefundAddress() {},
   acceptHistory() {},
+  acceptStill() {},
   refreshQuote: async () => {},
   pay: async () => {},
   useTxid: async () => note('TXID_NOT_NOW'),
@@ -62,15 +70,17 @@ const noSession: Omit<PaySession, 'getSnapshot' | 'subscribe'> = {
   forget: async () => false,
 };
 
-function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, live: PayContext['live']): typeof noSession {
+function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, live: PayContext['live'], known: BridgeKnown): typeof noSession {
   const key = recordKey(ports.simulated, facts.invoiceId);
+  const late = lateKey(ports.simulated, facts.invoiceId);
+  const fresh: PayRecord = { v: 1, payLink: facts.payLink, factory: deployment.factory, attempts: [], final: null };
   const c: PayContext = {
     ports,
     deployment,
     facts,
     live,
-    box: recordBox({ store: ports.store, key, facts, deployment, origin: ports.page.origin }),
-    fresh: { v: 1, payLink: facts.payLink, factory: deployment.factory, attempts: [], final: null },
+    box: recordBox({ store: ports.store, key, late, fresh, facts, deployment, origin: ports.page.origin }),
+    fresh,
     lock: key,
     started: false,
     run: 0,
@@ -83,9 +93,10 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
     used: new Set(),
     lastAct: ports.clock.now(),
   };
-  const prepare = createPrepare(c);
-  const follow = createFollow(c, prepare);
-  const pay = createPress(c, prepare, follow);
+  const bridge = createBridge(c, known);
+  const prepare = createPrepare(c, bridge);
+  const follow = createFollow(c, bridge, prepare);
+  const pay = createPress(c, bridge, prepare, follow);
 
   let stops: Stop[] = [];
   let cancelLook: Stop = () => {};
@@ -116,7 +127,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
       stops = [
         ports.store.onChange((changed) => {
           if (changed === null || changed === `${keyPrefix(ports.simulated)}terms`) prepare.readTerms();
-          if (changed === null || changed === key) void follow.sync();
+          if (changed === null || c.box.holds(changed)) void follow.sync();
         }),
         ports.wallet.onChange(prepare.walletChanged),
         ports.page.onVisible(prepare.pageVisible),
@@ -132,6 +143,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
       c.run++;
       cancelLook();
       follow.stop();
+      bridge.stop();
       for (const s of stops) s();
       stops = [];
     },
@@ -145,6 +157,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
     connect: prepare.connect,
     useRefundAddress: prepare.useRefundAddress,
     acceptHistory: prepare.acceptHistory,
+    acceptStill: bridge.accept,
     refreshQuote: prepare.refreshQuote,
     pay,
     useTxid: follow.useTxid,

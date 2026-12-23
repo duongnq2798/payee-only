@@ -3,7 +3,7 @@ import { USDT_DECIMALS } from '@zecpay/core';
 import { formatUnits } from 'viem';
 import type { BookSnapshot } from '../types.js';
 
-const HEADER = ['created', 'reference', 'amount', 'token', 'payee', 'expires', 'state', 'settled amount', 'waiting amount', 'read at', 'read problem', 'invoice id', 'invoice address', 'pay link'];
+const HEADER = ['created', 'reference', 'amount', 'token', 'payee', 'expires', 'state', 'settled amount', 'waiting amount', 'read at', 'read problem', 'request id', 'request address', 'pay link'];
 
 /** A spreadsheet runs a text that starts with one of these characters as a formula; an apostrophe in front keeps it a text. */
 const FORMULA_START = /^[=+\-@\t\r]/;

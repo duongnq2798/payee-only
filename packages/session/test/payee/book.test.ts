@@ -193,7 +193,7 @@ describe('csv', () => {
     const f = facts(1);
     const state = { invoiceId: f.invoiceId, amount: usdt('25'), totalPaid: usdt('20.000001'), pending: 0n, status: 'part' as const, covered: false, readAt: Date.UTC(2027, 0, 5, 10) };
     const lines = bookCsv([entry({ state })]).split('\r\n');
-    expect(lines[0]).toBe('created,reference,amount,token,payee,expires,state,settled amount,waiting amount,read at,read problem,invoice id,invoice address,pay link');
+    expect(lines[0]).toBe('created,reference,amount,token,payee,expires,state,settled amount,waiting amount,read at,read problem,request id,request address,pay link');
     expect(lines[1]).toBe(`2027-01-05T09:00:00.250Z,Invoice 7,25,USDT,${PAYEE},2027-01-06T09:00:00Z,part,20.000001,0,2027-01-05T10:00:00Z,,${f.invoiceId},${f.invoiceAddress},${f.payLink}`);
     expect(lines.slice(2)).toEqual(['']);
   });

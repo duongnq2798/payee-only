@@ -31,6 +31,8 @@ export interface PayRecord {
 export type RecordRead = { at: 'none' } | { at: 'ok'; record: PayRecord } | { at: 'unreadable' };
 
 export const recordKey = (simulated: boolean, invoiceId: Hex): string => `${keyPrefix(simulated)}pay.${invoiceId}`;
+/** Before the deposit address: where a late transaction id waits for the tab lock (M10). */
+export const lateKey = (simulated: boolean, invoiceId: Hex): string => `${keyPrefix(simulated)}late.${invoiceId}.`;
 
 // ---- Reading: strict, because a record that was misread could unlock a payment that was sent ----
 
@@ -134,15 +136,16 @@ export const replaceTyped =
     return swap(now, mine, { ...mine, ended: null, txid, source: 'route', sentAt: null });
   };
 
+/** Ends this attempt and no other: the same deposit address can be asked for again after a decline. */
 export const endAttempt =
-  (depositAddress: string, why: 'declined' | 'gave-up', at: number): Change =>
+  (a: Pick<Attempt, 'depositAddress' | 'askedAt'>, why: 'declined' | 'gave-up', at: number): Change =>
   (now) => {
     const going = current(now);
-    if (!now || !going || going.txid || going.depositAddress !== depositAddress) return null;
+    if (!now || !going || going.txid || going.depositAddress !== a.depositAddress || going.askedAt !== a.askedAt) return null;
     return swap(now, going, { ...going, ended: { at, why } });
   };
 
-/** M7: something is known about an attempt that was given up, but no transaction id. It is open again. */
+/** M2, M7: a deposit was seen for an attempt that ended. It is open again. */
 export const reopen =
   (depositAddress: string): Change =>
   (now) => {
@@ -177,43 +180,85 @@ export const forgetPayment =
 // ---- Storage ----
 
 export interface RecordBox {
+  /** The record, and in it the late transaction ids that wait next to it. */
   read(): RecordRead;
   /**
    * Read, change, write, read back. Only while the tab lock of the request is held (M10). `left`: the change does not
    * apply to what is stored now. `failed`: unreadable (never overwritten, M11), or the store did not keep the value.
    */
   update(change: Change): 'stored' | 'left' | 'failed';
+  /**
+   * Puts an attempt whose transaction id came late next to the record at once, without the lock: another tab may hold
+   * it, and be about to ask the wallet. The next write of the record takes it in. It has a key of its own, so nothing is overwritten.
+   */
+  keepLate(a: Attempt): void;
+  /** Whether a stored key belongs to this payment. */
+  holds(key: string): boolean;
 }
 
-export function recordBox(a: { store: Store; key: string; facts: RequestFacts; deployment: Deployment; origin: string }): RecordBox {
-  const read = (): RecordRead => {
+/** The record with a late id in it, when it can still take one. */
+function withLate(r: PayRecord | null, fresh: PayRecord, { txid, source, sentAt, ...a }: Attempt): PayRecord | null {
+  const next = txid && source ? setTxid(fresh, { ...a, txid: null, source: null, sentAt: null }, { txid, source, sentAt })(r) : null;
+  return next === null || next === 'remove' ? r : next;
+}
+
+export function recordBox(a: { store: Store; key: string; late: string; fresh: PayRecord; facts: RequestFacts; deployment: Deployment; origin: string }): RecordBox {
+  const keyOf = (x: Attempt): string => `${a.late}${x.depositAddress}`;
+  function parseLate(key: string): Attempt[] {
+    const raw = a.store.get(key);
+    if (raw === null) return [];
+    const v: unknown = JSON.parse(raw);
+    if (!isAttempt(v) || v.txid === null || key !== keyOf(v)) throw new Error('a late transaction id cannot be read');
+    return [v];
+  }
+  /** `late`: the keys of the ids that are in what was read, and no others. */
+  const readAll = (): { read: RecordRead; late: string[] } => {
     try {
+      // Before the record: an id that another tab takes into it meanwhile is then found in one of the two.
+      const late = a.store.keys().filter((k) => k.startsWith(a.late)).flatMap(parseLate);
       const raw: unknown = a.store.get(a.key);
-      if (raw === null) return { at: 'none' };
-      const record = typeof raw === 'string' ? parseRecord(raw, a.facts, a.deployment, a.origin) : null;
-      return record ? { at: 'ok', record } : { at: 'unreadable' };
+      const stored = typeof raw === 'string' ? parseRecord(raw, a.facts, a.deployment, a.origin) : null;
+      if (raw !== null && !stored) return { read: { at: 'unreadable' }, late: [] };
+      const record = late.reduce((r, x) => withLate(r, a.fresh, x), stored);
+      return { read: record ? { at: 'ok', record } : { at: 'none' }, late: late.map(keyOf) };
     } catch {
-      return { at: 'unreadable' };
+      return { read: { at: 'unreadable' }, late: [] };
     }
   };
+  /** True when the store holds exactly this now, and nothing next to it. */
+  function write(next: PayRecord | 'remove', late: string[]): boolean {
+    try {
+      const text = next === 'remove' ? null : JSON.stringify(next);
+      if (text === null) a.store.remove(a.key);
+      else a.store.set(a.key, text);
+      if (a.store.get(a.key) !== text) return false;
+      for (const k of late) a.store.remove(k);
+      return late.every((k) => a.store.get(k) === null);
+    } catch {
+      return false;
+    }
+  }
   return {
-    read,
+    read: () => readAll().read,
     update(change) {
-      const now = read();
-      if (now.at === 'unreadable') return 'failed';
-      const next = change(now.at === 'ok' ? now.record : null);
-      if (next === null) return 'left';
+      const { read, late } = readAll();
+      if (read.at === 'unreadable') return 'failed';
+      const record = read.at === 'ok' ? read.record : null;
+      const next = change(record);
+      if (next !== null) return write(next, late) ? 'stored' : 'failed';
+      if (record && late.length > 0) write(record, late);
+      return 'left';
+    },
+    keepLate(x) {
+      const key = keyOf(x);
       try {
-        if (next === 'remove') {
-          a.store.remove(a.key);
-          return a.store.get(a.key) === null ? 'stored' : 'failed';
-        }
-        const text = JSON.stringify(next);
-        a.store.set(a.key, text);
-        return a.store.get(a.key) === text ? 'stored' : 'failed';
+        const text = JSON.stringify(x);
+        a.store.set(key, text);
+        if (a.store.get(key) !== text) a.store.remove(key);
       } catch {
-        return 'failed';
+        // The id waits for the lock in this page all the same.
       }
     },
+    holds: (key) => key === a.key || key.startsWith(a.late),
   };
 }

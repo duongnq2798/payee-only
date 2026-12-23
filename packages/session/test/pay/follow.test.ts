@@ -48,7 +48,7 @@ describe('waiting for the wallet', () => {
     expect(w.browser.held.size).toBe(1);
     await w.clock.advance(LIMITS.walletOverdueMs - LIMITS.walletWindowMs);
     await paying;
-    expect(w.pay('unclear')).toMatchObject({ zec: '0.05', depositAddress: deposit(1), route: { at: 'nothing-yet' }, giveUp: { possible: false, why: { code: 'GIVE_UP_WAIT' } } });
+    expect(w.pay('unclear')).toMatchObject({ zec: '0.05', depositAddress: deposit(1), seen: { at: 'nothing-yet' }, giveUp: { possible: false, why: { code: 'GIVE_UP_WAIT' } } });
     expect(w.browser.held.size).toBe(0);
   });
 
@@ -269,14 +269,14 @@ describe('M2 an unclear outcome', () => {
     w.session.start();
     await settled();
     const p = w.pay('unclear');
-    expect(p.route.at).toBe(at);
+    expect(p.seen.at).toBe(at);
     expect(p.giveUp.possible).toBe(at === 'nothing-yet');
     const refused = await w.session.giveUp(ALL);
     expect(refused?.code ?? null).toBe(at === 'nothing-yet' ? null : at === 'unread' ? 'GIVE_UP_ROUTE_UNREAD' : 'GIVE_UP_ROUTE_SEEN');
   });
 
   test('the text of nothing-yet does not say that nothing was sent', async () => {
-    expect((await unclear()).pay('unclear').route.text).toMatch(/does not show that nothing was sent/);
+    expect((await unclear()).pay('unclear').seen.text).toMatch(/does not show that nothing was sent/);
   });
 });
 

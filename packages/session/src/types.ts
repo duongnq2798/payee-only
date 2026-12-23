@@ -141,6 +141,20 @@ export type RefusalKind =
   | 'unsafe'
   | 'other';
 
+/**
+ * Whether the bridge that credits ZEC moves (docs/SESSION.md section 5.7). The texts fit the payment on the screen. `none`:
+ * nobody has looked yet, or it says nothing about the payment: while the wallet or another tab decides, once the route
+ * works on the payment, and once the regular reading has ended.
+ */
+export type BridgeView =
+  | { at: 'none' }
+  | { at: 'asking' }
+  | { at: 'moving'; readAt: number }
+  /** At `readAt` it had recorded nothing for `quietMs`, at least. `accepted`: the payer wants to pay all the same. A later look without an answer leaves this in place. */
+  | { at: 'still'; quietMs: number; text: string; readAt: number; accepted: boolean }
+  /** The last look had no answer, and none before it found a stand-still that may go on. That stops nothing. */
+  | { at: 'unread'; text: string; readAt: number };
+
 /** What public data says about a payment that was sent. */
 export interface TrackView {
   /**
@@ -188,10 +202,11 @@ export type PayView =
       zec: string | null;
       depositAddress: string;
       /**
-       * What the route says about this deposit address, read by itself every LIMITS.pollMs. `readable` is false when the
-       * route has a record that this page cannot read: that counts as `something`.
+       * What public data knows about this deposit address: the route, read by itself every LIMITS.pollMs, and its public
+       * history on Zcash. The text names who said it. `readable` is false when the route has a record that this page
+       * cannot read: that counts as `something`. A deposit that was seen once is not taken back while the page is open.
        */
-      route: { at: 'asking' | 'nothing-yet' | 'something' | 'unread'; readable: boolean; text: string; readAt: number | null };
+      seen: { at: 'asking' | 'nothing-yet' | 'something' | 'unread'; readable: boolean; text: string; readAt: number | null };
       giveUp: { notBefore: number | null; possible: boolean; why: Note | null };
     }
   | {
@@ -221,6 +236,7 @@ export interface PaySnapshot {
   wallet: WalletView;
   refund: RefundView;
   quote: QuoteView;
+  bridge: BridgeView;
   pay: PayView;
   /** Null: none that this browser knows of. When nothing else is under way, such a payment is the one in `pay`. */
   earlier: EarlierSent | null;
@@ -250,13 +266,15 @@ export interface PaySession extends Session<PaySnapshot> {
   /** Another transparent address of the payer for refunds; null goes back to the wallet's own. */
   useRefundAddress(address: string | null, own: boolean): void;
   acceptHistory(accepted: boolean): void;
+  /** The payer wants to pay although the bridge stands still. Ends when it moves again and with the payment; does nothing when it does not stand still. */
+  acceptStill(accepted: boolean): void;
   /** Asks for the amount again. An open question about price or maximum ends with it, and nothing is paid. */
   refreshQuote(): Promise<void>;
   /** The one press. Resolves when the attempt has ended one way or another; the snapshot says how. Never throws. */
   pay(o?: { acceptZat?: bigint; acceptUnreadMaximum?: boolean }): Promise<void>;
   /** The payer found the transaction id in the wallet. Resolves to a note when it is refused. */
   useTxid(text: string): Promise<Note | null>;
-  /** Ends an unclear attempt after the wait. Resolves to a note when it is refused. */
+  /** Ends an unclear attempt after the wait, when public data, asked now, has seen nothing of it. Resolves to a note when it is refused. */
   giveUp(answers: GiveUpAnswers): Promise<Note | null>;
   /** Reads the route and BNB Chain now, and starts the regular reading again when it had stopped. */
   checkNow(): Promise<void>;

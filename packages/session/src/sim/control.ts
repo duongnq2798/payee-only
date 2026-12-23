@@ -1,4 +1,5 @@
-// The switches of the simulation. They belong to the page that set them; what they caused stays in the world.
+// The switches of the simulation. They belong to the page that set them, all but 'bridge-still'; what they caused stays
+// in the world.
 
 export type SimulatedFault =
   // The simulated Noir Wallet
@@ -36,6 +37,13 @@ export type SimulatedFault =
   | 'status-unreadable'
   /** The status can be read, its hash lists cannot. */
   | 'status-bad-hashes'
+  // The simulated bridge that credits ZEC
+  /**
+   * It records nothing until the fault is cleared, for every page over the same store. A look finds that at once; after a
+   * simulated payment that it has just credited, LIMITS.bridgeQuietMs later.
+   */
+  | 'bridge-still'
+  | 'bridge-unreadable'
   // The simulated BNB Chain and the wallet for it
   | 'chain-unreadable'
   | 'no-factory'
@@ -49,6 +57,7 @@ export type SimulatedFault =
   // The simulated public sources
   | 'zcash-down'
   | 'zcash-second-down'
+  /** For every address but a deposit address, whose history is what was paid to it. */
   | 'history-found'
   | 'history-unreadable';
 
@@ -64,6 +73,7 @@ export interface SimulatedCalls {
   routeQuoteReal: number;
   routeStatus: number;
   routeSubmit: number;
+  bridge: number;
   bnb: number;
   evmConnect: number;
   evmSend: number;
@@ -81,6 +91,7 @@ export const noCalls = (): SimulatedCalls => ({
   routeQuoteReal: 0,
   routeStatus: 0,
   routeSubmit: 0,
+  bridge: 0,
   bnb: 0,
   evmConnect: 0,
   evmSend: 0,

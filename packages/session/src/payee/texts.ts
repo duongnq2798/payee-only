@@ -18,7 +18,7 @@ export const DRAFT = {
   payeeChecksum: on('payee', 'PAYEE_CHECKSUM', 'The capital and small letters of this address do not fit together, so one character may be wrong. Copy the address from your wallet again.'),
   payeeZero: on('payee', 'PAYEE_ZERO', 'This is the zero address, and nobody can use money sent there. Enter the address of your wallet.'),
   payeeToken: on('payee', 'PAYEE_TOKEN', 'This is the address of the USDT contract. Enter the address of your wallet.'),
-  payeeContract: on('payee', 'PAYEE_CONTRACT', 'This address belongs to the invoice contracts of this app. Enter the address of your wallet.'),
+  payeeContract: on('payee', 'PAYEE_CONTRACT', 'This address belongs to the contracts of this app. Enter the address of your wallet.'),
   amountEmpty: on('amount', 'AMOUNT_EMPTY', 'Enter the amount in USDT.'),
   amountComma: on('amount', 'AMOUNT_COMMA', 'The amount contains a comma. Use a point for decimals, for example 25.50, and nothing between thousands.'),
   amountForm: on('amount', 'AMOUNT_FORM', 'This amount cannot be read. Use digits and a point with at most 6 decimals, for example 25.50.'),
@@ -35,7 +35,7 @@ export const DRAFT = {
 };
 
 export const CREATE = {
-  noFactory: note('NO_FACTORY', 'The invoice contract was not found on BNB Chain, so no request was created.'),
+  noFactory: note('NO_FACTORY', 'The contract of this app was not found on BNB Chain, so no request was created.'),
   payeeFlagged: note('PAYEE_FLAGGED', 'This payee address is on a public sanctions list. The app creates no request for it.'),
   chainUnread: (why: string) => note('CHAIN_UNREAD', `BNB Chain could not be read, so no request was created. Try again in a moment. ${details(why)}`),
   linkFailed: note('LINK_FAILED', 'The link could not be made, so no request was created. Try again.'),
@@ -53,7 +53,7 @@ export const SETTLE = {
   noWallet: note('WALLET_NONE', 'No wallet for BNB Chain was found in this browser. Install one or switch it on, then try again.'),
   pickWallet: note('WALLET_PICK', 'More than one wallet was found. Choose the one that settles.'),
   tooMany: (max: number) => note('TOO_MANY', `One transaction settles at most ${max} requests. Choose fewer.`),
-  nothingWaiting: note('NOTHING_WAITING', 'No money waits at the invoice address, so there is nothing to settle.'),
+  nothingWaiting: note('NOTHING_WAITING', 'No money waits, so there is nothing to settle.'),
   chainUnread: (why: string) => note('CHAIN_UNREAD', `BNB Chain could not be read, so nothing was sent. Try again in a moment. ${details(why)}`),
   declined: note('DECLINED', 'You declined in the wallet. Nothing was sent.'),
   notSent: (why: string) => note('NOT_SENT', `The wallet could not be used. Nothing was sent. ${details(why)}`),
@@ -62,7 +62,7 @@ export const SETTLE = {
   unconfirmed: (hash: Hex) => `The transaction ${hash} was sent, but its result is not known yet. Look it up on BNB Chain. ${HARMLESS}`,
   /** After a transaction that did not settle: what became of it, then what BNB Chain says about the money now. */
   settledBefore: (reverted: boolean) => note('ALREADY_SETTLED', `${ended(reverted)} Nothing waits any more, because another transaction settled it.`),
-  stillWaiting: (reverted: boolean) => note('STILL_WAITING', `${ended(reverted)} The money still waits at the invoice address. You can settle again.`),
+  stillWaiting: (reverted: boolean) => note('STILL_WAITING', `${ended(reverted)} The money still waits. You can settle again.`),
   stateUnread: (reverted: boolean) => note('STATE_UNREAD', `${ended(reverted)} BNB Chain could not be read afterwards. ${HARMLESS}`),
 };
 

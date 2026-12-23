@@ -56,7 +56,7 @@ describe('"nothing was sent"', () => {
     w.status = async () => ({ status: 'KNOWN_DEPOSIT_TX', swapDetails: {} });
     await w.clock.advance(LIMITS.walletOverdueMs + LIMITS.pollMs);
     await press;
-    expect(w.pay('unclear').route.text).toContain('Do not pay again');
+    expect(w.pay('unclear').seen.text).toContain('Do not pay again');
     answer.reject(DECLINE());
     await w.clock.advance(0);
     const { pay } = w.snap();
@@ -115,8 +115,8 @@ describe('"the route has seen something"', () => {
     const w = world();
     w.status = async () => answer;
     await unclear(w);
-    const { route, giveUp } = w.pay('unclear');
-    expect(route.text).not.toContain('has seen something');
+    const { seen, giveUp } = w.pay('unclear');
+    expect(seen.text).not.toContain('has seen something');
     expect(giveUp.why?.text ?? '').not.toContain('has seen something');
   });
 });

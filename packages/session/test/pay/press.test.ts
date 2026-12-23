@@ -458,7 +458,7 @@ describe('M7 payments that were given up', () => {
     await w.ready();
     await w.session.pay();
     await settled();
-    expect(w.pay('unclear')).toMatchObject({ depositAddress: tAddress(50), route: { at: 'something' }, giveUp: { possible: false } });
+    expect(w.pay('unclear')).toMatchObject({ depositAddress: tAddress(50), seen: { at: 'something' }, giveUp: { possible: false } });
     expect(w.count('wallet.send')).toBe(0);
     expect(w.record()?.attempts[0]).toMatchObject({ ended: null, txid: null });
   });

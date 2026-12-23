@@ -241,12 +241,54 @@ describe('a payment that does not go straight', () => {
   it('the answer of the wallet is lost: the route names the transaction, and nobody presses anything', async () => {
     const { b, payee, facts, page, session } = await begin('wallet-answer-lost');
     await session.pay();
-    expect(at(session, 'unclear')).toMatchObject({ route: { at: 'nothing-yet' }, giveUp: { possible: false } });
+    expect(at(session, 'unclear')).toMatchObject({ seen: { at: 'nothing-yet' }, giveUp: { possible: false } });
     expect(codes(session)).toEqual(['NOT_NOW']);
     await session.pay();
     await b.clock.advance(LIMITS.pollMs);
     expect(at(session, 'sent')).toMatchObject({ source: 'route', sentAt: null, txid: b.payments()[0]?.txid });
     expect(page.control.calls().walletSend).toBe(1);
+    await toTheReceipt(b, payee, facts, session);
+  });
+
+  it('M13 the bridge stands still: the payer is warned, waits, and pays when it moves again', async () => {
+    const { b, payee, facts, page, session } = await begin('bridge-still');
+    // It stopped after the last look: the press looks again.
+    await b.clock.advance(LIMITS.bridgeMaxAgeMs);
+    expect(codes(session)).toEqual(['BRIDGE_STILL']);
+    await session.pay();
+    expect(notice(session)).toBe('BRIDGE_STILL');
+    expect(b.payments()).toEqual([]);
+    expect(session.getSnapshot().bridge).toMatchObject({ at: 'still', accepted: false, text: expect.stringMatching(/for at least 17 minutes/) });
+    page.control.clear();
+    await b.clock.advance(LIMITS.bridgeAgainMs);
+    expect(session.getSnapshot().bridge.at).toBe('moving');
+    await session.pay();
+    await toTheReceipt(b, payee, facts, session);
+  });
+
+  it('M13 M7 paid past a bridge that stands still, and the answer of the wallet is lost: nothing is paid twice, and it goes on in the end', async () => {
+    const { b, payee, facts, page, session } = await begin('bridge-still', 'wallet-answer-lost');
+    await b.clock.advance(LIMITS.bridgeMaxAgeMs);
+    session.acceptStill(true);
+    await session.pay();
+    expect(at(session, 'unclear').seen.at).toBe('nothing-yet');
+    // Only Zcash knows of the deposit: the route hears of it from the bridge.
+    await b.clock.advance(LIMITS.unclearWaitMs + MINUTE);
+    expect(at(session, 'unclear')).toMatchObject({ seen: { at: 'something', text: expect.stringMatching(/^Public Zcash data shows/) }, giveUp: { possible: false } });
+    expect(session.getSnapshot().bridge).toMatchObject({ at: 'still', text: expect.stringMatching(/may have to wait until the bridge moves again/) });
+    expect(await session.giveUp(ALL_THREE)).toMatchObject({ code: 'GIVE_UP_ROUTE_SEEN' });
+    // A page that cannot ask Zcash has only the word of the route, and a bridge that stands still behind it.
+    const other = b.tab();
+    other.control.set('history-unreadable');
+    const second = other.open(facts.payLink);
+    await settled();
+    expect(at(second, 'unclear').seen.at).toBe('unread');
+    expect(await second.giveUp(ALL_THREE)).toMatchObject({ code: 'GIVE_UP_ROUTE_UNREAD' });
+    other.close();
+    page.control.clear();
+    await b.clock.advance(MINUTE);
+    expect(at(session, 'sent')).toMatchObject({ source: 'route', txid: b.payments()[0]?.txid });
+    expect(b.payments()).toHaveLength(1);
     await toTheReceipt(b, payee, facts, session);
   });
 

@@ -1,7 +1,9 @@
 // Two tabs, random acts and random delays of every service. Every snapshot is frozen, so a mutation throws.
 import { describe, expect, test } from 'vitest';
+import { LIMITS } from '../../src/config.js';
 import type { PaySnapshot } from '../../src/types.js';
-import { DECLINE, MINE, MINUTE, OTHER, TXID, TXID_2, browser, world, type World } from './world.js';
+import { settled } from '../clock.js';
+import { DECLINE, MINE, MINUTE, OTHER, TXID, TXID_2, browser, deposit, later, world, type World } from './world.js';
 
 function random(seed: number): () => number {
   let s = seed;
@@ -21,6 +23,7 @@ function freeze(v: unknown): void {
 /** Which views were seen, so that a quiet run does not pass for a good one. */
 const views = new Set<string>();
 const ends = new Set<string>();
+const bridges = new Set<string>();
 
 async function play(seed: number): Promise<string[]> {
   const wrong: string[] = [];
@@ -70,6 +73,7 @@ async function play(seed: number): Promise<string[]> {
     route.quote = slow(route.quote, 20_000);
     route.status = slow(route.status, 20_000);
     (w.ports as { history: unknown }).history = slow(w.ports.history, 20_000);
+    w.ports.bridge = slow(w.ports.bridge, 15_000);
     const bnb = w.ports.bnb as unknown as Record<string, (x: unknown) => Promise<unknown>>;
     bnb.readContract = slow(bnb.readContract as (x: unknown) => Promise<unknown>, 20_000);
     let last: PaySnapshot = w.snap();
@@ -79,6 +83,7 @@ async function play(seed: number): Promise<string[]> {
       last = w.snap();
       freeze(last);
       views.add(last.pay.at);
+      bridges.add(last.bridge.at);
     });
     w.session.start();
     w.session.acceptTerms(true);
@@ -95,6 +100,9 @@ async function play(seed: number): Promise<string[]> {
     (w) => { w.visible = !w.visible; if (w.visible) w.visibleListeners.forEach((l) => l()); },
     () => { const s = pick(['PENDING_DEPOSIT', 'PENDING_DEPOSIT', 'PROCESSING', 'REFUNDED', 'FAILED']); all((w) => { w.status = async () => ({ status: s, swapDetails: s === 'PENDING_DEPOSIT' ? {} : { originChainTxHashes: [{ hash: TXID }] } }); }); },
     () => { const real = pick([5_000_000n, 5_050_000n, 5_300_000n, 6_000_000n]); all((w) => { w.price.real = real; }); },
+    (w) => { const look = pick([{ moving: true }, { moving: true }, { moving: false, quietMs: 20 * MINUTE }, 'nonsense']); w.bridge = async () => look; },
+    (w) => w.session.acceptStill(r() < 0.9),
+    (w) => { const outcome = pick(['NO_HISTORY_SEEN', 'NO_HISTORY_SEEN', 'HAS_HISTORY', 'COULD_NOT_CHECK']); w.history = async (a) => ({ outcome: a === MINE || a === OTHER ? 'NO_HISTORY_SEEN' : outcome }); },
     (w) => { w.maximum = pick([async () => ({ maxAmount: '1.4' }), async () => null]); },
   ];
   for (let i = 0; i < 40; i++) {
@@ -103,7 +111,7 @@ async function play(seed: number): Promise<string[]> {
     await clock.advance(Math.floor(r() ** 3 * 4 * MINUTE));
   }
   // Everything comes to rest: both tabs run, every open answer arrives.
-  all((w) => { w.visible = true; w.status = async () => ({ status: 'PENDING_DEPOSIT', swapDetails: {} }); w.session.start(); });
+  all((w) => { w.visible = true; w.status = async () => ({ status: 'PENDING_DEPOSIT', swapDetails: {} }); w.bridge = async () => ({ moving: true }); w.session.start(); });
   await clock.advance(12 * MINUTE);
   if (atWallet !== 0) wrong.push('a wallet request is still open');
   const record = a.record();
@@ -117,6 +125,7 @@ async function play(seed: number): Promise<string[]> {
     if (walletBusy) wrong.push(`tab ${i} still waits for the wallet`);
     if (going === null && (wallet.at === 'looking' || wallet.at === 'connecting')) wrong.push(`tab ${i}: the wallet stays at ${wallet.at}`);
     if (going === null && (w.snap().chain.at === 'checking' || w.snap().quote.at === 'asking')) wrong.push(`tab ${i}: chain ${w.snap().chain.at}, quote ${w.snap().quote.at}`);
+    if (w.snap().bridge.at === 'asking') wrong.push(`tab ${i}: the bridge is still being asked about`);
     if (w.snap().storage) wrong.push(`tab ${i}: storage ${w.snap().storage?.code}`);
     if (w.unlockedWrites > 0) wrong.push(`tab ${i} wrote without the lock`);
     w.session.stop();
@@ -127,14 +136,99 @@ async function play(seed: number): Promise<string[]> {
   return [...new Set(wrong)].map((x) => `seed ${seed}: ${x}`);
 }
 
+describe('M7 M10 a transaction id that comes late, while another tab has the lock', () => {
+  const NOTHING = { outcome: 'NO_HISTORY_SEEN', txCount: 0 };
+  const lateKeys = (w: World): string[] => [...w.browser.data.keys()].filter((k) => k.includes('.late.'));
+
+  /** Tab a gave up a payment that is still at its wallet. Tab b is in the last check of the next one, and Zcash is slow. */
+  async function secondPress() {
+    const shared = browser();
+    const a = world({ browser: shared });
+    const b = world({ browser: shared, clock: a.clock });
+    /** A page load after them. It is made here, so that it is about the same request. */
+    const next = world({ browser: shared, clock: a.clock });
+    const [first, history] = [later<unknown>(), later<unknown>()];
+    a.send = () => first.promise;
+    await a.ready();
+    const press = a.session.pay();
+    await a.clock.advance(LIMITS.walletOverdueMs);
+    await press;
+    expect(await a.session.giveUp({ walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: true })).toBeNull();
+    b.realQuotes = 1;
+    await b.ready();
+    b.history = (x) => (x === MINE ? Promise.resolve(NOTHING) : history.promise);
+    b.send = async () => TXID_2;
+    const second = b.session.pay();
+    await a.clock.advance(5000);
+    expect(b.pay('preparing').doing).toBe('last-check');
+    return { a, b, next, first, history, second };
+  }
+
+  test('M7 nothing is sent while a tab of this browser knows the id, and the record has it in the end', async () => {
+    const { a, b, first, history, second } = await secondPress();
+    first.resolve(TXID);
+    await settled();
+    expect(lateKeys(a)).toEqual([`payeeonly.v1.late.${a.facts.invoiceId}.${deposit(1)}`]);
+    history.resolve(NOTHING);
+    await second;
+    expect([a.count('wallet.send'), b.count('wallet.send')]).toEqual([1, 0]);
+    await a.clock.advance(LIMITS.otherTabMs);
+    for (const w of [a, b]) expect(w.pay('sent')).toMatchObject({ txid: TXID, depositAddress: deposit(1) });
+    expect(a.record()?.attempts).toMatchObject([{ depositAddress: deposit(1), txid: TXID, ended: null }]);
+    expect(lateKeys(a)).toEqual([]);
+    expect(a.unlockedWrites + b.unlockedWrites).toBe(0);
+  });
+
+  test('M7 the tab that had the wallet is closed right after the answer: the next page load knows the payment', async () => {
+    const { a, b, next, first, history, second } = await secondPress();
+    first.resolve(TXID);
+    await settled();
+    a.session.stop();
+    b.session.stop();
+    history.resolve(NOTHING);
+    await second;
+    next.session.start();
+    await settled();
+    expect(next.pay('sent')).toMatchObject({ txid: TXID, depositAddress: deposit(1) });
+  });
+
+  test('M11 a late id that cannot be read locks the payment, and is never overwritten', async () => {
+    const w = world();
+    const key = `payeeonly.v1.late.${w.facts.invoiceId}.${deposit(1)}`;
+    for (const raw of ['', '{}', 'nonsense', JSON.stringify({ depositAddress: deposit(1), txid: TXID })]) {
+      const x = world({ browser: { ...browser(), data: new Map([[key, raw]]) } });
+      await x.ready();
+      expect(x.codes()).toContain('STORAGE');
+      await x.session.pay();
+      expect(x.count('wallet.send')).toBe(0);
+      expect(x.browser.data.get(key)).toBe(raw);
+      x.session.stop();
+    }
+  });
+
+  test('M12 an id of another request says nothing about this one', async () => {
+    const w = world();
+    const other = { depositAddress: deposit(9), zat: '5000000', askedAt: 1, ended: null, txid: TXID, source: 'wallet', sentAt: 1 };
+    const key = `payeeonly.v1.late.0x${'11'.repeat(32)}.${deposit(9)}`;
+    w.browser.data.set(key, JSON.stringify(other));
+    await w.ready();
+    await w.session.pay();
+    expect(w.pay('sent').depositAddress).toBe(deposit(1));
+    expect(w.browser.data.has(key)).toBe(true);
+  });
+});
+
 describe('random acts in two tabs', () => {
   for (const block of [0, 1]) {
     test(`agree with the record at the end, block ${block}`, async () => {
       const wrong: string[] = [];
       for (let seed = block * 40; seed < block * 40 + 40; seed++) wrong.push(...(await play(seed)));
       expect(wrong).toEqual([]);
-      expect([...views].sort()).toEqual(['ask-maximum', 'ask-price', 'idle', 'other-tab', 'preparing', 'sent', 'unclear', 'wallet']);
-      expect([...ends].sort()).toEqual(['none', 'open', 'sent']);
     }, 100_000);
   }
+  test('have reached every view, every state of the bridge and every end', () => {
+    expect([...views].sort()).toEqual(['ask-maximum', 'ask-price', 'idle', 'other-tab', 'preparing', 'sent', 'unclear', 'wallet']);
+    expect([...bridges].sort()).toEqual(['asking', 'moving', 'none', 'still', 'unread']);
+    expect([...ends].sort()).toEqual(['none', 'open', 'sent']);
+  });
 });

@@ -6,15 +6,22 @@ import { MINE, MINUTE, OTHER, addressOf, arena, flush, random, txidOf, type Aren
 export type Kind = 'plain' | 'store-fails' | 'clock-jumps' | 'data-cleared' | 'late-answers';
 const STEPS = 26;
 
-function press(t: Tab, r: Random): void {
-  pressOnce(t, r);
-  if (r.chance(0.2)) pressOnce(t, r);
+/** The payer says whether they want to pay although the bridge stands still. It counts only for a stand-still on the screen. */
+function accept(t: Tab, yes: boolean): void {
+  if (t.session.getSnapshot().bridge.at === 'still') t.stillOk = yes;
+  t.session.acceptStill(yes);
 }
-function pressOnce(t: Tab, r: Random): void {
+
+function press(w: Arena, t: Tab, r: Random): void {
+  pressOnce(w, t, r);
+  if (r.chance(0.2)) pressOnce(w, t, r);
+}
+function pressOnce(w: Arena, t: Tab, r: Random): void {
   const s: PaySnapshot = t.session.getSnapshot();
   const o: { acceptZat?: bigint; acceptUnreadMaximum?: boolean } = {};
-  const before = { shown: t.shown, most: t.most, pressAt: t.pressAt };
-  t.pressAt = ++t.events;
+  const before = { shown: t.shown, most: t.most, pressAt: t.pressAt, pressTime: t.pressTime, pressReal: t.pressReal };
+  if (r.chance(0.6)) accept(t, r.chance(0.9));
+  Object.assign(t, { pressAt: ++t.events, pressTime: w.clock.now(), pressReal: w.clock.real() });
   if (s.pay.at === 'idle' && s.quote.at === 'shown') {
     t.shown = s.quote.zat;
     t.most = (s.quote.zat * 102n) / 100n;
@@ -33,22 +40,25 @@ function giveUp(w: Arena, t: Tab, r: Random, myself = r.chance(0.6)): void {
   const p = t.session.getSnapshot().pay;
   if (p.at !== 'unclear') return;
   const these = w.asks.filter((a) => a.to === p.depositAddress);
-  for (const a of these) a.leaving = true;
-  void t.session.giveUp({ walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: myself }).then((no) => {
-    for (const a of these) {
-      a.leaving = false;
-      if (no === null) a.over ??= 'gave-up';
-    }
+  for (const a of these) a.leaving++;
+  const at = ++t.events;
+  t.giveUpAt = at;
+  t.givingUp.push(at);
+  void t.session.giveUp({ walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: myself }).then(() => {
+    t.givingUp = t.givingUp.filter((x) => x !== at);
+    for (const a of these) a.leaving--;
   });
 }
 
 function forget(w: Arena, t: Tab): void {
   const p = t.session.getSnapshot().pay;
   if (p.at !== 'sent') return;
+  const these = w.asks.filter((a) => a.to === p.depositAddress && a.told !== 'declined');
+  for (const a of these) a.forgetting++;
   void t.session.forget().then((yes) => {
-    if (!yes) return;
-    for (const a of w.asks) {
-      if (a.to !== p.depositAddress || a.told === 'declined') continue;
+    for (const a of these) {
+      a.forgetting--;
+      if (!yes) continue;
       a.over = 'forgotten';
       if (!a.txid) w.breaks('forget only what came to its end', `ask ${a.n} was never sent`);
     }
@@ -61,10 +71,10 @@ function step(w: Arena, r: Random, kind: Kind): string {
   const t = r.pick(living);
   const waiting = w.asks.filter((a) => a.told === null);
   const n = r.int(100);
-  if (n < 24) return press(t, r), `press ${t.id}`;
-  if (n < 30) return living.forEach((x) => press(x, r)), 'press in every tab';
+  if (n < 24) return press(w, t, r), `press ${t.id}`;
+  if (n < 30) return living.forEach((x) => press(w, x, r)), 'press in every tab';
   if (n < 48) {
-    if (waiting.length === 0) return press(t, r), `press ${t.id}`;
+    if (waiting.length === 0) return press(w, t, r), `press ${t.id}`;
     const a = r.pick(waiting);
     const how = r.pick(['txid', 'txid', 'decline', 'decline', 'open'] as const);
     a.answer(how);
@@ -86,7 +96,7 @@ function step(w: Arena, r: Random, kind: Kind): string {
     if (living.length === 1 || r.chance(0.7)) w.openTab();
     return `reload ${t.id}`;
   }
-  if (n < 82) return living.length < 3 ? (w.openTab(), 'another tab') : (t.session.stop(), t.session.start(), 'stop and start');
+  if (n < 82) return living.length < 3 ? (w.openTab(), 'another tab') : (w.restart(t), 'stop and start');
   if (n < 88) {
     w.quote = { dry: r.pick([5_000_000n, 5_000_000n, 4_700_000n, 5_200_000n]), real: r.pick([5_000_000n, 5_060_000n, 5_150_000n, 5_400_000n]), lie: r.pick([null, null, null, 'recipient', 'amount', 'memo', 'refund', 'high', 'old-address', 'short', 'fails']) };
     return `quotes ${w.quote.lie ?? ''}`;
@@ -105,12 +115,17 @@ function step(w: Arena, r: Random, kind: Kind): string {
   if (n < 98) return (w.maximum = r.pick(['enough', 'enough', 'little', 'unread'])), 'maximum';
   if (n < 99) return t.session.useRefundAddress(r.pick([null, OTHER, addressOf(777)]), r.chance(0.8)), 'refund address';
   if (kind === 'data-cleared') {
-    w.cleared = true;
-    w.data.delete(w.key);
-    w.tellStore(null, null);
+    w.clear();
     return 'data cleared';
   }
   return t.session.acceptTerms(r.chance(0.8)), 'terms';
+}
+
+/** The bridge and the public history on Zcash change by themselves. */
+function outside(w: Arena, r: Random): string {
+  if (r.chance(0.12)) return (w.bridge = r.pick(['moving', 'moving', 'still', 'still', 'unread', 'never'])), `bridge ${w.bridge}`;
+  if (r.chance(0.12)) return (w.onZcash = r.pick(['known', 'unknown', 'unknown', 'unreadable'])), `Zcash ${w.onZcash}`;
+  return '';
 }
 
 async function extra(w: Arena, r: Random, kind: Kind): Promise<string> {
@@ -124,9 +139,7 @@ async function extra(w: Arena, r: Random, kind: Kind): Promise<string> {
     return `clock is off by ${w.clock.offset() / MINUTE} min`;
   }
   if (kind === 'data-cleared' && r.chance(0.06)) {
-    w.cleared = true;
-    w.data.delete(w.key);
-    w.tellStore(null, null);
+    w.clear();
     return 'data cleared';
   }
   if (kind === 'late-answers' && r.chance(0.12)) {
@@ -157,12 +170,12 @@ function atTheEnd(w: Arena): void {
     // An id that is stored already is never replaced (docs/SESSION.md section 5.4).
     if (other && other !== a.txid) continue;
     const id = a.txid as string;
-    if (!raw.includes(id) && !screens.some((s) => s.includes(id))) w.breaks('an id the wallet returned is not lost', `ask ${a.n} (${a.over ?? 'not ended'})`);
+    if (!w.stored().includes(id) && !screens.some((s) => s.includes(id))) w.breaks('an id the wallet returned is not lost', `ask ${a.n} (${a.over ?? 'not ended'})`);
   }
 }
 
 export const found: Array<{ kind: Kind; seed: number; rule: string; what: string; story: string }> = [];
-export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0 };
+export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0, paidWhileStill: 0, gaveUpByBridge: 0 };
 
 export async function run(kind: Kind, seed: number, tell: (line: string, w: Arena) => void = () => {}): Promise<void> {
   const r = random(seed);
@@ -176,7 +189,7 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   if (kind === 'late-answers') {
     // The wallet was silent for too long, and the payer gave the first payment up. Its answer can still come.
     const t = w.tabs[0] as Tab;
-    press(t, r);
+    press(w, t, r);
     await flush();
     await w.clock.skip(6 * MINUTE + 1000);
     giveUp(w, t, r, true);
@@ -185,7 +198,8 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   }
   for (let i = 0; i < STEPS; i++) {
     const before = w.broken.length;
-    story.push(step(w, r, kind));
+    const change = outside(w, r);
+    story.push(`${change ? `${change}, ` : ''}${step(w, r, kind)}`);
     await flush();
     const more = await extra(w, r, kind);
     if (more) story.push(more);
@@ -196,11 +210,19 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   // Everything that waits gets its answer, and the store works again.
   const before = w.broken.length;
   w.storeFault = null;
-  for (let i = 0; i < 4; i++) {
-    w.letGo(true);
-    await flush();
-    await w.clock.skip(2500);
-    await flush();
+  const rest = async (): Promise<void> => {
+    for (let i = 0; i < 4; i++) {
+      w.letGo(true);
+      await flush();
+      await w.clock.skip(2500);
+      await flush();
+    }
+  };
+  await rest();
+  // A late answer waits for the tab lock, and another tab may have it for as long as its wallet is open.
+  if (w.locks.has(w.key)) {
+    await w.clock.skip(6 * MINUTE + 1000);
+    await rest();
   }
   atTheEnd(w);
   tell('the end', w);
@@ -212,5 +234,7 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   done.gaveUp += w.asks.filter((a) => a.over === 'gave-up').length;
   done.forgotten += w.asks.filter((a) => a.over === 'forgotten').length;
   done.tabs += w.tabs.length;
+  done.paidWhileStill += w.paidWhileStill;
+  done.gaveUpByBridge += w.gaveUpByBridge;
   for (const t of w.tabs) w.kill(t);
 }

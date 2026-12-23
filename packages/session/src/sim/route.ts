@@ -2,6 +2,7 @@
 // refusal goes through the readers a real one goes through. All prices and times are made up and round.
 import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteClient, USDT_BNB, USDT_DECIMALS, ZEC_DECIMALS, formatZatoshi, type QuoteRequest, type QuoteResponse } from '@zecpay/core';
 import { formatUnits } from 'viem';
+import { paymentsNow } from './bridge.js';
 import { namedAddress, patternedAccount, type Deposit, type Payment, type Sim, type World } from './world.js';
 
 const USD_PER_ZEC = 50n;
@@ -31,7 +32,7 @@ export function phaseTimes(at: number, speed: number): Pick<Payment, keyof typeo
   };
 }
 
-export const paymentsTo = (w: World, address: string): Payment[] => w.payments.filter((p) => p.to === address);
+export const paymentsTo = (w: World, address: string): Payment[] => paymentsNow(w).filter((p) => p.to === address);
 
 /** The payment with which the deposit address had received the quoted amount; null while it has not. */
 export function fundingOf(w: World, d: Deposit): Payment | null {

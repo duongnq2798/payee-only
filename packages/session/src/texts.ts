@@ -6,6 +6,13 @@ import { LIMITS } from './config.js';
 import type { Note, RefusalKind } from './types.js';
 
 const min = (ms: number): string => (ms === 60_000 ? '1 minute' : `${ms / 60_000} minutes`);
+const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Rounded down: a stand-still must not look longer than it is. It is one from LIMITS.bridgeQuietMs on. */
+export function forAtLeast(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const parts = [minutes >= 60 ? count(Math.floor(minutes / 60), 'hour') : '', minutes % 60 > 0 ? count(minutes % 60, 'minute') : ''];
+  return `for at least ${parts.filter((p) => p !== '').join(' and ')}`;
+}
 const most = `${formatUnits(LIMITS.maxRequest, USDT_DECIMALS)} USDT`;
 
 export const TEXTS = {
@@ -21,7 +28,7 @@ export const TEXTS = {
   LINK: () => 'This link cannot be used, so there is nothing to pay. Ask the payee for a new link.',
   CHAIN_CHECKING: () => 'This request is being checked on BNB Chain. That takes a few seconds.',
   CHAIN_UNREAD: () => 'BNB Chain could not be read, so it is not known whether this request is already paid. Try again.',
-  NO_FACTORY: () => 'The invoice contract was not found on BNB Chain, so this request cannot be paid. Send nothing to its address, and tell the payee.',
+  NO_FACTORY: () => 'The contract of this app was not found on BNB Chain, so this request cannot be paid. Send nothing to its address, and tell the payee.',
   PAYEE_FLAGGED: () => 'The address of the payee is on a sanctions list, so this app does not pay it. Send nothing to this request.',
   ALREADY_PAID: () => 'The full amount of this request has already arrived. There is nothing left to pay.',
   ABOVE_LIMIT: () => `This request asks for more than ${most}, the most that can be paid here. Ask the payee for smaller requests.`,
@@ -44,6 +51,8 @@ export const TEXTS = {
   QUOTE_NONE: () => 'There is no amount in ZEC yet. It appears when the steps before it are done.',
   CLOCK: () => `The clock of this computer is off by more than ${min(LIMITS.clockBlockMs)}, so no deadline can be trusted. Set the clock, then ask for the amount again.`,
   CLOCK_WARN: () => `The clock of this computer is off by more than ${min(LIMITS.clockWarnMs)}. Set it before you pay.`,
+  BRIDGE_STILL: (since: string) =>
+    `The bridge that credits ZEC has recorded nothing ${since}. It is not known when, or whether, a payment made now would arrive. Wait until the bridge moves again, or confirm that you want to pay all the same.`,
   OTHER_TAB: () => 'Another tab of this browser is at the wallet for this request. Finish the payment there.',
   NOT_NOW: (endedUnpaid: boolean) =>
     endedUnpaid
@@ -58,7 +67,7 @@ export const TEXTS = {
   PRICE_MOVED: () => 'The price moved by more than 10 percent. Nothing was sent. Look at the new amount, then press Pay again.',
   NOT_ENOUGH: () => 'The wallet cannot send this amount from shielded funds now. Nothing was sent. Add or shield ZEC, or wait until the wallet has finished syncing.',
   ROUTE_UNREAD: () =>
-    'It is not known whether the payment you gave up went out, because the route could not be asked about it. So the wallet was not asked again. Try again in a minute. Before you pay a new request of this payee, make sure in your wallet that the first payment did not go out, or the payee is paid twice.',
+    'It is not known whether the payment you gave up went out, because that could not be checked now. So the wallet was not asked again. Try again in a minute. Before you pay a new request of this payee, make sure in your wallet that the first payment did not go out, or the payee is paid twice.',
   WALLET_LOCKED: () => 'Noir Wallet is locked or no longer connected to this page. Nothing was sent. Unlock it, connect it, then press Pay again.',
   ACCOUNT_CHANGED: () => 'The wallet now uses another account. Nothing was sent. Look at the refund address, then press Pay again.',
   DECLINED: () => 'The wallet says that the payment was declined, or that its window closed without an answer. Nothing was sent. You can press Pay again.',
@@ -83,9 +92,9 @@ export const TEXTS = {
   GIVE_UP_ROUTE_ASKING: () => 'The route is being asked about this payment. Wait for its answer.',
   GIVE_UP_ROUTE_SEEN: (readable: boolean) =>
     readable
-      ? 'The route has seen something for this payment, so it cannot be given up. Do not pay again.'
+      ? 'Something was already seen for this payment, so it cannot be given up. Do not pay again.'
       : 'The route has a record for this payment that this page cannot read. The payment may have been sent, so it cannot be given up. Do not pay again.',
-  GIVE_UP_ROUTE_UNREAD: () => 'The route could not be asked about this payment, so it cannot be given up now. Try again in a minute.',
+  GIVE_UP_ROUTE_UNREAD: () => 'It could not be checked whether this payment went out, so it cannot be given up now. Try again in a minute.',
 
   // ---- After the payment was sent ----
   TRACK_LIMIT: () => `The payment was followed for ${min(LIMITS.trackLimitMs)}. Press Check now to look again.`,
@@ -159,10 +168,10 @@ export const UNCLEAR = {
     `The wallet reported an error (${words}). The payment may have been sent. ${txid ? `The wallet named the transaction id ${txid}: compare it with its Activity.` : 'Look at the Activity of your wallet.'}`,
   earlier: (readable: boolean) =>
     readable
-      ? 'The route has seen something for a payment you gave up before. That payment counts, so the wallet was not asked again.'
+      ? 'Something was seen for a payment you gave up before. That payment counts, so the wallet was not asked again.'
       : 'The route has a record for a payment you gave up before, and this page cannot read it. That payment may have been sent, so the wallet was not asked again.',
-  declinedButSeen: (readable: boolean) =>
-    `The wallet says that this payment was declined, but the route has ${readable ? 'seen something for it' : 'a record for it that this page cannot read'}. Do not pay again. Look at the Activity of your wallet.`,
+  declinedButSeen: (readable: boolean, onZcash: boolean) =>
+    `The wallet says that this payment was declined, but ${onZcash ? 'public Zcash data has' : 'the route has'} ${readable ? 'seen something for it' : 'a record for it that this page cannot read'}. Do not pay again. Look at the Activity of your wallet.`,
 };
 
 /** Shown next to the payment that decides, when one the payer gave up went out as well. */
@@ -171,7 +180,7 @@ export const EARLIER_SENT = {
   open: () => 'A payment of this request that you gave up before went out after all. If your wallet still asks you about another one, decline it.',
 };
 
-/** What the route says about the deposit address of an unclear payment. */
+/** What public data knows about the deposit address of an unclear payment, and who says so. */
 export const ROUTE_SAYS = {
   asking: () => 'The route is being asked about this payment.',
   'nothing-yet': () => 'The route has seen no deposit yet. This does not show that nothing was sent.',
@@ -179,7 +188,25 @@ export const ROUTE_SAYS = {
     readable
       ? 'The route has seen something for this payment. Do not pay again.'
       : 'The route has a record for this payment that this page cannot read, so it may have been sent. Do not pay again.',
+  /** The route has seen nothing, and so its answer depends on the bridge: the public history of the address on Zcash was looked up too. */
+  'nothing-on-zcash': () => 'The route has seen no deposit yet, and public Zcash data shows none either. This does not show that nothing was sent.',
+  'something-on-zcash': () => 'Public Zcash data shows that something was sent to the deposit address of this payment. The route has not seen it yet. Do not pay again.',
+  /** The three that follow: Zcash could not be checked, so the bridge decides what the silence of the route is worth. */
+  'bridge-moving': () =>
+    'The route has seen no deposit yet, although the bridge it hears from has recorded something in the last quarter of an hour. Public Zcash data could not be checked. This does not show that nothing was sent.',
+  'bridge-still': () =>
+    'The route has seen no deposit, but the bridge it hears from has recorded nothing for a while, and public Zcash data could not be checked. It is not known whether this payment was sent. Do not pay again now.',
+  'bridge-unread': () => 'The route has seen no deposit, but neither the bridge it hears from nor public Zcash data could be checked. It is not known whether this payment was sent. Do not pay again now.',
   /** For the id the wallet named: it is kept, and the difference is said. */
   otherId: () => 'The route lists another transaction for this payment than the one shown here. Compare the transaction id with the Activity of your wallet.',
   unread: (detail: string) => `The route could not be read (${detail}). Nothing is known from this.`,
+};
+
+/** What the look at the bridge says, besides BRIDGE_STILL. */
+export const BRIDGE_SAYS = {
+  unreadBefore: () => 'It could not be checked whether the bridge that credits ZEC is working. This does not stop a payment. The bridge is checked again when you press Pay.',
+  /** After the wallet was asked. The bridge may have recorded this payment before it stopped: that is not known here. */
+  held: (since: string, sent: boolean) =>
+    `The bridge that credits ZEC has recorded nothing ${since}. ${sent ? 'If it has not recorded this payment yet, the payment waits until the bridge moves again. Do not pay again.' : 'If this payment was sent, it may have to wait until the bridge moves again.'}`,
+  unreadAfter: () => 'It could not be checked whether the bridge that credits ZEC is working. Nothing is known from this about your payment.',
 };

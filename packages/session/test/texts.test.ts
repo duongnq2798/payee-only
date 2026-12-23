@@ -2,9 +2,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { encodePayLink, type Terms } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
+import { LIMITS } from '../src/config.js';
 import { readPayLink } from '../src/links.js';
 import { BOOK, CREATE, DRAFT, RECEIPT, SETTLE } from '../src/payee/texts.js';
-import { EARLIER_SENT, LINK_REFUSED, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread } from '../src/texts.js';
+import { BRIDGE_SAYS, EARLIER_SENT, LINK_REFUSED, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread, forAtLeast } from '../src/texts.js';
 import { DEPLOYMENT, ORIGIN, TXID } from './pay/world.js';
 import { terms } from './payee/world.js';
 
@@ -41,7 +42,10 @@ const PAYER: Made[] = [
   ...make('ROUTE_SAYS', ROUTE_SAYS, 'a detail'),
   ['ROUTE_SAYS.something(false)', ROUTE_SAYS.something(false)],
   ['UNCLEAR.earlier(false)', UNCLEAR.earlier(false)],
-  ['UNCLEAR.declinedButSeen(false)', UNCLEAR.declinedButSeen(false)],
+  ['UNCLEAR.declinedButSeen(false)', UNCLEAR.declinedButSeen(false, false)],
+  ['UNCLEAR.declinedButSeen(zcash)', UNCLEAR.declinedButSeen(true, true)],
+  ...make('BRIDGE_SAYS', BRIDGE_SAYS, forAtLeast(114 * 60_000)),
+  ['BRIDGE_SAYS.held(unclear)', BRIDGE_SAYS.held(forAtLeast(LIMITS.bridgeQuietMs), false)],
   ...make('EARLIER_SENT', EARLIER_SENT),
   ...make('UNCLEAR', UNCLEAR, 'a detail', null),
   ['UNCLEAR.error(id)', UNCLEAR.error('a detail', TXID)],
@@ -67,6 +71,21 @@ describe('T4 every text', () => {
   test('no forbidden word', () => expect(broken(ALL, (t) => FORBIDDEN.test(t))).toEqual([]));
   test('no exclamation mark, no dash as punctuation, no "please"', () => expect(broken(ALL, (t) => /[!–—]| - |\bplease\b/i.test(t))).toEqual([]));
   test('no claim that the page does not know something', () => expect(broken(ALL, (t) => /(page|app|we) (does|do|can) ?not (know|see|learn)/i.test(t))).toEqual([]));
+  test('M13 none about the bridge says that a payment is lost, or safe, or that it will arrive', () => {
+    const bridge = PAYER.filter(([, t]) => /bridge/.test(t));
+    expect(bridge.length).toBeGreaterThan(7);
+    expect(broken(bridge, (t) => /\blost\b|\bsafe|will (arrive|go on|be credited)|do not worry/i.test(t))).toEqual([]);
+  });
+  test('T2 none about the bridge says more than a look can show: that it works, or that this payment cannot go on', () => {
+    expect(broken(PAYER, (t) => /bridge/.test(t) && /(?<!whether the bridge that credits ZEC) is working|stands still|cannot go on/i.test(t))).toEqual([]);
+  });
+  test('T2 the length of a stand-still is rounded down and called a lower bound', () => {
+    const minutes = [15, 15.9, 59.99, 60, 61, 119.99, 120, 181];
+    expect(minutes.map((m) => forAtLeast(m * 60_000))).toEqual([
+      'for at least 15 minutes', 'for at least 15 minutes', 'for at least 59 minutes', 'for at least 1 hour',
+      'for at least 1 hour and 1 minute', 'for at least 1 hour and 59 minutes', 'for at least 2 hours', 'for at least 3 hours and 1 minute',
+    ]);
+  });
   test('no placeholder left', () => expect(broken(ALL, (t) => /undefined|null|NaN|\$\{|\[object/.test(t))).toEqual([]));
   test('a claim of privacy stands in none of them', () => expect(broken(ALL, (t) => /private|privacy|hidden from|nobody can see/i.test(t))).toEqual([]));
 

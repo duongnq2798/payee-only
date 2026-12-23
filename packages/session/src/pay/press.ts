@@ -7,13 +7,13 @@ import type { Stop } from '../ports.js';
 import { isRecent, readMaximum, realQuoteProblem, sendTimeLeft } from '../rules.js';
 import { UNCLEAR, note, notSent } from '../texts.js';
 import type { Note, PayView } from '../types.js';
-import { openPoints, refundInUse } from './blockers.js';
+import { bridgeBlocker, openPoints, refundInUse } from './blockers.js';
+import type { Bridge } from './bridge.js';
 import { orElse, sameRun, setWalletAsked, type PayContext } from './context.js';
 import type { Follow } from './follow.js';
 import type { Prepare } from './prepare.js';
 import { clockIsOff, mostFor, priceMoved, realQuote, refusalOf, type RealQuote } from './quote.js';
 import { addAttempt, current, gaveUp, isUsed, withdraw, type Attempt } from './record.js';
-import { depositSeen, readRoute } from './track.js';
 import { askToSend, readAccount } from './wallet-answers.js';
 
 export interface PayOptions {
@@ -21,7 +21,7 @@ export interface PayOptions {
   acceptUnreadMaximum?: boolean;
 }
 
-export function createPress(c: PayContext, prepare: Prepare, follow: Follow): (o?: PayOptions) => Promise<void> {
+export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, follow: Follow): (o?: PayOptions) => Promise<void> {
   const { ports, live, box, facts } = c;
   const now = (): number => ports.clock.now();
   const show = (pay: PayView): void => live.set({ pay });
@@ -100,6 +100,8 @@ export function createPress(c: PayContext, prepare: Prepare, follow: Follow): (o
     prepare.holdQuote();
 
     show({ at: 'preparing', doing: 'quote' });
+    // M13. Next to the rest, so that the payer does not wait twice.
+    const looked = bridge.forPress();
     const q = await takeQuote(quote.zat);
     if (!q) return;
     if (!goesOn()) return idle(null);
@@ -112,6 +114,10 @@ export function createPress(c: PayContext, prepare: Prepare, follow: Follow): (o
     if (!goesOn()) return idle(null);
     if (most === 'too-little') return idle(note('NOT_ENOUGH'));
     if (most === 'unread' && !accepted.unreadMaximum) return show({ at: 'ask-maximum' });
+    await looked;
+    if (!goesOn()) return idle(null);
+    const still = bridgeBlocker(live.get());
+    if (still) return idle({ code: still.code, text: notSent(still.text) });
 
     show({ at: 'preparing', doing: 'last-check' });
     const lock = await ports.tabs.run(c.lock, async () => {
@@ -144,12 +150,12 @@ export function createPress(c: PayContext, prepare: Prepare, follow: Follow): (o
     }
     // b. M7
     for (const a of gaveUp(record)) {
-      const seen = depositSeen(await readRoute(ports.route, a.depositAddress));
-      if (seen.at === 'unread') return stop(note('ROUTE_UNREAD'));
-      if (seen.at !== 'nothing-yet') {
-        follow.revive(a, seen);
+      const seen = await follow.whereItIs(a.depositAddress);
+      if (seen.at === 'hash' || seen.at === 'something') {
+        follow.revive(a);
         return false;
       }
+      if (seen.at === 'unread') return stop(goesOn() ? note('ROUTE_UNREAD') : null);
     }
     // c. M6
     const invoice = (await readInvoice(ports, c.deployment, facts.terms)).state;
@@ -170,8 +176,9 @@ export function createPress(c: PayContext, prepare: Prepare, follow: Follow): (o
       prepare.takeAccount(account);
       return stop(note('ACCOUNT_CHANGED'));
     }
-    // e. The payer may have changed something, or left, and time has passed.
+    // e. The payer may have changed something, or left, time has passed, and a lookup may have found an earlier payment.
     if (!goesOn() || c.lateIds > 0) return stop(null);
+    if (follow.revive()) return false;
     prepare.look();
     const why = openPoints(live.get())[0] ?? quoteProblem(q);
     return why ? stop(why) : true;
@@ -218,7 +225,8 @@ export function createPress(c: PayContext, prepare: Prepare, follow: Follow): (o
       c.lastAct = now();
       prepare.look();
       const { blockers, pay } = live.get();
-      const why = blockers[0];
+      // A stand-still that was found a while ago refuses nothing by itself: the press looks again (M13).
+      const why = blockers.find((b) => b.code !== 'BRIDGE_STILL' || bridge.isRecent());
       if (!why) await press(o, goesOn);
       // Under way or over: the view says so itself.
       else if (pay.at === 'idle' || pay.at === 'ask-price' || pay.at === 'ask-maximum') idle(why);

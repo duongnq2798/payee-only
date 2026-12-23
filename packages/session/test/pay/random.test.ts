@@ -1,5 +1,5 @@
 // Short random runs against the payer's session: presses, wallet answers of every kind at every moment, reloads, a second
-// tab, a store that fails, a route and a chain that fail or change, clock jumps, giving up, typed ids, forgetting. The
+// tab, a store that fails, a route, a bridge and two chains that fail or change, clock jumps, giving up, typed ids, forgetting. The
 // rules are checked inside the fake wallet, at the moment it is asked (arena.ts). A run is named by its seed (runs.ts).
 import { beforeAll, describe, expect, test } from 'vitest';
 import { done, found, run, type Kind } from './runs.js';
@@ -10,7 +10,7 @@ const RUNS: Record<Kind, number> = { plain: 350, 'store-fails': 200, 'clock-jump
 beforeAll(async () => {
   let seed = 1;
   for (const kind of Object.keys(RUNS) as Kind[]) for (let i = 0; i < RUNS[kind]; i++) await run(kind, seed++);
-}, 110_000);
+}, 300_000);
 
 /** The runs in which a rule broke, the first three of them told. */
 const against = (rule: string, kinds: readonly Kind[]): string[] => {
@@ -27,6 +27,9 @@ test('the runs reach what they are meant to reach', () => {
   expect(done.asks).toBeGreaterThan(done.runs / 2);
   for (const n of [done.twice, done.ids, done.gaveUp]) expect(n).toBeGreaterThan(100);
   expect(done.forgotten).toBeGreaterThan(10);
+  // Payments past a bridge that stands still, and payments given up while only the bridge could say something.
+  expect(done.paidWhileStill).toBeGreaterThan(50);
+  expect(done.gaveUpByBridge).toBeGreaterThan(5);
 });
 
 describe('at the moment the wallet is asked', () => {
@@ -41,9 +44,13 @@ describe('at the moment the wallet is asked', () => {
     'M6 not when the last read of BNB Chain said covered',
     'M3 the quote names the refund address in use',
     'M7 the route was asked in this press about what was given up',
+    'M7 what was given up was looked for in this press, and nobody knew of a deposit',
     'M8 the account that was named last is the connected one',
     'M9 enough time by the clock of this computer',
     'M10 the lock is held at the wallet',
+    'M13 the bridge was looked at in this press or shortly before it',
+    'M13 the press waited for the look',
+    'M13 the payer accepted that the bridge stands still',
   ])('%s', (rule) => expect(against(rule, ALL)).toEqual([]));
 
   test('M2 no payment while another attempt is open', () => expect(against('M2 no payment while another attempt is open', KEPT)).toEqual([]));
@@ -54,7 +61,7 @@ describe('at the moment the wallet is asked', () => {
 });
 
 describe('all the time', () => {
-  test.each(['M10 every write under the lock', 'M11 unreadable data is not overwritten', 'M12 no other request while the wallet has the payment', 'forget only what came to its end'])('%s', (rule) =>
+  test.each(['M10 every write under the lock', 'M11 unreadable data is not overwritten', 'M12 no other request while the wallet has the payment', 'forget only what came to its end', 'one look at the bridge at a time', 'given up only when nobody knew of a deposit at that moment'])('%s', (rule) =>
     expect(against(rule, ALL)).toEqual([]));
   test('an id the wallet returned is not lost', () => expect(against('an id the wallet returned is not lost', ALL)).toEqual([]));
 });

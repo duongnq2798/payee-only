@@ -189,7 +189,9 @@ describe('T1 remote values and errors', () => {
       Object.assign(w.ports.route, { tokens: answer });
       Object.assign(w.ports.wallet, { balance: answer });
       w.ports.history = answer;
+      w.ports.bridge = answer as never;
       await w.ready();
+      expect(w.snap().bridge.at).toBe('unread');
       w.session.acceptHistory(true);
       expect(w.codes()).toEqual([]);
       Object.assign(w.ports.wallet, { maximum: answer, detect: answer });

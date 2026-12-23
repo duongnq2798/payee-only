@@ -1,6 +1,6 @@
 // Everything that comes before the press: BNB Chain, the route, the wallet, the refund address and its history, the
-// indicative quote (docs/SESSION.md sections 5.1 to 5.3). `advance` asks for what follows from the state and is not
-// asked for yet; it runs after every change and does nothing when there is nothing to do.
+// indicative quote and the look at the bridge next to it (docs/SESSION.md sections 5.1 to 5.3 and 5.7). `advance` asks for
+// what follows from the state and is not asked for yet; it runs after every change and does nothing when there is nothing to do.
 import { isMainnetTransparentAddress } from '@zecpay/core';
 import { LIMITS, TERMS_VERSION, keyPrefix } from '../config.js';
 import { checkPayee, readInvoice } from '../invoices.js';
@@ -8,6 +8,7 @@ import { isRecent, readBalance, requestTime, walletWords } from '../rules.js';
 import { chainUnread, note } from '../texts.js';
 import type { ChainView, HistoryAnswer, InvoiceState, PaySnapshot, RefundView } from '../types.js';
 import { refundInUse } from './blockers.js';
+import type { Bridge } from './bridge.js';
 import { orElse, sameRun, type PayContext } from './context.js';
 import { indicativeQuote, readRouteHealth, refusalOf } from './quote.js';
 import { isRefusal, readAccount, type AccountRead } from './wallet-answers.js';
@@ -20,11 +21,11 @@ export interface Prepare {
   readTerms(): void;
   readChain(): Promise<void>;
   advance(): void;
-  /** The time that passes: the deadline, and the age of the quote. */
+  /** The time that passes: the deadline, and the age of the quote and of the look at the bridge. */
   look(): void;
   /** The wallet is asked for its account, now or as soon as it may be asked. */
   walletChanged(): void;
-  /** The page became visible: the wallet is asked again, and an older quote is renewed, also when the payer did nothing for a while. */
+  /** The page became visible: the wallet is asked again, and an older quote or look at the bridge is renewed, also when the payer did nothing for a while. */
   pageVisible(): void;
   /** What was being asked when the session stopped is asked again. */
   resume(): void;
@@ -62,10 +63,10 @@ function historyAnswers(answers: unknown): HistoryAnswer[] {
   });
 }
 
-/** The answer of the history lookup, whatever its shape: what is no known outcome is "could not check" (T2). */
-async function askHistory(c: PayContext, address: string): Promise<HistoryKnown> {
+/** The answer of the history lookup, whatever its shape: what is no known outcome is "could not check" (T2). `upTo` as in the port. */
+export async function askHistory(c: PayContext, address: string, upTo?: number): Promise<HistoryKnown> {
   try {
-    const a = await c.ports.history(address);
+    const a = await c.ports.history(address, upTo);
     const outcome = outcomeOf(a.outcome);
     const known = outcome !== 'COULD_NOT_CHECK';
     return { at: 'known', outcome, txCount: known ? countOf(a.txCount) : null, source: known && typeof a.source === 'string' ? a.source : null, answers: historyAnswers(a.answers) };
@@ -74,7 +75,7 @@ async function askHistory(c: PayContext, address: string): Promise<HistoryKnown>
   }
 }
 
-export function createPrepare(c: PayContext): Prepare {
+export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
   const { ports, facts, live } = c;
   const now = (): number => ports.clock.now();
   const act = (): void => void (c.lastAct = now());
@@ -295,11 +296,16 @@ export function createPrepare(c: PayContext): Prepare {
     change({ quote: keep ? before : next });
   }
 
-  function renewQuote(): void {
+  /** What gets old on the screen: the quote and the look at the bridge. `there`: the payer did something not long ago. */
+  function renew(there: boolean): void {
     const s = live.get();
     const refundTo = quoteFor(s);
+    if (!refundTo || !ports.page.visible()) return;
     const old = (s.quote.at === 'shown' || s.quote.at === 'refused') && !isRecent(quoteAskedAt, now(), LIMITS.quoteRefreshMs - 1);
-    if (old && refundTo && ports.page.visible()) asking = askQuote(refundTo, true);
+    if (old && there) asking = askQuote(refundTo, true);
+    if (there) bridge.renew(s.bridge.at === 'moving' ? LIMITS.bridgeMaxAgeMs : LIMITS.bridgeAgainMs);
+    // The payer was told to wait until the bridge moves, and waits.
+    else if (s.bridge.at === 'still') bridge.renew(LIMITS.bridgeWaitMs);
   }
 
   async function refreshQuote(): Promise<void> {
@@ -329,13 +335,14 @@ export function createPrepare(c: PayContext): Prepare {
     if (s.terms.accepted && refund && s.refund.history.at === 'none') lookUpHistory(refund);
     const refundTo = quoteFor(s);
     if (refundTo && s.quote.at === 'none') asking = askQuote(refundTo, false);
+    if (refundTo && s.bridge.at === 'none') void bridge.ask();
     if (s.wallet.at === 'connected' && s.quote.at === 'shown' && walletFree() && balanceFor !== `${s.wallet.transparent} ${s.quote.zat}`) void askBalance(s.wallet.transparent, s.quote.zat);
   }
 
   function look(): void {
     const { time } = live.get();
     if (time) live.set({ time: { ...time, state: requestTime(facts.terms.expiry, now()) } });
-    if (now() - c.lastAct <= LIMITS.quoteIdleMs) renewQuote();
+    renew(now() - c.lastAct <= LIMITS.quoteIdleMs);
     advance();
   }
 
@@ -361,7 +368,7 @@ export function createPrepare(c: PayContext): Prepare {
       // Noir Wallet 2.3.0 does not tell the page that it was locked or unlocked. A person comes back from there.
       askWalletAgain();
       look();
-      renewQuote();
+      renew(true);
     },
     readTerms, readChain, advance, look, acceptTerms, connect, useRefundAddress, acceptHistory, refreshQuote, holdQuote, takeInvoice, takeAccount,
   };

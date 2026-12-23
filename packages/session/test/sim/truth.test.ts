@@ -102,7 +102,8 @@ describe('the simulated world does not contradict itself', () => {
     const refundTo = (await s.ports.wallet.account())?.transparent as string;
     // SPEC section 2: the refund is a public Zcash transaction to this address.
     expect(await s.ports.history(refundTo)).toMatchObject({ outcome: 'HAS_HISTORY', txCount: 1 });
-    expect((await s.ports.history(p.depositAddress)).outcome).toBe('NO_HISTORY_SEEN');
+    // And so is the payment to the deposit address (docs/SESSION.md section 9).
+    expect((await s.ports.history(p.depositAddress)).outcome).toBe('HAS_HISTORY');
     s.control.set('history-unreadable');
     expect((await s.ports.history(refundTo)).outcome).toBe('COULD_NOT_CHECK');
   });

@@ -13,8 +13,8 @@ const HOUR = 60 * MINUTE;
 
 export const LIMITS = {
   /**
-   * The smallest request the app creates, in USDT base units. The smallest amount the route takes moves: on 2026-12-22 it
-   * named a little more than 1 USDT. A link with a smaller amount is still paid when the route quotes it.
+   * The smallest request the app creates, in USDT base units. The smallest amount the route takes moves with the price of
+   * ZEC and lay well below this one. A link with a smaller amount is still paid when the route quotes it.
    */
   minRequest: parseUnits('1.5', USDT_DECIMALS),
   /**
@@ -56,6 +56,22 @@ export const LIMITS = {
   /** A service that accepts a question and never answers must not hold a payment for ever: after this time it counts as silent. */
   answerWithinMs: 20_000,
 
+  /**
+   * The bridge counts as standing still when it recorded nothing for this long. In 26 hours of public data its longest
+   * pause without a known trouble was 8 minutes (spikes/08-bridge-pulse).
+   */
+  bridgeQuietMs: 15 * MINUTE,
+  /** The wallet is asked only when the last look at the bridge is at most this old, or was made during the press (M13). */
+  bridgeMaxAgeMs: 2 * MINUTE,
+  /** A look that found the bridge standing still, or got no answer, is made again after this time. */
+  bridgeAgainMs: MINUTE,
+  /** The same while the bridge stands still and the payer only waits, for longer than quoteIdleMs: the page tells when it moves again. */
+  bridgeWaitMs: 5 * MINUTE,
+  /** A look that takes longer than this has no answer: the first answer took 2 to 7 seconds, and a press waits for it. */
+  bridgeAnswerMs: 10_000,
+  /** From this long after the wallet was asked, the bridge matters to the payment: deposits were recorded within about 4 minutes of their block. */
+  bridgeTrackAfterMs: 5 * MINUTE,
+
   /** How often the payee's list is read again while it is on the screen. */
   bookRefreshMs: 20_000,
   /** A request that expired longer ago than this is no longer read by itself: the route ends every payment well before. */
@@ -66,6 +82,21 @@ export const LIMITS = {
   receiptRepeatMs: 30_000,
   receiptRepeatUnavailableMs: 60_000,
 } as const;
+
+/**
+ * Where the pulse of the bridge that credits ZEC is read: every deposit and every withdrawal changes the supply of its
+ * token on NEAR. `blocks` lie between the two blocks that are compared: 1600 NEAR blocks were 15.3 minutes on 2026-12-23.
+ */
+export const BRIDGE = { rpc: 'https://near.api.pocket.network', token: 'zec.omft.near', blocks: 1600 } as const;
+
+/**
+ * A block of the Zcash chain and its time, and how the height goes on from there: a block every 25 seconds since the
+ * network upgrade of 2026-11-05 (24.95 seconds were measured over 8,642 blocks up to this one). An index of addresses that has not
+ * come this far says nothing about a payment of now. `drift` and `slack` (blocks) keep an index that is up to date from
+ * being called old when blocks come a little slower. So the bound gets looser with time, by about a quarter of an hour a
+ * day: set the block anew with a release.
+ */
+export const ZCASH_CHAIN = { height: 3_702_219, time: 1_797_908_358_000, blockMs: 25_000, drift: 0.01, slack: 100 } as const;
 
 /**
  * Stands in front of the reference of every request made with simulated ports, and so in its terms and its invoice

@@ -95,10 +95,12 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     submit: async (): Promise<unknown> => ({ status: 'KNOWN_DEPOSIT_TX', swapDetails: {} }),
     chain: { id: 56 as unknown, code: '0x60' as Hex, flagged: false, paid: 0n, pending: 0n, fails: false },
     zcashTx: async (_txid: string): Promise<unknown> => null,
-    history: async (_address: string): Promise<unknown> => ({ outcome: 'NO_HISTORY_SEEN', hasHistory: false, txCount: 0, source: 'fake', answers: [] }),
+    history: async (_address: string, _upTo?: number): Promise<unknown> => ({ outcome: 'NO_HISTORY_SEEN', hasHistory: false, txCount: 0, source: 'fake', answers: [] }),
+    /** What the look at the bridge finds. */
+    bridge: async (): Promise<unknown> => ({ moving: true }),
     visible: true,
     visibleListeners: [] as Array<() => void>,
-    /** Faults of the store, for the keys of payment records. */
+    /** Faults of the store, for the keys of payments. */
     storeSet: null as null | ((key: string, value: string) => void),
     storeGet: null as null | ((key: string, value: string | null) => string | null),
     /** Record writes made while nobody held the tab lock. */
@@ -141,6 +143,8 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     },
   } as unknown as Bnb;
 
+  /** A payment record, or a late transaction id next to one. */
+  const ofPayment = (k: string): boolean => /\.(pay|late)\./.test(k);
   const listener = (l: (key: string | null) => void): void => void b.tabs.push(l);
   let own: ((key: string | null) => void) | null = null;
   const tell = (k: string): void => b.tabs.filter((l) => l !== own).forEach((l) => l(k));
@@ -166,15 +170,16 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     bnb,
     evm: null as unknown as Ports['evm'],
     zcash: [{ name: 'fake zcash', getTx: (txid) => say(`zcash.tx ${txid}`, () => w.zcashTx(txid)) as Promise<ZcashTxInfo | null> }],
-    history: (a) => say(`history ${a}`, () => w.history(a)),
+    history: (a, upTo) => say(`history ${a}`, () => w.history(a, upTo)),
+    bridge: () => say('bridge', () => w.bridge()),
     store: {
       get(k) {
         const v = b.data.get(k) ?? null;
-        return w.storeGet && k.includes('.pay.') ? w.storeGet(k, v) : v;
+        return w.storeGet && ofPayment(k) ? w.storeGet(k, v) : v;
       },
       set(k, v) {
         wrote(k);
-        if (w.storeSet && k.includes('.pay.')) w.storeSet(k, v);
+        if (w.storeSet && ofPayment(k)) w.storeSet(k, v);
         else b.data.set(k, v);
         tell(k);
       },

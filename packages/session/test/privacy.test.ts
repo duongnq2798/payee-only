@@ -6,7 +6,7 @@ import { factsOf } from '../src/links.js';
 import { createBook } from '../src/payee/book.js';
 import { createSettleSession } from '../src/payee/settle.js';
 import { settled, testClock } from './clock.js';
-import { DECLINE, MINE, SHIELDED, TXID, tAddress, walletError, world, type World } from './pay/world.js';
+import { DECLINE, MINE, SHIELDED, TXID, deposit, tAddress, walletError, world, type World } from './pay/world.js';
 import * as payee from './payee/world.js';
 
 const plain = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'bigint' ? `${x}` : x));
@@ -39,6 +39,38 @@ describe('P1 the history lookup', () => {
     const { history } = w.snap().refund;
     expect(history.at === 'known' && history.answers.map((a) => Object.keys(a).sort().join())).toContain('outcome,source,txCount');
     expect(all()).not.toMatch(/3\.14159265|314159265/);
+  });
+});
+
+describe('P1 what is asked about an unclear payment', () => {
+  /** Answers with more words than the port promises: about the balance of the deposit address, and out of an error. */
+  const words = 'synthetic 3.14159265 ZEC on synthetic-explorer.example';
+  test.each(['HAS_HISTORY', 'NO_HISTORY_SEEN', 'COULD_NOT_CHECK'])('P1 no word of a history source or of the NEAR node reaches the snapshot or the store: %s', async (outcome) => {
+    const w = world();
+    w.send = async () => { throw new Error('x'); };
+    w.bridge = async () => { throw new Error(words); };
+    const all = watch(w);
+    await w.ready();
+    w.history = async () => ({ outcome, txCount: 271828, source: words, detail: words, answers: [{ source: words, outcome, detail: words, txCount: 271828 }] });
+    await w.session.pay();
+    await settled();
+    expect(w.pay('unclear').seen.at).not.toBe('asking');
+    await w.session.giveUp({ walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: true });
+    await settled();
+    // Nobody is asked again about a deposit that is known.
+    expect(w.count(`history ${deposit(1)}`)).toBe(outcome === 'HAS_HISTORY' ? 1 : 2);
+    expect(all()).not.toMatch(/synthetic|3\.14159265|271828/);
+  });
+});
+
+describe('P2 the look at the bridge', () => {
+  test('P2 the question names nobody: the port takes no argument, and none is given', async () => {
+    const w = world();
+    const asked: unknown[][] = [];
+    w.ports.bridge = async (...a: unknown[]) => (asked.push(a), { moving: true });
+    await w.ready();
+    await w.session.pay();
+    expect(asked).toEqual([[]]);
   });
 });
 

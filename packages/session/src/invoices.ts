@@ -23,11 +23,11 @@ export function invoiceStatus(amount: bigint, totalPaid: bigint, pending: bigint
 const statusIndex = (totalPaid: bigint, amount: bigint): number => (totalPaid === 0n ? 0 : totalPaid < amount ? 1 : totalPaid === amount ? 2 : 3);
 
 function stateFrom(answer: { success?: unknown; returnData?: unknown } | undefined, terms: Terms, deployment: Deployment, readAt: number): InvoiceRead {
-  if (answer?.success !== true) return { state: null, error: 'the invoice contract refused the question' };
+  if (answer?.success !== true) return { state: null, error: 'the contract of this app refused the question' };
   try {
     const [status, totalPaid, pending] = decodeFunctionResult({ abi: invoiceFactoryAbi, functionName: 'statusOf', data: answer.returnData as Hex });
     const expected = statusIndex(totalPaid, terms.amount);
-    if (status !== expected) return { state: null, error: `the invoice contract reports status ${remoteText(status)}, which does not fit its total (${SETTLEMENT_STATUS[expected]} expected)` };
+    if (status !== expected) return { state: null, error: `the contract of this app reports status ${remoteText(status)}, which does not fit its total (${SETTLEMENT_STATUS[expected]} expected)` };
     return {
       state: {
         invoiceId: invoiceId(terms, deployment.factory),
@@ -41,7 +41,7 @@ function stateFrom(answer: { success?: unknown; returnData?: unknown } | undefin
       error: null,
     };
   } catch {
-    return { state: null, error: 'the invoice contract answered with something that is no invoice state' };
+    return { state: null, error: 'the contract of this app answered with something that is no state of a request' };
   }
 }
 

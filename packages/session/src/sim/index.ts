@@ -2,6 +2,7 @@
 import { bytesToHex, type Address } from 'viem';
 import type { Deployment } from '../config.js';
 import type { Clock, Page, Ports, Store, TabLocks } from '../ports.js';
+import { simulatedBridge, turnBridge } from './bridge.js';
 import { simulatedChain } from './chain.js';
 import { noCalls, walletWindows, type SimulatedCalls, type SimulatedFault } from './control.js';
 import { fundingOf, simulatedRoute, type RouteSettings } from './route.js';
@@ -89,12 +90,14 @@ export function createSimulation(o: SimulationOptions): Simulation {
     store.set(WORLD_KEY, JSON.stringify(w));
     return out;
   };
+  /** The stand-still of the bridge is in the world, every other fault in this page. */
+  const has = (fault: SimulatedFault): boolean => (fault === 'bridge-still' ? world().bridgeStoppedAt !== null : faults.has(fault));
   const sim: Sim = {
     deployment: o.deployment,
     now: () => clock.now() + world().offsetMs,
     world,
     change,
-    has: (fault) => faults.has(fault),
+    has,
     count: (call) => void calls[call]++,
   };
   const noir = simulatedNoir(sim, windows, speed);
@@ -115,13 +118,15 @@ export function createSimulation(o: SimulationOptions): Simulation {
       for (const d of w.deposits) if (sim.now() < (fundingOf(w, d)?.deliveredAt ?? Infinity)) d.end = end;
     });
   const turn = (fault: SimulatedFault, on: boolean): void => {
-    if (faults.has(fault) === on) return;
+    if (has(fault) === on) return;
+    if (fault === 'bridge-still') return change((w) => turnBridge(w, on, sim.now()));
     if (on) faults.add(fault);
     else faults.delete(fault);
     switched(fault);
   };
+  const faultsNow = (): SimulatedFault[] => [...faults, ...(has('bridge-still') ? (['bridge-still'] as const) : [])];
   const clearAll = (): void => {
-    for (const f of [...faults]) turn(f, false);
+    for (const f of faultsNow()) turn(f, false);
     Object.assign(settings, { priceMove: 0, minimum: null, clockSkewMs: 0 });
   };
 
@@ -134,6 +139,7 @@ export function createSimulation(o: SimulationOptions): Simulation {
       evm,
       zcash: simulatedZcash(sim),
       history: simulatedHistory(sim),
+      bridge: simulatedBridge(sim),
       store,
       tabs: o.tabs ?? sharedTabs(store),
       clock: { now: sim.now, after: (ms, fn) => clock.after(ms, fn) },
@@ -144,7 +150,7 @@ export function createSimulation(o: SimulationOptions): Simulation {
     control: {
       set: (fault) => turn(fault, true),
       clear: (fault) => (fault ? turn(fault, false) : clearAll()),
-      faults: () => [...faults],
+      faults: faultsNow,
       movePrice: (percent) => void (settings.priceMove = percent),
       setSmallestAmount: (amount) => void (settings.minimum = amount),
       setClockSkew: (ms) => void (settings.clockSkewMs = ms),

@@ -1,9 +1,11 @@
 // What public data says about a payment: the route's record of a deposit address, a Zcash source, and the stage that
 // follows from them together with the invoice on BNB Chain (docs/SESSION.md sections 5.5 and 5.6). Nothing here throws.
-import { RouteError, parseStatusResponse, readRouteHashes, txInfoProblem, type RouteState, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
+import { RouteError, parseStatusResponse, readRouteHashes, txInfoProblem, type HistoryOutcome, type RouteState, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
 import type { Route } from '../ports.js';
 import { errorText } from '../rules.js';
+import { ROUTE_SAYS } from '../texts.js';
 import type { InvoiceState, Note, TrackView } from '../types.js';
+import type { Looked } from './bridge.js';
 import type { Final } from './record.js';
 
 export type RouteRead =
@@ -22,16 +24,36 @@ export async function readRoute(route: Route, depositAddress: string): Promise<R
   }
 }
 
-/** Whether a deposit was seen at an address whose payment is unclear. A record that cannot be read counts as seen, and is told as such. */
-export type DepositSeen = { at: 'hash'; txid: string } | { at: 'something'; readable: boolean } | { at: 'nothing-yet' } | { at: 'unread'; text: string };
+/**
+ * What public data knows about a payment to a deposit address (docs/SESSION.md section 5.5). The text names who said it. A
+ * record of the route that cannot be read counts as seen, and is told as such.
+ */
+export type DepositSeen =
+  | { at: 'hash'; txid: string; text: string }
+  | { at: 'something'; readable: boolean; by: 'route' | 'zcash'; text: string }
+  | { at: 'nothing-yet' | 'unread'; text: string };
 
+const something = (readable: boolean): DepositSeen => ({ at: 'something', readable, by: 'route', text: ROUTE_SAYS.something(readable) });
+
+/** What the route alone says. */
 export function depositSeen(r: RouteRead): DepositSeen {
-  if (r.at === 'unread') return r;
-  if (r.at === 'bad-record') return { at: 'something', readable: false };
-  if (r.hashes[0] !== undefined && r.problems.length === 0) return { at: 'hash', txid: r.hashes[0] };
-  if (r.state !== 'PENDING_DEPOSIT' || r.hashes.length > 0) return { at: 'something', readable: true };
-  return r.problems.length > 0 ? { at: 'something', readable: false } : { at: 'nothing-yet' };
+  if (r.at === 'unread') return { at: 'unread', text: ROUTE_SAYS.unread(r.text) };
+  if (r.at === 'bad-record') return something(false);
+  if (r.hashes[0] !== undefined && r.problems.length === 0) return { at: 'hash', txid: r.hashes[0], text: ROUTE_SAYS.something(true) };
+  if (r.state !== 'PENDING_DEPOSIT' || r.hashes.length > 0) return something(true);
+  return r.problems.length > 0 ? something(false) : { at: 'nothing-yet', text: ROUTE_SAYS['nothing-yet']() };
 }
+
+/**
+ * What is known when the route has seen nothing. It learns of a deposit from the bridge, so its silence counts only as
+ * far as the public history of the address bears it out. Null: that could not be checked, and the bridge decides.
+ */
+export function seenOnZcash(history: HistoryOutcome): DepositSeen | null {
+  if (history === 'HAS_HISTORY') return { at: 'something', readable: true, by: 'zcash', text: ROUTE_SAYS['something-on-zcash']() };
+  return history === 'NO_HISTORY_SEEN' ? { at: 'nothing-yet', text: ROUTE_SAYS['nothing-on-zcash']() } : null;
+}
+/** What the silence of the route is worth by the bridge alone. */
+export const seenByBridge = (bridge: Looked): DepositSeen => ({ at: bridge === 'moving' ? 'nothing-yet' : 'unread', text: ROUTE_SAYS[`bridge-${bridge}`]() });
 
 /** Null: the source does not know the transaction. Throws when it cannot answer, or answers something unusable. */
 async function readTx(source: ZcashSource, txid: string): Promise<ZcashTxInfo | null> {

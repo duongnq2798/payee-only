@@ -51,6 +51,9 @@ export interface Route {
 /** Reads of BNB Chain. A public client of viem has this shape. */
 export type Bnb = BnbReader & Pick<PublicClient, 'waitForTransactionReceipt'>;
 
+/** Whether the bridge that credits ZEC records anything. `quietMs`: for how long it has not, at least, never more than the truth. */
+export type BridgeLook = { moving: true } | { moving: false; quietMs: number };
+
 export interface EvmWalletInfo {
   id: string;
   /** Name and reverse domain name as the wallet announced them, already cut and written out by `remoteText`. */
@@ -121,8 +124,13 @@ export interface Ports {
   evm: EvmWallets;
   /** Zcash sources in the order they are asked. */
   zcash: ZcashSource[];
-  /** Public history of a transparent address. Never throws: a failure is the outcome COULD_NOT_CHECK. */
-  history(address: string): Promise<RefundAddressAssessment>;
+  /**
+   * Public history of a transparent address. Never throws: a failure is the outcome COULD_NOT_CHECK. With `upTo`, a time,
+   * NO_HISTORY_SEEN comes only from an index that has reached the blocks of about that time.
+   */
+  history(address: string, upTo?: number): Promise<RefundAddressAssessment>;
+  /** A look at the bridge now. Throws when there is no answer that can be used. The question holds nothing about the payer. */
+  bridge(): Promise<BridgeLook>;
   store: Store;
   tabs: TabLocks;
   clock: Clock;

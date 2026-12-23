@@ -1,12 +1,13 @@
 // The simulated public sources: two for Zcash transactions, and the history of an address.
 import { SourceError, type AddressHistorySource, type HistoryOutcome, type RefundAddressAssessment, type ZcashSource } from '@zecpay/core';
 import { addressHistory } from '../browser/index.js';
+import { ZCASH_CHAIN } from '../config.js';
 import type { SimulatedFault } from './control.js';
-import { fundingOf } from './route.js';
+import { fundingOf, paymentsTo } from './route.js';
 import type { Sim } from './world.js';
 
-/** The height of the simulated Zcash chain follows from the time: one block in 75 seconds. */
-const heightAt = (at: number): number => Math.floor(at / 75_000);
+/** The height of the simulated Zcash chain follows from the time, at the pace of the real one. */
+const heightAt = (at: number): number => Math.floor(at / ZCASH_CHAIN.blockMs);
 
 export function simulatedZcash(sim: Sim): ZcashSource[] {
   const source = (letter: string, downWith: SimulatedFault[]): ZcashSource => {
@@ -40,12 +41,19 @@ const refundsTo = (sim: Sim, address: string): number => {
   return w.deposits.filter((d) => d.end === 'refunded' && d.quote.quoteRequest.refundTo === address && (fundingOf(w, d)?.doneAt ?? Infinity) <= sim.now()).length;
 };
 
+/** What an index knows of an address: of a deposit address the payments to it that are in a block, whether the bridge has recorded them or not. */
+function transactionsOf(sim: Sim, address: string): number {
+  const w = sim.world();
+  if (w.deposits.some((d) => d.address === address)) return paymentsTo(w, address).filter((p) => p.minedAt <= sim.now()).length;
+  return sim.has('history-found') ? 3 : refundsTo(sim, address);
+}
+
 export function simulatedHistory(sim: Sim): (address: string) => Promise<RefundAddressAssessment> {
   const source: AddressHistorySource = {
     name: 'simulated address index',
     async lookup(address) {
       sim.count('history');
-      const known = sim.has('history-found') ? 3 : refundsTo(sim, address);
+      const known = transactionsOf(sim, address);
       const outcome: HistoryOutcome = sim.has('history-unreadable') ? 'COULD_NOT_CHECK' : known > 0 ? 'HAS_HISTORY' : 'NO_HISTORY_SEEN';
       const txCount = outcome === 'COULD_NOT_CHECK' ? null : known;
       return { outcome, txCount, source: this.name, detail: 'simulated answer' };

@@ -22,3 +22,12 @@ spikes/**/vendor/
 # local rehearsal records and broadcast logs of forge scripts
 contracts/broadcast/
 contracts/deployments/rehearsal-*.json
+
+# Raw answers of the route API (spike 01) are never committed: the route's terms forbid storing them beyond 24 hours.
+h1_dry_quotes.json
+h1_real_quotes.json
+h1_recipient_probe.json
+h2_reverse_quotes.json
+h2_ua_probe.json
+h3_status_unfunded.json
+h3_status_unfunded.orchestrator-rerun.json

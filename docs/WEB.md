@@ -1,6 +1,6 @@
 # The web app
 
-Status: draft 2, 2026-12-23 (in line with `docs/SESSION.md` draft 4). Folder `apps/web`. Built after the owner has picked a concept; this file holds everything that does not depend on the pick. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If they disagree with this file, they win; stop and report it.
+Status: draft 3, 2026-12-23 (in line with `docs/SESSION.md` draft 4). Folder `apps/web`. How it looks, what things are called and how they move: `design/v2/DIRECTION.md`; everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
 
 A screen shows a snapshot of a session and calls its actions. It holds no rule of its own, and no number that `LIMITS` already holds.
 
@@ -105,14 +105,22 @@ No link (paste field), refused link, checking (the six checks fill in the order 
 
 | Topic | Decision |
 |---|---|
-| Stack | React 19 and Vite, Tailwind v4 with the tokens of the picked concept only, Radix primitives where one is needed, Lucide, `motion`, self-hosted fonts. A library enters only with a use on a screen |
-| Bundles | One entry per page. Landing page: at most 200 kB of JavaScript (gzip) in total. The wallet adapter loads on `/pay` only, the EVM wallet code on `/requests` and `/r` only |
-| Static HTML | Landing page, terms and the frame of every other page are rendered at build time, so that the first paint needs no script |
+| Stack | React 19 and Vite 8, TypeScript, Tailwind v4 with our own tokens only (`--color-*: initial` and the same for type, radius, shadow). Motion is CSS. Dialogs, popovers and folded parts are the browser's own elements. Lucide icons in one stroke width, `uqr` for the code, self-hosted fonts. No component library, no motion library, no toasts: nothing in `DIRECTION.md` needs one. A library enters only with a use on a screen |
+| Bundles | One entry per page. At most 120 kB of JavaScript (gzip) before the first press on the landing page and 200 kB in total; at most 220 kB on any other page. The wallet adapter is in `/pay` only, the simulation in `/demo/*` and, loaded at the first press, in the landing page |
+| Static HTML | Every document is rendered at build time, so that the first paint needs no script. A page with a session is rendered in its neutral state: the frame, and places of the final size where values will stand |
 | Between pages | Cross-document view transitions where the browser has them; nothing depends on them |
-| Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts and images from the own origin only; `connect-src` lists the services of `docs/SPEC.md` section 3 that a browser asks (route, ZecBlock, Blockchair, ChainSafe, the four BNB Chain endpoints, the NEAR endpoint) and nothing else; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `frame-ancestors 'none'` (header only). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
+| Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts and images from the own origin only; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `trusted-types 'none'`, `frame-ancestors 'none'` (header only); and `connect-src` for each page only what it asks (below). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
 | Other headers | `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy` without camera, microphone, location |
-| Requests to others | None from the landing page and the terms. The other pages ask only the services of SPEC section 3; the terms page names each of them and what it learns |
 | Host | Any static host that serves `/pay` from `pay.html`. The choice, the account and the domain are the owner's |
+
+Who may be asked, by page. The browser enforces it, and the terms page prints its table of services from the same record (`src/services.ts`):
+
+| Page | `connect-src` |
+|---|---|
+| `/`, `/terms`, `/404`, `/demo/*` | `'none'`. "No network" in the simulation is therefore not a promise but a fact |
+| `/new`, `/requests` | the four BNB Chain endpoints |
+| `/r` | those, the route, ZecBlock, Blockchair, ChainSafe |
+| `/pay` | those, and the NEAR endpoint for the look at the bridge |
 
 ## 6. Tests
 
@@ -121,14 +129,94 @@ No link (paste field), refused link, checking (the six checks fill in the order 
 - axe without a finding; Lighthouse on a production build, median of three: at least 95 for performance on mobile, 100 for the rest; no layout shift.
 - A check that the landing page makes no request to another host, and that the built files hold no address of this computer and no forbidden word.
 
-## 7. Work packages after the pick
+## 7. Work packages
 
 | # | Package | Files | Needs |
 |---|---|---|---|
-| W1 | Ground: tokens, fonts, page frame, build, static HTML, test server with clean addresses, `/_states`, policy | `apps/web/{vite.config.ts,scripts,src/ground}` | pick |
-| W2 | Payee: `/new`, `/requests` | `apps/web/src/payee` | W1 |
-| W3 | Payer: `/pay` | `apps/web/src/pay` | W1 |
-| W4 | Receipt: `/r`, "try to cheat" | `apps/web/src/receipt` | W1 |
-| W5 | Landing page and terms | `apps/web/src/landing`, `src/terms` | W1 |
-| W6 | Simulation frame, simulated wallet window, control panel | `apps/web/src/demo` | W1 |
-| W7 | Drives, axe, Lighthouse, then three reviews: a cold reader, money and states, texts | `apps/web/tests` | W2 to W6 |
+| W1a | Ground: build, static HTML, policy, test server, session hooks, formats (section 8) | `apps/web/{vite.config.ts,scripts,test}`, `src/{pages.ts,services.ts,render.tsx,entries,ground}` | nothing |
+| W1b | Kit: tokens, fonts, the parts of section 9, the page `/_kit` | `src/kit`, `src/styles` | the skeleton of W1a |
+| W2 | Payee: `/new`, `/requests` | `src/payee` | W1 |
+| W3 | Payer: `/pay` | `src/pay` | W1 |
+| W4 | Receipt: `/r`, "Try to cheat" | `src/receipt` | W1 |
+| W5 | Landing page and terms | `src/landing`, `src/terms` | W1 |
+| W6 | Simulation: the band, the simulated wallet, the control panel | `src/demo` | W1 |
+| W7 | Drives, axe, Lighthouse, then three reviews: a cold reader, money and states, texts | `apps/web/drives` | W2 to W6 |
+
+W2 to W6 touch no file of each other. What two of them need goes into the kit or the ground, by the orchestrator.
+
+## 8. The ground
+
+```
+src/pages.ts        PAGES: name, path, title, description, simulated, services, indexed. No import: scripts, tests and pages read it
+src/services.ts     SERVICES: name, origins, who runs it, what it is asked, what it learns
+src/render.tsx      render(name): the HTML inside #root, for the build
+src/entries/*.tsx   one per page, a few lines: export const tree = <PayPage …/>; start(tree)
+src/ground/
+  start.tsx         start(tree): hydrates #root (or renders, in the dev server); does nothing outside a browser
+  world.tsx         <World make>, useWorld(): ports, deployment, control of the simulation
+  session.ts        useSession(create, key), useHash(), useNow(everyMs)
+  format.ts         amounts, times, durations, addresses
+  copy.ts           copyText(text): Promise<boolean>
+  announce.tsx      <Announcer/>, useAnnounce(text)
+  failure.tsx       the error boundary
+  deployment.ts     DEPLOYMENT, DEPLOYED (from contracts/deployments/56.json, before that predicted.json, at build time)
+  links.ts          every address the app links to, inside and outside
+scripts/
+  build.ts          client build, server build of render.tsx, documents, _headers, then check-dist
+  document.ts       one document from a page, its HTML and its files
+  policy.ts         policyOf(page), headersOf(page)
+  dev.ts            the plugin that serves the documents in the dev server, without policy
+  serve.ts          dist/ on http://localhost:5175 with clean addresses and the headers
+  check-dist.ts     section 6
+```
+
+```ts
+/** Null in the static HTML and in the first render; from then on the one world of this page load. */
+function useWorld(): { ports: Ports; deployment: Deployment; control: SimulationControl | null } | null;
+/** Creates the session after hydration, starts it, stops it when `key` changes or the page goes. Null until then. */
+function useSession<S, T extends Session<S>>(create: (() => T) | null, key: string): { session: T; snapshot: S } | null;
+/** location.hash, followed by hashchange. Null in the static HTML and in the first render. */
+function useHash(): string | null;
+
+function usdt(v: bigint): string;                 // 48500000000000000000n: "48.50"; at least 2 decimals, never rounded
+function zec(text: string): string;               // "0.06920000": "0.0692"; the value stays the same
+function day(ms: number): string;                 // "5 Jan 2027"
+function clock(ms: number): string;               // "12:00 UTC"
+function moment(ms: number): string;              // "5 Jan 2027, 12:00 UTC"
+function span(ms: number): string;                // "8 minutes", "1 hour 5 minutes", "2 days"
+function shortHex(text: string): string;          // "0xb0Ea…829d"
+function groups(text: string): string[];          // ["0xb0Ea", "289C", …], to compare by eye
+```
+
+- Time zone and month names are the module's own, not the browser's: the static HTML and the first render must agree.
+- No `style` attribute in the static HTML, no inline script and no inline style element: the policy refuses them.
+- The dev server sends no policy, because Vite's client needs inline styles. Whatever is said about the policy is tested on the built pages.
+- `check-dist.ts` fails the build when: a document has another policy than `policyOf`; an inline script, an inline style, a `style` attribute or an `on…` attribute stands in it; a file is linked that is not there; the JavaScript of a page is over its budget; the wallet adapter is reachable from another page than `/pay`, or the simulation from a page that is neither the landing page nor a demo page; an origin stands in the JavaScript of a page that neither its policy nor `links.ts` names; a path of this computer or a forbidden word of SPEC section 2 is in any file.
+
+## 9. The kit
+
+Look and motion: `design/v2/DIRECTION.md`. Every part takes its words from the caller and holds no text of its own, except accessible names.
+
+| Part | What it is |
+|---|---|
+| `Frame` | Skip link, head with logo and navigation, main, foot. Takes the name of the page |
+| `Sheet` | The sheet on its ground: title, mark or state, the block with reference, amount, payee and due, rows as children, the band. `crossed`: no, drawn, or being drawn |
+| `Row` | One row of a sheet, parted by hairlines |
+| `Band` | The four public facts; each is public (value) or not yet (when) |
+| `Strokes` | The two strokes, for the logo and for a request |
+| `Mark` | waiting, now, done, refused, unknown |
+| `Steps` | A list of steps with mark, word and time |
+| `Checks` | The six checks of a receipt: mark, what, expected, found, source |
+| `Button` | ink, outline, text, public. As a link when it has an address. `busy` keeps the width |
+| `Field` | Label, hint, problem, one input. Text, amount, address, date and time |
+| `Tick` | A checkbox with its sentence |
+| `Tabs` | Two to four views, with the keyboard behaviour of the ARIA pattern |
+| `Notice` | Mark, sentence, at most one action. For notes of the sessions |
+| `Machine`, `Address` | Text in the machine voice; an address, short with the whole one on request, or whole in groups |
+| `Amount` | Number and unit, tabular |
+| `Copy` | The button that copies a text and says so in its place; shows the text to select when the browser refuses |
+| `Code` | The QR code of a link, as one SVG path, with a text alternative |
+| `Holding` | The place of a value that is being read, in its final size |
+| `Facts` | A list of names and values |
+
+`/_kit` shows every part in every state, `/_states` every row of section 3 from fixed snapshots. Both exist in the dev server only.

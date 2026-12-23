@@ -32,5 +32,8 @@ h2_ua_probe.json
 h3_status_unfunded.json
 h3_status_unfunded.orchestrator-rerun.json
 
-# throwaway browser profiles of the design checks
-design/**/.taste-skill/chrome-check/
+# The three design concepts: state of the tools, and the design kit they were made with. Only the kit files a page really
+# uses are tracked (added with -f). They belong to a third party: leave design/v2/{a,b,c} out of a public export.
+design/**/.taste-skill/
+design/**/.hallmark/
+design/v2/*/assets/

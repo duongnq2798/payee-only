@@ -2,7 +2,7 @@ import { MULTICALL3, QuoteValidationError, invoiceFactoryAbi, invoiceId, type Ve
 import { encodeFunctionData, multicall3Abi, parseUnits, zeroHash } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { checkPayee, readInvoice } from '../../src/invoices.js';
-import { errorText, evmWalletCode, mainnetAccount, openOutcome, paysInOwnWindowOnly, readBalance, readMaximum, releasesSendLock, txidFrom } from '../../src/rules.js';
+import { errorText, evmWalletCode, mainnetAccount, openOutcome, paysInOwnWindowOnly, readBalance, readMaximum, releasesSendLock, saysNotSent, txidFrom } from '../../src/rules.js';
 import type { SimulatedFault } from '../../src/sim/index.js';
 import { settled } from '../clock.js';
 import { DEPLOYMENT, MINUTE, pay, quoteFor, requestFor, sendEvm, setUp, settleData, vaultOf, verify, type Setup } from './setup.js';
@@ -94,6 +94,19 @@ describe('the simulated Noir Wallet', () => {
     const r = await payFails(await connected('wallet-declined'));
     expect(releasesSendLock((r as { error: unknown }).error)).toBe(true);
     expect(r.seen).toBe('PENDING_DEPOSIT');
+  });
+  it('M2 says in the words of 2.3.0 that it has not finished syncing, and nothing is sent', async () => {
+    const r = await payFails(await connected('wallet-not-synced'));
+    const { error } = r as { error: unknown };
+    expect([saysNotSent(error), releasesSendLock(error), r.seen]).toEqual([true, false, 'PENDING_DEPOSIT']);
+  });
+  it('M2 names the id of a payment that no block takes and no source knows', async () => {
+    const s = await connected('wallet-expires');
+    const r = await payFails(s);
+    const txid = txidFrom((r as { answer: unknown }).answer);
+    expect(txid).not.toBeNull();
+    s.control.clear();
+    expect([r.seen, ...(await Promise.all(s.ports.zcash.map((z) => z.getTx(txid as string))))]).toEqual(['PENDING_DEPOSIT', null, null]);
   });
   it('M2 an unknown error keeps the lock, and its text is cut and written out', async () => {
     const r = await payFails(await connected('wallet-error'));

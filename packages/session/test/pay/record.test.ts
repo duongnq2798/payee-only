@@ -2,13 +2,16 @@
 import { describe, expect, test } from 'vitest';
 import { isUsed } from '../../src/pay/record.js';
 import { settled } from '../clock.js';
-import { DECLINE, MINUTE, TXID, deposit, tAddress, world } from './world.js';
+import { DECLINE, MINUTE, TXID, TXID_2, deposit, tAddress, world } from './world.js';
 
 const good = () => {
   const w = world();
   w.seed([{ ended: { at: 5, why: 'declined' } }, { depositAddress: deposit(2) }]);
   return w;
 };
+/** The record with the open attempt alone, changed. */
+const open = (over: object) => (r: any): unknown => ({ ...r, attempts: [{ ...r.attempts[1], ...over }] });
+const id = (over: object = {}): object => ({ txid: TXID, source: 'wallet', sentAt: 5, zcash: null, ...over });
 
 describe('M11 stored data that cannot be read means locked', () => {
   const broken: Array<[string, (r: any) => unknown]> = [
@@ -27,11 +30,22 @@ describe('M11 stored data that cannot be read means locked', () => {
     ['an amount of zero', (r) => ({ ...r, attempts: [{ ...r.attempts[1], zat: '0' }] })],
     ['an amount that is a number', (r) => ({ ...r, attempts: [{ ...r.attempts[1], zat: 5 }] })],
     ['a time that is a text', (r) => ({ ...r, attempts: [{ ...r.attempts[1], askedAt: 'now' }] })],
+    ['no time until which it is open', (r) => ({ ...r, attempts: [{ ...r.attempts[1], openUntil: undefined }] })],
+    ['a time without a limit', (r) => ({ ...r, attempts: [{ ...r.attempts[1], openUntil: 1e300 }] })],
     ['an unknown reason', (r) => ({ ...r, attempts: [{ ...r.attempts[1], ended: { at: 5, why: 'done' } }] })],
-    ['a transaction id without a source', (r) => ({ ...r, attempts: [{ ...r.attempts[1], txid: TXID }] })],
-    ['a source without a transaction id', (r) => ({ ...r, attempts: [{ ...r.attempts[1], source: 'typed' }] })],
-    ['an id in capital letters', (r) => ({ ...r, attempts: [{ ...r.attempts[1], txid: TXID.toUpperCase(), source: 'typed' }] })],
-    ['an ended attempt with a transaction id', (r) => ({ ...r, attempts: [{ ...r.attempts[0], txid: TXID, source: 'typed' }] })],
+    ['ids that are no list', open({ ids: {} })],
+    ['an id that is none', open({ ids: [id({ txid: 'x' })] })],
+    ['an id in capital letters', open({ ids: [id({ txid: TXID.toUpperCase() })] })],
+    ['an id of an unknown source', open({ ids: [id({ source: 'mail' })] })],
+    ['an id with a time that is a text', open({ ids: [id({ sentAt: 'now' })] })],
+    ['an id of which Zcash said something unknown', open({ ids: [id({ zcash: 'seen' })] })],
+    ['an id with a field too many', open({ ids: [id({ extra: 1 })] })],
+    ['the same id twice', open({ ids: [id(), id({ source: 'typed' })] })],
+    ['an id that counts and is not listed', open({ txid: TXID })],
+    ['an id that counts and pays somebody else', open({ ids: [id({ zcash: 'other' })], txid: TXID })],
+    ['the shape before the list of ids', open({ ids: undefined, source: 'wallet', sentAt: 5, expired: null })],
+    ['an end with a declined attempt that has an id', (r) => ({ ...r, attempts: [{ ...r.attempts[0], ids: [id()], txid: TXID }] })],
+    ['an end while no id counts', (r) => ({ ...r, attempts: [{ ...r.attempts[1], ids: [id()] }], final: 'settled' })],
     ['a list', () => []],
     ['null', () => null],
   ];
@@ -90,6 +104,21 @@ describe('M11 stored data that cannot be read means locked', () => {
     if (name === 'an id') expect(w.pay('sent')).toMatchObject({ txid: TXID, receiptLink: expect.stringContaining(TXID) });
     await w.session.pay();
     expect(w.count('wallet.send')).toBe(1);
+  });
+
+  test('M11 every id that was named is kept, and one of them or none counts', async () => {
+    const w = good();
+    const ids = [id({ zcash: 'other' }), id({ txid: TXID_2, source: 'typed', sentAt: null }), id({ txid: 'ef'.repeat(32), source: 'route', sentAt: null, zcash: 'paid' })];
+    for (const [txid, at] of [[null, 'unclear'], [TXID_2, 'sent']] as const) {
+      const x = world({ browser: w.browser, clock: w.clock });
+      x.browser.data.set(x.key, JSON.stringify(open({ ids, txid })(x.record() ?? w.record())));
+      x.session.start();
+      await settled();
+      expect([x.snap().storage, x.snap().pay.at]).toEqual([null, at]);
+      expect(x.record()?.attempts.at(-1)).toMatchObject({ ids, txid });
+      x.session.stop();
+      w.seed([{ ended: { at: 5, why: 'declined' } }, { depositAddress: deposit(2) }]);
+    }
   });
 
   test('M11 a record that can be read is taken as it is', async () => {

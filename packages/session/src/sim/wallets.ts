@@ -6,7 +6,7 @@ import { numberToHex, type Address, type Hex } from 'viem';
 import { evmWallets, type Eip1193 } from '../browser/evm.js';
 import { noirWallet } from '../browser/wallet.js';
 import type { EvmWallets, ZcashWallet } from '../ports.js';
-import { NOIR_DECLINED, NOIR_TIMED_OUT, zatoshiFromString } from '../rules.js';
+import { NOIR_DECLINED, NOIR_NOT_SYNCED, NOIR_TIMED_OUT, zatoshiFromString } from '../rules.js';
 import { sendToChain } from './chain.js';
 import { HOSTILE_TEXT, type WalletWindows } from './control.js';
 import { phaseTimes } from './route.js';
@@ -56,9 +56,11 @@ export function simulatedNoir(sim: Sim, windows: WalletWindows, speed: number): 
     const answered = await windows.answer();
     if (sim.has('wallet-locked')) throw fail('User cancelled the unlock request.');
     if (!answered || sim.has('wallet-declined')) throw fail(NOIR_DECLINED);
+    if (sim.has('wallet-not-synced')) throw fail(NOIR_NOT_SYNCED);
     if (sim.has('wallet-error')) throw fail(HOSTILE_TEXT);
     const zat = zatoshiFromString(a.amount);
     if (zat === null) throw fail('simulated: the amount cannot be read');
+    if (sim.has('wallet-expires')) return sim.change((w) => zcashTxid(++w.seq));
     const txid = sim.change((w) => {
       const n = ++w.seq;
       const at = sim.now();

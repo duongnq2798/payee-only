@@ -31,7 +31,7 @@ export interface PayContext {
   holdsLock: boolean;
   /** The real quote of this page load. In memory only (M3). */
   real: RealQuote | null;
-  /** Deposit addresses the wallet was asked about in this page load, without a decline. Outlives `forget()` (M1). */
+  /** Deposit addresses the wallet was asked about in this page load, without a decline, and those of payments that were shown here and removed after their end (M1). */
   readonly used: Set<string>;
   /** The last act of the payer. */
   lastAct: number;

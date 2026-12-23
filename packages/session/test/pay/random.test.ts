@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { done, found, run, type Kind } from './runs.js';
 
 /** Runs of each kind. To look further, raise the numbers and the time below: the seeds of a kind go on from the ones before. */
-const RUNS: Record<Kind, number> = { plain: 350, 'store-fails': 200, 'clock-jumps': 150, 'data-cleared': 150, 'late-answers': 350 };
+const RUNS: Record<Kind, number> = { plain: 350, 'store-fails': 200, 'clock-jumps': 150, 'data-cleared': 150, 'late-answers': 350, expired: 200 };
 
 beforeAll(async () => {
   let seed = 1;
@@ -17,7 +17,7 @@ const against = (rule: string, kinds: readonly Kind[]): string[] => {
   const list = found.filter((f) => f.rule === rule && kinds.includes(f.kind));
   return list.slice(0, 3).map((f) => `${list.length} times, seed ${f.seed} (${f.kind}): ${f.what} << ${f.story}`);
 };
-const ALL: readonly Kind[] = ['plain', 'store-fails', 'clock-jumps', 'data-cleared', 'late-answers'];
+const ALL: readonly Kind[] = ['plain', 'store-fails', 'clock-jumps', 'data-cleared', 'late-answers', 'expired'];
 /** The kinds in which nothing that was stored disappears. */
 const KEPT = ALL.filter((k) => k !== 'data-cleared');
 
@@ -30,6 +30,10 @@ test('the runs reach what they are meant to reach', () => {
   // Payments past a bridge that stands still, and payments given up while only the bridge could say something.
   expect(done.paidWhileStill).toBeGreaterThan(50);
   expect(done.gaveUpByBridge).toBeGreaterThan(5);
+  // Payments after a transaction whose id was named and that nobody knew in time.
+  expect(done.paidAfterExpired).toBeGreaterThan(15);
+  // Ids that the payer typed, payments that the wallet sent a second time, and payments in a block.
+  for (const n of [done.typed, done.again, done.mined]) expect(n).toBeGreaterThan(50);
 });
 
 describe('at the moment the wallet is asked', () => {
@@ -56,12 +60,17 @@ describe('at the moment the wallet is asked', () => {
   test('M2 no payment while another attempt is open', () => expect(against('M2 no payment while another attempt is open', KEPT)).toEqual([]));
   test('M2 no payment while another attempt is open, also when the data of the browser was cleared under the page', () =>
     expect(against('M2 no payment while another attempt is open', ['data-cleared'])).toEqual([]));
-  test('M7 no payment after the wallet named the id of an earlier one', () => expect(against('no payment after the wallet named the id of an earlier one', KEPT)).toEqual([]));
+  test('M7 no payment after an id of an earlier one was named, before nobody knew it in time and the payer gave it up', () => expect(against('no payment after an id of an earlier one was named', KEPT)).toEqual([]));
+  test('M2 no payment while the record holds a transaction', () => expect(against('M2 no payment while the record holds a transaction', ALL)).toEqual([]));
   test('M9 no quote from the future: the clock was set back since', () => expect(against('M9 no quote that was asked for in the future', ALL)).toEqual([]));
 });
 
 describe('all the time', () => {
   test.each(['M10 every write under the lock', 'M11 unreadable data is not overwritten', 'M12 no other request while the wallet has the payment', 'forget only what came to its end', 'one look at the bridge at a time', 'given up only when nobody knew of a deposit at that moment'])('%s', (rule) =>
     expect(against(rule, ALL)).toEqual([]));
-  test('an id the wallet returned is not lost', () => expect(against('an id the wallet returned is not lost', ALL)).toEqual([]));
+  test.each(['an id that was named is not lost', 'M11 the app can read what it wrote'])('%s', (rule) => expect(against(rule, ALL)).toEqual([]));
+});
+
+describe('when everybody tells the truth in the end', () => {
+  test.each(['in the end the screen names the transaction that went out', 'in the end the payer can give up what never went out'])('%s', (rule) => expect(against(rule, ALL)).toEqual([]));
 });

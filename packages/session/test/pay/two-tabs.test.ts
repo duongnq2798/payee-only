@@ -208,7 +208,7 @@ describe('M7 M10 a transaction id that comes late, while another tab has the loc
 
   test('M12 an id of another request says nothing about this one', async () => {
     const w = world();
-    const other = { depositAddress: deposit(9), zat: '5000000', askedAt: 1, ended: null, txid: TXID, source: 'wallet', sentAt: 1 };
+    const other = { depositAddress: deposit(9), zat: '5000000', askedAt: 1, openUntil: 2, ended: null, ids: [{ txid: TXID, source: 'wallet', sentAt: 1, zcash: null }], txid: TXID };
     const key = `payeeonly.v1.late.0x${'11'.repeat(32)}.${deposit(9)}`;
     w.browser.data.set(key, JSON.stringify(other));
     await w.ready();

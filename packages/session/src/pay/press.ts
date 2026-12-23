@@ -14,7 +14,7 @@ import type { Follow } from './follow.js';
 import type { Prepare } from './prepare.js';
 import { clockIsOff, mostFor, priceMoved, realQuote, refusalOf, type RealQuote } from './quote.js';
 import { addAttempt, current, gaveUp, isUsed, withdraw, type Attempt } from './record.js';
-import { askToSend, readAccount } from './wallet-answers.js';
+import { askToSend, minedFor, readAccount } from './wallet-answers.js';
 
 export interface PayOptions {
   acceptZat?: bigint;
@@ -186,7 +186,16 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
 
   /** Steps 4f and 5, still holding the tab lock. Between the write and the wallet nothing is awaited. */
   async function askWallet(q: RealQuote): Promise<void> {
-    const a: Attempt = { depositAddress: q.depositAddress, zat: q.zat.toString(), askedAt: now(), ended: null, txid: null, source: null, sentAt: null };
+    const askedAt = now();
+    const a: Attempt = {
+      depositAddress: q.depositAddress,
+      zat: q.zat.toString(),
+      askedAt,
+      openUntil: askedAt + minedFor(ports.wallet),
+      ended: null,
+      ids: [],
+      txid: null,
+    };
     const stored = box.update(addAttempt(c.fresh, a));
     if (stored === 'left') return idle(note('DEPOSIT_USED'));
     if (stored === 'failed') {

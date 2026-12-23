@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../src/config.js';
 import { readPayLink } from '../src/links.js';
 import { BOOK, CREATE, DRAFT, RECEIPT, SETTLE } from '../src/payee/texts.js';
-import { BRIDGE_SAYS, EARLIER_SENT, LINK_REFUSED, OWN_WINDOW, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread, forAtLeast } from '../src/texts.js';
+import { BRIDGE_SAYS, EARLIER_SENT, LINK_REFUSED, OWN_WINDOW, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread, forAtLeast, type Words } from '../src/texts.js';
 import { DEPLOYMENT, ORIGIN, TXID } from './pay/world.js';
 import { terms } from './payee/world.js';
 
@@ -15,6 +15,15 @@ const make = (group: string, o: Record<string, unknown>, ...args: unknown[]): Ma
     const v = typeof t === 'function' ? (t as (...a: unknown[]) => unknown)(...args) : t;
     return [`${group}.${k}`, typeof v === 'string' ? v : (v as { text: string }).text];
   });
+
+/** Words about an open outcome, for everything that public data can have shown. */
+const SEEN = { asking: ['asking', true], 'nothing yet': ['nothing-yet', true], unread: ['unread', true], something: ['something', true], 'something unreadable': ['something', false] } as const;
+const says = (name: string, words: Words): Made[] =>
+  typeof words === 'string' ? [[name, words]] : Object.entries(SEEN).map(([k, [at, readable]]): Made => [`${name}, ${k}`, words({ at, readable })]);
+const OPEN: Made[] = [
+  ...Object.entries(UNCLEAR).flatMap(([k, make]) => says(`UNCLEAR.${k}`, (make as (words: string, txid: string | null) => Words)('a detail', null))),
+  ...says('UNCLEAR.error(id)', UNCLEAR.error('a detail', TXID)),
+];
 
 const link = (over: Partial<Terms> = {}): string => encodePayLink(ORIGIN, terms(over), DEPLOYMENT);
 const blob = (json: unknown): string => `${ORIGIN}/pay#v1.${Buffer.from(typeof json === 'string' ? json : JSON.stringify(json)).toString('base64url')}`;
@@ -41,15 +50,11 @@ const PAYER: Made[] = [
   ['REFUSALS.too-small(null)', REFUSALS['too-small'](null)],
   ...make('ROUTE_SAYS', ROUTE_SAYS, 'a detail'),
   ['ROUTE_SAYS.something(false)', ROUTE_SAYS.something(false)],
-  ['UNCLEAR.earlier(false)', UNCLEAR.earlier(false)],
-  ['UNCLEAR.declinedButSeen(false)', UNCLEAR.declinedButSeen(false, false)],
-  ['UNCLEAR.declinedButSeen(zcash)', UNCLEAR.declinedButSeen(true, true)],
   ...make('BRIDGE_SAYS', BRIDGE_SAYS, forAtLeast(114 * 60_000)),
   ['BRIDGE_SAYS.held(unclear)', BRIDGE_SAYS.held(forAtLeast(LIMITS.bridgeQuietMs), false)],
   ...make('EARLIER_SENT', EARLIER_SENT),
   ...make('OWN_WINDOW', OWN_WINDOW),
-  ...make('UNCLEAR', UNCLEAR, 'a detail', null),
-  ['UNCLEAR.error(id)', UNCLEAR.error('a detail', TXID)],
+  ...OPEN,
   ['chainUnread', chainUnread('a detail')],
 ];
 const PAYEE: Made[] = [...make('DRAFT', DRAFT, 2), ...make('CREATE', CREATE, 'a detail'), ...make('BOOK', BOOK, 2), ...make('SETTLE', SETTLE, 'a detail'),
@@ -87,6 +92,12 @@ describe('T4 every text', () => {
       'for at least 1 hour and 1 minute', 'for at least 1 hour and 59 minutes', 'for at least 2 hours', 'for at least 3 hours and 1 minute',
     ]);
   });
+  test('M2 when something was seen, no words about an open outcome lead to a second payment', () => {
+    const seen = OPEN.filter(([k]) => /something/.test(k));
+    expect(seen.length).toBeGreaterThan(6);
+    expect(broken(seen, (t) => /pay again/i.test(t.replace(/do not pay again/gi, '')) || /not asked again.*nothing is seen/is.test(t))).toEqual([]);
+  });
+  test('the wait before giving up is told without a number: the screen shows until when', () => expect(TEXTS.GIVE_UP_WAIT()).not.toMatch(/\d/));
   test('no placeholder left', () => expect(broken(ALL, (t) => /undefined|null|NaN|\$\{|\[object/.test(t))).toEqual([]));
   test('a claim of privacy stands in none of them', () => expect(broken(ALL, (t) => /private|privacy|hidden from|nobody can see/i.test(t))).toEqual([]));
 

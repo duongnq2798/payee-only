@@ -45,10 +45,21 @@ export const LIMITS = {
   walletWindowMs: 2 * MINUTE,
   /** The wallet's page interface stops answering after 5 minutes; from here on the page says that the answer is overdue. */
   walletOverdueMs: 6 * MINUTE,
-  /** After an unclear outcome: how long before the payer may conclude, with the wallet's Activity, that nothing was sent. */
+  /**
+   * After an unclear outcome: how long after the wallet was asked, or a transaction id was named, the payer may conclude,
+   * with the wallet's Activity, that nothing was sent. By then a transaction that nobody has seen cannot be mined any more:
+   * Noir Wallet 2.3.0 lets one expire at most 40 blocks after it was built (5, and up to 35 by which the wallet lags),
+   * which is about 17 minutes.
+   */
   unclearWaitMs: 30 * MINUTE,
+  /** The same for a wallet of any other version or without one: the makers of Noir Wallet have proposed 120 blocks, so up to 155, about 65 minutes. */
+  unclearWaitOtherMs: 90 * MINUTE,
+  /** The same after the wallet itself said that it did not send: time for public data to show a payment that went out all the same. */
+  notSentWaitMs: 5 * MINUTE,
+  /** A source that has shown a transaction and then does not know it changes nothing on the screen for this long: its servers do not all know the same. */
+  zcashMissMs: 3 * MINUTE,
 
-  /** How often the route and BNB Chain are read while a payment is under way, and for how long without a new press. */
+  /** How often the route and BNB Chain are read while a payment is under way, and for how long without a new press. Time that the computer slept does not count. */
   pollMs: 15_000,
   trackLimitMs: HOUR,
   /** How often another tab's payment is looked at, and how long a late answer of the wallet waits before it tries the tab lock again. */

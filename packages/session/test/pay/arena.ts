@@ -79,16 +79,32 @@ export interface Ask {
   tab: Tab;
   /** The wallet sent it. */
   txid: string | null;
+  /** The wallet let that one expire and sent another one (Speed Up). It tells the page nothing of it. */
+  again: string | null;
+  /** What it sent last is in a block. */
+  mined: boolean;
+  /** Ids that the payer typed for it and a page took. */
+  typed: string[];
+  /** From then on a transaction that nobody knows cannot be mined any more, by the clock of the computer. */
+  openUntil: number;
+  /** That clock has said so once, before it was set back. */
+  waited: boolean;
   /** What a living page got to hear. */
   told: null | 'declined' | 'id' | 'other';
   /** How the app was allowed to end it. */
   over: null | 'gave-up' | 'forgotten';
+  /** The payer gave it up before its time was over. */
+  early: boolean;
   /** The payer is giving it up just now: the page may ask the wallet other things as soon as that is stored. */
   leaving: number;
   /** The payer removes it just now. It is forgotten as soon as the record does not have it any more, whether the page lives to say so or not. */
   forgetting: number;
   answer: (kind: 'txid' | 'decline' | 'open') => void;
 }
+/** The transaction that pays it. */
+export const onChain = (a: Ask): string | null => a.again ?? a.txid;
+/** Transactions that pay somebody else. */
+export const strangers: readonly string[] = Array.from({ length: 50 }, (_, k) => txidOf(800_000 + k));
 export interface Offer {
   to: string;
   zat: bigint;
@@ -115,6 +131,8 @@ export interface Tab {
   alive: boolean;
   session: PaySession;
   offers: Offer[];
+  /** Deposit addresses of payments that this page has shown as sent. */
+  showed: Set<string>;
   /** The last answer about the invoice that this tab got: whether it was covered. Null: the last read failed. */
   covered: boolean | null;
   /** The most the payer of this tab agreed to pay in the press that goes on. */
@@ -128,6 +146,8 @@ export interface Tab {
   routeSaid: Array<{ address: string; said: 'nothing' | 'unread' | 'garbage' | 'deposit'; at: number }>;
   /** Every answer about the public history of an address on Zcash. */
   zcashSaid: Array<{ address: string; outcome: string; at: number; real: number }>;
+  /** Every transaction that Zcash showed this page by its id, and when, by the clock of the computer. */
+  shownTx: Array<{ to: string; mined: boolean; at: number }>;
   /** The start of the press that goes on, by the clock of the computer and by the real one. */
   pressTime: number;
   pressReal: number;
@@ -198,6 +218,8 @@ export function arena(r: Random, o: { hold: number }) {
     cleared: false,
     /** The store failed at some time of this run. */
     faulted: false,
+    /** How often the wallet was asked after an id of an earlier payment had expired. */
+    paidAfterExpired: 0,
     /** How often the wallet was asked although the bridge stood still, and how often something was given up on the word of the bridge. */
     paidWhileStill: 0,
     gaveUpByBridge: 0,
@@ -210,6 +232,26 @@ export function arena(r: Random, o: { hold: number }) {
     openTab,
     /** What the store holds about the payment, as one text. */
     stored: (): string => [...data].flatMap(([k, v]) => (ofPayment(k) ? [v] : [])).join(' '),
+    /** Sets the clock of the computer wrong by this much. What it has said before has been read by then: a wait that was over stays over. */
+    setClock(offset: number): void {
+      for (const e of asks) e.waited ||= clock.now() >= e.openUntil;
+      clock.set(offset);
+    },
+    /** Whether a failing store has left something in the place of the record that nobody can read. */
+    isSpoiled: (): boolean => data.get(key) === 'garbage',
+    /** A transaction that no block took expires, and the payer presses Speed Up in the wallet. */
+    speedUp(): string {
+      const e = asks.find((a) => a.txid && !a.again && !a.mined && !tabs.some((t) => t.routeSaid.some((x) => x.address === a.to && x.said === 'deposit')));
+      if (e) e.again = txidOf(500_000 + e.n);
+      return e ? `ask ${e.n} is sent again` : '';
+    },
+    mine(): string {
+      const waiting = asks.filter((a) => a.txid && !a.mined);
+      if (waiting.length === 0) return '';
+      const e = r.pick(waiting);
+      e.mined = true;
+      return `ask ${e.n} is mined`;
+    },
     /** The payer clears the data of the browser under the pages. */
     clear(): void {
       w.cleared = true;
@@ -278,7 +320,7 @@ export function arena(r: Random, o: { hold: number }) {
   function status(tab: Tab, to: string): unknown {
     const say = (said: Tab['routeSaid'][number]['said'], answer: unknown): unknown => (tab.routeSaid.push({ address: to, said, at: ++tab.events }), answer);
     const sent = asks.find((a) => a.to === to && a.txid);
-    const list = sent ? [{ hash: sent.txid }] : [];
+    const list = sent ? [{ hash: onChain(sent) }] : [];
     if (w.route === 'unread') {
       say('unread', null);
       throw new RouteError('HTTP', 'not found', 404);
@@ -324,11 +366,23 @@ export function arena(r: Random, o: { hold: number }) {
     // What it could not read counts until it can be read again. A question that failed later says nothing.
     if (route.some((x) => x.said === 'deposit') || route.findLast((x) => x.said !== 'unread')?.said === 'garbage') return 'the route has something';
     if (!route.some((x) => x.said === 'nothing' && x.at > since)) return 'the route was not asked';
+    // One in a block counts for good, one that waited for a block for as long as it can be mined.
+    if (tab.shownTx.some((x) => x.to === address && (x.mined || clock.now() < x.at + 30 * MINUTE))) return 'Zcash showed its transaction';
     if (onZcash.some((z) => z.outcome === 'HAS_HISTORY')) return 'Zcash has something';
     if (zcash.length === 0) return 'Zcash was not asked';
     if (zcash.some((z) => z.outcome === 'NO_HISTORY_SEEN')) return null;
     // The look may have been under way already: there is one at a time. Its answer must not be older than the one of Zcash.
     return tab.looks.some((l) => !l.dropped && l.found === 'moving' && (l.endedReal ?? 0) >= (zcash[0]?.real ?? 0)) ? null : 'the bridge';
+  }
+
+  /** What Zcash says about a transaction id. */
+  function transaction(tab: Tab, txid: string): ZcashTxInfo | null {
+    if (w.onZcash === 'unreadable') throw new Error('synthetic: no source answered');
+    if (w.onZcash === 'unknown') return null;
+    const sent = asks.find((e) => onChain(e) === txid);
+    if (!sent && !strangers.includes(txid)) return null;
+    if (sent) tab.shownTx.push({ to: sent.to, mined: sent.mined, at: clock.now() });
+    return { txid, version: 6, height: sent?.mined === false ? null : 3_800_000, blockTime: null, transparentInputs: 0, outputs: [{ address: sent?.to ?? addressOf(888), valueZat: sent?.zat ?? 1n }] } as unknown as ZcashTxInfo;
   }
 
   /** The heart of the test: everything that must hold at the moment the wallet is asked. */
@@ -343,11 +397,26 @@ export function arena(r: Random, o: { hold: number }) {
     if (zat * 100n > tab.shown * 110n) breaks('M5 not above 110 percent', `${where}: ${zat} for ${tab.shown} on the screen`);
     // Another page cannot know what the store lost or could not keep. The page that asked the wallet itself does know.
     const known = w.cleared || w.faulted ? asks.filter((e) => e.tab === tab) : asks;
+    const stored = JSON.parse(data.get(key) ?? 'null') as PayRecord | null;
+    /** What nobody knew by the time it could no longer be mined may be given up. Null: this one was, and its ids are still known. */
+    const whyNotExpired = (e: Ask): string | null => {
+      const mine = stored?.attempts.findLast((x) => x.depositAddress === e.to);
+      if (mine?.txid !== null || mine.ended?.why !== 'gave-up') return `it was ${e.over ?? 'open'}`;
+      if (e.early) return 'it was given up before its time was over';
+      return [...(e.told === 'id' ? [e.txid] : []), ...e.typed].every((id) => mine.ids.some((x) => x.txid === id)) ? null : 'its id was forgotten';
+    };
     for (const e of known) {
-      if (e.to === a.to && e.told !== 'declined') breaks('M1 once per deposit address', `${where}: asked before (${e.told}, ${e.over})`);
-      if (e.told === 'id' && e.over !== 'forgotten') breaks('no payment after the wallet named the id of an earlier one', `${where}: id of ask ${e.n} was told, it was ${e.over ?? 'open'}`);
-      else if (e.told !== 'declined' && e.over === null) breaks('M2 no payment while another attempt is open', `${where}: ask ${e.n} is open (${e.told})`);
+      // The one limit of M1 (docs/SESSION.md): a page that never showed a payment does not know its address once it was removed.
+      const isGone = e.over === 'forgotten' && e.tab !== tab && !tab.showed.has(e.to);
+      if (e.to === a.to && e.told !== 'declined' && !isGone) breaks('M1 once per deposit address', `${where}: asked before (${e.told}, ${e.over})`);
+      if (e.told === 'declined' || e.over === 'forgotten') continue;
+      if (e.told === 'id' || e.typed.length > 0) {
+        const why = whyNotExpired(e);
+        if (why) breaks('no payment after an id of an earlier one was named', `${where}: ask ${e.n} (${e.told}), ${why}`);
+        else w.paidAfterExpired++;
+      } else if (e.over === null) breaks('M2 no payment while another attempt is open', `${where}: ask ${e.n} is open (${e.told})`);
     }
+    if (stored?.attempts.some((x) => x.txid !== null || x.ids.some((i) => i.zcash === 'paid'))) breaks('M2 no payment while the record holds a transaction', where);
     if (tab.covered !== false) breaks('M6 not when the last read of BNB Chain said covered', `${where}: ${tab.covered}`);
     const left = Math.min(offer?.deadline ?? 0, Number(terms.expiry) * 1000) - clock.now();
     if (left < LIMITS.minSendMarginMs) breaks('M9 enough time by the clock of this computer', `${where}: ${left} ms`);
@@ -356,7 +425,6 @@ export function arena(r: Random, o: { hold: number }) {
     const { wallet, refund } = tab.session.getSnapshot();
     if (tab.accountSaid === null || wallet.at !== 'connected' || wallet.transparent !== tab.accountSaid) breaks('M8 the account that was named last is the connected one', `${where}: ${tab.accountSaid}`);
     if (offer && (refund.address !== offer.refundTo || !refund.own)) breaks('M3 the quote names the refund address in use', `${where}: ${offer.refundTo}`);
-    const stored = JSON.parse(data.get(key) ?? 'null') as PayRecord | null;
     const open = stored?.attempts.filter((x) => x.ended === null) ?? [];
     if (open.length !== 1 || open[0]?.depositAddress !== a.to || open[0].txid !== null) breaks('M1 stored before the wallet is asked, as the only open attempt', where);
     for (const x of stored?.attempts ?? []) {
@@ -379,15 +447,19 @@ export function arena(r: Random, o: { hold: number }) {
       w.paidWhileStill++;
     }
 
-    const ask: Ask = { n: asks.length, to: a.to, zat, tab, txid: null, told: null, over: null, leaving: 0, forgetting: 0, answer: () => {} };
+    // Written out: 30 minutes for the version that this wallet names.
+    const ask: Ask = { n: asks.length, to: a.to, zat, tab, txid: null, again: null, mined: false, typed: [], openUntil: clock.now() + 30 * MINUTE, waited: false, told: null, over: null, early: false, leaving: 0, forgetting: 0, answer: () => {} };
     asks.push(ask);
     return new Promise((resolve, reject) => {
       ask.answer = (kind) => {
         ask.answer = () => {};
-        if (kind === 'txid') ask.txid ??= txidOf(ask.n);
+        // What the wallet reports as an error can have gone out all the same.
+        if (kind === 'txid' || (kind === 'open' && r.chance(0.3))) ask.txid ??= txidOf(ask.n);
         if (!tab.alive) return;
         if (kind === 'txid') {
           ask.told = 'id';
+          ask.openUntil = clock.now() + 30 * MINUTE;
+          ask.waited = false;
           resolve(r.chance(0.5) ? ask.txid : { txid: ask.txid?.toUpperCase() });
         } else if (kind === 'decline') {
           ask.told = 'declined';
@@ -403,7 +475,7 @@ export function arena(r: Random, o: { hold: number }) {
   }
 
   function openTab(): Tab {
-    const tab: Tab = { id: tabs.length, alive: true, session: null as unknown as PaySession, offers: [], covered: null, most: 0n, shown: 0n, events: 0, pressAt: 0, routeSaid: [], zcashSaid: [], pressTime: 0, pressReal: 0, giveUpAt: 0, givingUp: [], looks: [], stillOk: false, accountSaid: null, storeListener: null, walletListeners: [], visibleListeners: [] };
+    const tab: Tab = { id: tabs.length, alive: true, session: null as unknown as PaySession, offers: [], showed: new Set(), covered: null, most: 0n, shown: 0n, events: 0, pressAt: 0, routeSaid: [], zcashSaid: [], shownTx: [], pressTime: 0, pressReal: 0, giveUpAt: 0, givingUp: [], looks: [], stillOk: false, accountSaid: null, storeListener: null, walletListeners: [], visibleListeners: [] };
     /** M12: a question to the wallet while it has the payment of this very page. */
     const question = (what: string): void => {
       if (tab.alive && asks.some((a) => a.tab === tab && a.told === null && a.over === null && a.leaving === 0)) breaks('M12 no other request while the wallet has the payment', `${what} in tab ${tab.id}`);
@@ -430,7 +502,10 @@ export function arena(r: Random, o: { hold: number }) {
       const text = data.get(key);
       for (const e of asks) {
         if (e.forgetting > 0 && !(text ?? '').includes(e.to)) e.over = 'forgotten';
-        else if (e.leaving > 0 && givenUp(text).includes(e.to)) e.over ??= 'gave-up';
+        else if (e.leaving > 0 && givenUp(text).includes(e.to)) {
+          e.over ??= 'gave-up';
+          e.early = !e.waited && clock.now() < e.openUntil;
+        }
       }
     };
     /** An attempt that this write gives up: public data must have been asked about it since the payer said so. */
@@ -487,7 +562,7 @@ export function arena(r: Random, o: { hold: number }) {
           }),
       } as unknown as Bnb,
       evm: null as unknown as Ports['evm'],
-      zcash: [{ name: 'fake', getTx: () => answer(tab, () => null) as Promise<ZcashTxInfo | null> }],
+      zcash: [{ name: 'fake', getTx: (txid) => answer(tab, () => transaction(tab, txid)) as Promise<ZcashTxInfo | null> }],
       history: (address) => answer(tab, () => history(tab, address)) as never,
       bridge: () => look(tab) as never,
       store: {
@@ -549,6 +624,10 @@ export function arena(r: Random, o: { hold: number }) {
       salt: (): Hex => `0x${'00'.repeat(32)}`,
     };
     tab.session = createPaySession({ link: facts.payLink, deployment: DEPLOYMENT, ports });
+    tab.session.subscribe(() => {
+      const p = tab.session.getSnapshot().pay;
+      if (p.at === 'sent') tab.showed.add(p.depositAddress);
+    });
     tabs.push(tab);
     tab.session.start();
     return tab;

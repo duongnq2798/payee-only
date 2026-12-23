@@ -31,7 +31,7 @@ describe('"nothing was sent"', () => {
   test('it is not said right after an earlier payment whose outcome is unknown', async () => {
     const w = world();
     await unclear(w);
-    await w.clock.advance(LIMITS.unclearWaitMs);
+    await w.clock.advance(LIMITS.unclearWaitOtherMs);
     expect(await w.session.giveUp(ALL)).toBeNull();
     await settled();
     w.status = async () => { throw new Error('synthetic: no record'); };

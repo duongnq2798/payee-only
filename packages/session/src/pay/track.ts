@@ -29,7 +29,8 @@ export async function readRoute(route: Route, depositAddress: string): Promise<R
  * record of the route that cannot be read counts as seen, and is told as such.
  */
 export type DepositSeen =
-  | { at: 'hash'; txid: string; text: string }
+  /** A transaction that pays the address: the route lists it, or Zcash has it in a block, or waiting for one. */
+  | { at: 'hash'; txid: string; by: 'route' | 'mined' | 'waiting'; text: string }
   | { at: 'something'; readable: boolean; by: 'route' | 'zcash'; text: string }
   | { at: 'nothing-yet' | 'unread'; text: string };
 
@@ -39,7 +40,7 @@ const something = (readable: boolean): DepositSeen => ({ at: 'something', readab
 export function depositSeen(r: RouteRead): DepositSeen {
   if (r.at === 'unread') return { at: 'unread', text: ROUTE_SAYS.unread(r.text) };
   if (r.at === 'bad-record') return something(false);
-  if (r.hashes[0] !== undefined && r.problems.length === 0) return { at: 'hash', txid: r.hashes[0], text: ROUTE_SAYS.something(true) };
+  if (r.hashes[0] !== undefined && r.problems.length === 0) return { at: 'hash', txid: r.hashes[0], by: 'route', text: ROUTE_SAYS.something(true) };
   if (r.state !== 'PENDING_DEPOSIT' || r.hashes.length > 0) return something(true);
   return r.problems.length > 0 ? something(false) : { at: 'nothing-yet', text: ROUTE_SAYS['nothing-yet']() };
 }
@@ -55,39 +56,63 @@ export function seenOnZcash(history: HistoryOutcome): DepositSeen | null {
 /** What the silence of the route is worth by the bridge alone. */
 export const seenByBridge = (bridge: Looked): DepositSeen => ({ at: bridge === 'moving' ? 'nothing-yet' : 'unread', text: ROUTE_SAYS[`bridge-${bridge}`]() });
 
-/** Null: the source does not know the transaction. Throws when it cannot answer, or answers something unusable. */
-async function readTx(source: ZcashSource, txid: string): Promise<ZcashTxInfo | null> {
-  const info: unknown = await source.getTx(txid);
-  if (info === null) return null;
-  const problem = txInfoProblem(info, txid);
-  if (problem) throw new Error(problem);
-  return info as ZcashTxInfo;
+/** From the one that says the most to the one that says nothing. */
+const TX_SEEN = ['mined', 'waiting', 'other', 'unseen', 'unread'] as const;
+
+/** What Zcash sources say about one transaction id and one deposit address. */
+export interface TxSeen {
+  /**
+   * mined, waiting: the transaction pays the address, and is in a block or waits for one. other: it pays somebody else.
+   * unseen: who answers does not know it. unread: nobody answers.
+   */
+  at: (typeof TX_SEEN)[number];
+  /** The same for the screen; null when nothing was read. */
+  zcash: TrackView['zcash'];
+  /** Why nothing was read. */
+  error: string | null;
 }
 
-const nameOf = (s: ZcashSource): string => s.label ?? s.name;
-
-export async function readZcash(source: ZcashSource, txid: string): Promise<{ zcash: NonNullable<TrackView['zcash']>; error: null } | { zcash: null; error: string }> {
+async function askSource(source: ZcashSource, txid: string, depositAddress: string): Promise<TxSeen> {
+  const name = source.label ?? source.name;
   try {
-    const tx = await readTx(source, txid);
-    if (!tx) return { zcash: { at: 'unseen', height: null, transparentInputs: null, source: nameOf(source) }, error: null };
-    return { zcash: { at: tx.height === null ? 'waiting' : 'mined', height: tx.height, transparentInputs: tx.transparentInputs, source: nameOf(source) }, error: null };
+    const answer: unknown = await source.getTx(txid);
+    if (answer === null) return { at: 'unseen', zcash: { at: 'unseen', height: null, transparentInputs: null, source: name }, error: null };
+    const problem = txInfoProblem(answer, txid);
+    if (problem) throw new Error(problem);
+    const { height, transparentInputs, outputs } = answer as ZcashTxInfo;
+    const at = height === null ? 'waiting' : 'mined';
+    return { at: outputs.some((o) => o.address === depositAddress) ? at : 'other', zcash: { at, height, transparentInputs, source: name }, error: null };
   } catch (e) {
-    return { zcash: null, error: `${nameOf(source)} could not be read (${errorText(e)})` };
+    return { at: 'unread', zcash: null, error: `${name} could not be read (${errorText(e)})` };
   }
 }
 
-/** Whether a transaction pays the deposit address, by the first source that knows it. `unknown` when none does yet. */
-export async function paysDeposit(sources: readonly ZcashSource[], txid: string, depositAddress: string): Promise<'yes' | 'no' | 'unknown'> {
-  for (const source of sources) {
-    try {
-      const tx = await readTx(source, txid);
-      if (tx) return tx.outputs.some((o) => o.address === depositAddress) ? 'yes' : 'no';
-    } catch {
-      // This source cannot say. The next one is asked.
-    }
+function best(answers: readonly TxSeen[]): TxSeen {
+  for (const at of TX_SEEN) {
+    const found = answers.find((x) => x.at === at);
+    if (found) return found;
   }
-  return 'unknown';
+  return { at: 'unread', zcash: null, error: null };
 }
+
+/** For what is decided by it: `unseen` means that nobody who answers knows the transaction. */
+export const askAllSources = async (sources: readonly ZcashSource[], txid: string, depositAddress: string): Promise<TxSeen> =>
+  best(await Promise.all(sources.map((s) => askSource(s, txid, depositAddress))));
+
+/** For the regular reading: the first source that answers. `other` is not believed to one alone, so the rest are asked too. */
+export async function askFirstSource(sources: readonly ZcashSource[], txid: string, depositAddress: string): Promise<TxSeen> {
+  const answers: TxSeen[] = [];
+  for (const source of sources) {
+    const tx = await askSource(source, txid, depositAddress);
+    answers.push(tx);
+    if (tx.at !== 'unread' && !answers.some((x) => x.at === 'other')) break;
+  }
+  return best(answers);
+}
+
+/** What is known about the deposit address when a source has shown a transaction that pays it. Null when none has. */
+export const seenById = (txid: string, tx: TxSeen): Extract<DepositSeen, { at: 'hash' }> | null =>
+  tx.at === 'mined' || tx.at === 'waiting' ? { at: 'hash', txid, by: tx.at, text: ROUTE_SAYS['something-on-zcash']() } : null;
 
 /** The last good answer of every source, and what failed since. */
 export interface TrackFacts {
@@ -99,6 +124,8 @@ export interface TrackFacts {
   errors: { route: string | null; invoice: string | null; zcash: string | null };
   /** Stored as the end of this payment. */
   final: Final | null;
+  /** The route lists another transaction than the one on the screen, and it is not known yet which of them is the payment. */
+  undecided: boolean;
 }
 
 export const noFacts = (final: Final | null): TrackFacts => ({
@@ -108,6 +135,7 @@ export const noFacts = (final: Final | null): TrackFacts => ({
   invoice: null,
   errors: { route: null, invoice: null, zcash: null },
   final,
+  undecided: false,
 });
 
 /** T2: "delivered" and "settled" need the route AND BNB Chain. First match wins. */

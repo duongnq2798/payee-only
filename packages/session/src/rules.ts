@@ -134,6 +134,13 @@ export function providerCode(e: unknown): number | null {
 export const NOIR_DECLINED = 'User rejected the transaction';
 export const NOIR_TIMED_OUT = 'Noir Wallet request timed out.';
 export const NOIR_STATUS_UNKNOWN = 'Transaction status is not available yet. Check Activity before trying again.';
+/**
+ * With these the wallet ends a payment that it did not send. The first two it raises before it hands anything to the
+ * network; the third when a node refuses the finished payment because its time is over.
+ */
+export const NOIR_NOT_SYNCED = 'Wait for Zcash sync to finish and try again.';
+export const NOIR_FEE_CHANGED = 'Network fee expired or changed. Review the updated fee before confirming.';
+export const NOIR_EXPIRED = 'Your transaction expired before it was mined.';
 
 /**
  * Whether this version of Noir Wallet can confirm a payment that a page asks for only in a window of its own. Read from the
@@ -141,6 +148,12 @@ export const NOIR_STATUS_UNKNOWN = 'Transaction status is not available yet. Che
  * payer gets a Retry button that never ends. The correction came after that release.
  */
 export const paysInOwnWindowOnly = (version: unknown): boolean => version === '2.3.0';
+
+/**
+ * How long after the wallet was asked its payment can still be mined, with a margin. Read from the source of 2.3.0; for
+ * any other version the longer time holds, until somebody has read its source.
+ */
+export const canBeMinedFor = (version: unknown): number => (version === '2.3.0' ? LIMITS.unclearWaitMs : LIMITS.unclearWaitOtherMs);
 
 const messageOf = (e: unknown): string | null => (e instanceof Error && typeof e.message === 'string' ? e.message : null);
 
@@ -155,6 +168,16 @@ export function releasesSendLock(e: unknown): boolean {
   const code = providerCode(e);
   const isUserRejection = (e as { name?: unknown } | null)?.name === 'UserRejectedError';
   return (isUserRejection && code === 4001) || (code === -32603 && messageOf(e) === NOIR_DECLINED);
+}
+
+/**
+ * The wallet says that it did not send this payment. That does not release the lock: after a crash the wallet hands a
+ * payment to the network a second time by itself, and these words can then be about the second time only. So the payer
+ * looks into the wallet all the same, but need not wait as long.
+ */
+export function saysNotSent(e: unknown): boolean {
+  const text = messageOf(e);
+  return providerCode(e) === -32603 && (text === NOIR_NOT_SYNCED || text === NOIR_FEE_CHANGED || text === NOIR_EXPIRED);
 }
 
 /**

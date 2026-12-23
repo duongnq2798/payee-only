@@ -5,16 +5,49 @@ import { encodeReceiptLink, formatZatoshi } from '@zecpay/core';
 import { LIMITS } from '../config.js';
 import { readInvoice } from '../invoices.js';
 import { isRecent, txidFrom } from '../rules.js';
-import { EARLIER_SENT, ROUTE_SAYS, UNCLEAR, note } from '../texts.js';
+import { EARLIER_SENT, ROUTE_SAYS, UNCLEAR, note, type Words } from '../texts.js';
 import type { GiveUpAnswers, Note, PayView } from '../types.js';
 import { waitsForBridge, type Bridge } from './bridge.js';
 import { orElse, sameRun, setWalletAsked, type PayContext } from './context.js';
 import { askHistory, type Prepare } from './prepare.js';
 import { createDeposits, type Shown } from './deposits.js';
 import { createReading, newestOnly } from './reading.js';
-import { current, endAttempt, forgetPayment, keepOpen, reopen, replaceTyped, setFinal, setTxid, type Attempt, type Change, type Final, type KnownTxid } from './record.js';
-import { depositSeen, finalOf, noFacts, paysDeposit, readRoute, readZcash, seenByBridge, seenOnZcash, stageOf, trackView, type DepositSeen, type TrackFacts } from './track.js';
-import type { SendAnswer } from './wallet-answers.js';
+import {
+  countingId,
+  current,
+  endAttempt,
+  forgetPayment,
+  keepOpen,
+  nameTxid,
+  reopen,
+  replaceTxid,
+  setFinal,
+  uncount,
+  waitUntil,
+  withId,
+  type Attempt,
+  type Change,
+  type Final,
+  type KnownTxid,
+} from './record.js';
+import {
+  askAllSources,
+  askFirstSource,
+  depositSeen,
+  finalOf,
+  noFacts,
+  readRoute,
+  seenByBridge,
+  seenById,
+  seenOnZcash,
+  stageOf,
+  trackView,
+  type DepositSeen,
+  type RouteRead,
+  type TrackFacts,
+  type TxSeen,
+} from './track.js';
+import { minedFor, type SendAnswer } from './wallet-answers.js';
 
 type Sent = Extract<PayView, { at: 'sent' }>;
 type Unclear = Extract<PayView, { at: 'unclear' }>;
@@ -27,7 +60,7 @@ export interface Follow {
   /** What passes with time: other tabs, the overdue answer, the wait before giving up, the bridge a sent payment waits for. */
   look(): void;
   otherTab(): void;
-  unclear(a: Attempt, text: string): void;
+  unclear(a: Attempt, words: Words): void;
   /** What the wallet answered. The caller holds the tab lock. */
   takeAnswer(a: Attempt, answer: SendAnswer): void;
   /** The same for an answer that nobody waits for any more. */
@@ -50,11 +83,13 @@ export interface Follow {
   stop(): void;
 }
 
+/** A sighting is stored when it makes the wait longer by this much: a source shows a waiting transaction again and again. */
+const ENOUGH_LATER = 60_000;
+
 /** The look-up on Zcash is part of the first round and of every so many-th after it: the sources answer a limited number of questions. */
 const ZCASH_ROUNDS = 4;
 
-function giveUpView(askedAt: number, seen: Unclear['seen'], now: number): Unclear['giveUp'] {
-  const notBefore = askedAt + LIMITS.unclearWaitMs;
+function giveUpView(notBefore: number, seen: Unclear['seen'], now: number): Unclear['giveUp'] {
   const why =
     seen.at === 'something' ? note('GIVE_UP_ROUTE_SEEN', seen.readable)
     : seen.at === 'unread' ? note('GIVE_UP_ROUTE_UNREAD')
@@ -71,15 +106,28 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   const { ports, live, box } = c;
   const now = (): number => ports.clock.now();
   const pay = (): PayView => live.get().pay;
+  /** Until when a transaction can still be mined whose id is named now, or that waits for a block now. */
+  const canBeMinedUntil = (): number => now() + minedFor(ports.wallet);
+  const deposits = createDeposits({ now, canBeMinedUntil });
 
   /** The attempt behind `unclear` and `sent`. */
   let shown: Attempt | null = null;
-  /** Ids that this browser could not store, by deposit address. They stay on the screen, and are stored as soon as that works. */
-  const unsaved = new Map<string, { attempt: Attempt; id: KnownTxid }>();
+  /** Ids that this browser could not store. They stay on the screen, and are stored as soon as that works. */
+  let unsaved: Array<{ attempt: Attempt; id: KnownTxid; openUntil: number }> = [];
+  /** An attempt with everything this page knows of it, also the ids that are not stored yet. */
+  function whole(a: Attempt): Attempt {
+    const isShown = shown?.depositAddress === a.depositAddress && shown.askedAt === a.askedAt;
+    return unsaved.filter((u) => u.attempt.depositAddress === a.depositAddress).reduce((x, u) => withId(x, u.id, u.openUntil), isShown && shown ? shown : a);
+  }
   /** A decline that this browser could not store. Until that works the record says that the outcome is open. */
   let declined: { attempt: Attempt; at: number } | null = null;
   /** Payments that were removed after their end. A late answer of the wallet does not bring one back. */
   const removed = new Set<string>();
+  /** The payment on the screen is removed, here or by another tab. No quote may name its address again (M1). */
+  function noteRemoved(p: Sent): void {
+    removed.add(p.depositAddress);
+    c.used.add(p.depositAddress);
+  }
 
   /** Runs a short write under the tab lock. Null: the lock was not free, and nothing was done. */
   const locked = <T>(work: () => T): Promise<{ value: T } | null> =>
@@ -95,11 +143,11 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (how === 'stored') dropNote();
     return how;
   }
-  const noteUnsaved = (): void => live.set({ storage: note(unsaved.size > 0 ? 'STORAGE_COPY' : 'STORAGE_CHANGE') });
+  const noteUnsaved = (): void => live.set({ storage: note(unsaved.length > 0 ? 'STORAGE_COPY' : 'STORAGE_CHANGE') });
   /** What could not be stored is stored now, or has no meaning any more. */
   function dropNote(): void {
     const code = live.get().storage?.code;
-    if (unsaved.size === 0 && !declined && (code === 'STORAGE_COPY' || code === 'STORAGE_CHANGE')) live.set({ storage: null });
+    if (unsaved.length === 0 && !declined && (code === 'STORAGE_COPY' || code === 'STORAGE_CHANGE')) live.set({ storage: null });
   }
 
   // ---- The regular reading ----
@@ -117,7 +165,15 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     async round(n) {
       const p = pay();
       if (p.at === 'unclear') await (n % ZCASH_ROUNDS === 0 ? whereItIs(p.depositAddress, () => isUnclear(p.depositAddress)) : askRoute(p.depositAddress));
-      if (p.at === 'sent') await askAll(p, n);
+      if (p.at === 'sent') {
+        await askAll(p, n);
+        if (n % 2 === 0) await seeIfNeverMined();
+      }
+    },
+    // Until nothing can be mined any more nobody knows what becomes of it, and a round or two later the payer can act on it.
+    goesOn() {
+      const p = pay();
+      return (p.at === 'unclear' || (p.at === 'sent' && p.track.stage === 'sent')) && now() < (shown?.openUntil ?? 0) + 3 * LIMITS.pollMs;
     },
     started() {
       showTrack(null);
@@ -144,43 +200,139 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (shownNow.at !== 'sent' || shownNow.depositAddress !== p.depositAddress) return;
     track = { ...track, ...facts, errors: { ...track.errors, ...errors } };
     showTrack(shownNow.track.stopped);
+    tellRoute(shownNow);
     const end = finalOf(stageOf(track));
-    if (end && !track.final) void finish(shownNow, end);
+    if (end && !track.final && !track.undecided) void finish(shownNow, end);
   }
 
   async function askAll(p: Sent, n: number): Promise<void> {
-    const source = ports.zcash[0];
-    await Promise.all([trackRoute(p), trackInvoice(p), source && n % 2 === 0 && track.zcash?.at !== 'mined' ? trackZcash(p, source) : null]);
+    await Promise.all([trackRoute(p, n), trackInvoice(p), n % 2 === 0 && track.zcash?.at !== 'mined' ? trackZcash(p) : null]);
   }
-  async function trackRoute(p: Sent): Promise<void> {
+  async function trackRoute(p: Sent, n: number): Promise<void> {
     const newest = newestRoute();
     const r = await readRoute(ports.route, p.depositAddress);
+    // What the route has seen once stays seen (M2), also when no id is on the screen any more.
+    deposits.take(p.depositAddress, hearRoute(p.depositAddress, r, newest()));
     if (!newest()) return;
-    if (r.at === 'record') {
-      const same = r.problems.length > 0 || r.hashes[0] === undefined || r.hashes.includes(p.txid) || (p.source === 'typed' && (await takeListed(p, r.hashes[0])));
-      takeFacts(p, { route: { state: r.state, readAt: now(), problem: r.problems[0] ?? (same ? null : ROUTE_SAYS.otherId()) }, hashes: r.hashes.length }, { route: null });
-    } else if (r.at === 'bad-record') takeFacts(p, { route: { ...track.route, readAt: now(), problem: r.text } }, { route: null });
-    else takeFacts(p, {}, { route: ROUTE_SAYS.unread(r.text) });
+    if (r.at === 'unread') return takeFacts(p, {}, { route: ROUTE_SAYS.unread(r.text) });
+    if (r.at === 'bad-record') return takeFacts(p, { route: { ...track.route, readAt: now(), problem: r.text } }, { route: null });
+    const isOther = (): boolean => {
+      const q = pay();
+      return r.problems.length === 0 && r.hashes.length > 0 && q.at === 'sent' && !r.hashes.includes(q.txid);
+    };
+    const which = isOther() ? await settleListed(p, r.hashes[0] as string, n % 2 === 0) : 'own';
+    if (!newest()) return;
+    // The id on the screen can be another one by now.
+    const problem = r.problems[0] ?? (isOther() ? ROUTE_SAYS.otherId() : null);
+    takeFacts(p, { route: { state: r.state, readAt: now(), problem }, hashes: r.hashes.length, undecided: isOther() && which === 'unknown' }, { route: null });
   }
-  /** The payer typed an id that the route does not know for this deposit address: the one it lists takes its place. */
-  async function takeListed(p: Sent, txid: string): Promise<boolean> {
-    const write = await locked(() => save(replaceTyped(p.depositAddress, txid)));
-    if (write?.value !== 'stored') return false;
-    unsaved.delete(p.depositAddress);
-    dropNote();
-    showRecord();
-    return true;
+  /**
+   * The route lists another transaction than the one on the screen: which of them is the payment? A typed id gives way. The
+   * wallet lets a payment expire that no block takes in time, and its Speed Up then sends another transaction, of which it
+   * tells this page nothing. So the id that the wallet named gives way too, but not on the word of the route alone: the
+   * listed transaction pays the deposit address and is in a block, or it waits for one and nobody knows the other.
+   * `own`: the one on the screen is in a block and pays. `unknown`: that cannot be said yet.
+   */
+  async function settleListed(p: Sent, listed: string, asks: boolean): Promise<'own' | 'listed' | 'unknown'> {
+    if (idOnScreen(p)?.zcash === 'paid') return 'own';
+    let isMined = false;
+    if (p.source !== 'typed') {
+      if (!asks) return 'unknown';
+      const [own, theirs] = await Promise.all([askAllSources(ports.zcash, p.txid, p.depositAddress), askAllSources(ports.zcash, listed, p.depositAddress)]);
+      await keepSighting(p, own);
+      if (own.at === 'mined') return 'own';
+      isMined = theirs.at === 'mined';
+      if (!isMined && !(theirs.at === 'waiting' && (own.at === 'unseen' || own.at === 'other'))) return 'unknown';
+    }
+    const next: KnownTxid = { txid: listed, source: 'route', sentAt: null, zcash: isMined ? 'paid' : null };
+    return (await changeId(replaceTxid(p.depositAddress, p.txid, next))) ? 'listed' : 'unknown';
   }
   async function trackInvoice(p: Sent): Promise<void> {
     const newest = newestInvoice();
     const r = await readInvoice(ports, c.deployment, c.facts.terms);
     if (newest()) takeFacts(p, r.state ? { invoice: r.state } : {}, { invoice: r.error });
   }
-  async function trackZcash(p: Sent, source: (typeof ports.zcash)[number]): Promise<void> {
+
+  /** When a Zcash source last showed the transaction on the screen. */
+  let sightedAt = 0;
+  async function trackZcash(p: Sent): Promise<void> {
     const newest = newestZcash();
-    const r = await readZcash(source, p.txid);
-    const shownNow = pay();
-    if (newest() && shownNow.at === 'sent' && shownNow.txid === p.txid) takeFacts(p, r.zcash ? { zcash: r.zcash } : {}, { zcash: r.error });
+    const tx = await askFirstSource(ports.zcash, p.txid, p.depositAddress);
+    await keepSighting(p, tx);
+    if (!newest() || !idOnScreen(p)) return;
+    if (tx.at === 'other' && !isListed(p)) return void (await changeId(uncount(p.depositAddress, p.txid, 'other'), () => idOnScreen(p) !== null && !isListed(p)));
+    if (tx.at === 'mined' || tx.at === 'waiting') sightedAt = now();
+    const misses = tx.at === 'unseen' && track.zcash !== null && track.zcash.at !== 'unseen' && isRecent(sightedAt, now(), LIMITS.zcashMissMs);
+    takeFacts(p, tx.zcash && !misses ? { zcash: tx.zcash } : {}, { zcash: tx.error });
+  }
+
+  /** The route takes this transaction for the payment, so it is the payment, whatever a Zcash source says of it. */
+  function isListed(p: Sent): boolean {
+    const seen = deposits.of(p.depositAddress);
+    return p.source === 'route' || (seen?.at === 'hash' && seen.by === 'route' && seen.txid === p.txid);
+  }
+  /** What is known about the id of this payment, while it is the one on the screen. */
+  function idOnScreen(p: Sent): KnownTxid | null {
+    const q = pay();
+    const id = shown && countingId(shown);
+    return q.at === 'sent' && q.depositAddress === p.depositAddress && id?.txid === p.txid ? id : null;
+  }
+  /**
+   * Zcash shows the transaction on the screen. That is stored, because the next answer may not know it: one in a block is
+   * the payment for good, and one that waits can be mined for some time from now on.
+   */
+  async function keepSighting(p: Sent, tx: TxSeen): Promise<void> {
+    const seen = seenById(p.txid, tx);
+    const id = idOnScreen(p);
+    if (!seen || !id || !shown) return;
+    deposits.take(p.depositAddress, seen);
+    const a = shown;
+    if (id.zcash === 'paid' || (seen.by === 'waiting' && canBeMinedUntil() - a.openUntil < ENOUGH_LATER)) return;
+    await locked(() => keepTxid(a, idOf(a, seen)));
+  }
+
+  /** Ids that the route was told of. */
+  const told = new Set<string>();
+  /**
+   * The route may be told of a transaction, which can make it start sooner. It is told once public Zcash data knows the
+   * transaction, and not before: else what the route says of a deposit could be an echo of an id that never was one.
+   */
+  function tellRoute(p: Sent): void {
+    if (p.source === 'route' || told.has(p.txid) || track.route.state !== 'PENDING_DEPOSIT' || track.hashes > 0 || !track.zcash || track.zcash.at === 'unseen') return;
+    told.add(p.txid);
+    void orElse<unknown>(() => ports.route.submitDeposit({ txHash: p.txid, depositAddress: p.depositAddress }), null);
+  }
+
+  /** The time in which the transaction on the screen could be mined is over, and nobody has seen it. */
+  function isOverdue(p: Sent): boolean {
+    const id = idOnScreen(p);
+    if (!id || !shown || id.source === 'route' || id.zcash === 'paid' || now() < shown.openUntil || deposits.of(p.depositAddress)) return false;
+    return track.route.state === 'PENDING_DEPOSIT' && track.hashes === 0 && track.route.problem === null && track.errors.route === null;
+  }
+  /**
+   * An id that nobody knows by then is no sign of a payment. What became of it is as unclear as without one, and the payer
+   * can give it up (5.5). `askZcash` still asks for it.
+   */
+  async function seeIfNeverMined(): Promise<void> {
+    const p = pay();
+    if (p.at !== 'sent' || !isOverdue(p)) return;
+    const tx = await askAllSources(ports.zcash, p.txid, p.depositAddress);
+    if (tx.at === 'unseen' || tx.at === 'other') return void (await changeId(uncount(p.depositAddress, p.txid, tx.at), () => isOverdue(p)));
+    return keepSighting(p, tx);
+  }
+  /** Another id counts from now on, or none does. `still`: whether that holds once the lock is free. */
+  async function changeId(change: Change, still = (): boolean => true): Promise<boolean> {
+    const write = await locked(() => {
+      if (!still()) return null;
+      // An id that could not be stored would be gone with the one on the screen.
+      storeUnsaved();
+      const how = save(change);
+      if (how === 'stored') showRecord();
+      return how;
+    });
+    // The record is not what the screen shows: a store can keep a change without being able to confirm it.
+    if (write?.value === 'left') await sync();
+    return write?.value === 'stored';
   }
 
   let finishing = false;
@@ -201,15 +353,14 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   function sent(a: Attempt, final: Final | null): void {
     const old = pay();
-    if (!a.txid || !a.source) return;
+    const known = countingId(a);
+    if (!known) return;
     shown = a;
-    const id = { txid: a.txid, source: a.source, sentAt: a.sentAt, receiptLink: receiptLinkOf(a, a.txid) };
+    const id = { txid: known.txid, source: known.source, sentAt: known.sentAt, receiptLink: receiptLinkOf(a, known.txid) };
     if (old.at === 'sent' && old.depositAddress === a.depositAddress) {
-      if (old.txid !== a.txid) {
-        // What the route and BNB Chain said is about the deposit address and still holds.
-        track = { ...track, zcash: null, errors: { ...track.errors, zcash: null } };
-        live.set({ pay: { ...old, ...id, track: trackView(track, old.track.polling, old.track.stopped) } });
-      }
+      // What the route and BNB Chain said is about the deposit address and still holds.
+      if (old.txid !== id.txid) track = { ...track, zcash: null, undecided: false, errors: { ...track.errors, zcash: null } };
+      live.set({ pay: { ...old, ...id, track: trackView(track, old.track.polling, old.track.stopped) } });
       showEarlier();
       if (final && !track.final) {
         track = { ...track, final };
@@ -225,13 +376,12 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     else void reading.start();
   }
 
-  /** Payments the payer gave up that went out as well, whether they are stored yet or not. */
+  /** Payments the payer gave up for which an id is known, whether it is stored yet or not. */
   function showEarlier(): void {
     const p = pay();
     const read = box.read();
     const known = new Map<string, Attempt>();
-    for (const a of read.at === 'ok' ? read.record.attempts : []) known.set(a.depositAddress, a);
-    for (const u of unsaved.values()) known.set(u.attempt.depositAddress, { ...u.attempt, ...u.id });
+    for (const a of [...unsaved.map((u) => u.attempt), ...(read.at === 'ok' ? read.record.attempts : [])]) known.set(a.depositAddress, whole(a));
     if (shown) known.delete(shown.depositAddress);
     const payments = [...known.values()].flatMap((a) =>
       a.txid ? [{ txid: a.txid, zec: formatZatoshi(BigInt(a.zat)), depositAddress: a.depositAddress, receiptLink: receiptLinkOf(a, a.txid) }] : [],
@@ -241,7 +391,6 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   // ---- While the outcome is unclear ----
 
-  const deposits = createDeposits();
   /** The last words about the address on the screen: of the route, and of the lookup behind it, for which the bridge spoke when Zcash could not be checked. */
   interface Heard {
     route: DepositSeen | null;
@@ -251,15 +400,28 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   const NOTHING_HEARD: Heard = { route: null, behind: null, byBridge: false };
   let heard = NOTHING_HEARD;
 
-  function unclear(a: Attempt, text: string): void {
+  /** The words about the payment on the screen. */
+  let words: Words = '';
+  const textWith = (seen: Unclear['seen']): string => (typeof words === 'string' ? words : words(seen));
+
+  function unclear(a: Attempt, next: Words): void {
     const old = pay();
     const same = old.at === 'unclear' && old.depositAddress === a.depositAddress;
     if (!same) heard = NOTHING_HEARD;
     const known = deposits.of(a.depositAddress);
     const seen: Unclear['seen'] = same ? old.seen : known ? seenView(known, now()) : { at: 'asking', readable: true, text: ROUTE_SAYS.asking(), readAt: null };
     shown = a;
+    words = next;
     live.set({
-      pay: { at: 'unclear', text, askedAt: a.askedAt, zec: formatZatoshi(BigInt(a.zat)), depositAddress: a.depositAddress, seen, giveUp: giveUpView(a.askedAt, seen, now()) },
+      pay: {
+        at: 'unclear',
+        text: textWith(seen),
+        askedAt: a.askedAt,
+        zec: formatZatoshi(BigInt(a.zat)),
+        depositAddress: a.depositAddress,
+        seen,
+        giveUp: giveUpView(a.openUntil, seen, now()),
+      },
     });
     showEarlier();
     if (!same || reading.state() === 'off') void reading.start();
@@ -271,7 +433,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   };
   const isReadable = (seen: DepositSeen): boolean => seen.at !== 'something' || seen.readable;
   const seenView = (s: DepositSeen, readAt: number | null): Unclear['seen'] => ({ at: s.at === 'hash' ? 'something' : s.at, readable: isReadable(s), text: s.text, readAt });
-  const withSeen = (p: Unclear, seen: Unclear['seen']): Unclear => ({ ...p, seen, giveUp: giveUpView(p.askedAt ?? now(), seen, now()) });
+  const withSeen = (p: Unclear, seen: Unclear['seen']): Unclear => ({ ...p, text: textWith(seen), seen, giveUp: giveUpView(p.giveUp.notBefore, seen, now()) });
 
   /** The payment on the screen with what is known now. A deposit that was seen counts first, then the lookup behind a route that has seen nothing. */
   function withHeard(p: Unclear): Unclear {
@@ -306,26 +468,52 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (deposits.of(depositAddress) && !isUnclear(depositAddress)) void sync();
     return known;
   }
+  /** What the route says of an address. An answer that no other has overtaken ends a record of it that nobody could read. */
+  function hearRoute(depositAddress: string, r: RouteRead, isNewest: boolean): DepositSeen {
+    const route = depositSeen(r);
+    if (isNewest && route.at === 'nothing-yet') deposits.routeHasNone(depositAddress);
+    return route;
+  }
+  /** A transaction that is known for the unclear payment on the screen becomes the payment. */
+  async function takeHash(depositAddress: string): Promise<void> {
+    const a = shown;
+    const seen = deposits.of(depositAddress);
+    if (a && seen?.at === 'hash' && isUnclear(depositAddress)) await locked(() => keepTxid(a, idOf(a, seen)));
+  }
 
-  /** A transaction that the route names for the payment on the screen becomes the payment. */
   async function askRoute(depositAddress: string): Promise<DepositSeen> {
     const newest = newestRoute();
-    const route = depositSeen(await readRoute(ports.route, depositAddress));
+    const r = await readRoute(ports.route, depositAddress);
     const isNewest = newest();
-    if (isNewest && route.at === 'nothing-yet') deposits.routeHasNone(depositAddress);
+    const route = hearRoute(depositAddress, r, isNewest);
     const seen = learn(depositAddress, route);
-    const a = shown;
-    if (!isNewest || !a || !isUnclear(depositAddress)) return seen;
+    if (!isNewest || !isUnclear(depositAddress)) return seen;
     heard = { ...heard, route };
-    if (seen.at === 'hash') await locked(() => keepTxid(a, { txid: seen.txid, source: 'route', sentAt: null }));
+    await takeHash(depositAddress);
     showHeard();
     return seen;
   }
 
+  /** Ids that were named for a payment to this address. While none of them counts, each may still turn out to be the payment. */
+  function namedFor(depositAddress: string): string[] {
+    const read = box.read();
+    const a = (read.at === 'ok' && read.record.attempts.findLast((x) => x.depositAddress === depositAddress)) || (shown?.depositAddress === depositAddress ? shown : null);
+    return a ? whole(a).ids.flatMap((x) => (x.zcash === 'other' ? [] : [x.txid])) : [];
+  }
+
   async function askZcash(depositAddress: string, goesOn: () => boolean): Promise<DepositSeen> {
     const newest = newestLookup();
-    const { outcome } = await askHistory(c, depositAddress, now());
-    const onZcash = seenOnZcash(outcome);
+    // Each answer counts at once: one question that takes long must not hold back what another one has found (M2).
+    const take = async (seen: DepositSeen | null): Promise<DepositSeen | null> => {
+      if (seen?.at !== 'hash' && seen?.at !== 'something') return seen;
+      learn(depositAddress, seen);
+      await takeHash(depositAddress);
+      showHeard();
+      return seen;
+    };
+    const byId = namedFor(depositAddress).map(async (txid) => take(seenById(txid, await askAllSources(ports.zcash, txid, depositAddress))));
+    const [history, ...ids] = await Promise.all([askHistory(c, depositAddress, now()).then(({ outcome }) => take(seenOnZcash(outcome))), ...byId]);
+    const onZcash = ids.find((x) => x !== null) ?? history;
     const behind = onZcash ?? seenByBridge(goesOn() ? await bridge.ask() : 'unread');
     const seen = learn(depositAddress, behind);
     if (newest() && isUnclear(depositAddress)) {
@@ -337,18 +525,25 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   // ---- The record ----
 
-  /** Stores a transaction id and shows the payment as sent. The caller holds the tab lock. */
+  /** A transaction that pays the deposit address, as an id of this attempt: who named it first stays with it. */
+  function idOf(a: Attempt, seen: Extract<Shown, { at: 'hash' }>): KnownTxid {
+    const old = whole(a).ids.find((x) => x.txid === seen.txid);
+    return { ...(old ?? { txid: seen.txid, source: 'route', sentAt: null, zcash: null }), ...(seen.by === 'mined' ? { zcash: 'paid' } : {}) };
+  }
+
+  /** Stores an id, or what became known about it, and shows the payment. The caller holds the tab lock. */
   function keepTxid(attempt: Attempt, id: KnownTxid): void {
-    unsaved.set(attempt.depositAddress, { attempt, id });
+    const others = unsaved.filter((u) => u.attempt.depositAddress !== attempt.depositAddress || u.id.txid !== id.txid);
+    unsaved = [...others, { attempt: whole(attempt), id, openUntil: canBeMinedUntil() }];
     if (storeUnsaved()) return showRecord();
-    sent({ ...attempt, ended: null, ...id }, null);
+    sent({ ...whole(attempt), ended: null }, null);
   }
 
   /** True when no id is left that is only on the screen. The caller holds the tab lock. */
   function storeUnsaved(): boolean {
-    for (const [address, u] of [...unsaved]) if (save(setTxid(c.fresh, u.attempt, u.id)) !== 'failed') unsaved.delete(address);
+    unsaved = unsaved.filter((u) => save(nameTxid(c.fresh, u.attempt, u.id, u.openUntil)) === 'failed');
     dropNote();
-    return unsaved.size === 0;
+    return unsaved.length === 0;
   }
   /** True when no decline is left that the record does not hold. The caller holds the tab lock. */
   function storeDecline(): boolean {
@@ -361,8 +556,6 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     dropNote();
     return true;
   }
-
-  const submit = (txHash: string, depositAddress: string): void => void orElse<unknown>(() => ports.route.submitDeposit({ txHash, depositAddress }), null);
 
   function idle(notice: Note | null): void {
     reading.stop();
@@ -378,7 +571,11 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     void prepare.readChain();
   }
 
-  function showRecord(text?: string): void {
+  function storedWords(a: Attempt): Words {
+    const last = a.ids.at(-1);
+    return !last ? UNCLEAR.stored() : last.zcash === 'other' ? UNCLEAR.otherPayee(last.txid) : UNCLEAR.neverMined(last.txid);
+  }
+  function showRecord(next?: Words): void {
     if (!storeDecline()) return idle(note('DECLINED'));
     const read = box.read();
     if (read.at === 'unreadable') return live.set({ storage: note('STORAGE_UNREADABLE') });
@@ -388,7 +585,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     else if (a.txid) sent(a, read.at === 'ok' ? read.record.final : null);
     // Its window is open, and its answer will change the view. Only an earlier payment became known.
     else if (p.at === 'wallet' && p.depositAddress === a.depositAddress) showEarlier();
-    else unclear(a, text ?? (p.at === 'unclear' && p.depositAddress === a.depositAddress ? p.text : UNCLEAR.stored()));
+    else unclear(a, next ?? (p.at === 'unclear' && p.depositAddress === a.depositAddress ? words : storedWords(a)));
   }
 
   /** The record of the payment on the screen is gone, and the payment is not over. */
@@ -405,8 +602,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     await locked(() => {
       const q = pay();
       if (shown !== a || box.read().at !== 'none') return;
-      if (q.at === 'unclear') save(keepOpen(c.fresh, a));
-      else if (q.at === 'sent' && !isOver(q)) save(setTxid(c.fresh, a, { txid: q.txid, source: q.source, sentAt: q.sentAt }));
+      if (q.at === 'unclear' || (q.at === 'sent' && !isOver(q))) save(keepOpen(c.fresh, { ...whole(a), ended: null }));
     });
   }
 
@@ -428,13 +624,13 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     syncedAt = now();
     // The lock may be with another tab: `look` comes here again.
     comesBack = seenAfterItsEnd() !== null && !(await locked(revive))?.value;
-    if (unsaved.size > 0 || declined) {
+    if (unsaved.length > 0 || declined) {
       const write = await locked(() => storeUnsaved() && storeDecline());
       // `look` comes here again.
       if (!write?.value) {
         noteUnsaved();
-        const known = [...unsaved.values()].at(-1);
-        if (known && pay().at === 'idle') sent({ ...known.attempt, ...known.id }, null);
+        const last = unsaved.at(-1);
+        if (last && pay().at === 'idle') sent({ ...whole(last.attempt), ended: null }, null);
         return;
       }
     }
@@ -449,14 +645,14 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
       if (live.get().storage?.code === 'STORAGE_UNREADABLE') live.set({ storage: null });
       const a = read.at === 'ok' ? current(read.record) : null;
       const over = p.at === 'sent' && isOver(p);
-      if (over && !(read.at === 'ok' && read.record.attempts.some((x) => x.depositAddress === p.depositAddress))) removed.add(p.depositAddress);
+      if (over && !(read.at === 'ok' && read.record.attempts.some((x) => x.depositAddress === p.depositAddress))) noteRemoved(p);
       if (shown && read.at === 'none' && (p.at === 'unclear' || (p.at === 'sent' && !over))) {
         void putBack(shown);
         return true;
       }
       lost = false;
       if (a?.txid) sent(a, read.at === 'ok' ? read.record.final : null);
-      else if (a && p.at === 'unclear' && p.depositAddress === a.depositAddress) unclear(a, p.text);
+      else if (a && p.at === 'unclear' && p.depositAddress === a.depositAddress) unclear(a, words);
       else if (a || p.at === 'other-tab') return false;
       // Another tab ended or removed the payment that is shown here.
       else if (p.at === 'sent' || p.at === 'unclear') backToIdle(null);
@@ -474,11 +670,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   function takeAnswer(a: Attempt, answer: SendAnswer): void {
     if (c.walletAsked === a) setWalletAsked(c, null);
     if (removed.has(a.depositAddress)) return;
-    if (answer.at === 'txid') {
-      keepTxid(a, { txid: answer.txid, source: 'wallet', sentAt: now() });
-      submit(answer.txid, a.depositAddress);
-      return;
-    }
+    if (answer.at === 'txid') return keepTxid(a, byWallet(answer.txid));
     // A late answer to a payment that is no longer the one on the screen changes no view.
     const p = pay();
     const onScreen = (p.at === 'wallet' || p.at === 'unclear') && p.depositAddress === a.depositAddress;
@@ -493,14 +685,16 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
       else if (!stored || !revive()) idle(note('DECLINED'));
       return;
     }
-    save(keepOpen(c.fresh, a));
+    save(keepOpen(c.fresh, { ...whole(a), ended: null }));
+    if (answer.at === 'open' && answer.notSent) save(waitUntil(a, now() + LIMITS.notSentWaitMs));
     if (!onScreen) return;
     const read = box.read();
-    if (read.at === 'ok' && current(read.record)?.txid) showRecord();
-    // The wallet and public data contradict each other: whoever pays again now may pay twice.
-    else unclear(a, answer.at === 'declined' ? declinedButSeen(known) : answer.text);
+    const stored = read.at === 'ok' ? current(read.record) : null;
+    if (stored?.txid) showRecord();
+    // The wallet and public data can contradict each other: whoever pays again then may pay twice.
+    else unclear(stored?.depositAddress === a.depositAddress ? stored : a, answer.at === 'declined' ? UNCLEAR.declined() : answer.words);
   }
-  const declinedButSeen = (s: Shown | null): string => UNCLEAR.declinedButSeen(!s || isReadable(s), s?.at === 'something' && s.by === 'zcash');
+  const byWallet = (txid: string): KnownTxid => ({ txid, source: 'wallet', sentAt: now(), zcash: null });
 
   async function takeLate(a: Attempt, sending: Promise<SendAnswer>): Promise<void> {
     const answer = await sending;
@@ -509,7 +703,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     c.lateIds += waits;
     // The other tabs must know it at once as well: the one that holds the lock may be about to ask its wallet.
     if (answer.at === 'txid' && !removed.has(a.depositAddress)) {
-      box.keepLate({ ...a, txid: answer.txid, source: 'wallet', sentAt: now() });
+      box.keepLate(withId(a, byWallet(answer.txid), canBeMinedUntil()));
       void sync();
     }
     // The lock may be with this page's own press, for as long as the wallet has the next payment.
@@ -531,8 +725,8 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     const seen = a && deposits.of(a.depositAddress);
     if (!seen) return false;
     const how = save(reopen(a.depositAddress));
-    if (seen.at === 'hash') keepTxid(a, { txid: seen.txid, source: 'route', sentAt: null });
-    else if (how !== 'failed') showRecord(a.ended?.why === 'declined' ? declinedButSeen(seen) : UNCLEAR.earlier(seen.readable));
+    if (seen.at === 'hash') keepTxid(a, idOf(a, seen));
+    else if (how !== 'failed') showRecord(a.ended?.why === 'declined' ? UNCLEAR.declined() : UNCLEAR.earlier());
     else idle(note('GIVE_UP_ROUTE_SEEN', seen.readable));
     return true;
   }
@@ -546,16 +740,18 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (p.at !== 'unclear' || !a) return note('TXID_NOT_NOW');
     const txid = txidFrom(text);
     if (!txid) return note('TXID_FORM');
-    if ((await paysDeposit(ports.zcash, txid, p.depositAddress)) === 'no') return note('TXID_OTHER');
+    const tx = await askAllSources(ports.zcash, txid, p.depositAddress);
+    const old = whole(a).ids.find((x) => x.txid === txid);
+    if (tx.at === 'other') return note('TXID_OTHER');
+    // It was named before and does not count: its time is over, or it pays somebody else. Naming it again changes nothing.
+    if (old && tx.at !== 'mined' && tx.at !== 'waiting') return note(old.zcash === 'other' ? 'TXID_OTHER' : 'TXID_UNSEEN');
     const write = await locked(() => {
-      keepTxid(a, { txid, source: 'typed', sentAt: null });
+      keepTxid(a, { txid, source: 'typed', sentAt: null, zcash: tx.at === 'mined' ? 'paid' : null });
       const after = pay();
       return after.at === 'sent' && after.txid === txid;
     });
     if (!write) return note('LOCK_BUSY');
-    if (!write.value) return note('TXID_KNOWN');
-    submit(txid, p.depositAddress);
-    return null;
+    return write.value ? null : note('TXID_KNOWN');
   }
 
   async function giveUp(answers: GiveUpAnswers): Promise<Note | null> {
@@ -563,13 +759,13 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     const p = pay();
     if (p.at !== 'unclear') return note('GIVE_UP_NOT_NOW');
     if (answers.walletSynced !== true || answers.noActivity !== true || answers.balanceUnchanged !== true) return note('GIVE_UP_ANSWERS');
-    if (answers.declinedMyself !== true && now() < (p.askedAt ?? now()) + LIMITS.unclearWaitMs) return note('GIVE_UP_WAIT');
+    if (answers.declinedMyself !== true && now() < p.giveUp.notBefore) return note('GIVE_UP_WAIT');
     const seen = await whereItIs(p.depositAddress);
     if (seen.at === 'unread') return note('GIVE_UP_ROUTE_UNREAD');
     if (seen.at !== 'nothing-yet') return note('GIVE_UP_ROUTE_SEEN', isReadable(seen));
     // What the payer said is about this request to the wallet. The next one can go to the same deposit address.
     const after = pay();
-    if (after.at !== 'unclear' || after.depositAddress !== p.depositAddress || after.askedAt !== p.askedAt || p.askedAt === null) return note('GIVE_UP_NOT_NOW');
+    if (after.at !== 'unclear' || after.depositAddress !== p.depositAddress || after.askedAt !== p.askedAt) return note('GIVE_UP_NOT_NOW');
     const { depositAddress, askedAt } = p;
     // The regular reading may have found a deposit while the lock was asked for.
     const write = await locked(() => (deposits.of(depositAddress) ? null : save(endAttempt({ depositAddress, askedAt }, 'gave-up', now()))));
@@ -604,8 +800,8 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (p.at !== 'sent' || !isOver(p)) return false;
     const write = await locked(() => save(forgetPayment(p.depositAddress)));
     if (!write || write.value === 'failed') return false;
-    removed.add(p.depositAddress);
-    unsaved.delete(p.depositAddress);
+    noteRemoved(p);
+    unsaved = unsaved.filter((u) => u.attempt.depositAddress !== p.depositAddress);
     dropNote();
     c.real = null;
     // The payment went out and came to its end, whatever the wallet still says about it.
@@ -622,7 +818,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   function look(): void {
     const p = pay();
-    const due = p.at === 'other-tab' || unsaved.size > 0 || declined !== null || lost || comesBack;
+    const due = p.at === 'other-tab' || unsaved.length > 0 || declined !== null || lost || comesBack;
     if (due && !isRecent(syncedAt, now(), LIMITS.otherTabMs - 1)) void sync();
     if (p.at === 'wallet' && !p.overdue && now() - p.askedAt >= LIMITS.walletWindowMs) live.set({ pay: { ...p, overdue: true } });
     if (p.at === 'unclear') live.set({ pay: withSeen(p, p.seen) });

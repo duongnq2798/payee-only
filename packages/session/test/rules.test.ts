@@ -128,6 +128,19 @@ describe('what an answer of Noir Wallet means', () => {
     ];
     for (const e of near) expect(rules.releasesSendLock(e), String(e)).toBe(false);
   });
+  test('M2 saysNotSent: the three answers with which the wallet ends a payment that it did not send. None releases the lock', () => {
+    for (const text of [rules.NOIR_NOT_SYNCED, rules.NOIR_FEE_CHANGED, rules.NOIR_EXPIRED]) {
+      for (const e of [coded(text, -32603), caused(text, -32603)]) expect([rules.saysNotSent(e), rules.releasesSendLock(e)], text).toEqual([true, false]);
+      for (const e of [coded(text, 4900), new Error(text), coded(`${text} `, -32603), coded(`x ${text}`, -32603), { message: text, providerCode: -32603 }, text]) expect(rules.saysNotSent(e), String(e)).toBe(false);
+    }
+    for (const text of ['Wallet is temporarily busy. Please try again in a moment.', rules.NOIR_STATUS_UNKNOWN, rules.NOIR_DECLINED, 'x']) expect(rules.saysNotSent(coded(text, -32603)), text).toBe(false);
+    for (const e of [undefined, null, 5, {}]) expect(rules.saysNotSent(e)).toBe(false);
+  });
+  test('M2 canBeMinedFor: the shorter time for the one version whose source was read', () => {
+    expect(rules.canBeMinedFor('2.3.0')).toBe(LIMITS.unclearWaitMs);
+    for (const other of ['2.3.1', '2.2.1', '2.3.0 ', '', null, undefined, 2.3, {}]) expect(rules.canBeMinedFor(other), String(other)).toBe(LIMITS.unclearWaitOtherMs);
+    expect(LIMITS.unclearWaitOtherMs).toBeGreaterThan(LIMITS.unclearWaitMs);
+  });
   test('openOutcome tells no answer, unknown status and other errors apart, and finds a transaction id', () => {
     expect(rules.openOutcome(coded('Noir Wallet request timed out.', -32603))).toEqual({ kind: 'no-answer', txid: null });
     expect(rules.openOutcome(coded('x', 4900)).kind).toBe('no-answer');

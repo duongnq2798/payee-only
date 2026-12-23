@@ -1,8 +1,8 @@
 // Reading the answers of Noir Wallet for a payment. Whatever the wallet answers or throws, nothing here throws, and no
 // shielded address, balance or maximum leaves this file (docs/SESSION.md, rule P1).
-import type { ZcashAccount } from '../ports.js';
-import { mainnetAccount, openOutcome, releasesSendLock, txidFrom, walletWords } from '../rules.js';
-import { UNCLEAR } from '../texts.js';
+import type { ZcashAccount, ZcashWallet } from '../ports.js';
+import { canBeMinedFor, mainnetAccount, openOutcome, releasesSendLock, saysNotSent, txidFrom, walletWords } from '../rules.js';
+import { UNCLEAR, type Words } from '../texts.js';
 
 /** Reading a property of a foreign object can throw as well (a getter, a proxy). */
 function attempt<T>(read: () => T, otherwise: T): T {
@@ -13,6 +13,8 @@ function attempt<T>(read: () => T, otherwise: T): T {
   }
 }
 
+/** How long a payment that this wallet is asked for now, or whose id is named now, can still be mined. */
+export const minedFor = (wallet: ZcashWallet): number => canBeMinedFor(attempt(() => wallet.version(), null));
 
 export type AccountRead = { at: 'ok'; transparent: string } | { at: 'none' } | { at: 'wrong-network' } | { at: 'failed'; error: unknown };
 
@@ -31,14 +33,16 @@ export async function readAccount(ask: () => Promise<ZcashAccount | null>): Prom
 /** Whether the payer refused the connect window. Unlike a payment, nothing depends on it but the words. */
 export const isRefusal = (e: unknown): boolean => attempt(() => (e as { name?: unknown } | null)?.name === 'UserRejectedError', false);
 
-export type SendAnswer = { at: 'txid'; txid: string } | { at: 'declined' } | { at: 'open'; text: string };
+/** `notSent`: the wallet itself says that it did not send. The outcome is open all the same (`saysNotSent`). */
+export type SendAnswer = { at: 'txid'; txid: string } | { at: 'declined' } | { at: 'open'; words: Words; notSent?: true };
 
 function answerOfError(e: unknown): SendAnswer {
   if (attempt(() => releasesSendLock(e), false)) return { at: 'declined' };
+  if (attempt(() => saysNotSent(e), false)) return { at: 'open', words: UNCLEAR.notSent(walletWords(e)), notSent: true };
   const open = attempt(() => openOutcome(e), { kind: 'error' as const, txid: null });
-  if (open.kind === 'no-answer') return { at: 'open', text: UNCLEAR.noAnswer() };
-  if (open.kind === 'status-unknown') return { at: 'open', text: UNCLEAR.statusUnknown() };
-  return { at: 'open', text: UNCLEAR.error(walletWords(e), open.txid) };
+  if (open.kind === 'no-answer') return { at: 'open', words: UNCLEAR.noAnswer() };
+  if (open.kind === 'status-unknown') return { at: 'open', words: UNCLEAR.statusUnknown() };
+  return { at: 'open', words: UNCLEAR.error(walletWords(e), open.txid) };
 }
 
 /** Hands the payment to the wallet, once. Everything that is neither an id nor the one known decline stays open (M2). */
@@ -50,5 +54,5 @@ export async function askToSend(send: () => Promise<unknown>): Promise<SendAnswe
     return answerOfError(e);
   }
   const txid = attempt(() => txidFrom(answer), null);
-  return txid ? { at: 'txid', txid } : { at: 'open', text: UNCLEAR.noId() };
+  return txid ? { at: 'txid', txid } : { at: 'open', words: UNCLEAR.noId() };
 }

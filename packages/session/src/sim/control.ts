@@ -11,6 +11,10 @@ export type SimulatedFault =
   | 'wallet-connect-declined'
   /** The text and the code of Noir Wallet 2.3.0 for a declined payment. Nothing is sent. */
   | 'wallet-declined'
+  /** The wallet ends the payment because it has not finished syncing, in the words of Noir Wallet 2.3.0. Nothing is sent. */
+  | 'wallet-not-synced'
+  /** The wallet names a transaction id, but no block ever takes the payment and no source knows it: it expires. */
+  | 'wallet-expires'
   /** An error the app does not know, with hidden characters in it. Nothing is sent. */
   | 'wallet-error'
   /** The payment goes out; the answer is no transaction id. */

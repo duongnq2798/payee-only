@@ -6,6 +6,7 @@ import { settled, testClock, type TestClock } from '../clock.js';
 import { DECLINE, MINUTE, TXID, TXID_2, browser, deposit, later, walletError, world, type World } from './world.js';
 
 const GIVE_UP = { walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: true };
+const refunded = async (): Promise<unknown> => ({ status: 'REFUNDED', swapDetails: { originChainTxHashes: [{ hash: TXID }] } });
 
 /** Everything the payer can still see or this browser still knows. */
 const known = (w: World): string => JSON.stringify([w.snap(), [...w.browser.data]], (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v));
@@ -177,7 +178,7 @@ describe('M7 a payment given up went out after all', () => {
     const { w, first, second } = await secondAtTheWallet();
     first.resolve(TXID);
     await settled();
-    expect(w.record()?.attempts).toMatchObject([{ ended: { why: 'gave-up' }, txid: TXID, source: 'wallet' }, { ended: null, txid: null }]);
+    expect(w.attempts()).toMatchObject([{ ended: { why: 'gave-up' }, txid: TXID, source: 'wallet' }, { ended: null, txid: null }]);
     w.pay('wallet');
     expect(w.snap().earlier).toMatchObject({ text: EARLIER_SENT.open(), payments: [{ txid: TXID, depositAddress: deposit(1), zec: '0.05' }] });
     second.resolve(TXID_2);
@@ -277,8 +278,6 @@ describe('a press while such an id waits', () => {
 });
 
 describe('the record of the payment on the screen is gone', () => {
-  const refunded = async (): Promise<unknown> => ({ status: 'REFUNDED', swapDetails: { originChainTxHashes: [{ hash: TXID }] } });
-
   test('it is written back under the lock when the payment is not over', async () => {
     const w = world();
     await w.ready();
@@ -360,6 +359,28 @@ describe('which deposit address may be paid', () => {
     await w.ready();
     await w.session.pay();
     w.pay('sent');
+  });
+  test('M1 none of a payment that this page has shown and another tab removed after its end', async () => {
+    const shared = browser();
+    const a = world({ browser: shared });
+    const b = world({ browser: shared, clock: a.clock });
+    await a.ready();
+    await a.session.pay();
+    b.session.start();
+    await settled();
+    b.pay('sent');
+    a.status = b.status = refunded;
+    await Promise.all([a.session.checkNow(), b.session.checkNow()]);
+    expect(await a.session.forget()).toBe(true);
+    await b.ready();
+    // The route offers the other page the address of the payment that is over.
+    b.realQuotes = 0;
+    await b.session.pay();
+    expect(b.notice()).toBe('DEPOSIT_USED');
+    expect(b.count('wallet.send')).toBe(0);
+    b.send = async () => TXID_2;
+    await b.session.pay();
+    expect(b.pay('sent').depositAddress).toBe(deposit(2));
   });
   test('M1 the address is looked for once more under the lock', async () => {
     const w = world();

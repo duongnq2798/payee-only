@@ -198,8 +198,8 @@ export type PayView =
   | {
       at: 'unclear';
       text: string;
-      askedAt: number | null;
-      zec: string | null;
+      askedAt: number;
+      zec: string;
       depositAddress: string;
       /**
        * What public data knows about this deposit address: the route, read by itself every LIMITS.pollMs, and its public
@@ -207,20 +207,29 @@ export type PayView =
        * cannot read: that counts as `something`. A deposit that was seen once is not taken back while the page is open.
        */
       seen: { at: 'asking' | 'nothing-yet' | 'something' | 'unread'; readable: boolean; text: string; readAt: number | null };
-      giveUp: { notBefore: number | null; possible: boolean; why: Note | null };
+      /**
+       * `notBefore`: from then on nothing of this payment can still be mined, so that the payer may give it up. It moves on
+       * when an id is named or a source shows its transaction waiting for a block.
+       */
+      giveUp: { notBefore: number; possible: boolean; why: Note | null };
     }
+  /**
+   * A transaction id is known. It can become another one: Noir Wallet sends a payment that expired again as a new
+   * transaction and tells the page nothing. And the view can go back to `unclear`: no block took the transaction in time,
+   * or it pays another address. The five steps, the receipt link and the id change together.
+   */
   | {
       at: 'sent';
       txid: string;
       source: 'wallet' | 'typed' | 'route';
       sentAt: number | null;
-      zec: string | null;
+      zec: string;
       depositAddress: string;
       receiptLink: string;
       track: TrackView;
     };
 
-/** Payments the payer gave up that went out all the same, next to the payment on the screen. */
+/** Payments the payer gave up for which a transaction id is known, next to the payment on the screen. */
 export interface EarlierSent {
   text: string;
   payments: Array<{ txid: string; zec: string; depositAddress: string; receiptLink: string }>;

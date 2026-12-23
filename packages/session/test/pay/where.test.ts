@@ -4,7 +4,7 @@ import { ZCASH_INDEX_HEIGHT_FLOOR } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
 import { addressHistory, zcashHeightAt } from '../../src/browser/history.js';
 import { LIMITS } from '../../src/config.js';
-import { ROUTE_SAYS, UNCLEAR } from '../../src/texts.js';
+import { ROUTE_SAYS, UNCLEAR, type Words } from '../../src/texts.js';
 import { settled } from '../clock.js';
 import { DECLINE, MINE, MINUTE, SHIELDED, TXID, TXID_2, deposit, later, tAddress, world, type World } from './world.js';
 
@@ -14,6 +14,8 @@ const NOTHING = { outcome: 'NO_HISTORY_SEEN', txCount: 0 };
 const UNREADABLE = { outcome: 'COULD_NOT_CHECK', txCount: null };
 const STILL = { moving: false, quietMs: 20 * MINUTE };
 const FAILS = async (): Promise<unknown> => { throw new Error('synthetic'); };
+/** The words about a payment for which something was seen. */
+const say = (words: Words): string => (typeof words === 'string' ? words : words({ at: 'something', readable: true }));
 const record = (status: string, hashes: unknown = []) => async (): Promise<unknown> => ({ status, swapDetails: { originChainTxHashes: hashes } });
 
 /** Zcash answers this for the deposit addresses, and nothing for the address of the wallet. */
@@ -79,7 +81,7 @@ describe('the route has seen nothing', () => {
     expect(w.count(`history ${deposit(1)}`)).toBeGreaterThan(0);
     expect(w.count('wallet.send')).toBe(at === 'nothing-yet' ? 1 : 0);
     if (at === 'unread') expect(w.notice()).toBe('ROUTE_UNREAD');
-    if (at === 'something') expect(w.pay('unclear')).toMatchObject({ depositAddress: deposit(1), text: UNCLEAR.earlier(true) });
+    if (at === 'something') expect(w.pay('unclear')).toMatchObject({ depositAddress: deposit(1), text: say(UNCLEAR.earlier()) });
     expect(w.record()?.attempts[0]?.ended === null).toBe(at === 'something');
   });
 
@@ -324,9 +326,9 @@ test('a lookup for a payment that was declined says nothing about the one after 
 
 describe('a decline while public data has seen the payment', () => {
   test.each<[string, (w: World) => void, RegExp]>([
-    ['the route', (w) => void (w.status = record('KNOWN_DEPOSIT_TX')), /declined, but the route has seen something/],
+    ['the route', (w) => void (w.status = record('KNOWN_DEPOSIT_TX')), /declined, but something was seen for it/],
     ['a record that cannot be read', (w) => void (w.status = async () => null), /declined, but the route has a record for it that this page cannot read/],
-    ['Zcash', (w) => onZcash(w, FOUND), /declined, but public Zcash data has seen something/],
+    ['Zcash', (w) => onZcash(w, FOUND), /declined, but something was seen for it/],
   ])('M2 the lock stays, and the text names both: %s', async (_name, change, says) => {
     const w = world();
     const answer = later<unknown>();
@@ -392,7 +394,7 @@ describe('M2 a deposit that was seen, and an attempt that ends', () => {
     expect(w.notice()).toBe('DECLINED');
     history.resolve(FOUND);
     await settled();
-    expect(w.pay('unclear')).toMatchObject({ depositAddress: deposit(1), text: UNCLEAR.declinedButSeen(true, true) });
+    expect(w.pay('unclear')).toMatchObject({ depositAddress: deposit(1), text: say(UNCLEAR.declined()) });
     expect(w.record()?.attempts[0]?.ended).toBeNull();
     expect(await paidTo()).toEqual([deposit(1)]);
   });
@@ -411,7 +413,7 @@ describe('M2 a deposit that was seen, and an attempt that ends', () => {
     account.resolve({ chainId: 'zcash:mainnet', transparent: MINE, shielded: SHIELDED });
     await press;
     expect(w.count('wallet.send')).toBe(1);
-    expect(w.pay('unclear')).toMatchObject({ depositAddress: deposit(1), text: UNCLEAR.declinedButSeen(true, true) });
+    expect(w.pay('unclear')).toMatchObject({ depositAddress: deposit(1), text: say(UNCLEAR.declined()) });
   });
 
   test('M2 giving up: a record of the route that nobody can read counts, although Zcash has nothing', async () => {

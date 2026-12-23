@@ -1,9 +1,10 @@
 // Fakes for the tests of the payer's session. Every value is made up: nobody holds a key for an address of this file.
 import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, USDT_BNB, formatZatoshi, invoiceFactoryAbi, scriptToAddress, type QuoteRequest, type RouteToken, type Terms, type ZcashTxInfo } from '@zecpay/core';
 import { encodeFunctionResult, parseUnits, type Hex } from 'viem';
+import { LIMITS } from '../../src/config.js';
 import { factsOf } from '../../src/links.js';
 import { createPaySession } from '../../src/pay/session.js';
-import type { Attempt, PayRecord } from '../../src/pay/record.js';
+import { countingId, type Attempt, type KnownTxid, type PayRecord, type TxidSource } from '../../src/pay/record.js';
 import type { Bnb, Ports, Route, ZcashAccount } from '../../src/ports.js';
 import type { PaySession, PaySnapshot, PayView } from '../../src/types.js';
 import { settled, testClock, type TestClock } from '../clock.js';
@@ -43,6 +44,13 @@ export interface Browser {
   tabs: Array<(key: string | null) => void>;
 }
 export const browser = (): Browser => ({ data: new Map(), held: new Set(), tabs: [] });
+
+/** An attempt of a seeded record. `source` and `sentAt` are those of its `txid`; `expired`: an id of the wallet that does not count any more. */
+export interface Seed extends Partial<Omit<Attempt, 'ids'>> {
+  source?: TxidSource;
+  sentAt?: number | null;
+  expired?: string | null;
+}
 
 export type World = ReturnType<typeof world>;
 
@@ -238,9 +246,22 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
       return p.at === 'idle' ? (p.notice?.code ?? null) : `at ${p.at}`;
     },
     record: (): PayRecord | null => (b.data.has(key) ? (JSON.parse(b.data.get(key) as string) as PayRecord) : null),
+    /** The stored attempts, each with who named the id that counts and when, and with the ids that do not count. */
+    attempts: () =>
+      (extra.record()?.attempts ?? []).map((a) => {
+        const id = countingId(a);
+        return { ...a, source: id?.source ?? null, sentAt: id?.sentAt ?? null, others: a.ids.filter((x) => x !== id).map((x) => x.txid) };
+      }),
     /** Puts a record in place as an earlier page load would have left it. */
-    seed: (attempts: Array<Partial<Attempt>>, final: PayRecord['final'] = null): void => {
-      const full = attempts.map((a) => ({ depositAddress: deposit(1), zat: '5000000', askedAt: clock.now() - MINUTE, ended: null, txid: null, source: null, sentAt: null, ...a }));
+    seed: (attempts: Seed[], final: PayRecord['final'] = null): void => {
+      const full = attempts.map(({ source = 'typed', sentAt = null, expired = null, ...a }): Attempt => {
+        const askedAt = a.askedAt ?? clock.now() - MINUTE;
+        const ids: KnownTxid[] = [
+          ...(expired ? [{ txid: expired, source: 'wallet' as const, sentAt: askedAt, zcash: null }] : []),
+          ...(a.txid ? [{ txid: a.txid, source, sentAt, zcash: null }] : []),
+        ];
+        return { depositAddress: deposit(1), zat: '5000000', askedAt, openUntil: askedAt + LIMITS.unclearWaitMs, ended: null, ids, txid: null, ...a };
+      });
       b.data.set(key, JSON.stringify({ v: 1, payLink: facts.payLink, factory: DEPLOYMENT.factory, attempts: full, final }));
     },
     /** From the link to a session that may be paid: terms accepted, wallet connected, amount on the screen. */

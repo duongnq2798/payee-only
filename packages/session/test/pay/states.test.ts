@@ -9,6 +9,7 @@ import { DECLINE, MINE, MINUTE, OTHER, TXID, TXID_2, browser, deposit, later, wa
 const ANSWERS = { walletSynced: true, noActivity: true, balanceUnchanged: true };
 const walletCalls = (w: World): string[] => w.calls.filter((c) => c.startsWith('wallet.'));
 const status = (state: string, hash?: string) => async (): Promise<unknown> => ({ status: state, swapDetails: hash ? { originChainTxHashes: [{ hash }] } : {} });
+const paying = (txid: string, address: string) => ({ txid, version: 6, height: 5, blockTime: 5, transparentInputs: 0, outputs: [{ address, valueZat: 5_000_000n }] });
 const event = (w: World): void => [...w.browser.tabs].forEach((l) => l(null));
 
 describe('a screen that is mounted, unmounted and mounted again', () => {
@@ -207,7 +208,7 @@ describe('storage that fails for a while', () => {
 
 describe('the wallet and the route contradict each other', () => {
   test('M2 a late decline does not end a payment the route has a deposit for, and the text names both', async () => {
-    for (const [answer, words] of [[{ status: 'KNOWN_DEPOSIT_TX', swapDetails: {} }, 'seen something for it'], ['synthetic', 'cannot read']] as const) {
+    for (const [answer, words] of [[{ status: 'KNOWN_DEPOSIT_TX', swapDetails: {} }, 'something was seen for it'], ['synthetic', 'cannot read']] as const) {
       const w = world();
       const wallet = later<unknown>();
       w.send = () => wallet.promise;
@@ -268,19 +269,64 @@ describe('an id the route does not list', () => {
     w.status = status('PROCESSING', TXID);
     await w.session.checkNow();
     expect(w.pay('sent')).toMatchObject({ txid: TXID, source: 'route', receiptLink: expect.stringContaining(TXID), track: { stage: 'converting', route: { problem: null } } });
-    expect(w.record()?.attempts).toMatchObject([{ txid: TXID, source: 'route' }]);
+    expect(w.attempts()).toMatchObject([{ txid: TXID, source: 'route', others: [TXID_2] }]);
     expect(w.unlockedWrites).toBe(0);
   });
-  test('the one the wallet named stays, and the difference is said', async () => {
+  test.each<[string, World['zcashTx']]>([
+    ['Zcash knows it', async (txid) => paying(txid, deposit(1))],
+    ['nobody can say whether Zcash knows it', async () => { throw new Error('synthetic'); }],
+    ['Zcash does not know the listed one either', async () => null],
+    ['the listed one pays another address', async (txid) => (txid === TXID ? null : paying(txid, deposit(2)))],
+  ])('the one the wallet named stays while %s, and the difference is said', async (_name, zcashTx) => {
     const w = world();
     await w.ready();
     await w.session.pay();
+    w.zcashTx = zcashTx;
     w.status = status('PROCESSING', TXID_2);
     await w.session.checkNow();
     expect(w.pay('sent')).toMatchObject({ txid: TXID, source: 'wallet', track: { route: { problem: ROUTE_SAYS.otherId() } } });
     w.status = status('PROCESSING', TXID);
     await w.session.checkNow();
     expect(w.pay('sent').track.route.problem).toBeNull();
+  });
+  test('a transaction that Zcash knows is asked for once, however long the route lists another one', async () => {
+    const w = world();
+    await w.ready();
+    await w.session.pay();
+    w.zcashTx = async (txid) => paying(txid, deposit(1));
+    w.status = status('PROCESSING', TXID_2);
+    await w.session.checkNow();
+    const asked = w.count('zcash.tx');
+    await w.clock.advance(20 * LIMITS.pollMs);
+    expect(w.count('zcash.tx')).toBe(asked);
+  });
+  test('the wallet let its payment expire and sent it again (Speed Up): the receipt names the transaction that the route lists', async () => {
+    const w = world();
+    await w.ready();
+    await w.session.pay();
+    expect(w.pay('sent')).toMatchObject({ txid: TXID, source: 'wallet' });
+    w.zcashTx = async (txid) => (txid === TXID ? null : paying(txid, deposit(1)));
+    w.status = status('KNOWN_DEPOSIT_TX', TXID_2);
+    // Zcash is asked about both transactions in every second round.
+    await w.clock.advance(2 * LIMITS.pollMs);
+    const p = w.pay('sent');
+    expect(p).toMatchObject({ txid: TXID_2, source: 'route', receiptLink: expect.stringContaining(TXID_2), track: { stage: 'seen', route: { problem: null } } });
+    expect(p.receiptLink).not.toContain(TXID);
+    // The id that the wallet named is not lost.
+    expect(w.attempts()).toMatchObject([{ txid: TXID_2, source: 'route', depositAddress: deposit(1), ended: null, others: [TXID] }]);
+    expect([w.unlockedWrites, w.count('wallet.send')]).toEqual([0, 1]);
+  });
+  test('the same when this page is opened only after the payment came to its end', async () => {
+    const w = world();
+    w.seed([{ txid: TXID, source: 'wallet', sentAt: w.clock.now() - 1000 }]);
+    w.zcashTx = async (txid) => (txid === TXID ? null : paying(txid, deposit(1)));
+    w.status = status('SUCCESS', TXID_2);
+    w.chain.paid = w.terms.amount;
+    w.session.start();
+    await settled();
+    expect(w.pay('sent')).toMatchObject({ txid: TXID_2, receiptLink: expect.stringContaining(TXID_2), track: { stage: 'settled', stopped: { code: 'TRACK_DONE' }, route: { problem: null } } });
+    expect(w.record()?.final).toBe('settled');
+    expect(w.attempts()).toMatchObject([{ txid: TXID_2, source: 'route', others: [TXID] }]);
   });
 });
 

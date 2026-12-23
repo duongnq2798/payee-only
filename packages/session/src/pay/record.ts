@@ -10,16 +10,31 @@ import type { RequestFacts } from '../types.js';
 export type TxidSource = 'wallet' | 'typed' | 'route';
 export type Final = 'settled' | 'refunded' | 'failed';
 
+/** A transaction id that was named for a payment. */
+export interface KnownTxid {
+  txid: string;
+  source: TxidSource;
+  /** When the wallet named it; null when it came from elsewhere. */
+  sentAt: number | null;
+  /** What Zcash has shown for good: the transaction is in a block and pays the deposit address, or it pays somebody else. */
+  zcash: null | 'paid' | 'other';
+}
+
 export interface Attempt {
   depositAddress: string;
   /** What the wallet was asked to pay, in zatoshi. */
   zat: string;
   askedAt: number;
+  /**
+   * From then on a transaction of this payment that nobody has seen can no longer be mined. The time starts anew with every
+   * id that is named and whenever Zcash shows one that waits for a block.
+   */
+  openUntil: number;
   ended: null | { at: number; why: 'declined' | 'gave-up' };
+  /** Every id that was named for this payment, in that order. None is ever dropped: any of them may be the payment. */
+  ids: KnownTxid[];
+  /** The one of them that is taken for the payment; null while none is. */
   txid: string | null;
-  source: null | TxidSource;
-  /** When the wallet answered; null when it did not. */
-  sentAt: number | null;
 }
 export interface PayRecord {
   v: 1;
@@ -42,16 +57,23 @@ function hasExactly<K extends string>(v: unknown, keys: readonly K[]): v is Reco
   return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
 }
 
+function isKnownTxid(v: unknown): v is KnownTxid {
+  if (!hasExactly(v, ['txid', 'source', 'sentAt', 'zcash']) || typeof v.txid !== 'string' || !/^[0-9a-f]{64}$/.test(v.txid)) return false;
+  if (v.source !== 'wallet' && v.source !== 'typed' && v.source !== 'route') return false;
+  return (v.sentAt === null || isTime(v.sentAt)) && (v.zcash === null || v.zcash === 'paid' || v.zcash === 'other');
+}
+
 function isAttempt(v: unknown): v is Attempt {
-  if (!hasExactly(v, ['depositAddress', 'zat', 'askedAt', 'ended', 'txid', 'source', 'sentAt'])) return false;
+  if (!hasExactly(v, ['depositAddress', 'zat', 'askedAt', 'openUntil', 'ended', 'ids', 'txid'])) return false;
   if (typeof v.depositAddress !== 'string' || !isMainnetTransparentAddress(v.depositAddress)) return false;
-  if (typeof v.zat !== 'string' || !/^[1-9]\d{0,15}$/.test(v.zat) || !isTime(v.askedAt)) return false;
+  if (typeof v.zat !== 'string' || !/^[1-9]\d{0,15}$/.test(v.zat) || !isTime(v.askedAt) || !isTime(v.openUntil)) return false;
   const e = v.ended;
   if (e !== null && !(hasExactly(e, ['at', 'why']) && isTime(e.at) && (e.why === 'declined' || e.why === 'gave-up'))) return false;
-  if (v.txid === null) return v.source === null && v.sentAt === null;
-  const knownSource = v.source === 'wallet' || v.source === 'typed' || v.source === 'route';
-  // An attempt with an id was not declined. One the payer gave up can have one: the wallet named it later.
-  return typeof v.txid === 'string' && /^[0-9a-f]{64}$/.test(v.txid) && knownSource && e?.why !== 'declined' && (v.sentAt === null || isTime(v.sentAt));
+  if (!Array.isArray(v.ids) || !v.ids.every(isKnownTxid)) return false;
+  const ids = v.ids as KnownTxid[];
+  if (new Set(ids.map((x) => x.txid)).size !== ids.length) return false;
+  // An attempt with an id that counts was not declined. One the payer gave up can have one: the wallet named it later.
+  return v.txid === null || (e?.why !== 'declined' && ids.some((x) => x.txid === v.txid && x.zcash !== 'other'));
 }
 
 function parseRecord(raw: string, facts: RequestFacts, deployment: Deployment, origin: string): PayRecord | null {
@@ -103,37 +125,84 @@ export const withdraw =
     return attempts.length === 0 ? 'remove' : { ...now, attempts };
   };
 
-export interface KnownTxid {
-  txid: string;
-  source: TxidSource;
-  /** When the wallet named it; null when it came from elsewhere. */
-  sentAt: number | null;
+/** The id that is taken for the payment. */
+export const countingId = (a: Attempt): KnownTxid | null => a.ids.find((x) => x.txid === a.txid) ?? null;
+
+/**
+ * An attempt with one more id, or with more knowledge about one it has. Which one counts: an id takes the place of the one
+ * that counted when Zcash has it in a block and it pays the deposit address, or when the wallet names it and the payer
+ * typed the other one. What the route listed, and what is in a block itself, stays. `openUntil`: for the id that counts.
+ */
+export function withId(a: Attempt, id: KnownTxid, openUntil: number): Attempt {
+  const old = a.ids.find((x) => x.txid === id.txid);
+  const one: KnownTxid = {
+    ...(old ?? id),
+    // What the wallet names is the wallet's, whoever named it first.
+    ...(id.source === 'wallet' ? { source: id.source, sentAt: id.sentAt } : {}),
+    zcash: old?.zcash === 'paid' ? 'paid' : (id.zcash ?? old?.zcash ?? null),
+  };
+  const before = countingId(a);
+  const gives = before !== null && before.zcash !== 'paid' && before.source !== 'route' && (one.zcash === 'paid' || (before.source === 'typed' && one.source === 'wallet'));
+  const counts = one.zcash !== 'other' && (before === null || before.txid === one.txid || gives);
+  const ids = old ? a.ids.map((x) => (x === old ? one : x)) : [...a.ids, one];
+  if (counts) return { ...a, ids, txid: one.txid, openUntil: Math.max(a.openUntil, openUntil) };
+  return { ...a, ids, txid: before?.txid === one.txid ? null : a.txid };
 }
 
 /**
- * The transaction id of an attempt. It never replaces an id that is there. An attempt the payer had given up becomes
- * the payment again: it did not end without a transaction after all. While another attempt decides, it keeps its end
- * and gets the id, so that `current` finds it once the other one is gone. When the attempt or the whole record is gone
- * (the browser's data was cleared) it is written anew, so that the request is not paid a second time.
+ * An id was named for this payment, or Zcash has shown the transaction of one that is known (`withId`). An attempt the payer
+ * had given up becomes the payment again: it did not end without a transaction after all. While another attempt decides, it
+ * keeps its end and gets the id, so that `current` finds it once the other one is gone. When the attempt or the whole
+ * record is gone (the browser's data was cleared) it is written anew, so that the request is not paid a second time.
  */
-export const setTxid =
-  (fresh: PayRecord, a: Attempt, id: KnownTxid): Change =>
+export const nameTxid =
+  (fresh: PayRecord, a: Attempt, id: KnownTxid, openUntil: number): Change =>
   (now) => {
     const mine = now ? latestFor(now, a.depositAddress) : null;
-    if (mine?.txid || mine?.ended?.why === 'declined') return null;
+    if (mine?.ended?.why === 'declined') return null;
+    // The payer types an id for a payment that has none. One that Zcash has in a block is more than a word of the payer.
+    if (mine?.txid && id.source === 'typed' && id.zcash !== 'paid' && !mine.ids.some((x) => x.txid === id.txid)) return null;
     const going = current(now);
     const ended = going && going !== mine ? (mine?.ended ?? { at: a.askedAt, why: 'gave-up' as const }) : null;
-    if (now && mine) return swap(now, mine, { ...mine, ended, ...id });
-    return { ...(now ?? fresh), attempts: [...(now?.attempts ?? []), { ...a, ended, ...id }] };
+    const next = { ...withId(mine ?? a, id, openUntil), ended };
+    if (!now || !mine) return { ...(now ?? fresh), attempts: [...(now?.attempts ?? []), next] };
+    return JSON.stringify(next) === JSON.stringify(mine) ? null : swap(now, mine, next);
   };
 
-/** The route lists another transaction than the one the payer typed. Never replaces what the wallet named. */
-export const replaceTyped =
-  (depositAddress: string, txid: string): Change =>
+/**
+ * The route lists another transaction for this payment than `old`, and `old` is wrong: the payer typed it, or Zcash knows no
+ * transaction with that id. The caller has made sure of that.
+ */
+export const replaceTxid =
+  (depositAddress: string, old: string, listed: KnownTxid): Change =>
   (now) => {
     const mine = current(now);
-    if (!now || mine?.depositAddress !== depositAddress || (mine.txid !== null && mine.source !== 'typed')) return null;
-    return swap(now, mine, { ...mine, ended: null, txid, source: 'route', sentAt: null });
+    if (!now || mine?.depositAddress !== depositAddress || (mine.txid !== null && mine.txid !== old)) return null;
+    const next = withId({ ...mine, txid: null }, listed, 0);
+    return next.txid === null ? null : swap(now, mine, { ...next, ended: null });
+  };
+
+/**
+ * This id does not count any more: `unseen`, nobody knew the transaction when it could no longer be mined; `other`, it pays
+ * somebody else. The attempt stays open, as if no id had been named: the wallet was asked, and it is not known what became
+ * of it (M2).
+ */
+export const uncount =
+  (depositAddress: string, txid: string, why: 'unseen' | 'other'): Change =>
+  (now) => {
+    const mine = current(now);
+    if (!now || now.final !== null || mine?.depositAddress !== depositAddress || mine.txid !== txid || countingId(mine)?.zcash === 'paid') return null;
+    const ids = why === 'other' ? mine.ids.map((x) => (x.txid === txid ? { ...x, zcash: why } : x)) : mine.ids;
+    return swap(now, mine, { ...mine, ended: null, ids, txid: null });
+  };
+
+/** The wallet says that it did not send this attempt: from then on that is long enough ago. Not while an id counts. */
+export const waitUntil =
+  (a: Pick<Attempt, 'depositAddress' | 'askedAt'>, openUntil: number): Change =>
+  (now) => {
+    const going = current(now);
+    if (!now || !going || going.txid || going.depositAddress !== a.depositAddress || going.askedAt !== a.askedAt) return null;
+    return swap(now, going, { ...going, openUntil });
   };
 
 /** Ends this attempt and no other: the same deposit address can be asked for again after a decline. */
@@ -197,8 +266,9 @@ export interface RecordBox {
 }
 
 /** The record with a late id in it, when it can still take one. */
-function withLate(r: PayRecord | null, fresh: PayRecord, { txid, source, sentAt, ...a }: Attempt): PayRecord | null {
-  const next = txid && source ? setTxid(fresh, { ...a, txid: null, source: null, sentAt: null }, { txid, source, sentAt })(r) : null;
+function withLate(r: PayRecord | null, fresh: PayRecord, a: Attempt): PayRecord | null {
+  const id = countingId(a);
+  const next = id && nameTxid(fresh, { ...a, ids: [], txid: null }, id, a.openUntil)(r);
   return next === null || next === 'remove' ? r : next;
 }
 
@@ -208,7 +278,7 @@ export function recordBox(a: { store: Store; key: string; late: string; fresh: P
     const raw = a.store.get(key);
     if (raw === null) return [];
     const v: unknown = JSON.parse(raw);
-    if (!isAttempt(v) || v.txid === null || key !== keyOf(v)) throw new Error('a late transaction id cannot be read');
+    if (!isAttempt(v) || v.txid === null || v.ids.length !== 1 || key !== keyOf(v)) throw new Error('a late transaction id cannot be read');
     return [v];
   }
   /** `late`: the keys of the ids that are in what was read, and no others. */

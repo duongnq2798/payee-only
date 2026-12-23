@@ -17,18 +17,26 @@ describe('a payment', () => {
     const p = w.pay('sent');
     expect(p).toMatchObject({ txid: TXID, source: 'wallet', sentAt: w.clock.now(), zec: '0.05', depositAddress: deposit(1) });
     expect(p.receiptLink).toMatch(new RegExp(`^https://pay\\.example/r#v1\\.[\\w-]+\\.${deposit(1)}\\.${TXID}$`));
-    expect(w.record()).toMatchObject({ v: 1, final: null, attempts: [{ depositAddress: deposit(1), zat: '5000000', ended: null, txid: TXID, source: 'wallet', sentAt: w.clock.now() }] });
-    expect(w.count(`route.submit ${TXID} ${deposit(1)}`)).toBe(1);
+    expect(w.record()).toMatchObject({ v: 1, final: null, attempts: [{ depositAddress: deposit(1), zat: '5000000', ended: null, txid: TXID, ids: [{ txid: TXID, source: 'wallet', sentAt: w.clock.now(), zcash: null }] }] });
     expect(w.codes()).toEqual(['NOT_NOW']);
   });
 
-  test('is told to the route, and a failure of that is no failure of the payment', async () => {
+  test('T2 the route is told of the transaction once, and only when public Zcash data knows it; a failure of that is no failure of the payment', async () => {
     const w = world();
     w.submit = async () => {
       throw new Error('synthetic');
     };
     await w.ready();
     await w.session.pay();
+    await w.clock.advance(4 * LIMITS.pollMs);
+    // An answer of the route is never the echo of an id that nobody else knows.
+    expect(w.count('route.submit')).toBe(0);
+    w.zcashTx = async () => { throw new Error('synthetic'); };
+    await w.clock.advance(4 * LIMITS.pollMs);
+    expect(w.count('route.submit')).toBe(0);
+    w.zcashTx = async (txid) => ({ txid, version: 6, height: null, blockTime: null, transparentInputs: 0, outputs: [{ address: deposit(1), valueZat: 5_000_000n }] });
+    await w.clock.advance(10 * LIMITS.pollMs);
+    expect([w.count('route.submit'), w.count(`route.submit ${TXID} ${deposit(1)}`)]).toEqual([1, 1]);
     expect(w.pay('sent').txid).toBe(TXID);
     expect(w.snap().storage).toBeNull();
   });
@@ -57,7 +65,7 @@ describe('M1 one request per deposit address, stored first', () => {
     w.send = async () => ((then = w.record()), TXID);
     await w.ready();
     await w.session.pay();
-    expect(then).toMatchObject({ attempts: [{ depositAddress: deposit(1), ended: null, txid: null, source: null, sentAt: null }] });
+    expect(then).toMatchObject({ attempts: [{ depositAddress: deposit(1), ended: null, ids: [], txid: null }] });
   });
 
   test('M1 a store that throws: the wallet is not asked', async () => {

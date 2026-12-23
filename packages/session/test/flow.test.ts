@@ -273,7 +273,7 @@ describe('a payment that does not go straight', () => {
     await session.pay();
     expect(at(session, 'unclear').seen.at).toBe('nothing-yet');
     // Only Zcash knows of the deposit: the route hears of it from the bridge.
-    await b.clock.advance(LIMITS.unclearWaitMs + MINUTE);
+    await b.clock.advance(LIMITS.unclearWaitOtherMs);
     expect(at(session, 'unclear')).toMatchObject({ seen: { at: 'something', text: expect.stringMatching(/^Public Zcash data shows/) }, giveUp: { possible: false } });
     expect(session.getSnapshot().bridge).toMatchObject({ at: 'still', text: expect.stringMatching(/may have to wait until the bridge moves again/) });
     expect(await session.giveUp(ALL_THREE)).toMatchObject({ code: 'GIVE_UP_ROUTE_SEEN' });
@@ -297,7 +297,8 @@ describe('a payment that does not go straight', () => {
     await session.pay();
     const first = at(session, 'unclear').depositAddress;
     expect(await session.giveUp(ALL_THREE)).toMatchObject({ code: 'GIVE_UP_WAIT' });
-    await b.clock.advance(LIMITS.unclearWaitMs);
+    // Longer than LIMITS.trackLimitMs: the regular reading goes on until nothing can be mined any more.
+    await b.clock.advance(LIMITS.unclearWaitOtherMs);
     page.control.clear();
     expect(at(session, 'unclear').giveUp).toMatchObject({ possible: true });
     expect(await session.giveUp(ALL_THREE)).toBeNull();
@@ -309,6 +310,37 @@ describe('a payment that does not go straight', () => {
     expect(b.payments()).toHaveLength(1);
     await toTheReceipt(b, payee, facts, session);
     expect(b.record(facts)?.attempts.map((a) => a.ended?.why ?? null)).toEqual(['gave-up', null]);
+  });
+
+  it('M2 a wallet that has not finished syncing: given up after the shorter wait, then paid', async () => {
+    const { b, payee, facts, page, session } = await begin('wallet-not-synced');
+    await session.pay();
+    expect(at(session, 'unclear')).toMatchObject({ text: expect.stringContaining('did not go through'), giveUp: { possible: false } });
+    page.control.clear();
+    await b.clock.advance(LIMITS.notSentWaitMs);
+    expect(at(session, 'unclear').giveUp).toMatchObject({ possible: true });
+    expect(await session.giveUp(ALL_THREE)).toBeNull();
+    await settled();
+    await session.pay();
+    expect(b.payments()).toHaveLength(1);
+    await toTheReceipt(b, payee, facts, session);
+  });
+
+  it('M2 the transaction that the wallet named is in no block and expires: given up in the end, then paid', async () => {
+    const { b, payee, facts, page, session } = await begin('wallet-expires');
+    await session.pay();
+    const first = at(session, 'sent');
+    page.control.clear();
+    await b.clock.advance(LIMITS.trackLimitMs);
+    expect(at(session, 'sent')).toMatchObject({ txid: first.txid, track: { stage: 'sent', polling: true } });
+    await b.clock.advance(LIMITS.unclearWaitOtherMs - LIMITS.trackLimitMs + MINUTE);
+    expect(at(session, 'unclear')).toMatchObject({ text: expect.stringContaining(first.txid), depositAddress: first.depositAddress, giveUp: { possible: true } });
+    expect(await session.giveUp(ALL_THREE)).toBeNull();
+    await settled();
+    await session.pay();
+    expect(at(session, 'sent').depositAddress).not.toBe(first.depositAddress);
+    expect(b.payments()).toHaveLength(1);
+    await toTheReceipt(b, payee, facts, session);
   });
 
   it('M7 given up in error: the first payment is found before the wallet is asked again', async () => {

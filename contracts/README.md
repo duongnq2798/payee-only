@@ -263,6 +263,15 @@ What it does not check: it does not read the input of the transaction. Any succe
 
 The receipt is read with `vm.rpc`. Its declared return type does not describe the answer for a JSON object, so `script/ReceiptData.sol` decodes the raw return data of the call. That layout was observed with forge 1.5.1; an answer of another layout makes the script stop without writing.
 
+**3. Publish the source.** An explorer shows the code of a contract only after somebody has sent it the source. That is a publication, so it waits for the owner's word, like the repository itself.
+
+```
+forge verify-contract <factory> src/InvoiceFactory.sol:InvoiceFactory --chain 56 --verifier sourcify
+forge verify-contract <implementation> src/InvoiceVault.sol:InvoiceVault --chain 56 --verifier sourcify
+```
+
+With `--show-standard-json-input` in place of the verifier, the same command sends nothing and prints the compiler input, which is also what the form of BscScan takes. On 2026-12-24 that input, given to solc 0.8.27 alone, produced the init code whose hash stands in `deployments/predicted.json`. The build carries no metadata hash, so a verifier can say that the code is the same, and not that the comments are.
+
 ### Rehearsal on a local node (no real network)
 
 A rehearsal is run only from a temporary copy of this folder, never inside the project, and only with `REHEARSAL=1`. With `REHEARSAL=1` the script runs all checks and writes `deployments/rehearsal-56.json` (the same keys plus `"rehearsal": true`), never `56.json`.

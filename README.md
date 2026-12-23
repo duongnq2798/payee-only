@@ -2,7 +2,7 @@
 
 Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone can check without a wallet.
 
-**Status, 2026-12-23.** Contracts, library and a complete test page are built and tested. The web app is being built. The contracts are not deployed yet, no mainnet payment has been made yet, and nothing here is audited. This line changes when that changes.
+**Status, 2026-12-24.** Contracts, library and a complete test page are built and tested. The web app is being built. The contracts are not deployed yet, no mainnet payment has been made yet, and nothing here is audited. This line changes when that changes.
 
 Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
@@ -48,11 +48,11 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 620 tests pass: create a request, pay it, settle it, check it. Three hostile reviews found 34 defects, all fixed | [packages/session/](packages/session/README.md) |
+| App without its screens | 822 tests pass: create a request, pay it, settle it, check it. Five hostile reviews found 60 defects, all fixed | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 36 tests, 4 of them on a fork of BNB Chain mainnet with the real USDT contract. An example shop server without a key: 29 tests, and a whole order on a local fork | [examples/](examples/README.md) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
-| Can a payer be warned when the bridge stands still? | Yes, from public data, in the browser. The rule would have warned twice in 26 hours, both times in real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
+| Can a payer be warned when the bridge that credits ZEC stands still? | Yes, from public data, in the browser; the app looks before it asks the wallet. In 26 hours of past data its rule warns twice, both times in real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
 | Factory on BNB Chain | `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`, predicted, **not deployed yet** | [contracts/deployments/](contracts/deployments/predicted.json) |
 | Payments on mainnet | **None yet.** The first one is planned before 2026-12-28; this row then names the transactions on both chains | |
 
@@ -129,5 +129,6 @@ Before a payer pays, the app looks up whether their refund address already has a
 | `docs/` | [Specification](docs/SPEC.md), [positioning](docs/PRODUCT.md), [plan](docs/PLAN.md) |
 | `research/`, `spikes/` | What was looked at before building, with sources and dates, and small experiments with their results |
 | `design/` | Brief and concept rounds for the web app |
+| `video/` | Script of the demo video and of the live demo |
 
 Work on the project is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).

@@ -6,11 +6,15 @@ Files written by the local gate page (`apps/gate`) and its verify script.
 
 - `run-<UTC timestamp>-<8 hex>.json`: a real run of the page. At most one file per page load, so a run that was reloaded or resumed has several; the first entry of a later file is `run.restored`, which names the request, deposit address, transaction id and the earlier files (`previousEvidenceFiles`). A file written after a discard starts with `run.previous-discarded` and keeps the discarded deposit address.
 - `verify-<zcash txid>.json`: output of `pnpm --filter gate verify` (ZecBlock, Blockchair, lightwalletd and BNB Chain).
-- `sim-run-<UTC timestamp>-<8 hex>.json`: SIMULATIONS from mock mode (`?mock=1`). They contain `"simulated": true` and use a fake wallet, route and chain. They are NOT evidence of anything real. Never cite them as Gate G1 results. One sample is kept here to show the format; it is written with `pnpm --filter gate test:mock mock --write-sample`.
+- `sim-run-<UTC timestamp>-<8 hex>.json`: SIMULATIONS from mock mode (`?mock=1`). They contain `"simulated": true` and use a fake wallet, route and chain. They are NOT evidence of anything real. Never cite them as Gate G1 results. One sample is kept here to show the format; it is written with `pnpm --filter gate test:mock mock --write-sample` (the same run takes the two screenshots in `apps/gate/evidence-of-build/`), and the older sample is then removed by hand. A drive without that flag writes nothing here.
 
 ## When a file is written
 
-Not at the page load: opening or reloading the page and looking at it writes nothing. The entries the page makes before the operator's first click (the restored run, the deployment check, the wallet detection) wait in memory and are written, with their own times, together with the first entry that a click causes. So the first entries of a file can be older than the click that wrote it, and a page load without any click has no file at all.
+With one exception, not at the page load: opening or reloading the page and looking at it writes nothing. The entries the page makes before the operator's first click (the restored run, the deployment check, the wallet detection) wait in memory and are written, with their own times, together with the first entry that a click causes. So the first entries of a file can be older than the click that wrote it, and such a page load without any click has no file at all.
+
+The exception: a page load that restores a run with a transaction id or a send lock writes from its start, without a click. A paid run may be watched only, and the route states seen while watching are not made again at a later load.
+
+Before the wallet is asked (deployment, Pay, settle) and before a real quote is requested, the entry of that action (`deploy.send`, `pay.send`, `settle.send`, `quote.real.request`) is written and the page waits for the write. When the write fails the action does not go out, and the next file that is written says so in an entry of its own: `deploy.not-sent`, `pay.not-sent`, `settle.not-sent`, `quote.real.not-requested`. So a `...send` entry alone does not show that a transaction went to the wallet; the transaction hash or id that follows it does (`deploy.txhash`, `pay.txid`, `settle.txhash`).
 
 ## What is recorded
 
@@ -18,7 +22,9 @@ Not at the page load: opening or reloading the page and looking at it writes not
 - Our quote requests, and from each quote response only: deposit address, `amountIn`, `amountOut`, `minAmountOut`, deadline, time estimate and timestamp.
 - For each status change: time observed, status, the transaction hashes that have the form of a hash with explorer links, and the echoed recipient and refund address. An entry of the route's lists that cannot be read is recorded by its position and the kind of value only (`originUnreadable`, `destinationUnreadable`), never by its content.
 - Wallet step: network check result, the transparent refund address (public through the route anyway), the kind and length of the shielded address (none of its characters), the linkability outcome. Pre-flight: sufficient, not, or unreadable; the type of the wallet's answer (not its value); the fee when it is a plain amount.
+- A status record of the route that cannot be read as a whole: `status.unreadable`, with the time and the error code only.
 - Errors of the wallet: name, adapter code and the provider's numeric code (no message text).
+- A value that a wallet, the route or a node chose and that is recorded (a status name, a wallet's version text, an error name) is cut to 80 characters, with control and direction characters written out as `\uXXXX`.
 - A transaction id typed by hand is recorded as such (`pay.txid.manual`).
 - Deployment from the page: the transaction sent, its receipt, or that it was not confirmed, cancelled, replaced or reverted; a note removed by the operator (`deploy.note.cleared`).
 - Transaction ids, settle events, the settlement record and history, the verification result, timestamps, adapter version, browser name and major version.

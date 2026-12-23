@@ -25,6 +25,7 @@ import {
   readSettlementHistory,
   readSettlementRecord,
   refHash as deriveRefHash,
+  remoteText,
   toContractTerms,
   validateQuoteResponse,
   validateTerms,
@@ -51,8 +52,10 @@ import {
   TxFailed,
   addressKind,
   clockSkewMs,
+  PageError,
   confirmTx,
   errorKind,
+  errorText,
   forEvidence,
   minutes,
   overCap,
@@ -60,6 +63,9 @@ import {
   readPreflight,
   realQuoteProblem,
   releasesSendLock,
+  remoteJson,
+  remoteValue,
+  requestMatchesDeployment,
   routeHashColumn,
   sendTimeLeft,
   txidFromAnswer,
@@ -70,6 +76,7 @@ import { SIM_LABEL, mockEnv, type MockEnv, type MockFault } from './mock';
 import {
   addEvidenceFile,
   clearRun,
+  deploySentKey,
   discardUnreadable,
   dropDiscarded,
   fingerprint,
@@ -95,6 +102,8 @@ import { chooseWallet, watchWallets, type Announced, type Eip1193, type WalletCh
 const erc20Abi = parseAbi(['function balanceOf(address) view returns (uint256)']);
 const NOIR_INSTALL = 'https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn';
 const MAX_USDT = 2;
+/** The amount of one Gate G1 payment. Above the smallest amount the route accepts, which moves around 1 USDT. */
+const GATE_USDT = '1.5';
 const TRACK_LIMIT_MS = 60 * 60 * 1000;
 const TERMINAL = ['SUCCESS', 'REFUNDED', 'FAILED'];
 const ORIGIN = typeof location === 'undefined' ? 'http://127.0.0.1:5174' : location.origin;
@@ -103,6 +112,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const UNCLEAR = 'the wallet was already asked to pay this deposit address or invoice: follow the three steps in step 6';
 const RESTORED = 'this quote was restored from this browser and is shown only: create a new real quote';
 const MISMATCH = 'the deployment file does not pass its own checks (step 1)';
+const NO_MATCH = 'the saved request does not match the deployment file; discard the run';
+const NOT_WRITTEN = 'the evidence file could not be written (last write failed)';
 
 interface Deployment {
   source: string;
@@ -134,27 +145,35 @@ interface TimelineRow {
   status: string;
   origin: RouteHashColumn;
   dest: RouteHashColumn;
+  /** Set when the route answered with a record that cannot be read at all (for example a `swapDetails` that is no object). */
+  problem?: string;
 }
+/** The actions that wait for the evidence write (W1), and where their notice is shown. */
+type WriteStop = { at: 'deploy' | 'quote' | 'pay' | 'settle'; why: string };
+const NO_HASHES: RouteHashColumn = { hashes: [], unreadable: [] };
 type Crit = 'pass' | 'fail' | 'pending';
 
 const utc = (d = new Date()) => d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+// The text of an error on the screen: the page's and the library's own words whole, every other text (a wallet, a
+// node, a transport) through the library's remoteText (src/guards.ts errorText).
+const msg = errorText;
 const zecExplorer = (h: string) => `https://blockchair.com/zcash/transaction/${h}`;
-const bscTx = (h: string) => `https://bscscan.com/tx/${h.startsWith('0x') ? h : `0x${h}`}`;
+const bscTx = (h: string) => `https://bscscan.com/tx/${/^0x/i.test(h) ? `0x${h.slice(2)}` : `0x${h}`}`;
 const short = (s: string) => (s ? `${s.slice(0, 8)}...${s.slice(-6)}` : '');
 // The route's terms do not allow its API data to be kept: these are the only fields that reach the evidence file.
 const distilQuote = (req: QuoteRequest, res: QuoteResponse) => ({
   request: req,
   response: {
     // A deposit address sent in answer to a dry request is refused by the validation and is not recorded either.
-    depositAddress: req.dry !== true ? res.quote.depositAddress : res.quote.depositAddress === undefined || res.quote.depositAddress === null ? undefined : 'not recorded: sent in answer to a dry request',
-    amountIn: res.quote.amountIn,
-    amountOut: res.quote.amountOut,
-    minAmountOut: res.quote.minAmountOut,
-    deadline: res.quote.deadline,
-    timeEstimate: res.quote.timeEstimate,
+    // This is written before the answer is validated, so each field is a remote value: cut and written out.
+    depositAddress: req.dry !== true ? remoteValue(res.quote.depositAddress) : res.quote.depositAddress === undefined || res.quote.depositAddress === null ? undefined : 'not recorded: sent in answer to a dry request',
+    amountIn: remoteValue(res.quote.amountIn),
+    amountOut: remoteValue(res.quote.amountOut),
+    minAmountOut: remoteValue(res.quote.minAmountOut),
+    deadline: remoteValue(res.quote.deadline),
+    timeEstimate: remoteValue(res.quote.timeEstimate),
   },
-  timestamp: res.timestamp,
+  timestamp: remoteValue(res.timestamp),
 });
 // Only values with the form of a hash or an address are copied: the route cannot put text of its own into the file.
 // An entry that cannot be read is recorded by its position and the kind of value (src/guards.ts routeHashColumn).
@@ -166,7 +185,7 @@ const distilStatus = (st: StatusResponse) => {
   const destination = routeHashColumn(st.swapDetails.destinationChainTxHashes, 'destination');
   return {
     observedAt: new Date().toISOString(),
-    status: st.status,
+    status: remoteText(st.status),
     origin: withLinks(origin, zecExplorer),
     destination: withLinks(destination, bscTx),
     ...(origin.unreadable.length > 0 ? { originUnreadable: origin.unreadable } : {}),
@@ -201,17 +220,27 @@ function EvmPreviewBox({ p, busy, onSend, onCancel }: { p: EvmPreview; busy: boo
 function Sim({ on }: { on: boolean }) {
   return on ? <div className="sim">{SIM_LABEL}</div> : null;
 }
-function Raw({ title, v }: { title: string; v: unknown }) {
+/** A raw panel. With `remote` it shows an answer of the route or of a wallet: every key and text of it is cut and written out. */
+function Raw({ title, v, remote = false }: { title: string; v: unknown; remote?: boolean }) {
+  const shown = remote ? remoteJson(v) : v;
   return (
     <details open>
       <summary>{title}</summary>
-      <pre>{typeof v === 'string' ? v : toJson(v)}</pre>
+      <pre>{typeof shown === 'string' ? shown : toJson(shown)}</pre>
     </details>
+  );
+}
+/** W1: what the page shows when the entry of an action is in no written file. The action did not happen. */
+function NotWritten({ why, onRetry }: { why: string; onRetry: () => void }) {
+  return (
+    <p className="err not-written">
+      The evidence file could not be written ({why}). Nothing was sent. <button onClick={onRetry}>Write again</button>
+    </p>
   );
 }
 function Step({ n, title, sim, children }: { n: number; title: string; sim: boolean; children: ReactNode }) {
   return (
-    <section>
+    <section id={`step-${n}`}>
       <h2>
         {n}. {title}
       </h2>
@@ -273,9 +302,10 @@ export function App() {
   const mock = useMemo(() => new URLSearchParams(location.search).get('mock') === '1', []);
   const env = useMemo<GateEnv>(() => (mock ? mockEnv() : realEnv()), [mock]);
   // The stored run is read once, and what it says goes into the evidence file before anything else.
-  const { loaded, saved, log, savedLocked, discardedNote } = useMemo(() => {
+  const { loaded, saved, log, savedLocked, discardedNote, armAtLoad } = useMemo(() => {
     const loaded = loadRun(mock);
-    const log = new EvidenceLog(mock, () => env.wallet.extensionVersion);
+    // The version is the wallet's own word: cut and written out before it reaches the file.
+    const log = new EvidenceLog(mock, () => remoteValue(env.wallet.extensionVersion) as string | null);
     const saved = loaded.state === 'ok' ? loaded.run : null;
     let discardedNote: ReturnType<typeof peekDiscarded> = null;
     if (saved) {
@@ -285,7 +315,10 @@ export function App() {
       if (discardedNote) log.add(0, 'run.previous-discarded', discardedNote);
       if (loaded.state === 'unreadable') log.add(0, 'run.unreadable');
     }
-    return { loaded, saved, log, savedLocked: !!saved && isLocked(mock, saved.request.id, saved.depositAddress), discardedNote };
+    const savedLocked = !!saved && isLocked(mock, saved.request.id, saved.depositAddress);
+    // W2: a restored run in which the wallet was asked (a transaction id or a send lock). Its page loads are part of a
+    // real run, so they write from the start.
+    return { loaded, saved, log, savedLocked, discardedNote, armAtLoad: !!saved && (!!saved.txid || savedLocked) };
   }, [mock, env]);
   const [, bump] = useState(0);
   const rerender = useCallback(() => bump((x) => x + 1), []);
@@ -295,6 +328,11 @@ export function App() {
   }, [log, rerender]);
   // A page that is only looked at writes no evidence file: entries wait in memory until the operator's first click
   // and are written together with the first entry after it. A click made by a script does not count.
+  // The exception (W2): the page load of a run in which the wallet was asked writes at once, and from then on every
+  // entry, so that the route states seen while the operator only watches are in a file.
+  useEffect(() => {
+    if (armAtLoad) log.arm(true);
+  }, [log, armAtLoad]);
   useEffect(() => {
     const arm = (e: Event) => {
       if (e.isTrusted) log.arm();
@@ -314,6 +352,8 @@ export function App() {
   /** Set when another tab changed the stored run: this tab stops acting. */
   const [stale, setStale] = useState(false);
   const [storeErr, setStoreErr] = useState('');
+  /** W1: an action stopped because its entry is in no written evidence file. */
+  const [writeStop, setWriteStop] = useState<WriteStop | null>(null);
   // 1 deployment
   const [dep, setDep] = useState<Deployment | null>(null);
   const [depCheck, setDepCheck] = useState<DepCheck>({ state: 'checking', detail: 'reading the deployment file' });
@@ -336,6 +376,13 @@ export function App() {
     },
     [mock],
   );
+  /** W4: what the browser stores about a sent deployment transaction now; another tab may have written it. */
+  const syncDeployNote = useCallback(() => {
+    const now = loadDeploySent(mock);
+    setDepSentState(now.hash);
+    setDepNoteErr(now.unreadable ? `a stored note about a sent deployment transaction cannot be read (${now.unreadable})` : '');
+    return now;
+  }, [mock]);
   /** A confirmed deployment for which 56.json is not written yet. */
   const [pinPending, setPinPending] = useState<Hex | null>(null);
   // EVM wallets announced by EIP-6963
@@ -345,7 +392,7 @@ export function App() {
   const [preview, setPreview] = useState<EvmPreview | null>(null);
   // 2 request
   const [payee, setPayee] = useState('');
-  const [amountStr, setAmountStr] = useState('1');
+  const [amountStr, setAmountStr] = useState(GATE_USDT);
   const [runNo, setRunNo] = useState('1');
   const [reqErr, setReqErr] = useState('');
   const [request, setRequest] = useState<Request | null>(saved?.request ?? null);
@@ -383,6 +430,8 @@ export function App() {
   const [timeline, setTimeline] = useState<TimelineRow[]>([]);
   const [latest, setLatest] = useState<StatusResponse | null>(null);
   const [trackNote, setTrackNote] = useState('');
+  /** The route answered with a record that cannot be read; cleared by the next record that can. */
+  const [recordProblem, setRecordProblem] = useState('');
   const [tracking, setTracking] = useState(!!saved?.txid);
   const [bal, setBal] = useState<bigint | null>(null);
   const [successAt, setSuccessAt] = useState<number | null>(saved?.successAt ?? null);
@@ -450,13 +499,18 @@ export function App() {
       // A change of the send locks in another tab stops this tab too: a lock released there must not make a quote
       // shown here payable.
       if (e.key === null || e.key === lockKey(mock) || (e.key === runKey(mock) && fingerprint(e.newValue) !== storedFp.current)) setStale(true);
+      // W4: a deployment transaction sent (or its note removed) in another tab shows here at once.
+      if (e.key === null || e.key === deploySentKey(mock)) {
+        if (syncDeployNote().hash) setPreview((p) => (p?.kind === 'deploy' ? null : p));
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [mock, rerender]);
+  }, [mock, rerender, syncDeployNote]);
 
-  // A saved request must still derive the same invoice address from the deployment file.
-  const requestMatches = !!request && !!dep && deriveInvoiceAddress(request.terms, { factory: dep.factory, vaultImplementation: dep.implementation }) === request.invoice;
+  // A saved request must still belong to the deployment file: the invoice address, the invoice id and the reference
+  // hash are all recomputed from the stored terms and the pinned factory (W3; the send lock of an invoice is keyed by its id).
+  const requestMatches = useMemo(() => !!request && !!dep && requestMatchesDeployment(request, { factory: dep.factory, vaultImplementation: dep.implementation }), [request, dep]);
 
   // EVM wallet choice (EIP-6963).
   useEffect(() => watchWallets(setWallets), []);
@@ -467,13 +521,40 @@ export function App() {
 
   const L = (step: number, event: string, data?: unknown) => log.add(step, event, data);
 
+  /**
+   * W1: called right after the entry of an action that asks a wallet, or asks the route for a real quote. The action
+   * goes on only when that entry is in a written evidence file. Such an action is the operator's act however the press
+   * reached the page, so the log is armed here, as in pay(). False when the write failed or no file exists: the notice
+   * with "Write again" is shown at the action, and the caller returns without sending anything.
+   */
+  async function entryWritten(at: WriteStop['at'], step: number, notSentEvent: string): Promise<boolean> {
+    log.arm(true);
+    await log.written();
+    if (log.inFile) {
+      setWriteStop((w) => (w?.at === at ? null : w));
+      return true;
+    }
+    setWriteStop({ at, why: log.lastError ?? 'nothing was written' });
+    // Kept with the log, so that a later file does not read as if the action had gone out.
+    L(step, notSentEvent, { reason: 'the evidence file could not be written' });
+    return false;
+  }
+  /** "Write again": one more entry, which posts the whole log of this page load. The notice goes when it is in a file. */
+  async function writeAgain() {
+    log.arm();
+    L(0, 'evidence.retry');
+    await log.written();
+    if (log.inFile) setWriteStop(null);
+  }
+  const notWritten = (at: WriteStop['at']) => (writeStop?.at === at ? <NotWritten why={writeStop.why} onRetry={() => void writeAgain()} /> : null);
+
   // Step 1: load the deployment file and check the chain.
   const checkDeployment = useCallback(async () => {
     setDepCheck({ state: 'checking', detail: 'reading the deployment file' });
     try {
       const r = await fetch('/__gate/deployment', { headers: { 'x-gate': '1' } });
       const j = (await r.json()) as { source: string; data: Record<string, unknown>; predicted: Record<string, unknown> };
-      if (!r.ok) throw new Error('deployment endpoint failed');
+      if (!r.ok) throw new PageError('deployment endpoint failed');
       const d = j.data;
       const factory = getAddress(String(d.factory));
       const implementation = getAddress(String(d.vaultImplementation ?? d.implementation));
@@ -547,7 +628,7 @@ export function App() {
       (ok) => {
         if (live) {
           setDetected(ok);
-          L(3, 'wallet.detect', { found: ok, walletReportedVersion: env.wallet.extensionVersion });
+          L(3, 'wallet.detect', { found: ok, walletReportedVersion: remoteValue(env.wallet.extensionVersion) });
         }
       },
       () => live && setDetected(false),
@@ -587,15 +668,18 @@ export function App() {
       let to: Address;
       let data: Hex;
       if (kind === 'deploy') {
-        if (!initCode?.data || !dep?.salt || !dep.deployer) throw new Error('the init code is not checked against predicted.json');
+        if (!initCode?.data || !dep?.salt || !dep.deployer) throw new PageError('the init code is not checked against predicted.json');
+        // W4: another tab may have sent the deployment since this one was opened.
+        const note = syncDeployNote();
+        if (note.hash || note.unreadable) throw new PageError('a deployment transaction was already sent from this browser, or its stored note cannot be read: nothing is prepared');
         to = dep.deployer;
         data = concat([dep.salt, initCode.data]);
       } else {
-        if (!request || !requestMatches || !dep) throw new Error('no request that matches the deployment file');
+        if (!request || !requestMatches || !dep) throw new PageError('no request that matches the deployment file');
         to = dep.factory;
         data = encodeFunctionData({ abi: invoiceFactoryAbi, functionName: 'settle', args: [toContractTerms(request.terms)] });
       }
-      if (!evmReady) throw new Error(evmChoice.label);
+      if (!evmReady) throw new PageError(evmChoice.label);
       const account = await env.evm.prepare(evmChoice.provider);
       const walletLabel = env.evm.simulated && !evmChoice.provider ? `simulated wallet (${evmChoice.label})` : evmChoice.label;
       setPreview({ kind, account, to, data, provider: evmChoice.provider, walletLabel });
@@ -638,12 +722,12 @@ export function App() {
     setDepMsg(`sent ${hash}; waiting for the receipt`);
     try {
       const rc = await confirmTx((a) => env.chain.waitForTransactionReceipt(a), hash);
-      L(1, 'deploy.receipt', { sent: hash, hash: rc.transactionHash, block: rc.blockNumber });
+      L(1, 'deploy.receipt', { sent: hash, hash: remoteValue(rc.transactionHash), block: rc.blockNumber });
       // A lagging node of the load balancer may not show the code yet.
       let code = false;
       for (let i = 0; i < 10 && !(code = await hasCode(env.chain, dep.factory)); i++) await sleep(2000);
       if (!code) {
-        setDepMsg(`confirmed ${rc.transactionHash}, but the RPC shows no code at the factory yet: press Re-check`);
+        setDepMsg(`confirmed ${remoteText(rc.transactionHash)}, but the RPC shows no code at the factory yet: press Re-check`);
         return;
       }
       setDepSent(null);
@@ -661,25 +745,51 @@ export function App() {
   }
   /** The operator states, after looking at the wallet, that the sent transaction was cancelled or dropped. */
   function forgetDeploy() {
-    if (!window.confirm(`Forget the deployment transaction ${depSent ?? '(unreadable note)'}? Do this only after the wallet history shows that it was cancelled, replaced or dropped. If it is still on its way, a second deployment reverts and costs gas.`)) return;
+    if (
+      !window.confirm(
+        `Forget the deployment transaction ${depSent ?? '(unreadable note)'}? Do this only after the wallet history shows that it was cancelled, replaced or dropped. What a wrong answer costs: if the first transaction is still on its way, a second deployment sent now fails and costs its gas, nothing else.`,
+      )
+    )
+      return;
     L(1, 'deploy.note.cleared', { hash: depSent, by: 'operator' });
     setDepSent(null);
     setDepMsg('');
   }
+  const deployLockName = `gate.deploy.${mock ? 'mock' : 'real'}`;
   async function deployWithWallet(p: EvmPreview) {
     if (!dep || depSent !== null || depNoteErr) return;
     setDepBusy(true);
     setDepMsg('');
+    let following = false;
     try {
       L(1, 'deploy.send', { to: p.to, from: p.account, dataBytes: (p.data.length - 2) / 2, salt: dep.salt, initCodeHash: dep.initCodeHash });
-      const hash = await env.evm.send(p, p.provider);
+      // W1: the wallet is asked only after this entry is in a written file.
+      if (!(await entryWritten('deploy', 1, 'deploy.not-sent'))) return;
+      // W4: one tab at a time is at the wallet with a deployment, and the stored note is read again immediately before
+      // the transaction is handed to the wallet: a tab that was open before another one sent stops here.
+      const out = await navigator.locks.request(deployLockName, { ifAvailable: true }, async (held): Promise<{ hash: Hex } | { stop: string }> => {
+        if (!held) return { stop: 'another tab of this page is at the wallet with the deployment transaction' };
+        const note = syncDeployNote();
+        if (note.hash) return { stop: `a deployment transaction was already sent from this browser (${note.hash})` };
+        if (note.unreadable) return { stop: 'the stored note about a sent deployment transaction cannot be read' };
+        const hash = await env.evm.send(p, p.provider);
+        setDepSent(hash); // stored before the lock is released
+        return { hash };
+      });
       setPreview(null);
-      setDepSent(hash);
-      L(1, 'deploy.txhash', { hash });
-      await followDeploy(hash);
+      if ('stop' in out) {
+        setDepMsg(`Nothing was sent: ${out.stop}.`);
+        L(1, 'deploy.not-sent', { reason: out.stop });
+        return;
+      }
+      L(1, 'deploy.txhash', { hash: out.hash });
+      following = true;
+      await followDeploy(out.hash);
     } catch (e) {
       setDepMsg(`failed: ${msg(e)}`);
-      setDepBusy(false);
+    } finally {
+      // followDeploy ends the busy state itself.
+      if (!following) setDepBusy(false);
     }
   }
 
@@ -687,20 +797,20 @@ export function App() {
   async function createRequest() {
     setReqErr('');
     try {
-      if (!dep) throw new Error('deployment not loaded');
+      if (!dep) throw new PageError('deployment not loaded');
       const cur = loadRun(mock);
-      if (cur.state === 'unreadable') throw new Error('stored data is unreadable: discard it first (top of the page)');
+      if (cur.state === 'unreadable') throw new PageError('stored data is unreadable: discard it first (top of the page)');
       if (stale || fingerprint(cur.raw) !== storedFp.current) {
         setStale(true);
-        throw new Error('this run changed in another tab: reload the page');
+        throw new PageError('this run changed in another tab: reload the page');
       }
-      if (getAddress(payee) !== payee) throw new Error(`payee is not an EIP-55 checksummed address; checksummed form: ${getAddress(payee)}`);
+      if (getAddress(payee) !== payee) throw new PageError(`payee is not an EIP-55 checksummed address; checksummed form: ${getAddress(payee)}`);
       const n = Number(amountStr);
-      if (!(n > 0) || n > MAX_USDT) throw new Error(`amount must be greater than 0 and at most ${MAX_USDT} USDT`);
-      if (!/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new Error('amount: decimal with at most 6 places');
-      if (!/^\d{1,4}$/.test(runNo)) throw new Error('run number: 1 to 4 digits');
+      if (!(n > 0) || n > MAX_USDT) throw new PageError(`amount must be greater than 0 and at most ${MAX_USDT} USDT`);
+      if (!/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new PageError('amount: decimal with at most 6 places');
+      if (!/^\d{1,4}$/.test(runNo)) throw new PageError('run number: 1 to 4 digits');
       const sanctioned = await isSanctioned(env.chain, payee as Address);
-      if (sanctioned) throw new Error('the sanctions oracle flags this payee; refusing');
+      if (sanctioned) throw new PageError('the sanctions oracle flags this payee; refusing');
       const salt = `0x${Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, '0')).join('')}` as Hex;
       const terms: Terms = {
         chainId: 56,
@@ -768,13 +878,13 @@ export function App() {
   async function resumeFromLink() {
     setResumeErr('');
     try {
-      if (!dep) throw new Error('deployment not loaded');
+      if (!dep) throw new PageError('deployment not loaded');
       const factoryOpts = { factory: dep.factory, vaultImplementation: dep.implementation };
       const data = decodeReceiptLink(resumeLink.trim(), factoryOpts);
       const cur = loadRun(mock); // the run stored now, which may be newer than the one restored at load
-      if (cur.state === 'unreadable') throw new Error('stored data is unreadable: discard it first');
+      if (cur.state === 'unreadable') throw new PageError('stored data is unreadable: discard it first');
       const current = cur.state === 'ok' ? cur.run : null;
-      if (current && current.depositAddress === data.depositAddress && current.txid === data.zcashTxid) throw new Error('this payment is already the run on this page');
+      if (current && current.depositAddress === data.depositAddress && current.txid === data.zcashTxid) throw new PageError('this payment is already the run on this page');
       const invoice = deriveInvoiceAddress(data.terms, factoryOpts);
       let route: StatusResponse | null = null;
       try {
@@ -784,7 +894,7 @@ export function App() {
       }
       const q = route?.quoteResponse;
       if (q && (q.quote.depositAddress !== data.depositAddress || String(q.quoteRequest.recipient).toLowerCase() !== invoice.toLowerCase())) {
-        throw new Error('the route record of this deposit address is for another invoice; the link does not match the pinned factory');
+        throw new PageError('the route record of this deposit address is for another invoice; the link does not match the pinned factory');
       }
       if (current && !window.confirm('Replace the run now on this page? Its send lock is kept.')) return;
       const request: Request = { terms: data.terms, refHash: deriveRefHash(data.terms), id: deriveInvoiceId(data.terms, dep.factory), invoice, payLink: encodePayLink(ORIGIN, data.terms) };
@@ -816,7 +926,8 @@ export function App() {
       setBalance(b);
       const ok = env.wallet.chainId === 'zcash:mainnet' && isMainnetTransparentAddress(t) && /^(u1|zs1)/.test(s);
       // Balances and the shielded address are shown on screen only: nothing that reveals them goes into the evidence file.
-      L(3, 'wallet.connected', { chainId: env.wallet.chainId, transparent: t, ...addressKind(s), mainnet: ok, walletReportedVersion: env.wallet.extensionVersion });
+      // What the wallet reports is cut and written out; a mainnet address passes unchanged.
+      L(3, 'wallet.connected', { chainId: remoteValue(env.wallet.chainId), transparent: remoteValue(t), ...addressKind(s), mainnet: ok, walletReportedVersion: remoteValue(env.wallet.extensionVersion) });
       if (ok) await checkLinkability(t);
       else setLink(null);
     } catch (e) {
@@ -828,7 +939,7 @@ export function App() {
   walletEvent.current = (kind) => {
     const t = env.wallet.transparentAddress;
     const s = env.wallet.shieldedAddress;
-    L(3, `wallet.${kind}`, { transparent: t });
+    L(3, `wallet.${kind}`, { transparent: remoteValue(t) });
     setBalance(null);
     if (kind === 'disconnect' || !t || !s) {
       setConn(null);
@@ -865,18 +976,20 @@ export function App() {
   if (stale) blockersDry.push('a reload: this run changed in another tab');
   if (depCheck.state === 'mismatch') blockersDry.push(MISMATCH);
   if (!request) blockersDry.push('create the request (step 2)');
+  else if (dep && !requestMatches) blockersDry.push(NO_MATCH);
   if (!ack) blockersDry.push('accept the terms (step 4)');
   if (!isMainnetTransparentAddress(refundTo)) blockersDry.push('a mainnet transparent refund address (connect the wallet, or type one for an indicative quote)');
   const blockersReal: string[] = [];
   if (resumed) blockersReal.push('restored from a receipt link');
   if (!request) blockersReal.push('create the request (step 2)');
-  else if (dep && !requestMatches) blockersReal.push('the saved request does not match the deployment file; discard the run');
+  else if (dep && !requestMatches) blockersReal.push(NO_MATCH);
   if (!ack) blockersReal.push('accept the terms (step 4)');
   if (depCheck.state === 'mismatch') blockersReal.push(MISMATCH);
   else if (!deployed) blockersReal.push('the factory is not confirmed on chain (step 1)');
   if (!netOk) blockersReal.push('Noir Wallet connected on Zcash mainnet (step 3)');
   if (!dry) blockersReal.push('an indicative quote first: it bounds the real one at 110%');
   else if (dry.skewMs !== null && Math.abs(dry.skewMs) > CLOCK_BLOCK_MS) blockersReal.push('a correct clock on this computer (see the note under the indicative quote)');
+  if (log.lastError) blockersReal.push(NOT_WRITTEN);
   if (txid) blockersReal.push('a payment was already sent for this run');
   else {
     const conflict = request ? storedConflict(depositAddr) : stale ? 'this run changed in another tab: reload the page' : null;
@@ -890,10 +1003,14 @@ export function App() {
     setQuoteErr('');
     setQuoteBusy(true);
     try {
-      if (!isDry && blockersReal.length) throw new Error(`blocked: ${blockersReal.join('; ')}`);
+      if (!isDry && blockersReal.length) throw new PageError(`blocked: ${blockersReal.join('; ')}`);
+      if (isDry && blockersDry.length) throw new PageError(`blocked: ${blockersDry.join('; ')}`);
       const pinned = { factory: dep.factory, vaultImplementation: dep.implementation };
       const req = buildQuoteRequest({ terms: request.terms, ...pinned, refundTo, dry: isDry, now: env.now() });
       L(5, isDry ? 'quote.dry.request' : 'quote.real.request', req);
+      // W1: a real quote makes the route create a deposit address, so its request is in a written file first. A dry
+      // quote is not held back.
+      if (!isDry && !(await entryWritten('quote', 5, 'quote.real.not-requested'))) return;
       if (!isDry) {
         setReal(null);
         setRealRaw(null);
@@ -913,7 +1030,7 @@ export function App() {
       else {
         // Another tab may have paid while the route was answering.
         const conflict = storedConflict(null);
-        if (conflict) throw new Error(`the quote is not used: ${conflict}`);
+        if (conflict) throw new PageError(`the quote is not used: ${conflict}`);
         setReal({ req, ok, at: env.now(), indicativeZat: dry?.amountInZat ?? 0n, skewMs });
         setRealRaw(res);
       }
@@ -950,7 +1067,8 @@ export function App() {
     }
     // SPEC section 6, step 6: a quote restored from storage is shown only. Paying needs a quote validated in this page load.
     if (real === restoredReal) out.push(RESTORED);
-    if (!deployed || !requestMatches) out.push('the factory is not confirmed for this request (step 1)');
+    if (dep && !requestMatches) out.push(NO_MATCH);
+    else if (!deployed) out.push('the factory is not confirmed for this request (step 1)');
     if (!netOk || env.wallet.chainId !== 'zcash:mainnet') out.push('connect Noir Wallet on Zcash mainnet (step 3)');
     else if (real.req.refundTo !== env.wallet.transparentAddress) out.push('the quote refunds to another address than the connected wallet; create a new quote');
     const wrong = realQuoteProblem({ req: real.req, depositAddress: real.ok.depositAddress }, { invoice: request.invoice, amount: request.terms.amount, expiry: request.terms.expiry, token: request.terms.token });
@@ -964,7 +1082,7 @@ export function App() {
     else if (!preOk) out.push(pre.state === 'unreadable' ? 'the wallet’s maximum could not be read: acknowledge it under the pre-flight' : 'run the pre-flight and get a pass (the wallet’s maximum is below the amount)');
     if (netOk && link === null) out.push('the linkability check has not finished');
     if (link?.outcome === 'COULD_NOT_CHECK' && !linkAck) out.push('acknowledge that the linkability check could not be made (step 3)');
-    if (log.lastError) out.push('the evidence file could not be written (last write failed)');
+    if (log.lastError) out.push(NOT_WRITTEN);
     if (!payConfirm) out.push('tick the confirmation');
     if (env.now() - real.at > STALE_QUOTE_MS && !staleAck) out.push('tick the old-quote box');
     return out;
@@ -1002,12 +1120,8 @@ export function App() {
       return;
     }
     L(6, 'pay.send', { walletArgs: args });
-    await log.written();
     // The wallet is called only after this entry is in the file: a failed write, or no write at all, stops here.
-    if (log.lastError || log.file === null || log.held > 0) {
-      setPayErr(`The evidence file could not be written (${log.lastError ?? 'nothing was written'}). Nothing was sent.`);
-      return;
-    }
+    if (!(await entryWritten('pay', 6, 'pay.not-sent'))) return;
     const why = payBlockers();
     if (why.length > 0) {
       setPayErr(`Nothing was sent: ${why.join('; ')}.`);
@@ -1027,7 +1141,7 @@ export function App() {
     try {
       const answer: unknown = await env.wallet.signAndSendTransaction(args);
       const t = txidFromAnswer(answer);
-      if (!t) throw new Error(`the wallet returned something that is not a transaction id: ${String(toJson(answer)).slice(0, 80)}`);
+      if (!t) throw new PageError(`the wallet returned something that is not a transaction id: ${remoteText(answer)}`);
       L(6, 'pay.txid', { txid: t, fundingSource: 'shielded', to: args.to, amount: args.amount });
       await acceptTxid(t, 'adapter', env.now());
     } catch (e) {
@@ -1109,14 +1223,20 @@ export function App() {
       const partly = o.unreadable.length > 0 ? ` Its list of Zcash transactions could not be read in full (${o.unreadable.join('; ')}).` : '';
       setRouteSeen(
         st.status !== 'PENDING_DEPOSIT' || o.hashes.length > 0
-          ? `The route has seen a deposit for this address (state ${st.status}${o.hashes.length ? `, transaction ${o.hashes.join(', ')}` : ''}).${partly} Do not discard this run.`
+          ? `The route has seen a deposit for this address (state ${remoteText(st.status)}${o.hashes.length ? `, transaction ${o.hashes.join(', ')}` : ''}).${partly} Do not discard this run.`
           : o.unreadable.length > 0
-            ? `The route lists something for this address that this page cannot read (state ${st.status}).${partly} Treat it as a deposit that was seen: do not discard this run.`
+            ? `The route lists something for this address that this page cannot read (state ${remoteText(st.status)}).${partly} Treat it as a deposit that was seen: do not discard this run.`
             : 'The route reports no deposit yet (state PENDING_DEPOSIT). This does not show that nothing was sent: wait and look at the wallet history again.',
       );
     } catch (e) {
       L(6, 'route.check.error', routeError(e));
-      setRouteSeen(`The route could not be read (${msg(e)}). Nothing is known from this.`);
+      // A record that cannot be read (for example a swapDetails that is no object) is an answer of the route for this
+      // address, not "nothing reported yet": the run is not to be discarded on it.
+      setRouteSeen(
+        e instanceof RouteError && e.code === 'BAD_RESPONSE'
+          ? `The route answered for this address with a record that this page cannot read (${msg(e)}). Treat it as a deposit that was seen: do not discard this run.`
+          : `The route could not be read (${msg(e)}). Nothing is known from this.`,
+      );
     }
   }
   // Closing or reloading while the wallet window is open asks first.
@@ -1140,6 +1260,8 @@ export function App() {
         rerender();
       },
       walletCalls: () => m.walletCalls(),
+      evmCalls: () => m.evmCalls(),
+      quoteCalls: () => m.quoteCalls(),
       switchAccount: () => m.switchAccount(),
       holdWallet: () => m.holdWallet(),
       releaseWallet: () => m.releaseWallet(),
@@ -1170,12 +1292,13 @@ export function App() {
     try {
       const st = await env.route.status(depositAddr);
       setLatest(st);
+      setRecordProblem('');
       const origin = routeHashColumn(st.swapDetails.originChainTxHashes, 'origin');
       const dest = routeHashColumn(st.swapDetails.destinationChainTxHashes, 'destination');
       const key = JSON.stringify([st.status, origin, dest]);
       if (key !== lastKey.current) {
         lastKey.current = key;
-        const row = { at: utc(), status: st.status, origin, dest };
+        const row = { at: utc(), status: remoteText(st.status), origin, dest };
         setTimeline((t) => [...t, row]);
         L(7, 'status.change', distilStatus(st));
       }
@@ -1189,11 +1312,23 @@ export function App() {
       if (TERMINAL.includes(st.status)) {
         stopRef.current = true;
         setTracking(false);
-        setTrackNote(`stopped: route state ${st.status}`);
+        setTrackNote(`stopped: route state ${remoteText(st.status)}`);
         L(7, 'track.stop', { reason: st.status, invoiceTokenBalance: b });
       }
     } catch (e) {
-      setTrackNote(`status read failed: ${msg(e)}`);
+      if (e instanceof RouteError && e.code === 'BAD_RESPONSE') {
+        // W7: the route answered and its record cannot be read (for example a swapDetails that is no object). That is
+        // a problem of the record, never "no transaction reported yet": the table says so and nothing is concluded.
+        const problem = msg(e);
+        setRecordProblem(problem);
+        const key = JSON.stringify(['unreadable', problem]);
+        if (key !== lastKey.current) {
+          lastKey.current = key;
+          setTimeline((t) => [...t, { at: utc(), status: 'record cannot be read', origin: NO_HASHES, dest: NO_HASHES, problem }]);
+          // Codes only: the text of the problem can name a word the route chose.
+          L(7, 'status.unreadable', { observedAt: new Date().toISOString(), error: routeError(e) });
+        }
+      } else setTrackNote(`status read failed: ${msg(e)}`);
     }
   }, [depositAddr, env, readBalance, txidAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1254,6 +1389,8 @@ export function App() {
     setSettleErr('');
     try {
       L(8, 'settle.send', { to: p.to, from: p.account, terms: request.terms });
+      // W1: the wallet is asked only after this entry is in a written file.
+      if (!(await entryWritten('settle', 8, 'settle.not-sent'))) return;
       const sent = await env.evm.send(p, p.provider);
       setPreview(null);
       setSettleTx(sent);
@@ -1323,7 +1460,7 @@ export function App() {
     ];
   };
 
-  const status = latest?.status ?? '';
+  const status = latest ? remoteText(latest.status) : '';
   const hint: Record<string, string> = {
     INCOMPLETE_DEPOSIT: 'The route saw less than the quoted amount. Do not send more. See the runbook (INCOMPLETE_DEPOSIT).',
     REFUNDED: 'The route refunded the deposit to your transparent refund address, minus fees. See the runbook.',
@@ -1373,7 +1510,7 @@ export function App() {
         {log.lastError ? (
           <span className="err">
             {' '}
-            | evidence write error: {log.lastError} <button onClick={() => L(0, 'evidence.retry')}>Write again</button>
+            | evidence write error: {log.lastError} <button onClick={() => void writeAgain()}>Write again</button>
           </span>
         ) : null}
       </p>
@@ -1423,7 +1560,8 @@ export function App() {
             <p>Follow the section "Deployment" of contracts/README.md, then press Re-check.</p>
           </div>
         )}
-        {depMsg && <p>{depMsg}</p>}
+        {depMsg && <p id="dep-msg">{depMsg}</p>}
+        {notWritten('deploy')}
         {pinPending && !depBusy && <button onClick={() => void pinDeployment(pinPending)}>Try to write 56.json again</button>}
         {depCheck.state === 'deployed' && !dep?.pinned && <p className="muted">contracts/deployments/56.json does not exist; the predicted address was verified on chain instead. Create 56.json with the deployment transaction hash and block when convenient.</p>}
       </Step>
@@ -1437,7 +1575,7 @@ export function App() {
               <input value={payee} onChange={(e) => setPayee(e.target.value.trim())} placeholder="0x..." size={46} />
             </label>
             <label>
-              Amount (USDT; fixed 1, advanced cap {MAX_USDT})
+              Amount (USDT; Gate G1 pays {GATE_USDT}, this page allows at most {MAX_USDT})
               <input value={amountStr} onChange={(e) => setAmountStr(e.target.value.trim())} size={8} />
             </label>
             <label>
@@ -1472,8 +1610,8 @@ export function App() {
         {walletErr && <p className="err">{walletErr}</p>}
         {conn && (
           <div>
-            <pre>{`adapter chain id:   ${env.wallet.chainId}\ntransparent (refund address): ${conn.transparent}\nshielded:           ${short(conn.shielded)} (shortened; only its kind is recorded)\nwallet version:     ${env.wallet.extensionVersion ?? 'not reported'}`}</pre>
-            <Raw title="balances (strings from the wallet)" v={balance} />
+            <pre>{`adapter chain id:   ${remoteText(env.wallet.chainId)}\ntransparent (refund address): ${remoteText(conn.transparent)}\nshielded:           ${remoteText(short(conn.shielded))} (shortened; only its kind is recorded)\nwallet version:     ${env.wallet.extensionVersion === null || env.wallet.extensionVersion === undefined ? 'not reported' : remoteText(env.wallet.extensionVersion)}`}</pre>
+            <Raw title="balances (strings from the wallet)" v={balance} remote />
             <p>
               Network: <Tag s={netOk ? 'pass' : 'fail'} />{' '}
               {netOk ? 'Zcash mainnet' : 'NOT Zcash mainnet (chain id, t1/t3 address and u1/zs1 address are all checked). Stop: the page refuses to continue.'}
@@ -1527,6 +1665,7 @@ export function App() {
         {blockersDry.length > 0 && <p className="muted">Indicative quote needs: {blockersDry.join('; ')}.</p>}
         {blockersReal.length > 0 && <p className="muted">Real quote needs: {blockersReal.join('; ')}.</p>}
         {quoteErr && <p className="err">{quoteErr}</p>}
+        {notWritten('quote')}
         {/EXPIRED|DEADLINE|AMOUNT_IN_TOO_HIGH/.test(quoteErr) && <p className="warn">Take a fresh indicative quote and look at it before you create the real one.</p>}
         {/DRY_DEPOSIT_ADDRESS/.test(quoteErr) && <p className="warn">The route answered an indicative request with a deposit address. No address from that answer is shown or used, and nothing was sent. Take a fresh indicative quote.</p>}
         {/VIRTUAL_CHAIN_RECIPIENT|VIRTUAL_CHAIN_REFUND_RECIPIENT|CUSTOM_RECIPIENT_MSG/.test(quoteErr) && <p className="warn">The route's answer names routing that this page never asks for. The quote is not used, and nothing was sent.</p>}
@@ -1536,7 +1675,7 @@ export function App() {
             <pre>{`ZEC to pay: ${dry.amountInFormatted} (${dry.amountInZat} zatoshi)\ndeadline: ${dry.req.deadline}\ndeposit address: none (dry)`}</pre>
             <ClockNote skewMs={dry.skewMs} />
             <Raw title="request" v={dry.req} />
-            <Raw title="response (on screen only, not stored)" v={dry.res} />
+            <Raw title="response (on screen only, not stored)" v={dry.res} remote />
           </div>
         )}
         {real && (
@@ -1545,7 +1684,7 @@ export function App() {
             <pre>{`deposit address: ${real.ok.depositAddress}\nZEC to pay:      ${real.ok.amountInFormatted} (${real.ok.amountInZat} zatoshi)\nindicative was:  ${real.indicativeZat} zatoshi (the real quote may be at most 110% of it)\ndeadline:        ${real.req.deadline}\nquote deadline:  ${real.ok.quoteDeadline ?? 'none'}\nrecipient (invoice address): ${real.req.recipient}`}</pre>
             <ClockNote skewMs={real.skewMs} />
             <Raw title="request" v={real.req} />
-            {realRaw ? <Raw title="response (on screen only, not stored)" v={realRaw} /> : <p className="muted">The raw response is not kept across a reload.</p>}
+            {realRaw ? <Raw title="response (on screen only, not stored)" v={realRaw} remote /> : <p className="muted">The raw response is not kept across a reload.</p>}
           </div>
         )}
       </Step>
@@ -1598,6 +1737,11 @@ export function App() {
                 </label>
               </div>
             )}
+            {!txid && !locked && !paying && real !== restoredReal && (
+              <p className="muted" id="first-decline">
+                At your first Pay, decline once in the wallet on purpose before you approve. The page should then say "You declined the request in the wallet (provider code 4001)", and Pay works again for the same quote. Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made. That is an expected outcome of the first attempt, not a fault.
+              </p>
+            )}
             <button id="pay" disabled={paying || payBlockers().length > 0} onClick={() => void pay()}>
               Pay from shielded funds
             </button>
@@ -1605,6 +1749,7 @@ export function App() {
           </div>
         )}
         {payErr && <p className="err">{payErr}</p>}
+        {notWritten('pay')}
         {paying && (
           <p className="warn">
             Waiting for the wallet. Answer in the wallet window; do not close or reload this page while it is open. If you closed the wallet window and this message stays, reload the page: the send lock is kept, and the steps for an unclear outcome appear here.
@@ -1621,6 +1766,9 @@ export function App() {
               <li>If the transaction is there, or the route shows one, paste its id below.</li>
               <li>Only if it is still not there after that, discard this run and start a new request (new deposit address).</li>
             </ol>
+            <p id="decline-note">
+              If you declined the request in the wallet yourself and this box appeared all the same: Noir Wallet's documentation does not promise stable numeric error codes, so the page may not have recognised your decline (only provider code 4001 counts as one). The three steps still apply. After your own decline, with nothing in the wallet history, discard this run and start a new request. On a first attempt this is an expected outcome, not a fault.
+            </p>
             {routeSeen && <p id="route-seen">{routeSeen}</p>}
           </div>
         )}
@@ -1658,11 +1806,17 @@ export function App() {
         ) : (
           <div>
             <p>
-              Route status: <b>{status || 'not read yet'}</b> {tracking ? `(polling every ${env.pollMs / 1000} s, stops at SUCCESS, REFUNDED, FAILED or after 60 minutes)` : ''}
+              Route status: <b>{recordProblem ? 'the record cannot be read' : status || 'not read yet'}</b>
+              {recordProblem && status ? ` (last readable state: ${status})` : ''} {tracking ? `(polling every ${env.pollMs / 1000} s, stops at SUCCESS, REFUNDED, FAILED or after 60 minutes)` : ''}
             </p>
             {hint[status] && <p className="warn">{hint[status]}</p>}
             {trackNote && <p className="muted">{trackNote}</p>}
-            {latest && <Raw title="latest status response (on screen only, not stored)" v={latest} />}
+            {recordProblem && (
+              <p className="warn" id="record-problem">
+                The route answered for this deposit address with a record that cannot be read ({recordProblem}). Nothing is concluded from it, and it is not "no transaction reported yet": do not discard this run. Poll again later; verify says "Not verifiable" while it lasts.
+              </p>
+            )}
+            {latest && <Raw title={`latest ${recordProblem ? 'readable ' : ''}status response (on screen only, not stored)`} v={latest} remote />}
             <button onClick={() => void poll()} disabled={!depositAddr}>
               Poll now
             </button>{' '}
@@ -1681,8 +1835,16 @@ export function App() {
                   <tr key={i}>
                     <td>{r.at}</td>
                     <td>{r.status}</td>
-                    <HashCell c={r.origin} link={mock ? null : zecExplorer} />
-                    <HashCell c={r.dest} link={mock ? null : bscTx} />
+                    {r.problem ? (
+                      <td colSpan={2} className="warn">
+                        cannot be read: {r.problem}
+                      </td>
+                    ) : (
+                      <>
+                        <HashCell c={r.origin} link={mock ? null : zecExplorer} />
+                        <HashCell c={r.dest} link={mock ? null : bscTx} />
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -1711,6 +1873,7 @@ export function App() {
             <p>Equivalent command:</p>
             <pre>{castCmd}</pre>
             {settleErr && <p className="err">{settleErr}</p>}
+            {notWritten('settle')}
             {settleTx && <p>Settle transaction: {mock ? <code>{settleTx}</code> : <a href={bscTx(settleTx)} target="_blank" rel="noreferrer">{settleTx}</a>}</p>}
             {settleEvents.length > 0 && <Raw title="InvoiceSettled (from the settle receipt)" v={settleEvents} />}
             <h3>Settlement record (contract storage)</h3>

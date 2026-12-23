@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
+import { remoteText } from '@zecpay/core';
 import { concat, getAddress, keccak256, parseAbi, type Address, type Hex } from 'viem';
 
 export const MAX_BODY = 4_000_000;
@@ -46,7 +47,9 @@ const initCodeOf = (artifact: string): Hex => {
   const code = readJson<{ bytecode: { object: string } }>(artifact).bytecode.object;
   return (code.startsWith('0x') ? code : `0x${code}`) as Hex;
 };
-const reason = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : String(e));
+// The first line of an error. It can hold words of an RPC node, and the page shows it: it goes through the library's
+// one function for remote values (at most 80 characters, control and direction characters written out).
+const reason = (e: unknown) => remoteText(e instanceof Error ? (e.message.split('\n')[0] ?? '') : e);
 
 /**
  * SPEC section 5, rule 11: the writer of 56.json reads the deployment transaction from the node itself. The block is
@@ -56,7 +59,7 @@ const reason = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0] : 
 export async function checkPin(rpc: PinReader, p: Predicted, initCode: Hex, hash: Hex): Promise<{ block: number } | { error: string }> {
   try {
     const chainId = await rpc.getChainId();
-    if (chainId !== 56) return { error: `the RPC endpoint is on chain id ${chainId}, not 56` };
+    if (chainId !== 56) return { error: `the RPC endpoint is on chain id ${remoteText(chainId)}, not 56` };
     let client: unknown;
     try {
       client = await rpc.request({ method: 'web3_clientVersion' });
@@ -74,7 +77,7 @@ export async function checkPin(rpc: PinReader, p: Predicted, initCode: Hex, hash
     }
     if (rc.transactionHash !== hash) return { error: 'the receipt returned is not the receipt of this hash' };
     if (rc.status !== 'success') return { error: 'the transaction reverted' };
-    if (!rc.to || rc.to.toLowerCase() !== p.deployer.toLowerCase()) return { error: `the transaction was sent to ${rc.to ?? 'no address'}, not to the deterministic deployer` };
+    if (!rc.to || rc.to.toLowerCase() !== p.deployer.toLowerCase()) return { error: `the transaction was sent to ${rc.to ? remoteText(rc.to) : 'no address'}, not to the deterministic deployer` };
     if (keccak256(initCode) !== p.initCodeHash) return { error: 'the init code of the current build does not hash to initCodeHash of predicted.json' };
     const tx = await rpc.getTransaction({ hash });
     if (tx.input.toLowerCase() !== concat([p.salt as Hex, initCode]).toLowerCase()) return { error: 'the transaction input is not the salt followed by the init code of this factory' };

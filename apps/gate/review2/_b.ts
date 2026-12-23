@@ -7,7 +7,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 export const GATE = 'http://127.0.0.1:5174';
 export const MOCK_URL = `${GATE}/?mock=1`;
 export const PAYEE = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'; // anvil account 1: a public address, no key used
-export const OTHER_T = 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr'; // public test address already used by scripts/synthetic-link.ts
+export const OTHER_T = 't1QB647tKsHkF5Y3L4eJyYuNz3TrSFmxPsM'; // public test address already used by scripts/synthetic-link.ts
 
 export async function launch(): Promise<Browser> {
   const chrome = resolve(process.env.LOCALAPPDATA ?? '', 'Google/Chrome/Application/chrome.exe');

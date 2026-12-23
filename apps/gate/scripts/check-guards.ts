@@ -6,23 +6,29 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { UserRejectedError } from '@rhea-finance/zcash-wallet-adapter/core';
 import { NoirZcashWalletAdapter } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
-import type { VerifyResult } from '@zecpay/core';
+import { QuoteValidationError, REMOTE_TEXT_MAX, RouteError, invoiceAddress, invoiceId, parseStatusResponse, refHash, remoteText, type Terms, type VerifyResult } from '@zecpay/core';
 import { createPublicClient, type Address, type Hex } from 'viem';
 import { bsc } from 'viem/chains';
 import {
   MAX_ZAT_PER_RUN,
+  PageError,
+  TxFailed,
   addressKind,
   browserName,
   clockSkewMs,
   confirmTx,
   ensureChain,
   errorKind,
+  errorText,
   forEvidence,
   overCap,
   preflightSufficient,
   readPreflight,
   realQuoteProblem,
   releasesSendLock,
+  remoteJson,
+  remoteValue,
+  requestMatchesDeployment,
   routeHashColumn,
   sendTimeLeft,
   txidFromAnswer,
@@ -37,10 +43,10 @@ import { chooseWallet, type Announced } from '../src/wallets';
 assert.equal(overCap(MAX_ZAT_PER_RUN), false);
 assert.equal(overCap(MAX_ZAT_PER_RUN + 1n), true);
 assert.equal(overCap(0n), true);
-assert.equal(zatoshiFromString('0.04321005'), 4321005n);
+assert.equal(zatoshiFromString('0.00204321'), 204321n);
 for (const bad of ['', 'abc', '1e3', '-1', '.5', '0.000000001', 'NaN', 'Infinity', undefined, 1]) assert.equal(zatoshiFromString(bad), null, String(bad));
-assert.equal(preflightSufficient('0.04321005', 4321005n), true);
-assert.equal(preflightSufficient('0.04321004', 4321005n), false);
+assert.equal(preflightSufficient('0.00204321', 204321n), true);
+assert.equal(preflightSufficient('0.0020432', 204321n), false);
 assert.equal(preflightSufficient('not a number', 1n), false);
 assert.equal(sendTimeLeft('2026-01-01T01:00:00Z', null, Date.parse('2026-01-01T00:31:00Z')), 29 * 60_000);
 assert.equal(sendTimeLeft('2026-01-01T02:00:00Z', '2026-01-01T01:00:00Z', Date.parse('2026-01-01T00:00:00Z')), 60 * 60_000);
@@ -48,8 +54,8 @@ assert.equal(sendTimeLeft('nonsense', null, 0), 0);
 assert.equal(browserName('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'), 'Chrome 159');
 
 // Pre-flight: an answer of an unknown shape or unit is "unreadable", never a pass, and only its type is kept.
-assert.equal(readPreflight({ maxAmount: '0.0499', fee: '0.0001' }, 4321005n).state, 'sufficient');
-assert.equal(readPreflight({ maxAmount: '0.001', fee: '0.0001' }, 4321005n).state, 'insufficient');
+assert.equal(readPreflight({ maxAmount: '0.0499', fee: '0.0001' }, 204321n).state, 'sufficient');
+assert.equal(readPreflight({ maxAmount: '0.001', fee: '0.0001' }, 204321n).state, 'insufficient');
 for (const answer of [undefined, null, 'x', {}, { maxAmount: 123 }, { maxAmount: null }, { maxAmount: { zec: '1' } }, { maxAmount: '4990000' }, { maxAmount: '0.000000001' }]) {
   assert.equal(readPreflight(answer, 1n).state, 'unreadable', JSON.stringify(answer));
 }
@@ -92,7 +98,7 @@ const goodReq = {
   dry: false, recipient: inv, amount: '10', swapType: 'EXACT_OUTPUT' as const, originAsset: 'nep141:zec.omft.near',
   destinationAsset: 'nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near', deadline: new Date(1_900_000_000_000).toISOString(),
 };
-const q = (req: object, depositAddress = 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr') => ({ req: { ...goodReq, ...req } as never, depositAddress });
+const q = (req: object, depositAddress = 't1QB647tKsHkF5Y3L4eJyYuNz3TrSFmxPsM') => ({ req: { ...goodReq, ...req } as never, depositAddress });
 assert.equal(realQuoteProblem(q({}), terms), null);
 assert.match(realQuoteProblem(q({}, 't1notAnAddress'), terms) ?? '', /deposit address/);
 assert.match(realQuoteProblem(q({ recipient: '0x2222222222222222222222222222222222222222' }), terms) ?? '', /recipient/);
@@ -117,6 +123,61 @@ for (const r of [
   assert.equal(out.verdict.code, 'NOT_VERIFIABLE');
 }
 assert.equal(forEvidence(result('pass', 'status SUCCESS', 'ok', 'a reason of the page')).verdict.reason, 'a reason of the page');
+
+// W7: texts of errors and remote values (SPEC section 7, "Values of a remote answer in a text").
+{
+  const LONG = 'x'.repeat(200);
+  const HOSTILE = `safe\u202Etxet-desrever\u0007\u200B`;
+  // An error of a wallet, a node or the browser: first line only, cut to 80 characters, control and direction characters written out.
+  assert.equal(errorText(new Error(`first line\nsecond line ${LONG}`)), 'first line');
+  assert.equal(errorText(new Error(LONG)), `${'x'.repeat(REMOTE_TEXT_MAX)}… (200 characters)`);
+  assert.equal(errorText(new Error(HOSTILE)), 'safe\\u202Etxet-desrever\\u0007\\u200B');
+  assert.equal(errorText({ message: HOSTILE, code: -32000 }), 'safe\\u202Etxet-desrever\\u0007\\u200B');
+  assert.equal(errorText(LONG), `${'x'.repeat(REMOTE_TEXT_MAX)}… (200 characters)`);
+  assert.equal(errorText(undefined), 'undefined');
+  assert.equal(errorText(Object.create({ get message(): string { throw new Error('no'); } })), 'an error whose text cannot be read');
+  // The page's own words and the library's own words are shown whole.
+  assert.equal(errorText(new PageError(LONG)), LONG);
+  assert.equal(errorText(new TxFailed(LONG, false)), LONG);
+  const routeErr = new RouteError('HTTP', LONG, 500);
+  assert.equal(errorText(routeErr), routeErr.message);
+  const quoteErr = new QuoteValidationError([{ code: 'AMOUNT', expected: LONG, actual: LONG }]);
+  assert.equal(errorText(quoteErr), quoteErr.message);
+  // A wallet's error text inside a sentence of the page: cut where it is placed, the page's sentence stays whole.
+  const rejected = await ensureChain({ switchChain: async () => { throw new Error(`${HOSTILE}${LONG}`); }, addChain: async () => {} }).catch((e: unknown) => e);
+  assert.ok(rejected instanceof PageError);
+  assert.match((rejected as Error).message, /^the wallet did not switch to BNB Chain: safe\\u202Etxet.+… \(\d+ characters\)\. Add BNB Smart Chain in your wallet by hand .+then try again\.$/);
+  assert.doesNotMatch(errorText(rejected), /[\u202E\u0007\u200B]/);
+  const late: unknown = await confirmTx(async () => { throw new Error(`${HOSTILE}\nmore`); }, `0x${'aa'.repeat(32)}`).catch((e: unknown) => e);
+  assert.ok(late instanceof TxFailed);
+  assert.equal(late.message, `sent, not yet confirmed: 0x${'aa'.repeat(32)} (safe\\u202Etxet-desrever\\u0007\\u200B)`);
+  // The name and a text code of an error, for the evidence file.
+  assert.deepEqual(errorKind(Object.assign(new Error('x'), { name: HOSTILE, code: LONG })), { name: 'safe\\u202Etxet-desrever\\u0007\\u200B', code: `${'x'.repeat(REMOTE_TEXT_MAX)}… (200 characters)`, providerCode: null });
+  assert.deepEqual(errorKind(Object.assign(new Error('x'), { code: 4001 })), { name: 'Error', code: 4001, providerCode: null });
+  // A remote value for the evidence log: numbers stay numbers, everything else is cut and written out.
+  assert.deepEqual([remoteValue(460), remoteValue('204321'), remoteValue(undefined), remoteValue(null), remoteValue(Number.NaN), remoteValue(HOSTILE)], [460, '204321', undefined, null, 'NaN', 'safe\\u202Etxet-desrever\\u0007\\u200B']);
+  assert.equal(remoteValue(LONG), remoteText(LONG));
+  // A raw panel of a remote answer: every key and every text, the structure kept.
+  assert.deepEqual(remoteJson({ [HOSTILE]: [HOSTILE, 1, null, true, { deep: LONG }], n: 2n }), { 'safe\\u202Etxet-desrever\\u0007\\u200B': ['safe\\u202Etxet-desrever\\u0007\\u200B', 1, null, true, { deep: remoteText(LONG) }], n: '2' });
+  // The wallet's maximum on the screen.
+  assert.equal(readPreflight({ maxAmount: HOSTILE, fee: { z: LONG } }, 1n).maxShown, 'safe\\u202Etxet-desrever\\u0007\\u200B');
+  assert.match(readPreflight({ maxAmount: '1', fee: { z: LONG } }, 1n).feeShown, /^\{"z":"x+… \(208 characters\)$/);
+  assert.equal(readPreflight({ maxAmount: '0.0499', fee: '0.0001' }, 1n).maxShown, '0.0499');
+}
+
+// W3: the stored request is recomputed from its terms and the pinned factory: address, invoice id and reference hash.
+{
+  const pinned = { factory: '0x1111111111111111111111111111111111111111' as Address, vaultImplementation: '0x2222222222222222222222222222222222222222' as Address };
+  const t: Terms = { chainId: 56, token: '0x55d398326f99059fF775485246999027B3197955', payee: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', amount: 10n ** 18n, expiry: 2_000_000_000n, reference: 'G1 run 1', salt: `0x${'07'.repeat(32)}` };
+  const good = { terms: t, id: invoiceId(t, pinned.factory), refHash: refHash(t), invoice: invoiceAddress(t, pinned) };
+  assert.equal(requestMatchesDeployment(good, pinned), true);
+  assert.equal(requestMatchesDeployment({ ...good, id: `0x${'ab'.repeat(32)}` }, pinned), false, 'another invoice id');
+  assert.equal(requestMatchesDeployment({ ...good, refHash: `0x${'ab'.repeat(32)}` }, pinned), false, 'another reference hash');
+  assert.equal(requestMatchesDeployment({ ...good, invoice: pinned.factory }, pinned), false, 'another invoice address');
+  assert.equal(requestMatchesDeployment({ ...good, terms: { ...t, amount: t.amount + 1n } }, pinned), false, 'other terms');
+  assert.equal(requestMatchesDeployment(good, { ...pinned, factory: pinned.vaultImplementation }), false, 'another factory');
+  assert.equal(requestMatchesDeployment({ ...good, terms: { ...t, salt: '0x12' as Hex } }, pinned), false, 'terms that cannot be hashed');
+}
 
 // A sent transaction: a price change is followed; cancelled, replaced, reverted and not yet mined are told apart.
 const H = `0x${'aa'.repeat(32)}` as Hex;
@@ -233,14 +294,26 @@ assert.deepEqual(routeHashColumn(null, 'destination'), { hashes: [], unreadable:
 assert.deepEqual(routeHashColumn([{ hash: ZEC }, { hash: ` ${BSC} ` }], 'origin'), { hashes: [ZEC, BSC], unreadable: [] });
 const mixed = routeHashColumn([{ hash: ZEC }, 7, { hash: TEXT }, { hash: 5 }, null, [TEXT], TEXT], 'origin');
 assert.deepEqual(mixed.hashes, [ZEC]);
+// Draft 5 (W7): a text that is not a transaction hash is a problem of the library's own reader, in the order of the list.
 assert.deepEqual(mixed.unreadable, [
   'entry 2: a number in the origin hash list',
+  `entry 3: a text of ${TEXT.length} characters that is not a transaction hash in the origin hash list`,
   'entry 4: an object without a text hash in the origin hash list',
   'entry 5: null in the origin hash list',
   'entry 6: a list in the origin hash list',
   `entry 7: a text of ${TEXT.length} characters in the origin hash list`,
-  `entry 3: a text of ${TEXT.length} characters that is not a transaction hash in the origin hash list`,
 ]);
+// The page adds no rule of its own: what the column shows is what the library read, for every kind of "almost a hash".
+for (const almost of ['pending', '', `0x${'ab'.repeat(31)}`, `${'ab'.repeat(32)}0`, `https://example.invalid/tx/${'ab'.repeat(32)}`, `0x${'ab'.repeat(31)}zz`]) {
+  const got = routeHashColumn([{ hash: almost }], 'destination');
+  assert.deepEqual(got, { hashes: [], unreadable: [`entry 1: a text of ${almost.length} characters that is not a transaction hash in the destination hash list`] }, almost);
+}
+// W7: a swapDetails that is no object is refused by the library's reader of a status record (the mock world uses the same reader).
+for (const details of [TEXT, 7, true, [{ hash: ZEC }]]) {
+  assert.throws(() => parseStatusResponse({ status: 'PROCESSING', swapDetails: details }), (e: unknown) => e instanceof RouteError && e.code === 'BAD_RESPONSE' && !e.message.includes(TEXT), JSON.stringify(details));
+}
+assert.deepEqual(parseStatusResponse({ status: 'PROCESSING' }).swapDetails, {});
+assert.deepEqual(parseStatusResponse({ status: 'PROCESSING', swapDetails: null }).swapDetails, {});
 for (const notAList of [TEXT, { hash: ZEC }, 7, true]) {
   const got = routeHashColumn(notAList, 'destination');
   assert.deepEqual([got.hashes.length, got.unreadable.length], [0, 1], JSON.stringify(notAList));
@@ -271,11 +344,38 @@ assert.ok(!JSON.stringify([mixed, routeHashColumn(TEXT, 'destination')]).include
     await log.written();
     assert.deepEqual(posted.map((x) => x.entries.map((e) => e.event)), [['run.restored', 'deployment.check', 'request.created']]);
     assert.deepEqual([log.held, log.file, log.lastError], [0, 'evidence/g1/sim-run-x.json', null]);
+    assert.equal(log.inFile, true);
     // A failed write is still reported, as the Pay blocker needs it.
     fail = true;
     log.add(6, 'pay.send');
     await log.written();
     assert.equal(log.lastError, 'simulated disk failure');
+    assert.equal(log.inFile, false, 'W1: after a failed write the newest entry is in no file');
+    fail = false;
+    log.add(0, 'evidence.retry');
+    await log.written();
+    assert.deepEqual([log.inFile, posted.at(-1)?.entries.map((e) => e.event).slice(-2)], [true, ['pay.send', 'evidence.retry']], 'the next write carries the entry that failed');
+
+    // W2: the page load of a run in which the wallet was asked writes at once what it has, and every entry after it.
+    posted.length = 0;
+    const paid = new EvidenceLog(true, () => null);
+    assert.equal(paid.inFile, false, 'nothing written yet: no file');
+    paid.add(0, 'run.restored');
+    paid.arm(true);
+    await paid.written();
+    assert.deepEqual(posted.map((x) => x.entries.map((e) => e.event)), [['run.restored']]);
+    paid.add(7, 'status.change');
+    await paid.written();
+    assert.deepEqual(posted.at(-1)?.entries.map((e) => e.event), ['run.restored', 'status.change']);
+    paid.arm(true);
+    await paid.written();
+    assert.equal(posted.length, 2, 'arming again posts nothing');
+    // W1: an action that arms a log with nothing in it posts nothing, and there is no file.
+    posted.length = 0;
+    const empty = new EvidenceLog(true, () => null);
+    empty.arm(true);
+    await empty.written();
+    assert.deepEqual([posted.length, empty.inFile], [0, false]);
   } finally {
     globalThis.fetch = realFetch;
   }

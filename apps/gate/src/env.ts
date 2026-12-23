@@ -4,6 +4,7 @@ import {
   RouteClient,
   assessRefundAddress,
   browserZcashSources,
+  remoteText,
   type BnbReader,
   type QuoteRequest,
   type QuoteResponse,
@@ -13,7 +14,7 @@ import {
 } from '@zecpay/core';
 import { createPublicClient, createWalletClient, custom, type Address, type Hex, type PublicClient } from 'viem';
 import { bsc } from 'viem/chains';
-import { ensureChain } from './guards';
+import { PageError, ensureChain } from './guards';
 import { RPC_URLS, readTransport } from './rpc';
 import type { Eip1193 } from './wallets';
 
@@ -73,19 +74,19 @@ export interface GateEnv {
 
 function realEvm(): EvmLike {
   const client = (provider: Eip1193 | null) => {
-    if (!provider) throw new Error('no EVM wallet chosen');
+    if (!provider) throw new PageError('no EVM wallet chosen');
     return createWalletClient({ chain: bsc, transport: custom(provider) });
   };
   const assertChain = async (provider: Eip1193 | null) => {
     const id = await client(provider).getChainId();
-    if (id !== 56) throw new Error(`the wallet is on chain id ${id}, not 56 (BNB Chain); nothing was sent`);
+    if (id !== 56) throw new PageError(`the wallet is on chain id ${remoteText(id)}, not 56 (BNB Chain); nothing was sent`);
   };
   return {
     simulated: false,
     async prepare(provider) {
       const c = client(provider);
       const [account] = await c.requestAddresses();
-      if (!account) throw new Error('wallet returned no account');
+      if (!account) throw new PageError('wallet returned no account');
       await ensureChain({ switchChain: () => c.switchChain({ id: 56 }), addChain: () => c.addChain({ chain: bsc }) });
       await assertChain(provider);
       return account;
@@ -93,7 +94,7 @@ function realEvm(): EvmLike {
     async send({ account, to, data }, provider) {
       await assertChain(provider);
       const [now] = await client(provider).getAddresses();
-      if (now !== account) throw new Error('the connected account changed since the preview; prepare the transaction again');
+      if (now !== account) throw new PageError('the connected account changed since the preview; prepare the transaction again');
       return client(provider).sendTransaction({ account, chain: bsc, to, data, value: 0n });
     },
   };

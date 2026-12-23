@@ -1,6 +1,67 @@
 // Pure rules of the page, with no browser or network imports, so that scripts/check-guards.ts can test them in Node.
-import { isMainnetTransparentAddress, readRouteHashes, routeAssetIdOf, ASSET_ID_ZEC, type QuoteRequest, type RouteHashListName, type VerifyResult } from '@zecpay/core';
+import {
+  ASSET_ID_ZEC,
+  QuoteValidationError,
+  RouteError,
+  SourceError,
+  TermsError,
+  TruncatedTx,
+  UnsupportedTxVersion,
+  invoiceAddress,
+  invoiceId,
+  isMainnetTransparentAddress,
+  readRouteHashes,
+  refHash,
+  remoteText,
+  routeAssetIdOf,
+  type QuoteRequest,
+  type RouteHashListName,
+  type Terms,
+  type VerifyResult,
+} from '@zecpay/core';
 import type { Address, Hex } from 'viem';
+
+/**
+ * An error whose words this page wrote itself. A remote part of its message (a text of a wallet or of a node) went
+ * through `remoteText` of the library at the place where the message was written.
+ */
+export class PageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PageError';
+  }
+}
+/** Error classes of the library: their messages are its own words, with every remote value already cut and written out. */
+const LIBRARY_ERRORS = [RouteError, QuoteValidationError, TermsError, SourceError, UnsupportedTxVersion, TruncatedTx];
+/**
+ * The text of an error for the screen (SPEC section 7, "Values of a remote answer in a text"). An error of this page
+ * or of the library is shown whole. Every other error (of a wallet, a node, a transport, the browser) is a remote
+ * value: its first line goes through `remoteText`, the one function of the library for that (at most 80 characters,
+ * control and direction characters written out). Never throws.
+ */
+export function errorText(e: unknown): string {
+  try {
+    if (e instanceof PageError || LIBRARY_ERRORS.some((c) => e instanceof c)) return (e as Error).message;
+    const m: unknown = typeof e === 'object' && e !== null ? (e as { message?: unknown }).message : e;
+    return remoteText(typeof m === 'string' ? (m.split('\n')[0] ?? m) : (m ?? e));
+  } catch {
+    return 'an error whose text cannot be read';
+  }
+}
+/** A value a wallet, a node or the route sent, for the evidence log: a finite number stays a number, everything else goes through `remoteText`. */
+export const remoteValue = (v: unknown): string | number | null | undefined => (v === undefined || v === null ? v : typeof v === 'number' && Number.isFinite(v) ? v : remoteText(v));
+/**
+ * A remote answer for a raw panel on the screen: every key and every text in it goes through `remoteText`; numbers,
+ * truth values and null stay. The structure is kept, so the panel still shows what was sent.
+ */
+export function remoteJson(v: unknown, depth = 0): unknown {
+  if (typeof v === 'string') return remoteText(v);
+  if (v === null || typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'bigint') return v.toString();
+  if (typeof v !== 'object' || depth > 12) return remoteText(v);
+  if (Array.isArray(v)) return v.map((x) => remoteJson(x, depth + 1));
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [remoteText(k), remoteJson(x, depth + 1)]));
+}
 
 /** Per-run cap: 0.01 ZEC in zatoshi. */
 export const MAX_ZAT_PER_RUN = 1_000_000n;
@@ -41,7 +102,8 @@ export interface Preflight {
  */
 export function readPreflight(answer: unknown, amountInZat: bigint): Preflight {
   const a = (typeof answer === 'object' && answer !== null ? answer : {}) as { maxAmount?: unknown; fee?: unknown };
-  const show = (v: unknown) => (typeof v === 'string' ? v : v === undefined ? 'not given' : (JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x)) ?? typeof v));
+  // The wallet's own values, for the screen: cut and written out by the library's one function for that.
+  const show = (v: unknown) => (v === undefined ? 'not given' : remoteText(v));
   const answerType = a.maxAmount === undefined ? `no maximum in an answer of type ${answer === null ? 'null' : typeof answer}` : a.maxAmount === null ? 'null' : typeof a.maxAmount;
   const fee = zatoshiFromString(a.fee) === null ? null : (a.fee as string);
   const max = zatoshiFromString(a.maxAmount);
@@ -97,33 +159,43 @@ export function txidFromAnswer(v: unknown): string | null {
 
 /** A hash list of a route status record, as the page may show and store it. */
 export interface RouteHashColumn {
-  /** The entries that have the form of a transaction hash (64 hex digits, with or without 0x), trimmed. */
+  /** The entries the library read: each one 64 hexadecimal digits, with or without 0x, trimmed. */
   hashes: string[];
   /** One text per entry, or for the list itself, that cannot be read: its position and the kind of value, never the value. */
   unreadable: string[];
 }
-const TX_HASH_FORM = /^(0x)?[0-9a-fA-F]{64}$/;
 /**
  * SPEC section 7, row route: the lists arrive exactly as the route sent them. Nothing is dropped without a word, and
- * no text that the route chose is passed on: an unreadable entry is named by position and kind only.
+ * no text that the route chose is passed on. The library's reader decides what an entry is (since draft 5 a text that
+ * is not a transaction hash is one of its problems); the page adds no rule of its own.
  */
 export function routeHashColumn(value: unknown, list: RouteHashListName): RouteHashColumn {
   const r = readRouteHashes(value, list);
-  const out: RouteHashColumn = { hashes: [], unreadable: [...r.problems] };
-  r.hashes.forEach((h, i) => {
-    const t = h.trim();
-    if (TX_HASH_FORM.test(t)) out.hashes.push(t);
-    else out.unreadable.push(`entry ${r.positions[i]}: a text of ${h.length} characters that is not a transaction hash in the ${list} hash list`);
-  });
-  return out;
+  return { hashes: [...r.hashes], unreadable: [...r.problems] };
+}
+
+/**
+ * W3: the stored request still belongs to the pinned deployment. Not only the invoice address: the invoice id and the
+ * reference hash are recomputed from the stored terms too, because the send lock of an invoice is keyed by its id.
+ */
+export function requestMatchesDeployment(
+  request: { terms: Terms; id: string; refHash: string; invoice: string },
+  pinned: { factory: Address; vaultImplementation: Address },
+): boolean {
+  try {
+    return invoiceAddress(request.terms, pinned) === request.invoice && invoiceId(request.terms, pinned.factory) === request.id && refHash(request.terms) === request.refHash;
+  } catch {
+    return false;
+  }
 }
 
 /** Name and code of an error, for the evidence file: a wallet's message text can contain amounts. */
 export function errorKind(e: unknown): { name: string; code: string | number | null; providerCode: number | null } {
   const x = e as { name?: unknown; code?: unknown } | null;
   return {
-    name: typeof x?.name === 'string' ? x.name : 'unknown',
-    code: typeof x?.code === 'string' || typeof x?.code === 'number' ? x.code : null,
+    // The name and a text code are words of the wallet or of the node.
+    name: typeof x?.name === 'string' ? remoteText(x.name) : 'unknown',
+    code: typeof x?.code === 'number' ? x.code : typeof x?.code === 'string' ? remoteText(x.code) : null,
     providerCode: providerCode(e),
   };
 }
@@ -173,7 +245,7 @@ export interface ReceiptLike {
   blockNumber: bigint;
   logs: unknown[];
 }
-export class TxFailed extends Error {
+export class TxFailed extends PageError {
   constructor(
     message: string,
     /** True when it is certain that the transaction sent did not do its work, so it may be prepared again. */
@@ -196,11 +268,11 @@ export async function confirmTx(
   try {
     rc = await wait({ hash, onReplaced: (r) => seen.push(r.reason) });
   } catch (e) {
-    throw new TxFailed(`sent, not yet confirmed: ${hash} (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`, false);
+    throw new TxFailed(`sent, not yet confirmed: ${hash} (${errorText(e)})`, false);
   }
   const bad = seen.find((s) => s !== 'repriced');
-  if (bad) throw new TxFailed(`the transaction ${hash} was ${bad} in the wallet (mined instead: ${rc.transactionHash}); check before you prepare it again`, true);
-  if (rc.status !== 'success') throw new TxFailed(`transaction ${rc.transactionHash} reverted`, true);
+  if (bad) throw new TxFailed(`the transaction ${hash} was ${bad} in the wallet (mined instead: ${remoteText(rc.transactionHash)}); check before you prepare it again`, true);
+  if (rc.status !== 'success') throw new TxFailed(`transaction ${remoteText(rc.transactionHash)} reverted`, true);
   return rc;
 }
 
@@ -217,16 +289,16 @@ export function isUnknownChain(e: unknown): boolean {
 /** Switch the wallet to the chain; when the wallet does not know it, add it and retry the switch once. */
 export async function ensureChain(ops: { switchChain(): Promise<unknown>; addChain(): Promise<unknown> }): Promise<void> {
   const manual = 'Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.';
-  const why = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e));
+  const why = errorText; // the wallet's own words: first line, cut and written out
   try {
     await ops.switchChain();
   } catch (first) {
-    if (!isUnknownChain(first)) throw new Error(`the wallet did not switch to BNB Chain: ${why(first)}. ${manual}`);
+    if (!isUnknownChain(first)) throw new PageError(`the wallet did not switch to BNB Chain: ${why(first)}. ${manual}`);
     try {
       await ops.addChain();
       await ops.switchChain();
     } catch (second) {
-      throw new Error(`the wallet could not add BNB Chain: ${why(second)}. ${manual}`);
+      throw new PageError(`the wallet could not add BNB Chain: ${why(second)}. ${manual}`);
     }
   }
 }

@@ -2,7 +2,7 @@
 // Nothing here talks to a network. Every value is fictional and the page labels every step as a simulation.
 import { UserRejectedError } from '@rhea-finance/zcash-wallet-adapter/core';
 import type { QuoteRequest, QuoteResponse, StatusResponse, Terms, ZcashSource } from '@zecpay/core';
-import { CREATE2_DEPLOYER, USDT_BNB, formatZatoshi, invoiceSettledEvent, routeAssetIdOf, scriptToAddress } from '@zecpay/core';
+import { CREATE2_DEPLOYER, USDT_BNB, formatZatoshi, invoiceSettledEvent, parseStatusResponse, routeAssetIdOf, scriptToAddress } from '@zecpay/core';
 import {
   encodeAbiParameters,
   encodeEventTopics,
@@ -15,10 +15,10 @@ import type { ChainLike, EvmLike, GateEnv, RouteLike, WalletLike } from './env';
 import { RPC_URLS } from './rpc';
 
 export const SIM_LABEL = 'SIMULATION: no real transaction';
-// Valid-looking addresses taken from public spike evidence; no key belongs to this project.
-const MOCK_T_ADDR = 't1WbXzjCJuhPCDtotWZZFHQFUTLLsiumtiy';
-/** Another public test address (scripts/synthetic-link.ts), for the simulated account switch. */
-const MOCK_T_ADDR_2 = 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr';
+// Made from the labels "simulated gate wallet: account 1" and "... account 2": valid checksums, nobody holds a key.
+const MOCK_T_ADDR = 't1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ';
+/** For the simulated account switch, and in scripts/synthetic-link.ts. */
+const MOCK_T_ADDR_2 = 't1QB647tKsHkF5Y3L4eJyYuNz3TrSFmxPsM';
 const BACKEND_KEY = 'gate.mockbackend.v1';
 /** Present with the value "absent" while the SIMULATED chain has no code at the factory address. */
 const FACTORY_KEY = 'gate.mockfactory.v1';
@@ -30,6 +30,11 @@ export const MOCK_DEPLOY_TX = `0x${'d4'.repeat(32)}` as Hex;
 const MOCK_DEPLOY_OTHER_TX = `0x${'e5'.repeat(32)}` as Hex;
 /** Text that only the SIMULATED route chose: it must never reach an evidence file. */
 export const MOCK_ROUTE_TEXT = 'TEXT-CHOSEN-BY-THE-SIMULATED-ROUTE';
+/**
+ * Text of an error that only the SIMULATED wallet chose: longer than a remote value may be shown, with a character
+ * that turns the direction of the text and a control character (U+202E, U+0007). The page must cut it and write those out.
+ */
+export const MOCK_WALLET_TEXT = `simulated: \u202E${'wallet-text '.repeat(20)}\u0007`;
 export const MOCK_BLOCK = 50_000_000n;
 const ASSET_ID_USDT_BNB = routeAssetIdOf(USDT_BNB) as string;
 const transferEvent = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
@@ -49,6 +54,8 @@ export type MockFault =
   | 'wallet-reject'
   | 'wallet-reject-5000'
   | 'wallet-object'
+  /** The wallet fails with a long text that holds direction and control characters. */
+  | 'wallet-hostile'
   | 'account-silent'
   | 'quote-over-cap'
   | 'quote-over-bound'
@@ -60,6 +67,8 @@ export type MockFault =
   | 'dry-with-deposit'
   /** The route's hash lists hold entries that cannot be read. */
   | 'route-bad-lists'
+  /** The route's record carries a `swapDetails` that is no object (a text). */
+  | 'route-bad-details'
   /** A sent deployment transaction: no receipt in time, cancelled, replaced, reverted. */
   | 'deploy-pending'
   | 'deploy-cancelled'
@@ -73,6 +82,10 @@ export interface MockEnv extends GateEnv {
   setFault(f: MockFault | null): void;
   advanceMinutes(n: number): void;
   walletCalls(): number;
+  /** Transactions the SIMULATED EVM wallet was handed (deployment and settle). */
+  evmCalls(): number;
+  /** Quote requests the SIMULATED route received. */
+  quoteCalls(): { dry: number; real: number };
   /** The simulated wallet changes its account. */
   switchAccount(): void;
   /** The simulated wallet prompt stays open (no answer) from the next send until releaseWallet. */
@@ -91,7 +104,7 @@ interface Backend {
   settled: boolean;
   polls: number;
 }
-const emptyBackend = (): Backend => ({ invoice: '', deposit: '', amountInZat: '4321005', quote: null, settled: false, polls: 0 });
+const emptyBackend = (): Backend => ({ invoice: '', deposit: '', amountInZat: '204321', quote: null, settled: false, polls: 0 });
 
 /** A new, checksum-valid transparent address from random bytes. Nobody holds a key for it. */
 const randomTAddr = () => scriptToAddress(Uint8Array.from([0x76, 0xa9, 20, ...crypto.getRandomValues(new Uint8Array(20)), 0x88, 0xac])) as string;
@@ -102,6 +115,8 @@ export function mockEnv(): MockEnv {
   let fault: MockFault | null = null;
   let offsetMs = 0;
   let calls = 0;
+  let evmSends = 0;
+  const quoteCount = { dry: 0, real: 0 };
   const store = (): Backend => ({ ...emptyBackend(), ...(JSON.parse(localStorage.getItem(BACKEND_KEY) ?? '{}') as Partial<Backend>) });
   const put = (p: Partial<Backend>) => localStorage.setItem(BACKEND_KEY, JSON.stringify({ ...store(), ...p }));
   const routeDone = () => store().polls >= 4;
@@ -137,6 +152,7 @@ export function mockEnv(): MockEnv {
       if (fault === 'wallet-reject-5000') throw new UserRejectedError('simulated: a rejection with code 5000', { code: 5000 });
       if (fault === 'wallet-object') return { txid: MOCK_ZEC_TXID } as unknown as string;
       if (fault === 'wallet-unknown') throw new Error('simulated: the wallet window closed without an answer');
+      if (fault === 'wallet-hostile') throw new Error(MOCK_WALLET_TEXT);
       return MOCK_ZEC_TXID;
     },
   };
@@ -144,7 +160,8 @@ export function mockEnv(): MockEnv {
   const route: RouteLike = {
     async quote(req: QuoteRequest) {
       const dry = req.dry;
-      const amountIn = fault === 'quote-over-cap' ? '1000001' : fault === 'quote-over-bound' && !dry ? '182441' : '4321005';
+      quoteCount[dry ? 'dry' : 'real']++;
+      const amountIn = fault === 'quote-over-cap' ? '1000001' : fault === 'quote-over-bound' && !dry ? '224754' : '204321';
       const deposit = dry && fault !== 'dry-with-deposit' ? null : randomTAddr();
       const res: QuoteResponse = {
         quote: {
@@ -179,18 +196,23 @@ export function mockEnv(): MockEnv {
                 quoteRequest: { swapType: 'EXACT_OUTPUT', originAsset: 'nep141:zec.omft.near', destinationAsset: ASSET_ID_USDT_BNB, amount: b.terms.amount.toString(), recipient: b.invoice },
               }
             : null;
-      return {
+      // The SIMULATED record goes through the library's own reader of a status record, as an answer of the real route
+      // does in RouteClient.status: a record that the real client refuses (a swapDetails that is no object) is refused
+      // here with the same error. Hashes in a record are 64 hexadecimal digits, as the library requires.
+      return parseStatusResponse({
         status,
         updatedAt: new Date().toISOString(),
         swapDetails:
-          fault === 'route-bad-lists'
-            ? { originChainTxHashes: [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }, 7, { hash: MOCK_ROUTE_TEXT }], destinationChainTxHashes: MOCK_ROUTE_TEXT }
-            : {
-                originChainTxHashes: n >= 1 ? [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }] : [],
-                destinationChainTxHashes: status === 'SUCCESS' ? [{ hash: MOCK_BSC_TX, explorerUrl: '' }] : [],
-              },
+          fault === 'route-bad-details'
+            ? MOCK_ROUTE_TEXT
+            : fault === 'route-bad-lists'
+              ? { originChainTxHashes: [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }, 7, { hash: MOCK_ROUTE_TEXT }], destinationChainTxHashes: MOCK_ROUTE_TEXT }
+              : {
+                  originChainTxHashes: n >= 1 ? [{ hash: MOCK_ZEC_TXID, explorerUrl: '' }] : [],
+                  destinationChainTxHashes: status === 'SUCCESS' ? [{ hash: MOCK_BSC_TX, explorerUrl: '' }] : [],
+                },
         ...(quoteResponse ? { quoteResponse } : {}),
-      };
+      });
     },
     async submitDeposit(a) {
       return this.status(a.depositAddress);
@@ -280,6 +302,7 @@ export function mockEnv(): MockEnv {
     simulated: true,
     prepare: async () => '0x000000000000000000000000000000000000dEaD',
     async send(tx) {
+      evmSends++;
       if (tx.to.toLowerCase() === CREATE2_DEPLOYER.toLowerCase()) {
         // SIMULATED deployment: the factory gets code only when nothing goes wrong with the transaction.
         if (fault === null || !fault.startsWith('deploy-')) localStorage.removeItem(FACTORY_KEY);
@@ -335,6 +358,8 @@ export function mockEnv(): MockEnv {
       offsetMs += n * 60_000;
     },
     walletCalls: () => calls,
+    evmCalls: () => evmSends,
+    quoteCalls: () => ({ ...quoteCount }),
     switchAccount() {
       account = account === MOCK_T_ADDR ? MOCK_T_ADDR_2 : MOCK_T_ADDR;
       (wallet as { transparentAddress: string | null }).transparentAddress = account;

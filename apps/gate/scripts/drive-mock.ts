@@ -1,34 +1,67 @@
-// Headless drive of the page. Usage: tsx scripts/drive-mock.ts mock|real [--write-sample]
+// Headless drive of the page. Usage: tsx scripts/drive-mock.ts mock|real [--screenshots] [--write-sample]
 // (the page must already be served on 127.0.0.1:5174)
-// mock: SIMULATED. Every step with fakes, plus the guards. It writes NO file: every scenario, the complete run
-//       included, answers the evidence endpoint inside the browser. With --write-sample the complete run posts to the
-//       real endpoint and so writes one evidence/g1/sim-run-*.json (the sample that is kept in the repository).
-// real: no wallet; stops after one dry quote, and writes no evidence file.
+// mock: SIMULATED. Every step with fakes, plus the guards. Every scenario, the complete run included, answers the
+//       evidence endpoint inside the browser.
+// real: no wallet; stops after one dry quote. The evidence endpoint is answered inside the browser.
+// WITHOUT A FLAG A DRIVE WRITES NOTHING INSIDE THE PROJECT: `git status` is the same before and after. What a flag writes:
+//   --screenshots    mock: apps/gate/evidence-of-build/mock-run.png            (the complete SIMULATED run)
+//                    real: apps/gate/evidence-of-build/real-mode-no-wallet.png (real mode without a wallet, taken
+//                          BEFORE the dry quote is asked for: no answer of the route is ever in a file of the project)
+//   --write-sample   mock only. The complete run posts to the real endpoint, which writes one
+//                    evidence/g1/sim-run-*.json (the sample kept in the repository), and both screenshots are taken in
+//                    the same run: after the simulation it opens the page once in real mode without a wallet for
+//                    real-mode-no-wallet.png. That part asks the route for nothing.
+//   --only=a,b       mock only, for work on the drive itself: runs the named parts (see mockRun) and ends with the
+//                    line "PARTIAL mock drive", never with "mock drive finished". Not an acceptance run.
+//   --no-quote       real only, for work on the drive itself: leaves out the part that asks the route for the dry
+//                    quote and ends with the line "PARTIAL real drive". Not an acceptance run.
 // Nothing here deletes a file under evidence/ or contracts/. The only folder removed is the browser profile that this
 // run created in the OS temp directory.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { implementationAddress } from '@zecpay/core';
+import { USDT_BNB, implementationAddress, invoiceAddress, invoiceId, refHash, type Terms } from '@zecpay/core';
 import { chromium, type BrowserContext, type Page } from 'playwright-core';
 
 const mode = process.argv[2] === 'real' ? 'real' : 'mock';
 const writeSample = process.argv.includes('--write-sample');
+if (writeSample && mode !== 'mock') throw new Error('--write-sample belongs to the mock drive: tsx scripts/drive-mock.ts mock --write-sample');
+/** For work on the drive itself: `--only=deployment,fullRun` runs these parts of the mock drive only. Such a run is no acceptance run and says so. */
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean) ?? null;
+if (only && (mode !== 'mock' || writeSample)) throw new Error('--only is for the mock drive without --write-sample');
+/** For work on the drive itself: `real --no-quote` leaves out the part that asks the route for the dry quote. No acceptance run. */
+const noQuote = process.argv.includes('--no-quote');
+/** W5: a screenshot is a file inside the project, so it is taken only when a flag asks for it. */
+const screenshots = writeSample || process.argv.includes('--screenshots');
+if (noQuote && (mode !== 'real' || screenshots)) throw new Error('--no-quote is for the real drive without a flag that writes files');
 const chrome = resolve(process.env.LOCALAPPDATA ?? '', 'Google/Chrome/Application/chrome.exe');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const PAYEE = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'; // anvil account 1: a public address, no key used
-const REFUND = 't1WbXzjCJuhPCDtotWZZFHQFUTLLsiumtiy'; // public throwaway address from spike evidence, dry quote only
-const OTHER_T = 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr'; // public test address of scripts/synthetic-link.ts
-const URL_ = `http://127.0.0.1:5174/${mode === 'mock' ? '?mock=1' : ''}`;
+const REFUND = 't1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ'; // public throwaway address from spike evidence, dry quote only
+const OTHER_T = 't1QB647tKsHkF5Y3L4eJyYuNz3TrSFmxPsM'; // public test address of scripts/synthetic-link.ts
+const REAL_URL = 'http://127.0.0.1:5174/';
+const URL_ = mode === 'mock' ? `${REAL_URL}?mock=1` : REAL_URL;
+const SHOTS = resolve(root, 'apps/gate/evidence-of-build');
 const FORBIDDEN = /anonymous|untraceable|private payment|zero risk|production secure|guaranteed/i;
 
 const EVIDENCE_DIR = resolve(root, 'evidence/g1');
 const evidenceBefore = readdirSync(EVIDENCE_DIR).sort();
+/** W5: names and content hashes of every file a drive could write to inside the project, taken before and after. */
+function projectFiles(): string {
+  const dirs = [EVIDENCE_DIR, resolve(root, 'apps/gate/evidence-of-build'), resolve(root, 'contracts/deployments')];
+  return dirs
+    .flatMap((d) => (existsSync(d) ? readdirSync(d).sort().map((f) => `${d.slice(root.length + 1).replaceAll('\\', '/')}/${f} ${createHash('sha256').update(readFileSync(join(d, f))).digest('hex')}`) : [`${d} (absent)`]))
+    .join('\n');
+}
+const filesBefore = projectFiles();
 const MOCK_DEPLOY_TX = `0x${'d4'.repeat(32)}`; // src/mock.ts: SIMULATED deployment transaction
 const ROUTE_TEXT = 'TEXT-CHOSEN-BY-THE-SIMULATED-ROUTE'; // src/mock.ts MOCK_ROUTE_TEXT
+const NO_MATCH = 'the saved request does not match the deployment file; discard the run'; // src/App.tsx
+const NOT_WRITTEN = /The evidence file could not be written \(simulated disk failure\)\. Nothing was sent\./;
 
 const profile = mkdtempSync(join(tmpdir(), 'gate-chrome-'));
 // Without the three switches the renderers of background tabs run at idle priority and starve on a loaded machine.
@@ -77,6 +110,7 @@ const announce = (names: string[]) =>
 
 async function newContext(opts: { wallets?: string[]; capture?: boolean } = {}): Promise<Ctx> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(TRACK_FETCH);
   if (opts.wallets?.length) await context.addInitScript(announce(opts.wallets));
   const files = new Map<string, Snapshot>();
   if (opts.capture !== false) {
@@ -95,6 +129,47 @@ async function newContext(opts: { wallets?: string[]; capture?: boolean } = {}):
     return r.fulfill({ status: 400, json: { error: 'answered by the drive: not forwarded' } });
   });
   return { context, files, events: () => [...files.values()].flatMap((f) => f.entries), deployPosts };
+}
+/**
+ * In every page of the drive: counts the requests to the page's own local endpoints (/__gate/..., the only ones that
+ * can write a file inside the project) that the page has started and that are not answered yet, and lets the drive end
+ * the page's sending (`__driveQuiet()`: no new request of any kind starts, and the promise resolves when every counted
+ * one has its answer). The page's own code is not changed: it calls the same `fetch`, which is passed through.
+ */
+const TRACK_FETCH = `(() => {
+  const real = window.fetch.bind(window);
+  let open = 0, closed = false;
+  const waiting = [];
+  const done = () => { open--; if (open === 0) waiting.splice(0).forEach((w) => w()); };
+  window.fetch = (...a) => {
+    if (closed) return Promise.reject(new TypeError('the drive has closed this page'));
+    const p = real(...a);
+    if (String(a[0] && a[0].url ? a[0].url : a[0]).includes('/__gate/')) {
+      open++;
+      p.then(done, done);
+    }
+    return p;
+  };
+  window.__driveQuiet = () => { closed = true; return open === 0 ? Promise.resolve(0) : new Promise((r) => waiting.push(() => r(open))); };
+})()`;
+
+/**
+ * Close a context so that nothing its pages still send can reach the server. Seen twice on a busy machine: a page
+ * was posting its evidence while it was closed, and a sim-run file appeared in evidence/g1 (a page load of a paid run
+ * writes from the start since W2, so such a post is on its way more often). The cause, shown with a probe server: a
+ * request that is held for its answer here is let through to the network when its page is closed. So before a page
+ * is closed it is told to start no further request, and the drive waits until every request to a local endpoint
+ * that it had started is answered. Only then is the context closed.
+ */
+async function shut(c: Ctx): Promise<void> {
+  const quiet = (p: Page) => p.evaluate('window.__driveQuiet ? window.__driveQuiet() : 0').catch(() => 0);
+  const all = Promise.all(c.context.pages().map(quiet));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((r) => (timer = setTimeout(() => r('late'), 20000)));
+  const outcome = await Promise.race([all, late]);
+  clearTimeout(timer);
+  if (outcome === 'late') throw new Error('a page still had an unanswered request to a local endpoint 20 s after it was told to stop sending: not closing it, the request could reach the real endpoint');
+  await c.context.close();
 }
 /** Wait until a condition holds (the page writes evidence and storage a moment after the screen changes). */
 async function until(cond: () => boolean | Promise<boolean>, what: string, ms = 15000): Promise<void> {
@@ -281,11 +356,15 @@ async function guards() {
   assert.equal(await payDisabled(p), false);
   ok('quote older than 10 minutes needs a second tick');
 
+  // W8: the deliberate decline of the first attempt, and what it means when the page does not recognise it.
+  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. .+ Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline\. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made\. That is an expected outcome of the first attempt, not a fault\./;
+  assert.match((await p.locator('#first-decline').innerText()).replace(/\s+/g, ' '), FIRST);
   await mockCall(p, `setFault('wallet-reject')`);
   await click(p, 'Pay from shielded funds');
   await text(p, /You declined the request/);
   assert.equal(await payDisabled(p), false);
-  ok('user rejection (provider code 4001) releases the lock: Pay enabled again');
+  assert.equal(await p.locator('#first-decline').count(), 1);
+  ok('user rejection (provider code 4001) releases the lock: Pay enabled again; the hint about the deliberate decline of the first attempt stands above Pay');
 
   await mockCall(p, `setFault('wallet-unknown')`);
   const before = await calls(p);
@@ -300,7 +379,13 @@ async function guards() {
   for (const s of STEPS) assert.equal(await has(p, s), true, String(s));
   await click(p, 'Check the route for this deposit address');
   await text(p, /The route reports no deposit yet/);
-  ok('unclear outcome: the three steps and the route check are on the page');
+  // W8: inside the box of the three steps, and nowhere else while the outcome is unclear.
+  assert.match(
+    (await p.locator('#unclear #decline-note').innerText()).replace(/\s+/g, ' '),
+    /^If you declined the request in the wallet yourself and this box appeared all the same: Noir Wallet's documentation does not promise stable numeric error codes, so the page may not have recognised your decline \(only provider code 4001 counts as one\)\. The three steps still apply\. After your own decline, with nothing in the wallet history, discard this run and start a new request\. On a first attempt this is an expected outcome, not a fault\.$/,
+  );
+  assert.equal(await p.locator('#first-decline').count(), 0);
+  ok('unclear outcome: the three steps and the route check are on the page; the note on a decline the page did not recognise is inside the box of the three steps');
 
   const UNCLEAR_REASON = 'the wallet was already asked to pay this deposit address or invoice: follow the three steps in step 6.';
   const reasonLines = async () => {
@@ -321,6 +406,14 @@ async function guards() {
   await text(p, /The route has seen a deposit for this address \(state \w+, transaction a1a1\w+\)\. Its list of Zcash transactions could not be read in full \(entry 2: a number in the origin hash list; entry 3: a text of 34 characters that is not a transaction hash in the origin hash list\)\. Do not discard this run\./);
   assert.doesNotMatch(await p.locator('#route-seen').innerText(), new RegExp(ROUTE_TEXT));
   ok('route check with entries that cannot be read: position and kind are named, the entry itself is not shown, and the run is not to be discarded');
+
+  // W7: a record whose swapDetails is no object is an answer of the route, not "no deposit yet".
+  await mockCall(p, `setFault('route-bad-details')`);
+  await click(p, 'Check the route for this deposit address');
+  await text(p, /The route answered for this address with a record that this page cannot read \(BAD_RESPONSE: swapDetails of the status record is a text of 34 characters, not an object: the record cannot be read\)\. Treat it as a deposit that was seen: do not discard this run\./);
+  assert.doesNotMatch(await p.locator('#route-seen').innerText(), new RegExp(ROUTE_TEXT));
+  await mockCall(p, `setFault(null)`);
+  ok('route check with a swapDetails that is no object: the page says that the record cannot be read and that the run is not to be discarded');
 
   const firstFiles = [...c.files.keys()];
   await p.reload();
@@ -416,7 +509,7 @@ async function guards() {
   assert.deepEqual([connected?.shieldedKind, connected?.shieldedLength, connected?.shieldedShort], ['unified', 42, undefined]);
   ok('no character of the shielded address is in any evidence snapshot: only its kind and length');
   assert.doesNotMatch(await p.locator('body').innerText(), FORBIDDEN);
-  await c.context.close();
+  await shut(c);
   return receipt;
 }
 
@@ -465,7 +558,7 @@ async function twoTabs() {
   assert.notEqual(await stored(b, 'gate.run.v1.mock'), null);
   acceptDialogs = true;
   ok('"Discard this run" in the second tab asks first (decided from the stored locks)');
-  await c.context.close();
+  await shut(c);
 
   // A tab that already holds a validated quote and a passed pre-flight while another tab pays (no storage events).
   const f = await newContext();
@@ -490,7 +583,7 @@ async function twoTabs() {
   assert.equal(await calls(held), 0);
   assert.equal(await calls(first), 1);
   ok('a tab holding its own validated quote cannot pay after another tab paid: one wallet call in all');
-  await f.context.close();
+  await shut(f);
 
   // Another tab is at the wallet for this invoice: the Web Lock stops the send before any wallet call.
   const e = await newContext();
@@ -506,7 +599,7 @@ async function twoTabs() {
   await text(p, /Another tab of this page is at the wallet/);
   assert.equal(await calls(p), 0);
   ok('while another tab holds the pay lock of the invoice, Pay makes no wallet call');
-  await e.context.close();
+  await shut(e);
 }
 
 async function restoreAndStorage() {
@@ -529,7 +622,7 @@ async function restoreAndStorage() {
   await p.evaluate(`(() => { const k = 'gate.run.v1.mock'; const j = JSON.parse(localStorage.getItem(k)); j.real.ok.amountInFormatted = '0.04'; localStorage.setItem(k, JSON.stringify(j)); })()`);
   await p.reload();
   await text(p, /Restored run from/);
-  assert.equal((await walletArgs(p)).amount, '0.04321005');
+  assert.equal((await walletArgs(p)).amount, '0.00204321');
   assert.equal(await payDisabled(p), true);
   ok('the amount shown for the wallet is formatted from the integer, not taken from the stored string');
 
@@ -569,7 +662,7 @@ async function restoreAndStorage() {
   await text(p, /Indicative quote \(validated\)/);
   assert.equal(await button(p, /Create real quote/).isDisabled(), true);
   ok('a run that cannot be stored: no blank page, real quote off');
-  await c.context.close();
+  await shut(c);
 
   // The stored keys cannot be read at all: the same visible, blocking state.
   const g = await newContext();
@@ -580,7 +673,7 @@ async function restoreAndStorage() {
   await text(b, /Stored run unreadable/);
   assert.equal(await button(b, 'Create request').isDisabled(), true);
   ok('stored keys that cannot be read: the page says so and blocks');
-  await g.context.close();
+  await shut(g);
 
   // The send lock cannot be written: the wallet is not called.
   const l = await newContext();
@@ -592,7 +685,7 @@ async function restoreAndStorage() {
   await text(s, /The send lock could not be stored \(quota\), so the wallet was not called\. Nothing was sent\./);
   assert.equal(await calls(s), 0);
   ok('when the send lock cannot be stored, the wallet is not called');
-  await l.context.close();
+  await shut(l);
 
   // Evidence cannot be written: nothing is sent.
   const e = await newContext();
@@ -607,7 +700,7 @@ async function restoreAndStorage() {
   assert.equal(await payDisabled(q), true);
   assert.equal(await stored(q, 'gate.sendlocks.v1.mock'), null);
   ok('when the evidence write fails, the wallet is not called and no lock is set');
-  await e.context.close();
+  await shut(e);
 }
 
 async function resumeWithTwoWallets(receipt: string) {
@@ -634,7 +727,7 @@ async function resumeWithTwoWallets(receipt: string) {
   await settleAndVerify(q);
   assert.match(await row1(q), /pending restored from a receipt link/);
   ok('resume from the receipt link in a fresh page: settle and verify work, quote and pay stay off');
-  await c.context.close();
+  await shut(c);
 }
 
 /**
@@ -656,7 +749,10 @@ async function fullRun() {
   await click(p, 'Add criteria to the evidence log');
   await p.waitForTimeout(1500);
   assert.doesNotMatch(await p.locator('body').innerText(), FORBIDDEN);
-  await p.screenshot({ path: 'evidence-of-build/mock-run.png', fullPage: true });
+  if (screenshots) {
+    await p.screenshot({ path: join(SHOTS, 'mock-run.png'), fullPage: true });
+    console.log('wrote apps/gate/evidence-of-build/mock-run.png (asked for by a flag)');
+  }
   await report(p);
   const FIELDS = /\w*(balance|maxAmount|spendable|available|amountInUsd|amountOutUsd|signature|correlationId|userAgent)\w*/gi;
   if (writeSample) {
@@ -680,7 +776,7 @@ async function fullRun() {
     ok(`full run: one evidence snapshot of ${snapshot.entries.length} entries, answered inside the browser (${name} was NOT written); the only match of the forbidden field names is invoiceTokenBalance; evidence/g1 unchanged`);
   }
   assert.deepEqual(c.deployPosts, []);
-  await c.context.close();
+  await shut(c);
 }
 
 /** V8: a page that is only looked at writes nothing. Run against the REAL evidence endpoint (nothing is answered here). */
@@ -699,7 +795,7 @@ async function lookOnly() {
   assert.deepEqual(posts, []);
   assert.deepEqual(readdirSync(EVIDENCE_DIR).sort(), evidenceBefore);
   assert.match(await p.locator('#run-line').innerText(), /evidence files of this run: not written yet \| \d+ entries of this page load kept in memory/);
-  await c.context.close();
+  await shut(c);
   await new Promise((r) => setTimeout(r, 500));
   assert.deepEqual(readdirSync(EVIDENCE_DIR).sort(), evidenceBefore);
   ok('a page load without any click, against the real endpoint: 0 requests to /__gate/evidence, evidence/g1 unchanged, also after the page is closed');
@@ -722,7 +818,7 @@ async function lookOnly() {
   assert.ok(names.includes('wallet.detect') && names.filter((n) => n === 'deployment.check').length >= 3, names.join(','));
   assert.doesNotMatch(await q.locator('#run-line').innerText(), /kept in memory/);
   ok(`a click made by a script writes nothing; the first click of the operator writes one snapshot that holds the ${heldBefore} earlier entries too (${names.join(', ')})`);
-  await d.context.close();
+  await shut(d);
 }
 
 /** V1: a quote restored from the browser is never paid, also when the lock that made it restorable is released. */
@@ -781,7 +877,7 @@ async function restoredQuoteIsNotPaid() {
   // The first tab, which validated the quote itself in this page load, may pay it again after the 4001 decline.
   assert.equal(await payDisabled(a), false);
   ok('after a reload the released quote is not shown as payable; the tab that validated it keeps Pay after its own 4001 decline');
-  await c.context.close();
+  await shut(c);
 }
 
 /** V10: the browser asks before the page is left while the wallet is asked, and not at other times. */
@@ -815,7 +911,7 @@ async function leaveWhileAsked() {
   await text(p, /Restored run from/);
   assert.equal(kinds.join(','), '');
   ok('leaving the page: no prompt before Pay; a beforeunload prompt while the wallet is asked (the operator stays, the answer still arrives, one wallet call); no prompt after the transaction id');
-  await c.context.close();
+  await shut(c);
 }
 
 /** V10: each case of review/storage-faults.ts leaves a visible state, never a blank page. */
@@ -843,7 +939,7 @@ async function storageFaultCases() {
     await p.reload();
     await blocked(p, /Stored run unreadable \(send locks: .+; treated as locked\)\. Nothing is sent from this page until it is discarded/);
     ok(`storage case ${n}, ${what}: the page says "Stored run unreadable (send locks: ...; treated as locked)", shows the raw text, quoting, paying and resuming are off`);
-    await c.context.close();
+    await shut(c);
   }
   {
     const { c, p } = await withQuote();
@@ -852,7 +948,7 @@ async function storageFaultCases() {
     await blocked(p, /Stored run unreadable: stored run: bad transaction id/);
     assert.equal(await button(p, 'Create request').isDisabled(), true);
     ok('storage case 3, the stored transaction id is "xyz": "Stored run unreadable: stored run: bad transaction id", everything off, the stored text shown');
-    await c.context.close();
+    await shut(c);
   }
   {
     const { c, p } = await withQuote();
@@ -861,7 +957,7 @@ async function storageFaultCases() {
     await blocked(p, /Stored run unreadable: /);
     assert.equal(((await stored(p, 'gate.run.v1.mock')) ?? '').length, 200);
     ok('storage case 4, the stored run is cut short: "Stored run unreadable", the cut text is shown and still stored');
-    await c.context.close();
+    await shut(c);
   }
   {
     const c = await newContext();
@@ -877,7 +973,7 @@ async function storageFaultCases() {
     assert.equal(await button(p, /Create real quote/).isDisabled(), true);
     assert.match(await quoteLine(p, 'Real'), /the run cannot be stored in this browser/);
     ok('storage case 5, the run cannot be stored: the page says so in red and the real quote is off with that reason');
-    await c.context.close();
+    await shut(c);
   }
   {
     const { c, p } = await withQuote();
@@ -888,7 +984,7 @@ async function storageFaultCases() {
     assert.equal(await calls(p), 0);
     assert.ok((await rendered(p)) > 2000);
     ok('storage case 6, the send lock cannot be stored at Pay: the message is shown and the wallet is not called');
-    await c.context.close();
+    await shut(c);
   }
   {
     const c = await newContext();
@@ -900,7 +996,7 @@ async function storageFaultCases() {
     await blocked(p, /Stored run unreadable: denied \(send locks: denied; treated as locked\)/);
     assert.equal(await button(p, 'Create request').isDisabled(), true);
     ok('storage case 7, the stored keys cannot be read: "Stored run unreadable: denied", and no request can be created (so the reviewer script stops at its step 7b)');
-    await c.context.close();
+    await shut(c);
   }
 }
 
@@ -932,7 +1028,7 @@ async function factoryMismatch() {
   assert.equal(await p.locator('#pay').count(), 0);
   assert.equal(await calls(p), 0);
   ok('a factory address that is not the recomputed one: step 1 says mismatch, no deployment can be prepared, both quotes are off with the reason');
-  await c.context.close();
+  await shut(c);
 }
 
 /** V6, V10, V11: the deployment flow on the SIMULATED chain. Nothing is posted to the deployment endpoint. */
@@ -1013,12 +1109,14 @@ async function deployment() {
   await until(() => dialogs.length > 0, 'the question before the deployment note is removed');
   assert.equal(dialogs.length, 1);
   assert.match(dialogs[0] as string, /Do this only after the wallet history shows that it was cancelled, replaced or dropped/);
+  // W8: the question says what a wrong answer costs.
+  assert.match(dialogs[0] as string, /What a wrong answer costs: if the first transaction is still on its way, a second deployment sent now fails and costs its gas, nothing else\.$/);
   assert.equal(await note.isVisible(), true);
   acceptDialogs = true;
   await click(p, /The wallet shows it was cancelled or dropped: forget it/);
   await note.waitFor({ state: 'hidden' });
   assert.equal(await stored(p, key), null);
-  ok('"forget it" asks first; only after the confirmation is the note removed');
+  ok('"forget it" asks first and says what a wrong answer costs (a failed second deployment and its gas, nothing else); only after the confirmation is the note removed');
 
   await mockCall(p, `setFault(null)`);
   await send();
@@ -1030,7 +1128,7 @@ async function deployment() {
   assert.equal(await p.getByRole('button', { name: /Prepare deployment transaction/ }).count(), 0);
   assert.equal(existsSync(resolve(root, 'contracts/deployments/56.json')), false);
   ok('a SIMULATED deployment that succeeds: step 1 says deployed, the note is cleared, and a simulation posts nothing to the deployment endpoint');
-  await c.context.close();
+  await shut(c);
 }
 
 /** V9: hash lists of the route that cannot be read in full, in the tracking table, in verify and in the evidence. */
@@ -1059,7 +1157,339 @@ async function unreadableRouteLists() {
   assert.deepEqual([change.origin.length, change.originUnreadable.length, change.destination.length, change.destinationUnreadable.length], [1, 2, 0, 1]);
   assert.equal(c.events().some((e) => e.event === 'verify.result'), true);
   ok('route hash lists with entries that cannot be read: the table shows the readable hash and, for the others, position and kind; verify says NOT_VERIFIABLE; no text chosen by the route is in any evidence snapshot');
-  await c.context.close();
+
+  // W7: a swapDetails that is no object. The library's reader of a status record refuses the record.
+  await mockCall(p, `setFault('route-bad-details')`);
+  await click(p, 'Poll now');
+  const PROBLEM = 'BAD_RESPONSE: swapDetails of the status record is a text of 34 characters, not an object: the record cannot be read';
+  await text(p, `cannot be read: ${PROBLEM}`);
+  assert.match((await table.locator('tbody tr').last().innerText()).replace(/\s+/g, ' '), new RegExp(`UTC record cannot be read cannot be read: ${PROBLEM}$`));
+  const note = (await p.locator('#record-problem').innerText()).replace(/\s+/g, ' ');
+  assert.match(note, /^The route answered for this deposit address with a record that cannot be read \(BAD_RESPONSE: .+\)\. Nothing is concluded from it, and it is not "no transaction reported yet": do not discard this run\./);
+  await text(p, /Route status: the record cannot be read/);
+  assert.doesNotMatch(await p.locator('section', { hasText: '7. Track' }).locator('table').innerText(), new RegExp(ROUTE_TEXT));
+  assert.doesNotMatch(note, new RegExp(ROUTE_TEXT));
+  const verifiedBefore = c.events().filter((e) => e.event === 'verify.result').length;
+  await click(p, /Run verifyReceipt/);
+  await until(() => c.events().filter((e) => e.event === 'verify.result').length > verifiedBefore, 'the second verify result in the evidence snapshot');
+  assert.match(await p.getByText(/Code:/).first().innerText(), /NOT_VERIFIABLE/);
+  const routeCheck = (c.events().filter((e) => e.event === 'verify.result').at(-1)?.data as { checks: Array<{ id: string; status: string }>; verdict: { code: string } });
+  assert.deepEqual([routeCheck.verdict.code, routeCheck.checks.find((x) => x.id === 'route')?.status], ['NOT_VERIFIABLE', 'unavailable']);
+  await until(() => c.events().some((e) => e.event === 'status.unreadable'), 'the unreadable record in the evidence snapshot');
+  assert.deepEqual((c.events().find((e) => e.event === 'status.unreadable')?.data as { error: unknown }).error, { code: 'BAD_RESPONSE', httpStatus: null });
+  assert.doesNotMatch(JSON.stringify([...c.files.values()]), new RegExp(ROUTE_TEXT));
+  // The next record that can be read takes the note away again.
+  await mockCall(p, `setFault(null)`);
+  await click(p, 'Poll now');
+  await p.locator('#record-problem').waitFor({ state: 'hidden' });
+  ok('a swapDetails that is no object: the tracking table and the status line say that the record cannot be read, "do not discard this run" is shown, verify says NOT_VERIFIABLE (route unavailable), the evidence holds the code only; a readable record clears the note');
+  await shut(c);
+}
+
+/** W7: a text that a wallet chose is cut to 80 characters, and its direction and control characters are written out. */
+async function hostileWalletText() {
+  const c = await newContext();
+  const p = await fresh(c);
+  await toRealQuote(p);
+  await preflightAndConfirm(p);
+  await mockCall(p, `setFault('wallet-hostile')`);
+  await click(p, 'Pay from shielded funds');
+  await text(p, /this page has no transaction id/);
+  const shown = await p.locator('#step-6 p.err').first().innerText();
+  assert.equal(shown, `simulated: \\u202E${'wallet-text '.repeat(20).slice(0, 68)}… (253 characters).`);
+  const body = await p.locator('body').innerText();
+  assert.doesNotMatch(body, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/);
+  await until(() => c.events().some((e) => e.event === 'pay.error'), 'the pay.error entry');
+  assert.deepEqual(c.events().find((e) => e.event === 'pay.error')?.data, { name: 'Error', code: null, providerCode: null });
+  assert.doesNotMatch(JSON.stringify([...c.files.values()]), /wallet-text/);
+  ok('an error text chosen by the wallet (253 characters, with U+202E and U+0007): the page shows 80 characters with the two written out as \\uXXXX and the full length; no such character is on the page; the evidence holds the name and codes only');
+  await shut(c);
+}
+
+/**
+ * W1: the deployment, a real quote and the settle wait for the evidence write, as Pay does. The evidence endpoint is
+ * answered here and can be made to fail (SIMULATED disk failure).
+ */
+async function actionsWaitForEvidence() {
+  const c = await newContext({ capture: false });
+  // Which writes fail is decided from what a post holds, not from the moment it arrives: a write of an earlier entry
+  // that is still on its way when the drive goes on is answered as it would have been (seen once: such a write failed
+  // because the switch was already thrown, and the page rightly kept the real quote off before the click).
+  let fails: (events: string[]) => boolean = () => true;
+  const posts: Array<{ ok: boolean; events: string[] }> = [];
+  await c.context.route('**/__gate/evidence', (r) => {
+    const b = r.request().postDataJSON() as { runId: string; log: Snapshot };
+    const events = b.log.entries.map((e) => e.event);
+    const failing = fails(events);
+    posts.push({ ok: !failing, events });
+    return failing ? r.fulfill({ status: 500, json: { error: 'simulated disk failure' } }) : r.fulfill({ json: { file: `evidence/g1/sim-run-${b.runId}.json` } });
+  });
+  const notice = (n: number) => p.locator(`#step-${n} p.not-written`);
+  const writeAgain = async (n: number) => {
+    fails = () => false;
+    await notice(n).getByRole('button', { name: 'Write again' }).click();
+    await notice(n).waitFor({ state: 'hidden' });
+  };
+  const evm = () => mockCall<number>(p, 'evmCalls()');
+  const quoted = () => mockCall<{ dry: number; real: number }>(p, 'quoteCalls()');
+
+  // (a) Deployment, with every write failing from the first one: no file exists at all.
+  const p = await open(c);
+  await text(p, /factory has code/);
+  await mockCall(p, 'setFactoryAbsent(true)');
+  await click(p, 'Re-check');
+  await text(p, /no code at the factory address on BNB Chain/);
+  await text(p, /check: PASS/);
+  await text(p, /evidence write error: simulated disk failure/);
+  await click(p, /Prepare deployment transaction/);
+  await text(p, /Check this against your wallet prompt/);
+  await click(p, 'Open wallet to sign');
+  await notice(1).waitFor();
+  assert.match(await notice(1).innerText(), NOT_WRITTEN);
+  await p.waitForTimeout(800);
+  assert.equal(await evm(), 0);
+  assert.equal(await stored(p, 'gate.mockfactory.v1'), 'absent');
+  assert.equal(await stored(p, 'gate.deploysent.v1.mock'), null);
+  assert.equal(await has(p, /no code at the factory address on BNB Chain/), true);
+  assert.equal(posts.every((x) => !x.ok) && posts.some((x) => x.events.includes('deploy.send')), true, 'every write so far failed, the one of deploy.send included');
+  const deployPostsFailed = posts.length;
+  // "Write again" brings the action back: the same prepared transaction is sent once.
+  await writeAgain(1);
+  await click(p, 'Open wallet to sign');
+  await text(p, new RegExp(`SIMULATED deployment ${MOCK_DEPLOY_TX}: a simulation never writes 56\\.json`));
+  await text(p, /factory has code/);
+  assert.equal(await evm(), 1);
+  ok(`the deployment while every evidence write fails (${deployPostsFailed} of ${deployPostsFailed} posts failed, no file exists): "The evidence file could not be written. Nothing was sent." with "Write again" is shown in step 1, the SIMULATED wallet was handed 0 transactions, the factory is still absent, no note of a sent deployment is stored; after "Write again" the same transaction is sent once`);
+
+  // (b) A real quote. A dry quote is not held back.
+  await newRequest(p);
+  await walletAndTerms(p);
+  await click(p, /Indicative quote/);
+  await text(p, /Indicative quote \(validated\)/);
+  fails = (events) => events.includes('quote.real.request'); // every write from the real quote request on
+  const before = await quoted();
+  await click(p, /Create real quote/); // every write so far succeeded, so the button is on: the write of this request fails
+  await notice(5).waitFor();
+  assert.match(await notice(5).innerText(), NOT_WRITTEN);
+  await p.waitForTimeout(500);
+  assert.deepEqual(await quoted(), before, 'no quote request reached the SIMULATED route');
+  assert.equal(await has(p, /Real quote \(validated/), false);
+  assert.equal(await p.locator('#pay').count(), 0);
+  assert.equal(await button(p, /Create real quote/).isDisabled(), true);
+  assert.match(await quoteLine(p, 'Real'), /the evidence file could not be written \(last write failed\)/);
+  await click(p, /Indicative quote/);
+  await until(async () => (await quoted()).dry === before.dry + 1, 'a dry quote while the evidence writes fail');
+  assert.equal((await quoted()).real, before.real);
+  await writeAgain(5);
+  await click(p, /Create real quote/);
+  await text(p, /Real quote \(validated/);
+  assert.equal((await quoted()).real, before.real + 1);
+  ok('a real quote while the evidence write fails: the notice with "Write again" is shown in step 5, the SIMULATED route received no real quote request and no deposit address exists; the button then stays off with the reason; a dry quote is not held back; after "Write again" one real quote is created');
+
+  // (c) Settle.
+  await preflightAndConfirm(p);
+  await click(p, 'Pay from shielded funds');
+  await text(p, /Zcash transaction id:/);
+  await text(p, /The invoice address holds/, 30000);
+  await click(p, /Prepare settle transaction/);
+  await text(p, /Check this against your wallet prompt/);
+  fails = (events) => events.includes('settle.send'); // every write from the settle on
+  await click(p, 'Open wallet to sign');
+  await notice(8).waitFor();
+  assert.match(await notice(8).innerText(), NOT_WRITTEN);
+  await p.waitForTimeout(800);
+  assert.equal(await evm(), 1, 'the settle transaction was not handed to the SIMULATED wallet');
+  assert.equal(await has(p, /Settle transaction:/), false);
+  assert.equal((JSON.parse((await stored(p, 'gate.mockbackend.v1')) as string) as { settled: boolean }).settled, false);
+  await writeAgain(8);
+  await click(p, 'Open wallet to sign');
+  await text(p, /Event history:/);
+  await text(p, 'complete');
+  assert.equal(await evm(), 2);
+  await until(() => (posts.filter((x) => x.ok).at(-1)?.events ?? []).includes('settle.event'), 'the settle in the written log');
+  const last = posts.filter((x) => x.ok).at(-1)?.events ?? [];
+  for (const [event, n] of [['deploy.not-sent', 1], ['quote.real.not-requested', 1], ['settle.not-sent', 1], ['deploy.send', 2], ['quote.real.request', 2], ['settle.send', 2], ['deploy.txhash', 1], ['settle.txhash', 1]] as const) {
+    assert.equal(last.filter((e) => e === event).length, n, `${event} in the written log`);
+  }
+  ok('the settle while the evidence write fails: the notice with "Write again" is shown in step 8 and the SIMULATED wallet was handed no settle transaction; after "Write again" it is sent once. The written log names each stopped action (deploy.not-sent, quote.real.not-requested, settle.not-sent)');
+  await shut(c);
+}
+
+/** W2: the page load of a run that has a transaction id writes from the start, with no click at all. */
+async function watchedPaidRun() {
+  const c = await newContext();
+  const p = await fresh(c);
+  await toRealQuote(p);
+  await preflightAndConfirm(p);
+  await click(p, 'Pay from shielded funds');
+  await text(p, /Zcash transaction id:/);
+  await until(() => c.events().some((e) => e.event === 'pay.txid'), 'the transaction id in the evidence snapshot');
+  const firstFiles = [...c.files.keys()];
+  await p.reload(); // from here on: no click, no key, only watching
+  await text(p, /Restored run from/);
+  const track = p.locator('section', { hasText: '7. Track' });
+  await track.locator('tbody tr', { hasText: 'SUCCESS' }).first().waitFor({ timeout: 30000 });
+  await text(p, /stopped: route state SUCCESS/);
+  await until(() => c.files.size === firstFiles.length + 1 && ([...c.files.values()].at(-1)?.entries ?? []).some((e) => e.event === 'track.stop'), 'the entries of the watched page load in a new evidence snapshot');
+  const watched = [...c.files.values()].at(-1) as Snapshot;
+  const names = watched.entries.map((e) => e.event);
+  assert.equal(names[0], 'run.restored');
+  const rows = await track.locator('tbody tr').count();
+  assert.equal(names.filter((n) => n === 'status.change').length, rows, `one status.change entry per row of the tracking table (${rows})`);
+  assert.ok(names.includes('track.stop') && names.includes('deployment.check') && names.includes('wallet.detect'), names.join(', '));
+  const line = (await p.locator('#run-line').innerText()).replace(/\s+/g, ' ');
+  assert.doesNotMatch(line, /kept in memory/);
+  assert.ok(line.includes([...c.files.keys()].at(-1) as string), line);
+  ok(`a reload of a paid run that is only watched (no click): its ${names.length} entries are in a new evidence snapshot, ${rows} route state(s) up to SUCCESS and the stop of tracking included (${names.join(', ')}); the run line names the file and nothing waits in memory`);
+  await shut(c);
+}
+
+/** W3: a stored run edited by hand. The invoice id and the reference hash are recomputed, not only the address. */
+async function editedStoredRequest() {
+  for (const field of ['id', 'refHash'] as const) {
+    const c = await newContext();
+    const p = await fresh(c);
+    const invoice = /invoice address: +(0x[0-9a-fA-F]{40})/.exec(await p.locator('pre', { hasText: 'invoiceId:' }).first().innerText())?.[1];
+    await toRealQuote(p);
+    await preflightAndConfirm(p);
+    await click(p, 'Pay from shielded funds');
+    await text(p, /Zcash transaction id:/);
+    await text(p, /stopped: route state SUCCESS/, 30000); // the page writes its run no more after this
+    // The transaction id and the quote are removed, one stored field of the request is replaced; terms, invoice address
+    // and the send locks stay as they are.
+    await p.evaluate((f) => {
+      const run = JSON.parse(localStorage.getItem('gate.run.v1.mock') as string) as Record<string, unknown> & { request: Record<string, string> };
+      Object.assign(run, { txid: '', txidSource: null, txidAt: null, successAt: null, real: null, depositAddress: null });
+      run.request[f] = `0x${'ab'.repeat(32)}`;
+      localStorage.setItem('gate.run.v1.mock', JSON.stringify(run));
+    }, field);
+    await p.reload();
+    await text(p, /Restored run from/);
+    await text(p, /factory has code/);
+    assert.ok((await p.locator('pre', { hasText: 'invoiceId:' }).first().innerText()).includes(invoice as string), 'the invoice address is the one of the paid run');
+    await walletAndTerms(p);
+    assert.equal(await button(p, /Indicative quote/).isDisabled(), true);
+    assert.equal(await button(p, /Create real quote/).isDisabled(), true);
+    assert.ok((await quoteLine(p, 'Indicative')).includes(NO_MATCH), await quoteLine(p, 'Indicative'));
+    // With the invoice id replaced, the send lock of the paid invoice is not found any more: the recomputation is what
+    // stops the real quote. With the id untouched the lock is found, and its reason stands alone, as always.
+    const realReason = field === 'id' ? NO_MATCH : 'the wallet was already asked to pay this deposit address or invoice: follow the three steps in step 6';
+    assert.ok((await quoteLine(p, 'Real')).includes(realReason), await quoteLine(p, 'Real'));
+    assert.equal(await p.locator('#pay').count(), 0);
+    assert.equal(await button(p, /Prepare settle transaction/).isDisabled(), true);
+    // Also with the buttons switched on in the DOM: the same rule is applied again inside.
+    const before = await mockCall<{ dry: number; real: number }>(p, 'quoteCalls()');
+    for (const name of ['Indicative quote', 'Create real quote']) {
+      await p.evaluate((t) => {
+        const el = [...document.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes(t)) as HTMLButtonElement;
+        el.disabled = false;
+        el.click();
+      }, name);
+    }
+    await mockCall(p, 'doublePay()');
+    await p.waitForTimeout(800);
+    assert.equal(await has(p, /Indicative quote \(validated\)|Real quote \(validated/), false);
+    assert.deepEqual(await mockCall(p, 'quoteCalls()'), before);
+    assert.equal(await calls(p), 0);
+    ok(`a stored run whose ${field === 'id' ? 'invoice id' : 'reference hash'} was replaced by hand (terms, invoice address and send locks untouched): the indicative quote is off with "${NO_MATCH}" and the real quote with "${realReason}"; with the buttons forced on in the DOM no quote request is made either; no Pay button, 0 wallet calls, settle cannot be prepared`);
+    await shut(c);
+  }
+}
+
+/** W4: a second tab cannot send a second deployment. */
+async function deployTwoTabs() {
+  const c = await newContext();
+  const a = await open(c);
+  await text(a, /factory has code/);
+  await mockCall(a, 'setFactoryAbsent(true)');
+  await click(a, 'Re-check');
+  await text(a, /no code at the factory address on BNB Chain/);
+  await text(a, /check: PASS/);
+  // Tab B is open before anything is sent and gets the storage events. Tab D gets none, and has its deployment
+  // transaction prepared already: only the re-read immediately before the wallet is asked can stop it.
+  const b = await open(c);
+  await text(b, /check: PASS/);
+  const d = await c.context.newPage();
+  await d.addInitScript(NO_STORAGE_EVENTS);
+  d.on('pageerror', (e) => pageErrors.push(e.message));
+  await d.goto(URL_);
+  await text(d, /check: PASS/);
+  await click(d, /Prepare deployment transaction/);
+  await text(d, /Check this against your wallet prompt/);
+  // Tab F gets no storage events either and has prepared nothing yet.
+  const f = await c.context.newPage();
+  await f.addInitScript(NO_STORAGE_EVENTS);
+  f.on('pageerror', (e) => pageErrors.push(e.message));
+  await f.goto(URL_);
+  await text(f, /check: PASS/);
+  for (const t of [a, b, d, f]) await mockCall(t, `setFault('deploy-pending')`);
+
+  await click(a, /Prepare deployment transaction/);
+  await text(a, /Check this against your wallet prompt/);
+  await click(a, 'Open wallet to sign');
+  await a.locator('#deploy-sent').waitFor();
+  assert.equal(await mockCall<number>(a, 'evmCalls()'), 1);
+
+  await b.locator('#deploy-sent').waitFor({ timeout: 5000 });
+  assert.match(await b.locator('#deploy-sent').innerText(), new RegExp(`A deployment transaction was sent: ${MOCK_DEPLOY_TX}\\. Do not send another one\\.`));
+  assert.equal(await button(b, /Prepare deployment transaction/).isDisabled(), true);
+  // Forced on in the DOM: nothing is prepared.
+  await b.evaluate(`(() => { const el = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Prepare deployment transaction')); el.disabled = false; el.click(); })()`);
+  await b.waitForTimeout(500);
+  assert.equal(await b.getByRole('button', { name: 'Open wallet to sign' }).count(), 0);
+  assert.equal(await mockCall<number>(b, 'evmCalls()'), 0);
+
+  // Tab F was told nothing, so its button is still on: the note is read again when a transaction is to be prepared.
+  assert.equal(await button(f, /Prepare deployment transaction/).isDisabled(), false);
+  await click(f, /Prepare deployment transaction/);
+  await text(f, /a deployment transaction was already sent from this browser, or its stored note cannot be read: nothing is prepared/);
+  await f.locator('#deploy-sent').waitFor();
+  assert.equal(await f.getByRole('button', { name: 'Open wallet to sign' }).count(), 0);
+  assert.equal(await button(f, /Prepare deployment transaction/).isDisabled(), true);
+  assert.equal(await mockCall<number>(f, 'evmCalls()'), 0);
+
+  assert.equal(await d.locator('#deploy-sent').count(), 0); // it was told nothing
+  await click(d, 'Open wallet to sign');
+  await text(d, new RegExp(`Nothing was sent: a deployment transaction was already sent from this browser \\(${MOCK_DEPLOY_TX}\\)\\.`));
+  await d.locator('#deploy-sent').waitFor();
+  assert.equal(await button(d, /Prepare deployment transaction/).isDisabled(), true);
+  assert.equal(await mockCall<number>(d, 'evmCalls()'), 0);
+  await until(() => c.events().some((e) => e.event === 'deploy.not-sent'), 'the deploy.not-sent entry');
+  assert.equal(c.events().filter((e) => e.event === 'deploy.txhash').length, 1);
+
+  // The note becomes unreadable: the same stop. (Watched in tab A: the button of tab B was touched in the DOM above.)
+  await d.evaluate(`localStorage.setItem('gate.deploysent.v1.mock', '{oops')`);
+  await text(a, /a stored note about a sent deployment transaction cannot be read/);
+  await text(b, /a stored note about a sent deployment transaction cannot be read/);
+  assert.equal(await button(a, /Prepare deployment transaction/).isDisabled(), true);
+  // Removed in another tab (the operator's "forget it" there): the other tabs follow, and the button comes back.
+  await d.evaluate(`localStorage.removeItem('gate.deploysent.v1.mock')`);
+  await a.locator('#deploy-sent').waitFor({ state: 'hidden' });
+  await b.locator('#deploy-sent').waitFor({ state: 'hidden' });
+  await until(async () => !(await button(a, /Prepare deployment transaction/).isDisabled()), 'the deployment button coming back after the note was removed in another tab');
+  assert.equal(await stored(a, 'gate.deploysent.v1'), null);
+  assert.deepEqual(c.deployPosts, []);
+  ok('a second tab, open since before the first one sent its deployment transaction: it shows the note and switches its button off at once (a storage event), and prepares nothing when the button is forced on; a tab that got no storage event prepares nothing (the note is read again); a tab that got no storage event and had its transaction prepared already is stopped by the re-read immediately before the wallet is asked ("Nothing was sent"); one SIMULATED deployment transaction in all; an unreadable note stops too, and a removed note brings the button back');
+  await shut(c);
+
+  // While one tab is at the wallet with the deployment, another tab cannot hand over a second one (Web Lock).
+  const e = await newContext();
+  const x = await open(e);
+  await text(x, /factory has code/);
+  await mockCall(x, 'setFactoryAbsent(true)');
+  await click(x, 'Re-check');
+  await text(x, /check: PASS/);
+  await click(x, /Prepare deployment transaction/);
+  await text(x, /Check this against your wallet prompt/);
+  const holder = await open(e, 'http://127.0.0.1:5174/?mock=2');
+  await text(holder, /Unknown mock value/);
+  await holder.evaluate(`void navigator.locks.request('gate.deploy.mock', () => new Promise(() => {}))`);
+  await click(x, 'Open wallet to sign');
+  await text(x, /Nothing was sent: another tab of this page is at the wallet with the deployment transaction\./);
+  assert.equal(await mockCall<number>(x, 'evmCalls()'), 0);
+  assert.equal(await stored(x, 'gate.deploysent.v1.mock'), null);
+  ok('while another tab holds the deployment lock, "Open wallet to sign" hands nothing to the wallet');
+  await shut(e);
 }
 
 async function settleAndVerify(p: Page) {
@@ -1081,23 +1511,54 @@ async function report(p: Page) {
 }
 
 async function mockRun() {
-  await lookOnly();
-  const receipt = await guards();
-  await twoTabs();
-  await restoredQuoteIsNotPaid();
-  await leaveWhileAsked();
-  await restoreAndStorage();
-  await storageFaultCases();
-  await factoryMismatch();
-  await deployment();
-  await unreadableRouteLists();
-  await resumeWithTwoWallets(receipt);
-  await fullRun();
+  let receipt = '';
+  const steps: Array<[string, () => Promise<unknown>]> = [
+    ['lookOnly', lookOnly],
+    ['guards', async () => (receipt = await guards())],
+    ['twoTabs', twoTabs],
+    ['restoredQuoteIsNotPaid', restoredQuoteIsNotPaid],
+    ['leaveWhileAsked', leaveWhileAsked],
+    ['restoreAndStorage', restoreAndStorage],
+    ['storageFaultCases', storageFaultCases],
+    ['factoryMismatch', factoryMismatch],
+    ['deployment', deployment],
+    ['deployTwoTabs', deployTwoTabs],
+    ['actionsWaitForEvidence', actionsWaitForEvidence],
+    ['watchedPaidRun', watchedPaidRun],
+    ['editedStoredRequest', editedStoredRequest],
+    ['unreadableRouteLists', unreadableRouteLists],
+    ['hostileWalletText', hostileWalletText],
+    ['resumeWithTwoWallets', () => resumeWithTwoWallets(receipt)],
+    ['fullRun', fullRun],
+  ];
+  if (only) {
+    const unknown = only.filter((n) => !steps.some(([name]) => name === n));
+    if (unknown.length) throw new Error(`--only: unknown part ${unknown.join(', ')}; the parts are ${steps.map(([n]) => n).join(', ')}`);
+    if (only.includes('resumeWithTwoWallets') && !only.includes('guards')) throw new Error('--only: resumeWithTwoWallets needs the receipt link that guards makes');
+  }
+  for (const [name, run] of steps) if (!only || only.includes(name)) await run();
   assert.deepEqual(pageErrors, []);
   if (!writeSample) assert.deepEqual(readdirSync(EVIDENCE_DIR).sort(), evidenceBefore, 'the drive wrote no file in evidence/g1');
+  // --write-sample takes both screenshots in the same run: the page once in real mode, without a wallet. The route is
+  // not asked for anything there.
+  if (writeSample) await realNoWallet(false);
 }
 
-async function realRun() {
+/** W5: without a flag nothing inside the project is written, changed or removed by a drive. */
+function nothingWritten() {
+  if (screenshots) return console.log('a flag asked for files: the comparison of the project files before and after is skipped');
+  assert.equal(projectFiles(), filesBefore, 'the drive changed a file under evidence/g1, apps/gate/evidence-of-build or contracts/deployments');
+  console.log(`ok  no flag: every file under evidence/g1, apps/gate/evidence-of-build and contracts/deployments has the same name and content hash as before the drive (${filesBefore.split('\n').length} files compared)`);
+}
+
+/**
+ * Real mode without a wallet. The evidence endpoint is answered inside the browser. With `quote`: one dry quote, nothing
+ * else; the route is asked for dry quotes only (asserted on every request), at most one. Without: no request to the
+ * route at all (any is aborted in the browser and fails the drive).
+ * The screenshot is taken BEFORE the route is asked, so that no answer of the route is in a file of the project: what
+ * the route answers is printed here and stored nowhere.
+ */
+async function realNoWallet(quote: boolean) {
   const c = await newContext({ capture: false });
   // Nothing may be written under evidence/g1/ by this drive: answer the evidence endpoint inside the browser.
   await c.context.route('**/__gate/evidence', (r) => r.fulfill({ json: { file: '(not written: headless drive)' } }));
@@ -1105,19 +1566,34 @@ async function realRun() {
   await c.context.route('**/v0/quote', (r) => {
     assert.equal((r.request().postDataJSON() as { dry: unknown }).dry, true, 'only dry quotes may be requested');
     quoteRequests++;
-    return r.continue();
+    return !quote || quoteRequests > 1 ? r.abort() : r.continue();
   });
-  const p = await open(c);
+  let routeRequests = 0;
+  await c.context.route(/\/v0\/(?!quote)/, (r) => {
+    routeRequests++;
+    return r.abort(); // this part of the drive needs nothing else from the route
+  });
+  const p = await open(c, REAL_URL);
   await text(p, 'Noir Wallet not found', 15000);
   console.log('ok  install message shown');
   await text(p, /keccak256\(init code\)|factory has code/, 30000);
   await newRequest(p);
   await p.getByLabel(/I understand that transactions/).check();
   await p.getByPlaceholder(/t1\.\.\./).fill(REFUND);
-  await click(p, /Indicative quote/);
-  await text(p, /Indicative quote \(validated\)|rejected|Error|HTTP|NETWORK/, 30000);
-  console.log('dry quote area:', (await p.locator('h3:has-text("Indicative quote")').count()) ? (await p.locator('pre', { hasText: 'ZEC to pay' }).innerText()).replace(/\n/g, ' | ') : await p.locator('.err').first().innerText());
-  console.log('clock note:', (await p.getByText(/clock of this computer/).count()) ? await p.getByText(/clock of this computer/).first().innerText() : 'none (within 60 s of the route)');
+  assert.equal(await button(p, /Indicative quote/).isDisabled(), false);
+  if (screenshots) {
+    assert.equal(quoteRequests + routeRequests, 0, 'the screenshot is taken before the route was asked anything');
+    assert.equal(await has(p, /Indicative quote \(validated\)|response \(on screen only/), false);
+    assert.doesNotMatch(await p.locator('body').innerText(), FORBIDDEN);
+    await p.screenshot({ path: join(SHOTS, 'real-mode-no-wallet.png'), fullPage: true });
+    console.log('wrote apps/gate/evidence-of-build/real-mode-no-wallet.png (asked for by a flag; taken before the route was asked, so it holds no answer of the route)');
+  }
+  if (quote) {
+    await click(p, /Indicative quote/);
+    await text(p, /Indicative quote \(validated\)|rejected|Error|HTTP|NETWORK/, 30000);
+    console.log('dry quote area:', (await p.locator('h3:has-text("Indicative quote")').count()) ? (await p.locator('pre', { hasText: 'ZEC to pay' }).innerText()).replace(/\n/g, ' | ') : await p.locator('#step-5 .err').first().innerText());
+    console.log('clock note:', (await p.getByText(/clock of this computer/).count()) ? await p.getByText(/clock of this computer/).first().innerText() : 'none (within 60 s of the route)');
+  }
   console.log('deployment:', await p.getByText(/On chain:/).innerText());
   console.log('factory recomputation:', await p.getByText(/recomputed from deployer/).innerText());
   console.log('init code check:', (await p.locator('pre', { hasText: 'check: ' }).count()) ? /check: \w+/.exec(await p.locator('pre', { hasText: 'check: ' }).innerText())?.[0] : 'not shown');
@@ -1125,14 +1601,18 @@ async function realRun() {
   assert.equal(await button(p, /Create real quote/).isDisabled(), true);
   assert.equal(await p.locator('#pay').count(), 0);
   assert.doesNotMatch(await p.locator('body').innerText(), FORBIDDEN);
-  console.log(`dry quote requests sent to the route: ${quoteRequests}`);
-  assert.ok(quoteRequests <= 1, 'at most one indicative quote');
+  console.log(`dry quote requests sent to the route: ${quote ? quoteRequests : 0}; other requests to the route, aborted in the browser: ${routeRequests}`);
+  assert.ok(quote ? quoteRequests <= 1 : quoteRequests === 0, quote ? 'at most one indicative quote' : 'no request to the route in this part');
+  assert.equal(routeRequests, 0);
   // V11: the hint above the deployment button, when the factory is not on chain.
   if ((await p.locator('#route-first').count()) > 0) console.log(`hint above the deployment button: class "${await p.locator('#route-first').getAttribute('class')}": ${await p.locator('#route-first').innerText()}`);
   // V8: this page load made clicks, so its entries were posted (answered here, not written).
   console.log('evidence line:', await p.locator('#run-line').innerText());
-  await p.screenshot({ path: 'evidence-of-build/real-mode-no-wallet.png', fullPage: true });
-  await c.context.close();
+  await shut(c);
+}
+
+async function realRun() {
+  if (!noQuote) await realNoWallet(true);
 
   // V8 in real mode: a page load without a click posts nothing. V6 in real mode: a stored note of a sent deployment
   // transaction is restored. The hash below is SIMULATED test input (the hash of src/mock.ts): no such transaction was
@@ -1158,7 +1638,59 @@ async function realRun() {
     assert.equal(await stored(q, 'gate.deploysent.v1'), null);
     console.log('ok  real mode: the factory has code, so the SIMULATED stored note was cleared at load; 0 evidence posts without a click');
   }
-  await v.context.close();
+  await shut(v);
+
+  // W2 in real mode: a stored run that has a transaction id makes the page load write from the start, with no click.
+  // W3 in real mode: the same stored run with its invoice id replaced does not match the deployment file. Everything
+  // stored here is SIMULATED test input (a synthetic request and transaction id; nothing was sent, no quote is asked
+  // for, and the route is not reached: its requests are aborted in the browser).
+  for (const edited of [false, true]) {
+    const w = await newContext({ capture: false });
+    const snapshots: Snapshot[] = [];
+    await w.context.route('**/__gate/evidence', (r) => {
+      const b = r.request().postDataJSON() as { simulated: boolean; log: Snapshot };
+      assert.equal(b.simulated, false);
+      snapshots.push(b.log);
+      return r.fulfill({ json: { file: '(not written: headless drive)' } });
+    });
+    let aborted = 0;
+    await w.context.route('**/v0/**', (r) => {
+      aborted++;
+      return r.abort();
+    });
+    const seed = await w.context.newPage();
+    await seed.goto(`${REAL_URL}?mock=2`); // the notice page: same origin, runs nothing
+    const dep = (await seed.evaluate(`fetch('/__gate/deployment', { headers: { 'x-gate': '1' } }).then((r) => r.json())`)) as { data: { factory: string; vaultImplementation?: string; implementation?: string } };
+    const factory = dep.data.factory as `0x${string}`;
+    const impl = (dep.data.vaultImplementation ?? dep.data.implementation) as `0x${string}`;
+    const terms: Terms = { chainId: 56, token: USDT_BNB, payee: PAYEE, amount: 10n ** 18n, expiry: BigInt(Math.floor(Date.now() / 1000) + 7200), reference: 'G1 run 9999', salt: `0x${'5a'.repeat(32)}` };
+    const request = { terms: { ...terms, amount: terms.amount.toString(), expiry: terms.expiry.toString() }, refHash: refHash(terms), id: edited ? `0x${'ab'.repeat(32)}` : invoiceId(terms, factory), invoice: invoiceAddress(terms, { factory, vaultImplementation: impl }), payLink: 'SIMULATED test input of the drive' };
+    const run = { savedAt: new Date().toISOString(), resumed: false, request, real: null, depositAddress: edited ? null : OTHER_T, txid: edited ? '' : 'c7'.repeat(32), txidSource: edited ? null : 'adapter', txidAt: null, successAt: null, settleTx: null, evidenceFiles: [] };
+    await seed.evaluate(`localStorage.setItem('gate.run.v1', ${JSON.stringify(JSON.stringify(run))})`);
+    await seed.close();
+    const q2 = await open(w, REAL_URL);
+    await text(q2, /Restored run from/);
+    await text(q2, /keccak256\(init code\)|factory has code/, 30000);
+    if (!edited) {
+      await until(() => snapshots.length > 0 && (snapshots.at(-1) as Snapshot).entries.some((e) => e.event === 'wallet.detect'), 'the entries of the watched page load of a run with a transaction id', 20000);
+      const names = (snapshots.at(-1) as Snapshot).entries.map((e) => e.event);
+      assert.equal(names[0], 'run.restored');
+      assert.doesNotMatch(await q2.locator('#run-line').innerText(), /kept in memory/);
+      console.log(`ok  real mode, SIMULATED stored run with a transaction id, no click: the page load posted its entries at once (${names.join(', ')}); route requests aborted in the browser: ${aborted}`);
+    } else {
+      await q2.waitForTimeout(2500);
+      assert.deepEqual(snapshots, [], 'a restored run without a transaction id or a send lock stays silent until a click');
+      await q2.getByLabel(/I understand that transactions/).check();
+      await q2.getByPlaceholder(/t1\.\.\./).fill(REFUND);
+      assert.equal(await button(q2, /Indicative quote/).isDisabled(), true);
+      assert.equal(await button(q2, /Create real quote/).isDisabled(), true);
+      assert.ok((await quoteLine(q2, 'Indicative')).includes(NO_MATCH) && (await quoteLine(q2, 'Real')).includes(NO_MATCH), `${await quoteLine(q2, 'Indicative')} || ${await quoteLine(q2, 'Real')}`);
+      assert.equal(await q2.locator('#pay').count(), 0);
+      assert.equal(aborted, 0, 'no request to the route');
+      console.log(`ok  real mode, SIMULATED stored run whose invoice id was replaced: no evidence post before a click; both quotes are off with "${NO_MATCH}"; no Pay button; 0 requests to the route`);
+    }
+    await shut(w);
+  }
   assert.deepEqual(readdirSync(EVIDENCE_DIR).sort(), evidenceBefore, 'the drive wrote no file in evidence/g1');
   assert.deepEqual(pageErrors, []);
 }
@@ -1176,7 +1708,8 @@ function removeProfile(): string | null {
 
 try {
   await (mode === 'mock' ? mockRun() : realRun());
-  console.log(`${mode} drive finished`);
+  nothingWritten();
+  console.log(only ? `PARTIAL mock drive (only ${only.join(', ')}): this is not an acceptance run` : noQuote ? 'PARTIAL real drive (without the dry quote): this is not an acceptance run' : `${mode} drive finished`);
 } finally {
   // Ask the browser itself to quit (closing the connection alone leaves it running), then wait for its process.
   await browser

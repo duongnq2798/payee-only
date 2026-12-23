@@ -1,5 +1,7 @@
 // Evidence log: public data only. Posted to the local dev-server endpoint, which writes evidence/g1/[sim-]run-<UTC>.json.
-// Nothing is posted before the operator's first click: a page that is only looked at leaves no file.
+// Nothing is posted before the operator's first click: a page that is only looked at leaves no file. The one exception
+// is a page load that restores a run in which the wallet was asked (a transaction id or a send lock): it writes from
+// the start, because what such a page sees while the operator only watches belongs to a real run.
 import { browserName } from './guards';
 
 export const ADAPTER_PACKAGE = '@rhea-finance/zcash-wallet-adapter';
@@ -28,7 +30,7 @@ export class EvidenceLog {
   file: string | null = null;
   lastError: string | null = null;
   onChange: () => void = () => {};
-  /** False until the operator's first click. Until then entries are kept in memory only. */
+  /** False until the operator's first click (or the load of a run in which the wallet was asked). Until then entries are kept in memory only. */
   private armed = false;
 
   constructor(readonly simulated: boolean, walletVersion: () => string | null) {
@@ -52,9 +54,18 @@ export class EvidenceLog {
   /**
    * The operator clicked something. Nothing is written by this alone: the next entry is posted together with every
    * entry that was added before the click.
+   * With `writeNow` the entries held so far are posted at once: used when the page load itself belongs to a run in
+   * which the wallet was asked.
    */
-  arm(): void {
+  arm(writeNow = false): void {
+    const held = !this.armed && this.entries.length > 0;
     this.armed = true;
+    if (writeNow && held) this.flush();
+  }
+
+  /** True when the newest entry is in a written file: armed, no failed write, and a file name from the endpoint. */
+  get inFile(): boolean {
+    return this.armed && this.lastError === null && this.file !== null;
   }
 
   /** Entries that wait in memory for the first click; 0 once the operator has clicked. */

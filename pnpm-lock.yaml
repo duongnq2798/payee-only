@@ -51,6 +51,25 @@ importers:
         specifier: 8.4.5
         version: 8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)
 
+  examples/storefront:
+    dependencies:
+      '@zecpay/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      viem:
+        specifier: 2.58.15
+        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16))
+
   packages/core:
     dependencies:
       '@grpc/grpc-js':
@@ -75,6 +94,47 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16))
+
+  packages/session:
+    dependencies:
+      '@rhea-finance/zcash-wallet-adapter':
+        specifier: 0.2.13
+        version: 0.2.13(@types/react@19.3.4)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+      '@zecpay/core':
+        specifier: workspace:*
+        version: link:../core
+      viem:
+        specifier: 2.58.15
+        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16))
+
+  packages/verify-cli:
+    dependencies:
+      '@zecpay/core':
+        specifier: workspace:*
+        version: link:../core
+      viem:
+        specifier: 2.58.15
+        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -2430,7 +2490,7 @@ snapshots:
 
   '@bitcoinerlab/secp256k1@1.2.0':
     dependencies:
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -3087,7 +3147,7 @@ snapshots:
 
   '@rhea-finance/confidential-swap@0.4.1':
     dependencies:
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
 
@@ -3266,7 +3326,7 @@ snapshots:
 
   '@scure/bip32@1.7.0':
     dependencies:
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
 
@@ -3349,7 +3409,7 @@ snapshots:
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
 
-  '@solana/spl-token-group@0.0.7(@solana/web3.js@1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)':
+  '@solana/spl-token-group@0.0.7(@solana/web3.js@1.98.0(bufferutil@4.2.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)':
     dependencies:
       '@solana/codecs': 2.0.0-rc.1(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)
       '@solana/web3.js': 1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
@@ -3357,7 +3417,7 @@ snapshots:
       - fastestsmallesttextencoderdecoder
       - typescript
 
-  '@solana/spl-token-metadata@0.1.6(@solana/web3.js@1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)':
+  '@solana/spl-token-metadata@0.1.6(@solana/web3.js@1.98.0(bufferutil@4.2.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)':
     dependencies:
       '@solana/codecs': 2.0.0-rc.1(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)
       '@solana/web3.js': 1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
@@ -3369,8 +3429,8 @@ snapshots:
     dependencies:
       '@solana/buffer-layout': 4.0.1
       '@solana/buffer-layout-utils': 0.2.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@solana/spl-token-group': 0.0.7(@solana/web3.js@1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)
-      '@solana/spl-token-metadata': 0.1.6(@solana/web3.js@1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)
+      '@solana/spl-token-group': 0.0.7(@solana/web3.js@1.98.0(bufferutil@4.2.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)
+      '@solana/spl-token-metadata': 0.1.6(@solana/web3.js@1.98.0(bufferutil@4.2.0))(fastestsmallesttextencoderdecoder@1.0.22)(typescript@7.1.2)
       '@solana/web3.js': 1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       buffer: 6.0.3
     transitivePeerDependencies:
@@ -3383,7 +3443,7 @@ snapshots:
   '@solana/web3.js@1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@babel/runtime': 7.29.20
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@solana/buffer-layout': 4.0.1
       agentkeepalive: 4.6.0
@@ -4378,11 +4438,11 @@ snapshots:
     dependencies:
       which-typed-array: 1.1.24
 
-  isomorphic-ws@4.0.1(ws@7.5.16(bufferutil@4.2.0)(utf-8-validate@6.1.0)):
+  isomorphic-ws@4.0.1(ws@7.5.16(bufferutil@4.2.0)):
     dependencies:
       ws: 7.5.16(bufferutil@4.2.0)(utf-8-validate@6.1.0)
 
-  isows@1.0.7(ws@8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)):
+  isows@1.0.7(ws@8.23.1(bufferutil@4.2.0)):
     dependencies:
       ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
 
@@ -4397,7 +4457,7 @@ snapshots:
       delay: 5.0.0
       es6-promisify: 5.0.0
       eyes: 0.1.8
-      isomorphic-ws: 4.0.1(ws@7.5.16(bufferutil@4.2.0)(utf-8-validate@6.1.0))
+      isomorphic-ws: 4.0.1(ws@7.5.16(bufferutil@4.2.0))
       json-stringify-safe: 5.0.1
       stream-json: 1.9.1
       uuid: 8.3.2
@@ -5041,7 +5101,7 @@ snapshots:
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
       abitype: 1.2.3(typescript@7.1.2)(zod@4.6.7)
-      isows: 1.0.7(ws@8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0))
+      isows: 1.0.7(ws@8.23.1(bufferutil@4.2.0))
       ox: 0.16.9(typescript@7.1.2)(zod@4.6.7)
       ws: 8.23.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:

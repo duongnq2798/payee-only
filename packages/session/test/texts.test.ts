@@ -1,0 +1,101 @@
+// Every text the package can produce, against docs/SESSION.md section 10 and SPEC section 2.
+import { readFileSync, readdirSync } from 'node:fs';
+import { encodePayLink, type Terms } from '@zecpay/core';
+import { describe, expect, test } from 'vitest';
+import { readPayLink } from '../src/links.js';
+import { BOOK, CREATE, DRAFT, RECEIPT, SETTLE } from '../src/payee/texts.js';
+import { EARLIER_SENT, LINK_REFUSED, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread } from '../src/texts.js';
+import { DEPLOYMENT, ORIGIN, TXID } from './pay/world.js';
+import { terms } from './payee/world.js';
+
+type Made = [where: string, text: string];
+const make = (group: string, o: Record<string, unknown>, ...args: unknown[]): Made[] =>
+  Object.entries(o).map(([k, t]) => {
+    const v = typeof t === 'function' ? (t as (...a: unknown[]) => unknown)(...args) : t;
+    return [`${group}.${k}`, typeof v === 'string' ? v : (v as { text: string }).text];
+  });
+
+const link = (over: Partial<Terms> = {}): string => encodePayLink(ORIGIN, terms(over), DEPLOYMENT);
+const blob = (json: unknown): string => `${ORIGIN}/pay#v1.${Buffer.from(typeof json === 'string' ? json : JSON.stringify(json)).toString('base64url')}`;
+const inside = JSON.parse(Buffer.from(link().split('#v1.')[1] as string, 'base64url').toString()) as Record<string, unknown>;
+/** Links as they arrive: cut by a chat program, of another kind, changed, made by another version. */
+const BAD_LINKS: Array<[string, string]> = [
+  ['cut by a chat program', link().slice(0, -30)],
+  ['cut after a character', link().slice(0, -31)],
+  ['without its end', `${ORIGIN}/pay`],
+  ['a receipt link', `${link()}.t1x.${TXID}`],
+  ['of a later version', link().replace('#v1.', '#v2.')],
+  ['a small letter in the payee', blob({ ...inside, p: String(inside.p).toLowerCase() })],
+  ['another chain', blob({ ...inside, c: 97 })],
+  ['another token', blob({ ...inside, t: '0x1111111111111111111111111111111111111111' })],
+  ['with a field more', blob({ ...inside, z: 1 })],
+];
+
+const PAYER: Made[] = [
+  ...make('TEXTS', TEXTS, 'a detail').filter(([k]) => k !== 'TEXTS.QUOTE_REFUSED'),
+  ['TEXTS.HISTORY_ACCEPT(false)', TEXTS.HISTORY_ACCEPT(false)],
+  ['TEXTS.NOT_NOW(false)', TEXTS.NOT_NOW(false)],
+  ['TEXTS.GIVE_UP_ROUTE_SEEN(false)', TEXTS.GIVE_UP_ROUTE_SEEN(false)],
+  ...make('REFUSALS', REFUSALS, '1.03'),
+  ['REFUSALS.too-small(null)', REFUSALS['too-small'](null)],
+  ...make('ROUTE_SAYS', ROUTE_SAYS, 'a detail'),
+  ['ROUTE_SAYS.something(false)', ROUTE_SAYS.something(false)],
+  ['UNCLEAR.earlier(false)', UNCLEAR.earlier(false)],
+  ['UNCLEAR.declinedButSeen(false)', UNCLEAR.declinedButSeen(false)],
+  ...make('EARLIER_SENT', EARLIER_SENT),
+  ...make('UNCLEAR', UNCLEAR, 'a detail', null),
+  ['UNCLEAR.error(id)', UNCLEAR.error('a detail', TXID)],
+  ['chainUnread', chainUnread('a detail')],
+];
+const PAYEE: Made[] = [...make('DRAFT', DRAFT, 2), ...make('CREATE', CREATE, 'a detail'), ...make('BOOK', BOOK, 2), ...make('SETTLE', SETTLE, 'a detail'),
+  ['RECEIPT.stopped', RECEIPT.stopped('a detail')], ['RECEIPT.simulatedTrust', RECEIPT.simulatedTrust(['source A', 'source B'])], ['RECEIPT.simulatedTrust(none)', RECEIPT.simulatedTrust([])], ['RECEIPT.simulatedNote', RECEIPT.simulatedNote]];
+const LINKS: Made[] = [
+  ...make('LINK_REFUSED', LINK_REFUSED),
+  ...BAD_LINKS.map(([name, l]): Made => {
+    const v = readPayLink(l, DEPLOYMENT, ORIGIN);
+    if (v.at !== 'refused') throw new Error(`the link "${name}" was read`);
+    return [`link: ${name} (${v.code})`, v.text];
+  }),
+];
+const ALL = [...PAYER, ...PAYEE, ...LINKS];
+
+const FORBIDDEN = /anonym|untrace|private payment|zero risk|production secure|guarante/i;
+const broken = (list: Made[], bad: (text: string) => boolean): string[] => list.filter(([, t]) => bad(t)).map(([k, t]) => `${k}: ${t}`);
+
+describe('T4 every text', () => {
+  test('there are as many as expected', () => expect(ALL.length).toBeGreaterThan(110));
+  test('no forbidden word', () => expect(broken(ALL, (t) => FORBIDDEN.test(t))).toEqual([]));
+  test('no exclamation mark, no dash as punctuation, no "please"', () => expect(broken(ALL, (t) => /[!–—]| - |\bplease\b/i.test(t))).toEqual([]));
+  test('no claim that the page does not know something', () => expect(broken(ALL, (t) => /(page|app|we) (does|do|can) ?not (know|see|learn)/i.test(t))).toEqual([]));
+  test('no placeholder left', () => expect(broken(ALL, (t) => /undefined|null|NaN|\$\{|\[object/.test(t))).toEqual([]));
+  test('a claim of privacy stands in none of them', () => expect(broken(ALL, (t) => /private|privacy|hidden from|nobody can see/i.test(t))).toEqual([]));
+
+  test('whole sentences: the texts of the payer', () => expect(broken(PAYER, (t) => !/^[A-Z].*\.$/s.test(t))).toEqual([]));
+  test('at most four of them', () => expect(broken([...PAYER, ...LINKS], (t) => t.split(/\. /).length > 4)).toEqual([]));
+  test('the details of an error end the text with one full stop', () => {
+    for (const t of [CREATE.chainUnread, SETTLE.chainUnread, SETTLE.notSent].map((f) => f('rpc down.').text).concat(RECEIPT.stopped('rpc down'))) expect(t).toMatch(/ Details: rpc down\.$/);
+  });
+  test('whole sentences: the texts of the payee', () => expect(broken(PAYEE, (t) => !/^[A-Z\d].*\.$/s.test(t))).toEqual([]));
+  test('whole sentences in plain words: why a link is refused', () => {
+    expect(broken(LINKS, (t) => !/^[A-Z].*\.$/s.test(t) || /base64|JSON|UTF-8|EIP-55|chainId|canonical|fragment|uint/i.test(t))).toEqual([]);
+  });
+
+  test('no string literal of the source says a forbidden word', () => {
+    const src = new URL('../src/', import.meta.url);
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'));
+    const hits = files.flatMap((f) => {
+      const code = readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      return (code.match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g) ?? []).filter((s) => FORBIDDEN.test(s) || /\bplease\b/i.test(s)).map((s) => `${f}: ${s}`);
+    });
+    expect(files.length).toBeGreaterThan(30);
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('T1 a link is written by a stranger', () => {
+  test('T1 the reason why it is refused carries no character that turns the text around or hides', () => {
+    const v = readPayLink(`${ORIGIN}/pay#v\u202E\u200B9.abc`, DEPLOYMENT, ORIGIN);
+    expect(v.at).toBe('refused');
+    expect(v.at === 'refused' && v.text).not.toMatch(/[\u202E\u200B]/);
+  });
+});

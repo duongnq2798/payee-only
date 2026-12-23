@@ -1,0 +1,60 @@
+// Short random runs against the payer's session: presses, wallet answers of every kind at every moment, reloads, a second
+// tab, a store that fails, a route and a chain that fail or change, clock jumps, giving up, typed ids, forgetting. The
+// rules are checked inside the fake wallet, at the moment it is asked (arena.ts). A run is named by its seed (runs.ts).
+import { beforeAll, describe, expect, test } from 'vitest';
+import { done, found, run, type Kind } from './runs.js';
+
+/** Runs of each kind. To look further, raise the numbers and the time below: the seeds of a kind go on from the ones before. */
+const RUNS: Record<Kind, number> = { plain: 350, 'store-fails': 200, 'clock-jumps': 150, 'data-cleared': 150, 'late-answers': 350 };
+
+beforeAll(async () => {
+  let seed = 1;
+  for (const kind of Object.keys(RUNS) as Kind[]) for (let i = 0; i < RUNS[kind]; i++) await run(kind, seed++);
+}, 110_000);
+
+/** The runs in which a rule broke, the first three of them told. */
+const against = (rule: string, kinds: readonly Kind[]): string[] => {
+  const list = found.filter((f) => f.rule === rule && kinds.includes(f.kind));
+  return list.slice(0, 3).map((f) => `${list.length} times, seed ${f.seed} (${f.kind}): ${f.what} << ${f.story}`);
+};
+const ALL: readonly Kind[] = ['plain', 'store-fails', 'clock-jumps', 'data-cleared', 'late-answers'];
+/** The kinds in which nothing that was stored disappears. */
+const KEPT = ALL.filter((k) => k !== 'data-cleared');
+
+test('the runs reach what they are meant to reach', () => {
+  expect(done.runs).toBe(Object.values(RUNS).reduce((a, b) => a + b));
+  // Payments, second payments of one request, ids, attempts given up and payments forgotten all happen often.
+  expect(done.asks).toBeGreaterThan(done.runs / 2);
+  for (const n of [done.twice, done.ids, done.gaveUp]) expect(n).toBeGreaterThan(100);
+  expect(done.forgotten).toBeGreaterThan(10);
+});
+
+describe('at the moment the wallet is asked', () => {
+  test.each([
+    'M1 stored before the wallet is asked, as the only open attempt',
+    'M1 once per deposit address',
+    'M3 address of a quote of this page load',
+    'M3 address of a validated quote',
+    'M4 amount of the quote',
+    'M5 not above what the payer accepted',
+    'M5 not above 110 percent',
+    'M6 not when the last read of BNB Chain said covered',
+    'M3 the quote names the refund address in use',
+    'M7 the route was asked in this press about what was given up',
+    'M8 the account that was named last is the connected one',
+    'M9 enough time by the clock of this computer',
+    'M10 the lock is held at the wallet',
+  ])('%s', (rule) => expect(against(rule, ALL)).toEqual([]));
+
+  test('M2 no payment while another attempt is open', () => expect(against('M2 no payment while another attempt is open', KEPT)).toEqual([]));
+  test('M2 no payment while another attempt is open, also when the data of the browser was cleared under the page', () =>
+    expect(against('M2 no payment while another attempt is open', ['data-cleared'])).toEqual([]));
+  test('M7 no payment after the wallet named the id of an earlier one', () => expect(against('no payment after the wallet named the id of an earlier one', KEPT)).toEqual([]));
+  test('M9 no quote from the future: the clock was set back since', () => expect(against('M9 no quote that was asked for in the future', ALL)).toEqual([]));
+});
+
+describe('all the time', () => {
+  test.each(['M10 every write under the lock', 'M11 unreadable data is not overwritten', 'M12 no other request while the wallet has the payment', 'forget only what came to its end'])('%s', (rule) =>
+    expect(against(rule, ALL)).toEqual([]));
+  test('an id the wallet returned is not lost', () => expect(against('an id the wallet returned is not lost', ALL)).toEqual([]));
+});

@@ -1,0 +1,29 @@
+{
+  "name": "@payeeonly/session",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The app without its screens: create a request, pay it, settle it, check it. Framework-free, every outside service behind a port.",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./browser": { "types": "./dist/browser/index.d.ts", "import": "./dist/browser/index.js" },
+    "./sim": { "types": "./dist/sim/index.d.ts", "import": "./dist/sim/index.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rhea-finance/zcash-wallet-adapter": "0.2.13",
+    "@zecpay/core": "workspace:*",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

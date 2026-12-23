@@ -1,0 +1,23 @@
+{
+  "name": "@payeeonly/verify",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks a receipt link from the command line, against public data only.",
+  "bin": { "payeeonly-verify": "dist/main.js" },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zecpay/core": "workspace:*",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

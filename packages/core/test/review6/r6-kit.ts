@@ -2,13 +2,16 @@
 // and the walk that puts one of them at every place of an answer. No network.
 import type { VerifyResult } from '../../src/verify.js';
 
-/** Every character SPEC section 7 says is written as \uXXXX (C0, C1, zero-width, direction, separators), and U+007F. */
-export const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u2028\u2029]/;
+/**
+ * Every character SPEC section 4 calls hidden, by Unicode property. Draft 6: until then this was the list of draft 5
+ * (C0, C1, U+007F, zero-width, direction, separators). Written out here on its own, not taken from the library.
+ */
+export const FORBIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/u;
 
 /** A text of 420 characters in which no run of 6 characters occurs twice, so a part of it can be found again. */
 export const LONG: string = Array.from({ length: 70 }, (_x, i) => `~${(i + 1000).toString(36).toUpperCase().padStart(4, 'k')}!`).join('');
 /** A short text with one character of every range the SPEC names. */
-export const CTRL = 'c\u0000\u0007\n\r\u001b\u007f\u0085\u009f\u200b\u200d\u200e\u200f\u202a\u202e\u2066\u2069\ufeff\u2028\u2029t';
+export const CTRL = 'c\u0000\u0007\n\r\u001b\u007f\u0085\u009f\u200b\u200d\u200e\u200f\u202a\u202e\u2066\u2069\ufeff\u2028\u2029\u00a0\u00ad\u061c\u2060\u2800\ufe0f\u{e0041}t'; // Draft 6: the last seven
 /** Both at once: the control characters in front, so they sit inside the part that is shown. */
 export const BOTH = `${CTRL}${LONG}`;
 

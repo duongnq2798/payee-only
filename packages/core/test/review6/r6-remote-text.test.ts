@@ -498,7 +498,7 @@ describe('review 6, A3: remoteText itself, with values the engineer\'s tests do 
       expect(FORBIDDEN.test(t), JSON.stringify(t).slice(0, 120)).toBe(false);
       expect(longestRun(t)).toBeLessThanOrEqual(80);
       // the part in front of the ellipsis is never longer than 80 characters of the value (an escape counts as one)
-      const shown = t.replace(/… \(\d+ characters\)$/, '').replace(/\\u[0-9A-F]{4}/g, '?');
+      const shown = t.replace(/… \(\d+ characters\)$/, '').replace(/\\u(?:[0-9A-F]{4}|\{[0-9A-F]+\})/g, '?'); // Draft 6: above U+FFFF with braces
       expect(shown.length, JSON.stringify(t).slice(0, 120)).toBeLessThanOrEqual(80);
     }
   }, 180_000);

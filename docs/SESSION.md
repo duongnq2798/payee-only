@@ -100,7 +100,7 @@ One key, one write: the record is the lock. The one attempt that has not ended d
 
 1. Decode the pay link with the pinned deployment. Refused: `link.at = 'refused'` with the library's code, and nothing else happens.
 2. Read the record. Sent: go to `sent` and follow (5.6). Open attempt: `other-tab` when the tab lock is held, else `unclear` (5.5). Unreadable: `storage` is set. In all of these the wallet is not needed, and it is not asked before this step is done (M12).
-3. In parallel, without waiting for each other: BNB Chain (chain id 56; code at the factory; sanctions oracle for the payee; state of the invoice), the route's token list, the wallet (`detect`, then `account()`, which opens no window).
+3. In parallel, without waiting for each other: BNB Chain (chain id 56; code at the factory; sanctions oracle for the payee; state of the invoice), the route's token list, the wallet (`detect`, its version, then `account()`, which opens no window).
 
 `retry()` repeats step 3.
 
@@ -112,6 +112,7 @@ Token list: `answers` when both assets are listed, `pair-missing` when one is no
 
 - `connect()` opens the wallet's window. A decline or an error goes back to `found` with a notice. `mainnetAccount` decides between `connected` and `wrong-network`.
 - After a change event, and when the page becomes visible, the session asks `account()` again. Noir Wallet 2.3.0 tells the page neither that it was locked nor that it was unlocked. Null: `found`. Another transparent address: the wallet's refund address changes with it, `accepted` and the quote are dropped.
+- `ownWindowOnly`: the installed wallet is Noir Wallet 2.3.0, which cannot confirm a payment in its side panel (`research/evidence/noir-wallet-2.3.0-source-facts.md`). Its side panel is on by default, so many payers would meet a Retry button that never ends. The screen says `OWN_WINDOW.before` next to the Pay button and `OWN_WINDOW.stuck` while the wallet has the payment. It stops nothing. For a later version the flag is false; whoever reads its source changes `paysInOwnWindowOnly`.
 - `wallet.enough` compares the balance answer with the amount on the screen (`readBalance`) each time one of them is new. It never blocks.
 - The refund address is the wallet's own transparent address, or another one the payer types and calls their own (`useRefundAddress(address, own)`). A typed address that is no mainnet `t1`/`t3` address sets `problem` and is not used. An address the payer has not called their own goes to no service.
 - When the terms are accepted and a refund address is in use, its public history is looked up once per address. The snapshot holds of every answer only the source, the outcome and the number of transactions: the words of a source can hold a balance (P1). `HAS_HISTORY` and `COULD_NOT_CHECK` need `acceptHistory(true)`; `NO_HISTORY_SEEN` needs nothing.
@@ -151,7 +152,7 @@ A stand-still found longer than `LIMITS.bridgeMaxAgeMs` ago refuses no press by 
    d. M8: `account()`. Null or an error: `wallet` goes to `found`, notice `WALLET_LOCKED`. Another transparent address than the connected one: notice `ACCOUNT_CHANGED`;
    e. the blockers and `realQuoteProblem` once more, with the time of now. Here, and where the attempt is written, a late transaction id of any tab, or a deposit that a lookup has found meanwhile for an attempt that ended, ends the press, and that attempt is the payment;
    f. M1: look for the deposit address in the records of the other requests once more, write the attempt and read it back.
-5. `wallet`. `wallet.send({ to, amount })`. The screen shows both values. `overdue` after `LIMITS.walletWindowMs`: the approval window should have closed by itself.
+5. `wallet`. `wallet.send({ to, amount })`. The screen shows both values. `overdue` after `LIMITS.walletWindowMs`: the approval window should have closed by itself. With `ownWindowOnly` the screen also says what to do when the wallet offers only Retry (5.2).
    - A transaction id (`txidFrom`): store it with `source: 'wallet'` and `sentAt`, go to `sent`, then `submitDeposit` (its failure is no failure of the payment).
    - `releasesSendLock`: store `ended: declined`, back to `idle` with notice `DECLINED`. If it cannot be stored, the view is the same, `storage` is set and blocks the next payment, and the session stores it as soon as it can.
    - `releasesSendLock` while a deposit is known for this address (M2; possible only after `walletOverdueMs`): the attempt stays open and the view `unclear`, with a text that names the wallet and who has seen the deposit. This is the one exception to M2, and it only keeps the lock. The same when the deposit is found after the decline.

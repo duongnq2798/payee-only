@@ -367,6 +367,7 @@ async function guards() {
   // W8: the deliberate decline of the first attempt, and what it means when the page does not recognise it.
   const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. The page should then say that nothing was sent and that you can press Pay again\. If a box with steps appears instead, follow it\.$/; // R3 (docs/gate-feedback-6.md)
   assert.match((await p.locator('#first-decline').innerText()).replace(/\s+/g, ' '), FIRST);
+  assert.match(await p.locator('#side-panel').innerText(), /^Close the side panel of Noir Wallet first, or switch Sidebar off in the wallet's menu\./);
   await mockCall(p, `setFault('wallet-reject')`);
   await click(p, 'Pay from shielded funds');
   await text(p, /The wallet reports that this payment was declined, or that its window closed without an answer\. Nothing was sent\. You can press Pay again\./); // R2

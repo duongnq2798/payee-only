@@ -135,6 +135,13 @@ export const NOIR_DECLINED = 'User rejected the transaction';
 export const NOIR_TIMED_OUT = 'Noir Wallet request timed out.';
 export const NOIR_STATUS_UNKNOWN = 'Transaction status is not available yet. Check Activity before trying again.';
 
+/**
+ * Whether this version of Noir Wallet can confirm a payment that a page asks for only in a window of its own. Read from the
+ * source of 2.3.0: in its side panel, which is on by default, the wallet refuses its own question for the fee, and the
+ * payer gets a Retry button that never ends. The correction came after that release.
+ */
+export const paysInOwnWindowOnly = (version: unknown): boolean => version === '2.3.0';
+
 const messageOf = (e: unknown): string | null => (e instanceof Error && typeof e.message === 'string' ? e.message : null);
 
 /**

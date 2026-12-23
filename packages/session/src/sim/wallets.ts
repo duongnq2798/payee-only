@@ -98,7 +98,8 @@ export function simulatedNoir(sim: Sim, windows: WalletWindows, speed: number): 
     on: (event: string, handler: (...args: unknown[]) => void) => void handlers.set(event, (handlers.get(event) ?? new Set()).add(handler)),
     removeListener: (event: string, handler: (...args: unknown[]) => void) => void handlers.get(event)?.delete(handler),
   };
-  const wallet = noirWallet(new NoirZcashWalletAdapter({ network: 'mainnet', provider: provider as NoirZcashProvider }));
+  const version = (): string => (sim.has('wallet-own-window-only') ? '2.3.0' : 'simulated');
+  const wallet = noirWallet(new NoirZcashWalletAdapter({ network: 'mainnet', provider: provider as NoirZcashProvider }), version);
   return {
     wallet: { ...wallet, detect: async () => !sim.has('wallet-absent') },
     tell: (event, payload) => {

@@ -242,6 +242,11 @@ export interface PaySnapshot {
   earlier: EarlierSent | null;
   /** The wallet was asked to pay from this page and has not answered. It is asked nothing else until then (rule M12). */
   walletBusy: boolean;
+  /**
+   * The installed wallet cannot confirm a payment in its side panel, only in a window of its own. The words are
+   * `OWN_WINDOW.before` next to the Pay button, and `OWN_WINDOW.stuck` while the wallet has the payment.
+   */
+  ownWindowOnly: boolean;
   /** Why `pay()` would refuse now, in the order a payer solves them. Empty: it may be pressed. */
   blockers: Note[];
   /** Set when this browser's storage cannot be read or written: nothing can be paid from here. */

@@ -75,6 +75,7 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     count,
     // ---- What the fakes answer. A test changes it. ----
     walletThere: true as unknown,
+    version: (): unknown => 'another',
     account: null as unknown,
     connectAnswer: null as null | (() => Promise<unknown>),
     accountAnswer: null as null | (() => Promise<unknown>),
@@ -156,6 +157,7 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     simulated: o.simulated ?? false,
     wallet: {
       detect: () => say('wallet.detect', async () => w.walletThere),
+      version: () => w.version(),
       connect: () => say('wallet.connect', w.connectAnswer ?? (async () => ((w.account ??= MINE), account()))),
       account: () => say('wallet.account', w.accountAnswer ?? (async () => account())),
       balance: () => say('wallet.balance', () => w.balance()),

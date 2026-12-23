@@ -1,5 +1,6 @@
 import { NoirZcashWalletAdapter, type NoirZcashProvider } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
 import { describe, expect, it, test } from 'vitest';
+import { payerPorts } from '../../src/browser/payer.js';
 import { noirWallet } from '../../src/browser/wallet.js';
 import { askToSend, type SendAnswer } from '../../src/pay/wallet-answers.js';
 import { NOIR_DECLINED, releasesSendLock } from '../../src/rules.js';
@@ -117,6 +118,16 @@ it('finds the wallet when it arrives late, and says so when there is none', asyn
   const none = noirWallet(new NoirZcashWalletAdapter({ window: empty })).detect();
   empty.fire('noirwallet#initialized');
   expect(await none).toBe(false);
+});
+
+it('tells its version once it is there, and asks the wallet nothing for it', async () => {
+  const win = fakeWindow();
+  const { wallet } = payerPorts(win);
+  expect(wallet.version()).toBeUndefined();
+  let asked = 0;
+  Object.assign(win, { noirwallet: { isNoirWallet: true, version: '2.3.0', zcash: { request: async () => (asked++, null), on: () => {} } } });
+  expect(await wallet.detect()).toBe(true);
+  expect([wallet.version(), asked]).toEqual(['2.3.0', 0]);
 });
 
 // ---- Whatever the wallet answers, one press is one request ----

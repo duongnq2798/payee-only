@@ -2,7 +2,7 @@ import { MULTICALL3, QuoteValidationError, invoiceFactoryAbi, invoiceId, type Ve
 import { encodeFunctionData, multicall3Abi, parseUnits, zeroHash } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { checkPayee, readInvoice } from '../../src/invoices.js';
-import { errorText, evmWalletCode, mainnetAccount, openOutcome, readBalance, readMaximum, releasesSendLock, txidFrom } from '../../src/rules.js';
+import { errorText, evmWalletCode, mainnetAccount, openOutcome, paysInOwnWindowOnly, readBalance, readMaximum, releasesSendLock, txidFrom } from '../../src/rules.js';
 import type { SimulatedFault } from '../../src/sim/index.js';
 import { settled } from '../clock.js';
 import { DEPLOYMENT, MINUTE, pay, quoteFor, requestFor, sendEvm, setUp, settleData, vaultOf, verify, type Setup } from './setup.js';
@@ -32,6 +32,12 @@ describe('the simulated Noir Wallet', () => {
     expect(await ports.wallet.detect()).toBe(true);
     control.set('wallet-absent');
     expect(await ports.wallet.detect()).toBe(false);
+  });
+  it('is the version that needs a window of its own only when it is told to be', async () => {
+    const { ports, control } = setUp();
+    expect(paysInOwnWindowOnly(ports.wallet.version())).toBe(false);
+    control.set('wallet-own-window-only');
+    expect(paysInOwnWindowOnly(ports.wallet.version())).toBe(true);
   });
   it('answers null before it is connected and while it is locked, and gives no balance then', async () => {
     const s = setUp();

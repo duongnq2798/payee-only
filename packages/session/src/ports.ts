@@ -20,6 +20,8 @@ export interface ZcashAccount {
  */
 export interface ZcashWallet {
   detect(): Promise<boolean>;
+  /** What the wallet says its version is, once it was detected. The wallet is asked nothing for it. */
+  version(): unknown;
   /** Opens the wallet's connect window, every time. Throws when the payer declines or closes it. */
   connect(): Promise<ZcashAccount>;
   /**

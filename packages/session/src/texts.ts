@@ -103,6 +103,12 @@ export const TEXTS = {
 
 export type NoteCode = keyof typeof TEXTS;
 
+/** For a wallet that cannot confirm a payment in its side panel (`ownWindowOnly` in the snapshot). */
+export const OWN_WINDOW = {
+  before: 'Close the side panel of Noir Wallet before you pay. Version 2.3.0 can confirm this payment only in a window of its own.',
+  stuck: 'If the wallet offers only Retry, close its side panel. That declines the payment, and nothing is sent. Then press Pay again: the wallet asks in a window of its own.',
+} as const;
+
 export function note<C extends NoteCode>(code: C, ...args: Parameters<(typeof TEXTS)[C]>): Note {
   return { code, text: (TEXTS[code] as (...a: unknown[]) => string)(...args) };
 }

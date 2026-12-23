@@ -4,6 +4,8 @@
 export type SimulatedFault =
   // The simulated Noir Wallet
   | 'wallet-absent'
+  /** The wallet says that it is version 2.3.0, which cannot confirm a payment in its side panel. It answers as before. */
+  | 'wallet-own-window-only'
   | 'wallet-locked'
   | 'wallet-wrong-network'
   | 'wallet-connect-declined'

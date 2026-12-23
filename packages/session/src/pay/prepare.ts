@@ -4,7 +4,7 @@
 import { isMainnetTransparentAddress } from '@zecpay/core';
 import { LIMITS, TERMS_VERSION, keyPrefix } from '../config.js';
 import { checkPayee, readInvoice } from '../invoices.js';
-import { isRecent, readBalance, requestTime, walletWords } from '../rules.js';
+import { isRecent, paysInOwnWindowOnly, readBalance, requestTime, walletWords } from '../rules.js';
 import { chainUnread, note } from '../texts.js';
 import type { ChainView, HistoryAnswer, InvoiceState, PaySnapshot, RefundView } from '../types.js';
 import { refundInUse } from './blockers.js';
@@ -176,6 +176,9 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
       const there: unknown = await orElse(() => ports.wallet.detect(), false);
       if (!goesOn()) return;
       if (there !== true) return change({ wallet: { at: 'absent' } });
+      const ownWindowOnly = await orElse(async () => paysInOwnWindowOnly(ports.wallet.version()), false);
+      if (!goesOn()) return;
+      live.set({ ownWindowOnly });
     }
     const account = await readAccount(() => ports.wallet.account());
     if (here() && mine === walletReads) takeAccount(account);

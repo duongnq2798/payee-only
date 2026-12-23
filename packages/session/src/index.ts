@@ -5,6 +5,7 @@ export { createLive, type Live } from './live.js';
 export { factsOf, readPayLink } from './links.js';
 export { checkPayee, readInvoice, readInvoices, type InvoiceRead } from './invoices.js';
 export { errorText } from './rules.js';
+export { OWN_WINDOW } from './texts.js';
 export { createPaySession } from './pay/session.js';
 export { checkDraft, createRequest } from './payee/draft.js';
 export { createBook } from './payee/book.js';

@@ -17,7 +17,7 @@ function askNothingWhile(paying: () => Promise<unknown>, adapter: NoirZcashWalle
   };
 }
 
-export function noirWallet(adapter: NoirZcashWalletAdapter): ZcashWallet {
+export function noirWallet(adapter: NoirZcashWalletAdapter, version: () => unknown = () => null): ZcashWallet {
   let paying: Promise<unknown> = Promise.resolve();
   askNothingWhile(() => paying, adapter);
   // The adapter answers the older of two overlapping connect calls with "not connected", also after the payer approved.
@@ -41,6 +41,7 @@ export function noirWallet(adapter: NoirZcashWalletAdapter): ZcashWallet {
   };
   return {
     detect: () => adapter.detect(),
+    version,
     connect: () => inTurn(async () => accountOf(await adapter.connect())),
     account: () => inTurn(() => askSilently(1)),
     balance: () => adapter.getBalance(),

@@ -48,7 +48,7 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 822 tests pass: create a request, pay it, settle it, check it. Five hostile reviews found 60 defects, all fixed | [packages/session/](packages/session/README.md) |
+| App without its screens | 826 tests pass: create a request, pay it, settle it, check it. Five hostile reviews found 60 defects, all fixed | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 36 tests, 4 of them on a fork of BNB Chain mainnet with the real USDT contract. An example shop server without a key: 29 tests, and a whole order on a local fork | [examples/](examples/README.md) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
@@ -109,7 +109,7 @@ Before a payer pays, the app looks up whether their refund address already has a
 ## Limits
 
 - The payment itself is public.
-- The payer needs Noir Wallet in desktop Chrome.
+- The payer needs Noir Wallet in desktop Chrome. Version 2.3.0 can confirm a payment only in a window of its own, not in its side panel; the app says so.
 - The route is a third party. It can delay, hold, refuse or refund a transfer, it stops at times, and it excludes some countries.
 - We expect a payment to take roughly 8 to 15 minutes. That is an estimate, not a measurement on payments of our own.
 - The contracts are small and tested, but not audited.

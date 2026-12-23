@@ -9,8 +9,9 @@ import { noirWallet } from './wallet.js';
 
 export function payerPorts(win: BrowserWindow = window): PayerPorts {
   const ask = askFrom(win);
+  const adapter = new NoirZcashWalletAdapter({ network: 'mainnet', window: win });
   return {
-    wallet: noirWallet(new NoirZcashWalletAdapter({ network: 'mainnet', window: win })),
+    wallet: noirWallet(adapter, () => (win as { noirwallet?: { version?: unknown } }).noirwallet?.version),
     history: (address, upTo) => addressHistory(address, { fetch: ask }, upTo),
     bridge: bridgePulse(ask, () => Date.now()),
   };

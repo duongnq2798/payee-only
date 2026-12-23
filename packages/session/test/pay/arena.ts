@@ -448,6 +448,7 @@ export function arena(r: Random, o: { hold: number }) {
       simulated: false,
       wallet: {
         detect: () => (question('detect'), answer(tab, () => true)),
+        version: () => '2.3.0',
         connect: () => (question('connect'), answer(tab, acc)) as never,
         account: () => (question('account'), answer(tab, acc)) as never,
         balance: () => (question('balance'), answer(tab, () => ({ available: '1.5' }))),

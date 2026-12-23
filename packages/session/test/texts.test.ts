@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../src/config.js';
 import { readPayLink } from '../src/links.js';
 import { BOOK, CREATE, DRAFT, RECEIPT, SETTLE } from '../src/payee/texts.js';
-import { BRIDGE_SAYS, EARLIER_SENT, LINK_REFUSED, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread, forAtLeast } from '../src/texts.js';
+import { BRIDGE_SAYS, EARLIER_SENT, LINK_REFUSED, OWN_WINDOW, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread, forAtLeast } from '../src/texts.js';
 import { DEPLOYMENT, ORIGIN, TXID } from './pay/world.js';
 import { terms } from './payee/world.js';
 
@@ -47,6 +47,7 @@ const PAYER: Made[] = [
   ...make('BRIDGE_SAYS', BRIDGE_SAYS, forAtLeast(114 * 60_000)),
   ['BRIDGE_SAYS.held(unclear)', BRIDGE_SAYS.held(forAtLeast(LIMITS.bridgeQuietMs), false)],
   ...make('EARLIER_SENT', EARLIER_SENT),
+  ...make('OWN_WINDOW', OWN_WINDOW),
   ...make('UNCLEAR', UNCLEAR, 'a detail', null),
   ['UNCLEAR.error(id)', UNCLEAR.error('a detail', TXID)],
   ['chainUnread', chainUnread('a detail')],

@@ -47,6 +47,31 @@ describe('a fresh session', () => {
     expect([w.walletListeners.length, w.visibleListeners.length, w.browser.tabs.length]).toEqual([0, 0, 0]);
   });
 
+  test('a wallet that can confirm a payment only in a window of its own is named, and no other version is', async () => {
+    for (const [version, expected] of [['2.3.0', true], ['2.3.1', false], ['2.2.1', false], ['', false], [undefined, false], [{ toString: () => '2.3.0' }, false]] as const) {
+      const w = world();
+      w.version = () => version;
+      expect(w.snap().ownWindowOnly).toBe(false);
+      await w.ready();
+      expect(w.snap().ownWindowOnly, String(version)).toBe(expected);
+    }
+  });
+  test('a wallet whose version cannot be read pays all the same, and an absent one is not asked for it', async () => {
+    const w = world();
+    w.version = () => {
+      throw new Error('no version here');
+    };
+    await w.ready();
+    expect(w.snap()).toMatchObject({ ownWindowOnly: false, blockers: [] });
+    const absent = world();
+    let asked = 0;
+    absent.walletThere = false;
+    absent.version = () => (asked++, '2.3.0');
+    absent.session.start();
+    await settled();
+    expect([absent.snap().wallet.at, absent.snap().ownWindowOnly, asked]).toEqual(['absent', false, 0]);
+  });
+
   test('the snapshot stays the same object and nobody is told while nothing visible changed', async () => {
     const w = world();
     await w.ready();

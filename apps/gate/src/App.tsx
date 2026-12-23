@@ -1916,6 +1916,11 @@ export function App() {
                 </label>
               </div>
             )}
+            {!txid && !locked && !paying && (
+              <p className="warn" id="side-panel">
+                Close the side panel of Noir Wallet first, or switch Sidebar off in the wallet's menu. Version 2.3.0 can confirm this payment only in a window of its own.
+              </p>
+            )}
             {!txid && !locked && !paying && real !== restoredReal && (
               <p className="muted" id="first-decline">
                 At your first Pay, decline once in the wallet on purpose before you approve. The page should then say that nothing was sent and that you can press Pay again. If a box with steps appears instead, follow it.
@@ -1935,6 +1940,7 @@ export function App() {
             <p>
               Waiting for the wallet ({clock(env.now() - askedPay)}). Answer in the wallet window within 2 minutes: after that it closes by itself and counts as declined. After you approve, building the payment can take a few minutes. The wallet stops answering this page 5 minutes after the request. Do not close or reload this page.
             </p>
+            <p>If the wallet offers only Retry, close its side panel. That declines the payment, and nothing is sent. Then press Pay again.</p>
             {env.now() - askedPay >= ANSWER_OVERDUE_MS && <p>The wallet should have answered by now. Reload this page: the send lock is kept, and the steps for an unclear outcome appear here.</p>}
           </div>
         )}

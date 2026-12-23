@@ -389,6 +389,7 @@ const cases: Record<string, () => Promise<void>> = {
       await askWallet(c);
       const wait = oneLine(await c.p.locator('#pay-wait').innerText());
       c.ok('the waiting text shows a running time', /^Waiting for the wallet \(0:0\d\)\. Answer in the wallet window within 2 minutes: after that it closes by itself and counts as declined\./.test(wait), wait.slice(0, 40));
+      c.ok('the waiting text says what to do when the side panel offers only Retry', wait.includes('If the wallet offers only Retry, close its side panel.'));
       await c.sim('sim.decline()');
       await says(c, 6, DECLINED);
       c.ok('decline by button: the text of R2, no box, no lock', (await c.p.locator('#unclear').count()) === 0 && (await locks(c)) === 0);

@@ -40,6 +40,7 @@ export function createPaySession(a: { link: string; deployment: Deployment; port
       pay: { at: 'idle', notice: null },
       earlier: null,
       walletBusy: false,
+      ownWindowOnly: false,
       blockers: [],
       storage: null,
     },

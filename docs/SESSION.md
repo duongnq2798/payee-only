@@ -51,6 +51,7 @@ Truth:
 - **T2** "Delivered" and "settled" rest on BNB Chain, never on the route's word alone. "Could not check" is never shown as "no history".
 - **T3** With `ports.simulated` every snapshot carries `simulated: true`, and storage keys are separate from the real ones.
 - **T4** No text uses a forbidden word of SPEC section 2. The privacy sentence of SPEC section 2 is used word for word or not at all.
+- **T5** A request made with simulated ports carries the reference prefix `[simulation] ` (constant `SIMULATION_PREFIX`), so it is part of the terms and of the invoice address. Over real ports such a request is refused: by the payer's session as `blocked` with code `SIMULATED_REQUEST` before any service is asked, by `checkDraft` as a problem of the reference. Reason: a link copied out of a demonstration would otherwise be a real request, payable with real money.
 
 ## 3. Sessions in general
 
@@ -99,7 +100,7 @@ One key, one write: the record is the lock. The last attempt decides: open (no `
 
 `retry()` repeats step 3.
 
-BNB Chain ends in `ok`, `unread` (any read failed) or `blocked`: `NO_FACTORY`, `PAYEE_FLAGGED`, `ALREADY_PAID` (covered), `ABOVE_LIMIT` (amount above `LIMITS.maxRequest`).
+BNB Chain ends in `ok`, `unread` (any read failed) or `blocked`: `NO_FACTORY`, `PAYEE_FLAGGED`, `ALREADY_PAID` (covered), `ABOVE_LIMIT` (amount above `LIMITS.maxRequest`), `SIMULATED_REQUEST` (T5).
 
 Token list: `answers` when both assets are listed, `pair-missing` when one is not, `silent` when it cannot be read. The estimate is the amount times the listed USDT price divided by the listed ZEC price, rounded up to a zatoshi; null when a price is not a positive finite number.
 
@@ -185,7 +186,7 @@ The wallet was asked and nobody knows more. The app never asks again for this de
 - Expiry: `LIMITS.minExpirySeconds` to `LIMITS.maxExpirySeconds` from now.
 - Reference: every space character (Zs) becomes U+0020, runs are joined, both ends are cut (SPEC section 10). Then the library's rule: a hidden character is named by its code point, more than 140 bytes by the count. An empty reference is allowed.
 
-`createRequest(draft, { deployment, ports, book })` returns `CreateRequestResult`. It checks the draft again, then BNB Chain: chain id 56, code at the factory (`NO_FACTORY`), the oracle (`PAYEE_FLAGGED`), any failed read (`CHAIN_UNREAD`). The salt comes from `ports.salt()`. The link is encoded with `ports.page.origin`, decoded again and compared. `kept: false` when the book could not store it: the request is valid all the same and the screen says to save the link.
+`createRequest(draft, { deployment, ports, book })` returns `CreateRequestResult`. Over simulated ports it puts `SIMULATION_PREFIX` in front of the reference (T5); the prefix counts towards the 140 bytes. It checks the draft again, then BNB Chain: chain id 56, code at the factory (`NO_FACTORY`), the oracle (`PAYEE_FLAGGED`), any failed read (`CHAIN_UNREAD`). The salt comes from `ports.salt()`. The link is encoded with `ports.page.origin`, decoded again and compared. `kept: false` when the book could not store it: the request is valid all the same and the screen says to save the link.
 
 `createBook({ deployment, ports })` is a session over the stored list: `add(facts)`, `remove(invoiceId)`, `refresh()`, `csv()`. While visible it refreshes every 20 seconds as long as an entry is neither settled nor expired for more than a day. An entry whose link does not decode with the pinned deployment is kept in storage and left out of the list, and `error` says how many. CSV: header row, one row per entry (created, reference, amount, token, payee, expires, state, settled amount, waiting amount, invoice id, invoice address, pay link), times in UTC, RFC 4180 quoting; a field that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe.
 

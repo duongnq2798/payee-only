@@ -1,6 +1,6 @@
 # The app without its screens
 
-Status: draft 4, 2026-12-24, after two reviews (it adds to draft 3 the look at the bridge, M13 and 5.7, and the lookup of the deposit address on Zcash, 5.5). Package `packages/session` (`@payeeonly/session`). Interfaces and links: `docs/SPEC.md`. If this file and SPEC disagree, SPEC wins; stop and report it.
+Status: draft 5, 2026-12-24, after two reviews (it adds to draft 4 the facts that everyone can see, 5.8, and the words of a receipt, section 8). Package `packages/session` (`@payeeonly/session`). Interfaces and links: `docs/SPEC.md`. If this file and SPEC disagree, SPEC wins; stop and report it.
 
 The package holds everything the web app decides: creating a request, paying it, settling it, checking it. It has no screens, no framework and no direct access to the outside. A screen reads one snapshot and calls actions. The rules come from the gate page (`apps/gate`), which was reviewed against the public source of Noir Wallet 2.3.0 (`research/evidence/noir-wallet-2.3.0-source-facts.md`); what differs from the gate page is listed in section 11.
 
@@ -14,9 +14,11 @@ The package holds everything the web app decides: creating a request, paying it,
 | `src/rules.ts` | Pure rules shared by all sessions |
 | `src/live.ts`, `src/links.ts`, `src/invoices.ts` | The snapshot holder, link to facts, state of invoices on BNB Chain and the check of a payee: shared by all sessions |
 | `src/texts.ts` | Every text of the payer's side (`src/payee/texts.ts` for the payee's side and the receipt) |
+| `src/format.ts` | Amounts, times and short ids as a person reads them (`@payeeonly/session/format`), for the sessions and for the screens |
+| `src/public.ts` | What everyone can see of a payment by now (5.8) |
 | `src/pay/` | `session.ts` (`createPaySession`) connects the parts: `prepare.ts` (before the press) with `quote.ts` and `blockers.ts`, `press.ts` (the press), `follow.ts` (after the wallet was asked) with `track.ts`, `reading.ts` and `deposits.ts` (the deposits that public data has shown); `bridge.ts` (5.7), `record.ts` (what this browser stores about a payment), `wallet-answers.ts`, `context.ts` (what the parts share) |
 | `src/payee/` | `draft.ts` (`checkDraft`, `createRequest`), `book.ts` (`createBook`), `settle.ts` (`createSettleSession`), `csv.ts` |
-| `src/receipt/` | `session.ts` (`createReceiptSession`, `whatIf`) |
+| `src/receipt/` | `session.ts` (`createReceiptSession`, `whatIf`), `words.ts` (the result of a check in words, section 8) |
 | `src/browser/` | The real ports in three parts: `browserPorts`, `sourcePorts`, `payerPorts` (section 9) |
 | `src/sim/` | The simulated ports (`createSimulation`) |
 
@@ -109,6 +111,8 @@ One key, one write: the record is the lock. The one attempt that has not ended d
 3. In parallel, without waiting for each other: BNB Chain (chain id 56; code at the factory; sanctions oracle for the payee; state of the invoice), the route's token list, the wallet (`detect`, its version, then `account()`, which opens no window).
 
 `retry()` repeats step 3.
+
+A browser without tab locks (`tabs.available` is false: an old browser, or a page that was not opened over https) can keep no two tabs apart (M10): `storage` is `TABS_OFF` from the start, and nothing is quoted or paid.
 
 BNB Chain ends in `ok`, `unread` (any read failed, or gave an answer of another shape: neither "the contract is there" nor "the payee is not on the list" is concluded from it) or `blocked`: `NO_FACTORY`, `PAYEE_FLAGGED`, `ALREADY_PAID` (covered), `ABOVE_LIMIT` (amount above `LIMITS.maxRequest`), `SIMULATED_REQUEST` (T5).
 
@@ -203,6 +207,8 @@ The wallet was asked and nobody knows more. The app never asks again for this de
 | `seen` | Route `KNOWN_DEPOSIT_TX`, or an origin list with a readable hash, or a Zcash source has the transaction |
 | `sent` | otherwise |
 
+`track.since` holds when this page saw a stage begin. A stage gets a time only when the round before had ended at most five `LIMITS.pollMs` earlier: after a page load, or when nobody looked for a while, nobody knows when it began, and a screen shows none. `track.zcash` carries what the transaction pays to the deposit address (`zat`) and the time of its block, `track.route.refundTo` the refund address as the public record of the route names it.
+
 `settled`, `refunded` and `failed` are stored as `final` and end the reading. `delivered` goes on at a quarter of the pace. `otherDeposits` is the number of readable origin hashes minus one.
 
 **Which id counts.** The wallet can name an id, the payer can type one, the route can list one, and Noir Wallet can send a payment that expired once more: its Speed Up makes another transaction, of which it tells the page nothing. All of them stay in the record (`ids`), with what Zcash has shown of each. One counts: it is on the screen and in the receipt link. The first one that is named does. Another one takes its place
@@ -233,6 +239,19 @@ The route credits a payment only after a bridge on NEAR has recorded the deposit
 - After the wallet was asked, while the payment is `unclear`, or `sent` and not further than `seen`: from `LIMITS.bridgeTrackAfterMs` after the wallet was asked, and at once while a stand-still is known, a look every `LIMITS.bridgeAgainMs`. The looks end with the regular reading (`LIMITS.trackLimitMs`) and go on after `checkNow()`. When it stands still, the text of the view says that a payment which the bridge has not recorded yet waits until it moves again: whether it has, is not known here. The app never says that a payment is lost, nor that it is safe, while this is not known.
 - The view is `none` when the bridge says nothing about what is on the screen: while the wallet or another tab has the payment, once the route works on it or BNB Chain shows its amount, and when nobody looks any more.
 
+### 5.8 What everyone can see: `publicFactsOf(snapshot)`
+
+A pure function of a snapshot; null when the link was refused. Four facts, in the order in which they become public. Which of them are public follows from what happened, and not from what this page has read: `no` (not yet), `maybe` (it may be public already, and nobody who could say so has shown it), `yes`. A value of null inside `yes` was not read on this page; the fact is public all the same, and a screen says both.
+
+| Fact | Public from | `maybe` |
+|---|---|---|
+| `sent`: the ZEC that went to the deposit address, and the time of its block | The moment the payment is seen: on Zcash, or by the route | The wallet was asked and nobody knows the outcome, or it named an id that nobody shows yet |
+| `refund`: the refund address | The same moment. Whoever knows the deposit address, and it stands on the Zcash chain, gets the recipient, the amount and the refund address from the route's record without a key (SPEC section 2) | As `sent` |
+| `arrived`: USDT at the address of the request, waiting or settled | The transfer on BNB Chain | The route converts, and BNB Chain could not be read |
+| `settled`: the payee | The first settle: the contract names the payee | As `arrived` |
+
+After the end of a payment nothing more is read (5.6). A payment that was over before the page was opened therefore shows the amounts of the record and of the terms, and no refund address. A receipt has the same four facts in `check.publicFacts` (section 8).
+
 ## 6. The payee: `checkDraft`, `createRequest`, `createBook`
 
 `checkDraft(draft, { now, deployment, simulated })` is pure and returns every problem with its field. Spaces at both ends of the payee and of the amount are cut first: a person cannot see them.
@@ -257,13 +276,23 @@ The route credits a payment only after a bridge on NEAR has recorded the deposit
 3. `prepare`, then `send`. A failure before `asked`: `idle` with a notice, nothing was sent. Provider code 4001: notice `DECLINED`. Any other failure after `asked`: `unclear` with `hash: null`; settling again does no harm. No answer `LIMITS.walletOverdueMs` after `asked`: `unclear` with `hash: null` too, and a hash that comes later is still followed (step 4). The words of an EVM wallet are cut down like those of the Zcash wallet, because they can hold a balance or an address (P1).
 4. `confirmTx`; read the `InvoiceSettled` events of the pinned factory for the ids asked for; one result per invoice asked for; `swept` is null for one that this transaction did not move, and its total is read again. A transaction that was sent and could not be confirmed is `unclear` with its `hash`. A reverted single settle means that someone else settled it first or that the balance changed: read the state again and say what it is.
 
+`settling` holds the ids of the requests that the view is about: every one that was asked for while `preparing`, from the wallet on those for which money waited, none in `idle`. A screen with several requests knows by it which of its rows it speaks of.
+
 `reset()` leaves a finished or unclear settle, and also one that is still `preparing`: a wallet may never answer the question for its account. Nothing is asked of the wallet after that, and a late answer changes nothing. While the wallet has the transaction and while it is confirmed, `reset()` does nothing.
 
 ## 8. The receipt: `createReceiptSession({ link, deployment, ports })`
 
-Decodes the receipt link and runs the library's `verifyReceipt` with the ports. The six checks, the verdict and their words are the library's; nothing is added to a verdict. Each outside service is wrapped so that `asked` shows the real order and duration of the questions: one row per service, `ms` is the time with at least one question open, and the row is `failed` when a question had no answer. "No such record" (a 404 of the route, an unknown transaction) is an answer, and so is a refused `eth_getBlockReceipts`, because the library asks `eth_getLogs` next. The invoice state read next to the check is not listed. `check()` runs it again; `IN_PROGRESS` and `AWAITING_SETTLEMENT` repeat after `LIMITS.receiptRepeatMs`, `NOT_VERIFIABLE` after `LIMITS.receiptRepeatUnavailableMs` when a check is unavailable, or when a Zcash source does not know the transaction yet and the record of the route does fit, while visible and for at most `LIMITS.trackLimitMs`. A repeat that nobody pressed keeps the last result on the screen until it has its own. The invoice state is read next to it.
+Decodes the receipt link and runs the library's `verifyReceipt` with the ports. The six checks and the verdict are the library's, and nothing is added to a verdict. Each outside service is wrapped so that `asked` shows the real order and duration of the questions: one row per service, `ms` is the time with at least one question open, `checks` names the checks that need its answers, and the row is `failed` when a question had no answer. "No such record" (a 404 of the route, an unknown transaction) is an answer, and so is a refused `eth_getBlockReceipts`, because the library asks `eth_getLogs` next. The invoice state read next to the check is not listed. `check()` runs it again; `IN_PROGRESS` and `AWAITING_SETTLEMENT` repeat after `LIMITS.receiptRepeatMs`, `NOT_VERIFIABLE` after `LIMITS.receiptRepeatUnavailableMs` when a check is unavailable, or when a Zcash source does not know the transaction yet and the record of the route does fit, while visible and for at most `LIMITS.trackLimitMs`. A repeat that nobody pressed keeps the last result on the screen until it has its own. The invoice state is read next to it.
 
-With `simulated: true` the session takes the links out of the checks and puts "(simulated)" behind the names of their sources: the library does not know that nothing real is behind its ports, and its links would lead to real services. For the same reason it replaces two texts of the library: the sentence about whom the reader trusts names the simulated sources and says that no real service was asked, and the note says that the transaction ids are made up. These are the only exceptions to "the words are the library's". A screen makes no link of a hash there either.
+**Words.** The library writes for whoever verifies it: base units, unix seconds, whole ids, the names of contract calls. `check.words` says the same for a person, from the answers the check itself was given:
+
+- `headline`: the verdict. `why`: the check that it rests on and what that check found; null when all six passed. `also`: the flags that the headline has not said.
+- `checks`: for each of the six its title (`CHECK_TITLES`, also for a check that still runs), what is expected, what was found, who said it, and how long the answer took. A check that passed has a phrase, any other one or two sentences.
+- `exact`: the library's own two texts. A screen offers them folded, as "The exact words of the check"; it never shows them in place of the others.
+
+A sentence never says more than its check. An amount, a time or an address stands in it only when a source named it; where one cannot be read, the sentence goes without it. `test/receipt/words.test.ts` plays every state of the route against every pair of answers of two Zcash sources, and every state of BNB Chain and of the contract, and holds each sentence against the truth of the scene. `check.publicFacts` are the facts of 5.8.
+
+With `simulated: true` the session takes the links out of the checks and puts "(simulated)" behind the names of their sources: the library does not know that nothing real is behind its ports, and its links would lead to real services. For the same reason it replaces two texts of the library: the sentence about whom the reader trusts names the simulated sources and says that no real service was asked, and the note says that the transaction ids are made up. A screen makes no link of a hash there either.
 
 `whatIf(receipt, change, { deployment, origin })` takes the decoded receipt and changed terms and returns `{ invoiceId, invoiceAddress, receiptLink }`: the address a forged receipt would have to match, and the forged link itself, which a new receipt session checks like any other. It throws the library's `TermsError` when the changed terms may not stand in a link (the factory as payee, for example); a screen catches it or offers fixed changes only.
 
@@ -281,7 +310,7 @@ Every question to the route, a Zcash source or a history service ends after `LIM
 
 ## 10. Texts
 
-Plain English a payer understands, one or two short sentences, first what happened, then what to do. No forbidden word (T4), no exclamation mark, no dash as punctuation, no "please", no blame. "Nothing was sent" is said only when it is certain. The reason why a link is refused is said in the words of this app, one text per code of the library (`LINK_REFUSED`). Numbers and limits come from `LIMITS`.
+Plain English a payer understands, one or two short sentences, first what happened, then what to do. No forbidden word (T4), no exclamation mark, no dash as punctuation, no "please", no blame. "Nothing was sent" is said only when it is certain. The reason why a link is refused is said in the words of this app, one text per code of the library (`LINK_REFUSED`). Numbers and limits come from `LIMITS`. A receipt says "request" and "address of this request" where the library and the contracts say invoice.
 
 ## 11. What differs from the gate page
 

@@ -97,7 +97,7 @@ import {
   type SavedRun,
   type TxidSource,
 } from './store';
-import { chooseWallet, watchWallets, type Announced, type Eip1193, type WalletChoice } from './wallets';
+import { chooseWallet, walletLabel, watchWallets, type Announced, type Eip1193, type WalletChoice } from './wallets';
 
 const erc20Abi = parseAbi(['function balanceOf(address) view returns (uint256)']);
 const NOIR_INSTALL = 'https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn';
@@ -150,6 +150,8 @@ interface TimelineRow {
 }
 /** The actions that wait for the evidence write (W1), and where their notice is shown. */
 type WriteStop = { at: 'deploy' | 'quote' | 'pay' | 'settle'; why: string };
+/** X2, X6: what an action that asks a wallet (or the route for a real quote) waits for now. A state of the action, not of the log. */
+type WaitsFor = 'file' | 'check' | 'wallet';
 const NO_HASHES: RouteHashColumn = { hashes: [], unreadable: [] };
 type Crit = 'pass' | 'fail' | 'pending';
 
@@ -238,6 +240,19 @@ function NotWritten({ why, onRetry }: { why: string; onRetry: () => void }) {
     </p>
   );
 }
+/** X2, X6: the line of a step while its action waits. Pay has its own text for the open wallet window. */
+function Waits({ on, asks = 'wallet', slow = '' }: { on: WaitsFor | undefined; asks?: 'wallet' | 'route'; slow?: string }) {
+  if (!on) return null;
+  return (
+    <p className="warn waits">
+      {on === 'file'
+        ? `Writing the evidence file. The ${asks} has not been asked yet.`
+        : on === 'check'
+          ? `Last check before the transaction goes to the wallet. Nothing was sent yet.${slow}`
+          : 'Waiting for the EVM wallet: answer in its window and stay on this page.'}
+    </p>
+  );
+}
 function Step({ n, title, sim, children }: { n: number; title: string; sim: boolean; children: ReactNode }) {
   return (
     <section id={`step-${n}`}>
@@ -277,7 +292,7 @@ function WalletPicker({ choice, wallets, picked, simulated, onPick }: { choice: 
             <label key={w.uuid} className="check">
               <input type="radio" checked={picked === w.uuid} onChange={() => onPick(w.uuid)} />
               <span>
-                {w.name} ({w.rdns})
+                {walletLabel(w)}
               </span>
             </label>
           ))}
@@ -354,6 +369,8 @@ export function App() {
   const [storeErr, setStoreErr] = useState('');
   /** W1: an action stopped because its entry is in no written evidence file. */
   const [writeStop, setWriteStop] = useState<WriteStop | null>(null);
+  const [waits, setWaits] = useState<Partial<Record<WriteStop['at'], WaitsFor>>>({});
+  const waitFor = (at: WriteStop['at'], what?: WaitsFor) => setWaits((w) => ({ ...w, [at]: what }));
   // 1 deployment
   const [dep, setDep] = useState<Deployment | null>(null);
   const [depCheck, setDepCheck] = useState<DepCheck>({ state: 'checking', detail: 'reading the deployment file' });
@@ -426,6 +443,8 @@ export function App() {
   const [payErr, setPayErr] = useState('');
   const [paying, setPaying] = useState(false);
   const sendingRef = useRef(false);
+  /** X5: a quote, real or indicative, is being requested. Set in the same tick as the press, before any state. */
+  const quotingRef = useRef(false);
   // 7 track
   const [timeline, setTimeline] = useState<TimelineRow[]>([]);
   const [latest, setLatest] = useState<StatusResponse | null>(null);
@@ -494,20 +513,6 @@ export function App() {
   useEffect(() => {
     if (request && log.file) addEvidenceFile(mock, request.id, log.file);
   }, [mock, request, log.file]);
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      // A change of the send locks in another tab stops this tab too: a lock released there must not make a quote
-      // shown here payable.
-      if (e.key === null || e.key === lockKey(mock) || (e.key === runKey(mock) && fingerprint(e.newValue) !== storedFp.current)) setStale(true);
-      // W4: a deployment transaction sent (or its note removed) in another tab shows here at once.
-      if (e.key === null || e.key === deploySentKey(mock)) {
-        if (syncDeployNote().hash) setPreview((p) => (p?.kind === 'deploy' ? null : p));
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, [mock, rerender, syncDeployNote]);
-
   // A saved request must still belong to the deployment file: the invoice address, the invoice id and the reference
   // hash are all recomputed from the stored terms and the pinned factory (W3; the send lock of an invoice is keyed by its id).
   const requestMatches = useMemo(() => !!request && !!dep && requestMatchesDeployment(request, { factory: dep.factory, vaultImplementation: dep.implementation }), [request, dep]);
@@ -528,8 +533,10 @@ export function App() {
    * with "Write again" is shown at the action, and the caller returns without sending anything.
    */
   async function entryWritten(at: WriteStop['at'], step: number, notSentEvent: string): Promise<boolean> {
+    waitFor(at, 'file');
     log.arm(true);
     await log.written();
+    waitFor(at);
     if (log.inFile) {
       setWriteStop((w) => (w?.at === at ? null : w));
       return true;
@@ -612,6 +619,22 @@ export function App() {
   useEffect(() => {
     void checkDeployment();
   }, [checkDeployment]);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      // A change of the send locks in another tab stops this tab too: a lock released there must not make a quote
+      // shown here payable.
+      if (e.key === null || e.key === lockKey(mock) || (e.key === runKey(mock) && fingerprint(e.newValue) !== storedFp.current)) setStale(true);
+      // W4: a deployment transaction sent (or its note removed) in another tab shows here at once.
+      if (e.key === null || e.key === deploySentKey(mock)) {
+        const note = syncDeployNote();
+        if (note.hash) setPreview((p) => (p?.kind === 'deploy' ? null : p));
+        // X1: the note goes away when the factory has code or the transaction is over: the chain is read again.
+        else if (!note.unreadable) void checkDeployment();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [mock, syncDeployNote, checkDeployment]);
 
   const restored = useRef(false);
   useEffect(() => {
@@ -696,14 +719,25 @@ export function App() {
       return;
     }
     setPinPending(hash);
+    // X7: the entries of the transaction hash and the receipt come first. When that write fails the pin is asked all
+    // the same: the hash must not get lost.
+    await log.written();
     let why = '';
     for (let i = 0; i < 3; i++) {
-      const r = await fetch('/__gate/deployment', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-gate': '1' },
-        body: toJson({ simulated: mock, chainId: 56, factory: dep.factory, implementation: dep.implementation, transactionHash: hash }),
-      });
-      const j = (await r.json()) as { file?: string; error?: string };
+      let r: Response;
+      let j: { file?: string; error?: string };
+      try {
+        r = await fetch('/__gate/deployment', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-gate': '1' },
+          body: toJson({ simulated: mock, chainId: 56, factory: dep.factory, implementation: dep.implementation, transactionHash: hash }),
+        });
+        j = (await r.json()) as typeof j;
+      } catch (e) {
+        // No answer that can be read. It ends in the message below; the deployment itself is confirmed.
+        why = msg(e);
+        break;
+      }
       if (r.ok) {
         setPinPending(null);
         setDepMsg(`deployed (${hash}); wrote ${j.file}`);
@@ -767,27 +801,42 @@ export function App() {
       if (!(await entryWritten('deploy', 1, 'deploy.not-sent'))) return;
       // W4: one tab at a time is at the wallet with a deployment, and the stored note is read again immediately before
       // the transaction is handed to the wallet: a tab that was open before another one sent stops here.
-      const out = await navigator.locks.request(deployLockName, { ifAvailable: true }, async (held): Promise<{ hash: Hex } | { stop: string }> => {
+      // X1: the last step before the wallet is asked reads the code at the factory: the note is gone once a deployment
+      // is confirmed, and this tab may not know of it.
+      const out = await navigator.locks.request(deployLockName, { ifAvailable: true }, async (held): Promise<{ hash: Hex } | { stop: string; recheck?: boolean }> => {
         if (!held) return { stop: 'another tab of this page is at the wallet with the deployment transaction' };
         const note = syncDeployNote();
         if (note.hash) return { stop: `a deployment transaction was already sent from this browser (${note.hash})` };
         if (note.unreadable) return { stop: 'the stored note about a sent deployment transaction cannot be read' };
+        waitFor('deploy', 'check');
+        try {
+          if (await hasCode(env.chain, dep.factory)) return { stop: 'the factory already has code on BNB Chain', recheck: true };
+        } catch (e) {
+          return { stop: `BNB Chain could not be read (${msg(e)})` };
+        }
+        waitFor('deploy', 'wallet');
         const hash = await env.evm.send(p, p.provider);
         setDepSent(hash); // stored before the lock is released
         return { hash };
       });
+      waitFor('deploy');
       setPreview(null);
       if ('stop' in out) {
         setDepMsg(`Nothing was sent: ${out.stop}.`);
         L(1, 'deploy.not-sent', { reason: out.stop });
+        if (out.recheck) await checkDeployment();
         return;
       }
       L(1, 'deploy.txhash', { hash: out.hash });
       following = true;
       await followDeploy(out.hash);
     } catch (e) {
+      // A new try starts with a new preview, and the file says how this one ended.
+      setPreview(null);
       setDepMsg(`failed: ${msg(e)}`);
+      L(1, 'deploy.error', errorKind(e));
     } finally {
+      waitFor('deploy');
       // followDeploy ends the busy state itself.
       if (!following) setDepBusy(false);
     }
@@ -999,7 +1048,8 @@ export function App() {
   }
 
   async function quote(isDry: boolean) {
-    if (!request || !dep || sendingRef.current) return;
+    if (!request || !dep || sendingRef.current || quotingRef.current) return;
+    quotingRef.current = true;
     setQuoteErr('');
     setQuoteBusy(true);
     try {
@@ -1039,6 +1089,7 @@ export function App() {
       setQuoteErr(quoteErrorText(e));
       L(5, 'quote.error', { dry: isDry, error: routeError(e) });
     } finally {
+      quotingRef.current = false;
       setQuoteBusy(false);
     }
   }
@@ -1089,7 +1140,7 @@ export function App() {
   }
 
   async function preflight() {
-    if (!walletArgs || !real || real === restoredReal) return;
+    if (quotingRef.current || !walletArgs || !real || real === restoredReal) return;
     setPayErr('');
     setPreAck(false);
     let answer: unknown;
@@ -1107,6 +1158,7 @@ export function App() {
 
   /** The wallet is called from here only, while this tab holds the lock of the invoice. */
   async function sendOnce(args: NonNullable<typeof walletArgs>, id: Hex, refund: string) {
+    waitFor('pay', 'check');
     // The adapter caches addresses; ask the wallet again. If it cannot be asked, the check above on the cache stands.
     let fresh: { transparent?: string } | null | undefined;
     try {
@@ -1137,9 +1189,11 @@ export function App() {
       L(6, 'pay.not-sent', { reason: 'the send lock could not be stored' });
       return;
     }
-    rerender();
+    // The text about the open wallet window appears only now: the lock is stored and the wallet is asked.
+    waitFor('pay', 'wallet');
     try {
       const answer: unknown = await env.wallet.signAndSendTransaction(args);
+      waitFor('pay');
       const t = txidFromAnswer(answer);
       if (!t) throw new PageError(`the wallet returned something that is not a transaction id: ${remoteText(answer)}`);
       L(6, 'pay.txid', { txid: t, fundingSource: 'shielded', to: args.to, amount: args.amount });
@@ -1158,7 +1212,8 @@ export function App() {
   }
   async function pay() {
     // Taken synchronously, before any await: a second call in the same tick stops here.
-    if (sendingRef.current || !walletArgs || !real || !request || payBlockers().length > 0) return;
+    // X5: nor while a quote is being requested, which would replace the one shown.
+    if (quotingRef.current || sendingRef.current || !walletArgs || !real || !request || payBlockers().length > 0) return;
     // Pay is the operator's act however the press reached the page: from here on every entry is written.
     log.arm();
     sendingRef.current = true;
@@ -1175,6 +1230,7 @@ export function App() {
       L(6, 'pay.error', errorKind(e));
     } finally {
       sendingRef.current = false;
+      waitFor('pay');
       setPaying(false);
     }
   }
@@ -1239,13 +1295,15 @@ export function App() {
       );
     }
   }
-  // Closing or reloading while the wallet window is open asks first.
+  // Closing or reloading while a wallet window is open asks first: Pay, and the EVM wallet at the deployment and the
+  // settle (X2).
+  const askedFirst = paying || waits.deploy === 'wallet' || waits.settle === 'wallet';
   useEffect(() => {
-    if (!paying) return;
+    if (!askedFirst) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
-  }, [paying]);
+  }, [askedFirst]);
 
   // Mock mode only: handles for the headless driver.
   const payRef = useRef(pay);
@@ -1352,7 +1410,8 @@ export function App() {
   }, [tracking, depositAddr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Step 8: settle.
-  const castCmd = request
+  // X9: from the stored terms, so only while they are the ones of the invoice address on the screen.
+  const castCmd = request && requestMatches
     ? `cast send ${dep?.factory} "settle((address,address,uint256,uint64,bytes32))" "(${request.terms.token},${request.terms.payee},${request.terms.amount},${request.terms.expiry},${request.refHash})" --rpc-url ${BNB_RPC_URL} --account <your-keystore-name>`
     : '';
   // The record comes from contract storage; the event history is detail and may be incomplete.
@@ -1391,7 +1450,9 @@ export function App() {
       L(8, 'settle.send', { to: p.to, from: p.account, terms: request.terms });
       // W1: the wallet is asked only after this entry is in a written file.
       if (!(await entryWritten('settle', 8, 'settle.not-sent'))) return;
+      waitFor('settle', 'wallet');
       const sent = await env.evm.send(p, p.provider);
+      waitFor('settle');
       setPreview(null);
       setSettleTx(sent);
       L(8, 'settle.txhash', { hash: sent });
@@ -1403,8 +1464,11 @@ export function App() {
       await readRecord();
       await readBalance();
     } catch (e) {
+      setPreview(null);
       setSettleErr(msg(e));
+      L(8, 'settle.error', errorKind(e));
     } finally {
+      waitFor('settle');
       setSettleBusy(false);
     }
   }
@@ -1561,6 +1625,7 @@ export function App() {
           </div>
         )}
         {depMsg && <p id="dep-msg">{depMsg}</p>}
+        <Waits on={waits.deploy} slow=" This can take up to three minutes when BNB Chain does not answer." />
         {notWritten('deploy')}
         {pinPending && !depBusy && <button onClick={() => void pinDeployment(pinPending)}>Try to write 56.json again</button>}
         {depCheck.state === 'deployed' && !dep?.pinned && <p className="muted">contracts/deployments/56.json does not exist; the predicted address was verified on chain instead. Create 56.json with the deployment transaction hash and block when convenient.</p>}
@@ -1590,7 +1655,7 @@ export function App() {
           </div>
         ) : (
           <div>
-            <pre>{`pay link:        ${request.payLink}\nrefHash:         ${request.refHash}\ninvoiceId:       ${request.id}\ninvoice address: ${request.invoice}\nexpiry (UTC):    ${utc(new Date(Number(request.terms.expiry) * 1000))}`}</pre>
+            <pre>{`pay link:        ${encodePayLink(ORIGIN, request.terms)}\nrefHash:         ${request.refHash}\ninvoiceId:       ${request.id}\ninvoice address: ${request.invoice}\nexpiry (UTC):    ${utc(new Date(Number(request.terms.expiry) * 1000))}`}</pre>
             <Raw title="terms" v={request.terms} />
             <button disabled={paying} onClick={() => void discardRun()}>
               Discard and start a new request
@@ -1665,6 +1730,7 @@ export function App() {
         {blockersDry.length > 0 && <p className="muted">Indicative quote needs: {blockersDry.join('; ')}.</p>}
         {blockersReal.length > 0 && <p className="muted">Real quote needs: {blockersReal.join('; ')}.</p>}
         {quoteErr && <p className="err">{quoteErr}</p>}
+        <Waits on={waits.quote} asks="route" />
         {notWritten('quote')}
         {/EXPIRED|DEADLINE|AMOUNT_IN_TOO_HIGH/.test(quoteErr) && <p className="warn">Take a fresh indicative quote and look at it before you create the real one.</p>}
         {/DRY_DEPOSIT_ADDRESS/.test(quoteErr) && <p className="warn">The route answered an indicative request with a deposit address. No address from that answer is shown or used, and nothing was sent. Take a fresh indicative quote.</p>}
@@ -1704,7 +1770,7 @@ export function App() {
                 Time left before the deadline: <b>{minutes(Math.max(timeLeft, 0))}</b> (at least {MIN_SEND_MARGIN_MS / 60_000} min needed). Quote age: {minutes(Math.max(quoteAge, 0))}.
               </p>
             )}
-            <button onClick={() => void preflight()} disabled={!!txid || locked || paying || stale || real === restoredReal}>
+            <button onClick={() => void preflight()} disabled={!!txid || locked || paying || quoteBusy || stale || real === restoredReal}>
               Pre-flight: getMaxTransfer (shielded)
             </button>
             {real === restoredReal && !txid && !locked && <span className="muted"> Pre-flight is off: {RESTORED}.</span>}
@@ -1739,10 +1805,10 @@ export function App() {
             )}
             {!txid && !locked && !paying && real !== restoredReal && (
               <p className="muted" id="first-decline">
-                At your first Pay, decline once in the wallet on purpose before you approve. The page should then say "You declined the request in the wallet (provider code 4001)", and Pay works again for the same quote. Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made. That is an expected outcome of the first attempt, not a fault.
+                At your first Pay, decline once in the wallet on purpose before you approve. The page should then say "You declined the request in the wallet (provider code 4001)", and Pay works again for the same quote. Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made. That is an expected outcome of the first attempt, not a fault. If the page did not show code 4001 after your decline, do not decline again in the next request: approve it.
               </p>
             )}
-            <button id="pay" disabled={paying || payBlockers().length > 0} onClick={() => void pay()}>
+            <button id="pay" disabled={paying || quoteBusy || payBlockers().length > 0} onClick={() => void pay()}>
               Pay from shielded funds
             </button>
             {!txid && !paying && payBlockers().length > 0 && <p className="muted">Pay is off: {payBlockers().join('; ')}.</p>}
@@ -1750,7 +1816,8 @@ export function App() {
         )}
         {payErr && <p className="err">{payErr}</p>}
         {notWritten('pay')}
-        {paying && (
+        {waits.pay !== 'wallet' && <Waits on={waits.pay} />}
+        {waits.pay === 'wallet' && (
           <p className="warn">
             Waiting for the wallet. Answer in the wallet window; do not close or reload this page while it is open. If you closed the wallet window and this message stays, reload the page: the send lock is kept, and the steps for an unclear outcome appear here.
           </p>
@@ -1869,10 +1936,16 @@ export function App() {
               Prepare settle transaction{mock ? ' [simulated]' : ''}
             </button>
             {!evmReady && <span className="muted"> disabled: {evmChoice.label}</span>}
+            {dep && !requestMatches && <span className="muted"> disabled: {NO_MATCH}</span>}
             {preview?.kind === 'settle' && <EvmPreviewBox p={preview} busy={settleBusy} onSend={() => void settle(preview)} onCancel={() => setPreview(null)} />}
-            <p>Equivalent command:</p>
-            <pre>{castCmd}</pre>
+            {castCmd && (
+              <>
+                <p>Equivalent command:</p>
+                <pre>{castCmd}</pre>
+              </>
+            )}
             {settleErr && <p className="err">{settleErr}</p>}
+            <Waits on={waits.settle} />
             {notWritten('settle')}
             {settleTx && <p>Settle transaction: {mock ? <code>{settleTx}</code> : <a href={bscTx(settleTx)} target="_blank" rel="noreferrer">{settleTx}</a>}</p>}
             {settleEvents.length > 0 && <Raw title="InvoiceSettled (from the settle receipt)" v={settleEvents} />}

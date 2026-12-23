@@ -157,6 +157,19 @@ export function txidFromAnswer(v: unknown): string | null {
   return /^[0-9a-f]{64}$/.test(t) ? t : null;
 }
 
+/** Code of the error below. After it the wallet may have sent the transaction; after any other code of a send it said no or was not asked. */
+export const NOT_A_HASH = 'NOT_A_TRANSACTION_HASH';
+/**
+ * The transaction hash in the answer of the EVM wallet (X3): `0x` and 64 hexadecimal digits, and nothing else. In lower
+ * case, as the stored note and the local endpoint read it. Any other answer ends in an error of the page, and no part
+ * of it goes further than that text.
+ */
+export function evmHashFromAnswer(v: unknown): Hex {
+  if (typeof v === 'string' && /^0x[0-9a-fA-F]{64}$/.test(v)) return v.toLowerCase() as Hex;
+  // The code is what the evidence file keeps of it (errorKind): nothing the wallet chose.
+  throw Object.assign(new PageError(`the wallet answered with something that is not a transaction hash (${remoteText(v)}). It may have sent the transaction: look at its history before another try`), { code: NOT_A_HASH });
+}
+
 /** A hash list of a route status record, as the page may show and store it. */
 export interface RouteHashColumn {
   /** The entries the library read: each one 64 hexadecimal digits, with or without 0x, trimmed. */

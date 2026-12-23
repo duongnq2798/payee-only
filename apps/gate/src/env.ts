@@ -14,7 +14,7 @@ import {
 } from '@zecpay/core';
 import { createPublicClient, createWalletClient, custom, type Address, type Hex, type PublicClient } from 'viem';
 import { bsc } from 'viem/chains';
-import { PageError, ensureChain } from './guards';
+import { PageError, ensureChain, evmHashFromAnswer } from './guards';
 import { RPC_URLS, readTransport } from './rpc';
 import type { Eip1193 } from './wallets';
 
@@ -52,7 +52,10 @@ export interface EvmLike {
   readonly simulated: boolean;
   /** Connects the chosen wallet and puts it on chain 56. Sends nothing. Returns the account. */
   prepare(provider: Eip1193 | null): Promise<Address>;
-  /** Opens the wallet prompt for exactly this transaction, with value 0, after checking chain id and account again. */
+  /**
+   * Opens the wallet prompt for exactly this transaction, with value 0, after checking chain id and account again.
+   * Returns a transaction hash and nothing else: any other answer of the wallet throws.
+   */
   send(tx: EvmTx, provider: Eip1193 | null): Promise<Hex>;
 }
 
@@ -95,7 +98,7 @@ function realEvm(): EvmLike {
       await assertChain(provider);
       const [now] = await client(provider).getAddresses();
       if (now !== account) throw new PageError('the connected account changed since the preview; prepare the transaction again');
-      return client(provider).sendTransaction({ account, chain: bsc, to, data, value: 0n });
+      return evmHashFromAnswer(await client(provider).sendTransaction({ account, chain: bsc, to, data, value: 0n }));
     },
   };
 }

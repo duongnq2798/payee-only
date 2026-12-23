@@ -69,22 +69,44 @@ export interface Captured {
   posts: Array<{ url: string; simulated: unknown }>;
   entries(): Array<{ step: number; event: string; data?: unknown }>;
 }
-/** Answers the local write endpoints inside the browser: these scripts write NO file under evidence/ or contracts/. */
+/**
+ * Answers the local write endpoints INSIDE THE PAGE: these scripts write NO file under evidence/ or contracts/.
+ * X8 (docs/gate-feedback-5.md): until round 3b this was a route handler of the test. A request that is held by such a
+ * handler is let through to the real endpoint when its page is closed, and a sim-run file appeared. Now the page's
+ * `fetch` is replaced, so the request never exists on the network; what it held is handed to this script first. As a
+ * second barrier a POST to these endpoints that is made in another way is aborted.
+ * A script that calls `ctx.unrouteAll()` answers the endpoints with a route of its own from then on, as before.
+ */
 export async function capture(ctx: BrowserContext): Promise<Captured> {
   const byRun: Captured['byRun'] = new Map();
   const posts: Captured['posts'] = [];
-  await ctx.route('**/__gate/evidence', (r) => {
-    const b = r.request().postDataJSON() as { runId: string; simulated: boolean; log: never };
-    byRun.set(b.runId, { simulated: b.simulated, log: b.log });
-    posts.push({ url: '/__gate/evidence', simulated: b.simulated });
-    return r.fulfill({ json: { file: `(captured by the review script, not written) ${b.simulated ? 'sim-' : ''}run-${b.runId}.json` } });
-  });
-  await ctx.route('**/__gate/deployment', (r) => {
-    if (r.request().method() !== 'POST') return r.continue();
-    const b = r.request().postDataJSON() as { simulated?: unknown };
+  let inPage = true;
+  const unrouteAll = ctx.unrouteAll.bind(ctx);
+  ctx.unrouteAll = (options) => {
+    inPage = false;
+    return unrouteAll(options);
+  };
+  await ctx.exposeFunction('__reviewPost', (url: string, text: string): { status: number; body: unknown } | null => {
+    if (!inPage) return null;
+    const b = JSON.parse(text) as { runId: string; simulated: boolean; log: never };
+    if (url.includes('/__gate/evidence')) {
+      byRun.set(b.runId, { simulated: b.simulated, log: b.log });
+      posts.push({ url: '/__gate/evidence', simulated: b.simulated });
+      return { status: 200, body: { file: `(captured by the review script, not written) ${b.simulated ? 'sim-' : ''}run-${b.runId}.json` } };
+    }
     posts.push({ url: '/__gate/deployment', simulated: b.simulated });
-    return r.fulfill({ status: 400, json: { error: 'captured by the review script: not forwarded' } });
+    return { status: 400, body: { error: 'captured by the review script: not forwarded' } };
   });
+  await ctx.addInitScript(`(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = async (u, o = {}) => {
+      const url = String(typeof u === 'string' ? u : u.url);
+      if (!url.includes('/__gate/') || String(o.method ?? 'GET').toUpperCase() !== 'POST') return real(u, o);
+      const a = await window.__reviewPost(url, String(o.body));
+      return a === null ? real(u, o) : new Response(JSON.stringify(a.body), { status: a.status, headers: { 'content-type': 'application/json' } });
+    };
+  })()`);
+  await ctx.route('**/__gate/**', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
   return { byRun, posts, entries: () => [...byRun.values()].flatMap((v) => v.log.entries) };
 }
 

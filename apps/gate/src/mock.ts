@@ -12,6 +12,7 @@ import {
   type Hex,
 } from 'viem';
 import type { ChainLike, EvmLike, GateEnv, RouteLike, WalletLike } from './env';
+import { evmHashFromAnswer } from './guards';
 import { RPC_URLS } from './rpc';
 
 export const SIM_LABEL = 'SIMULATION: no real transaction';
@@ -73,7 +74,11 @@ export type MockFault =
   | 'deploy-pending'
   | 'deploy-cancelled'
   | 'deploy-replaced'
-  | 'deploy-reverted';
+  | 'deploy-reverted'
+  /** The code at the factory address cannot be read. */
+  | 'code-unread'
+  /** The EVM wallet answers with MOCK_WALLET_TEXT instead of a transaction hash. */
+  | 'evm-no-hash';
 
 export interface MockEnv extends GateEnv {
   /** The pinned implementation address, known before any request exists. */
@@ -88,7 +93,7 @@ export interface MockEnv extends GateEnv {
   quoteCalls(): { dry: number; real: number };
   /** The simulated wallet changes its account. */
   switchAccount(): void;
-  /** The simulated wallet prompt stays open (no answer) from the next send until releaseWallet. */
+  /** The prompt of both simulated wallets stays open (no answer) from the next send until releaseWallet. */
   holdWallet(): void;
   releaseWallet(): void;
   /** The SIMULATED chain has, or has not, code at the factory address. Kept across a reload. */
@@ -257,7 +262,10 @@ export function mockEnv(): MockEnv {
 
   const chain = {
     getChainId: async () => 56,
-    getCode: async () => (factoryAbsent() ? '0x' : '0x6080604052') as Hex,
+    async getCode() {
+      if (fault === 'code-unread') throw new Error('simulated: no endpoint answered');
+      return (factoryAbsent() ? '0x' : '0x6080604052') as Hex;
+    },
     getBlockNumber: async () => MOCK_BLOCK + 20n,
     async readContract(a: { functionName: string }) {
       const settled = store().settled;
@@ -298,19 +306,24 @@ export function mockEnv(): MockEnv {
     },
   } as unknown as ChainLike;
 
+  /** What the SIMULATED EVM wallet answers. As with a real one, it is no transaction hash until it was checked. */
+  const evmAnswer = async (to: Address): Promise<unknown> => {
+    evmSends++;
+    if (held) await held;
+    if (fault === 'evm-no-hash') return MOCK_WALLET_TEXT;
+    if (to.toLowerCase() === CREATE2_DEPLOYER.toLowerCase()) {
+      // SIMULATED deployment: the factory gets code only when nothing goes wrong with the transaction.
+      if (fault === null || !fault.startsWith('deploy-')) localStorage.removeItem(FACTORY_KEY);
+      return MOCK_DEPLOY_TX;
+    }
+    put({ settled: true });
+    return MOCK_SETTLE_TX;
+  };
   const evm: EvmLike = {
     simulated: true,
     prepare: async () => '0x000000000000000000000000000000000000dEaD',
-    async send(tx) {
-      evmSends++;
-      if (tx.to.toLowerCase() === CREATE2_DEPLOYER.toLowerCase()) {
-        // SIMULATED deployment: the factory gets code only when nothing goes wrong with the transaction.
-        if (fault === null || !fault.startsWith('deploy-')) localStorage.removeItem(FACTORY_KEY);
-        return MOCK_DEPLOY_TX;
-      }
-      put({ settled: true });
-      return MOCK_SETTLE_TX;
-    },
+    // The same check of the answer as in the send function of the real adapter (src/env.ts).
+    send: async (tx) => evmHashFromAnswer(await evmAnswer(tx.to)),
   };
 
   const zsrc = (name: string): ZcashSource => ({

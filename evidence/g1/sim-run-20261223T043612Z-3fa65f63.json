@@ -1,0 +1,572 @@
+{
+  "tool": "gate-g1",
+  "mode": "simulation",
+  "startedAt": "2026-12-23T04:36:12.564Z",
+  "adapter": {
+    "package": "@rhea-finance/zcash-wallet-adapter",
+    "version": "0.2.13"
+  },
+  "browser": "HeadlessChrome 159",
+  "simulated": true,
+  "walletReportedVersion": "simulated-0.0",
+  "entries": [
+    {
+      "at": "2026-12-23T04:36:12.648Z",
+      "step": 3,
+      "event": "wallet.detect",
+      "data": {
+        "found": true,
+        "walletReportedVersion": "simulated-0.0"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.664Z",
+      "step": 1,
+      "event": "deployment.check",
+      "data": {
+        "source": "predicted.json",
+        "factory": "0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97",
+        "implementation": "0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4",
+        "onChain": true,
+        "onChainImplementation": "0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4",
+        "match": true
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.739Z",
+      "step": 2,
+      "event": "request.created",
+      "data": {
+        "terms": {
+          "chainId": 56,
+          "token": "0x55d398326f99059fF775485246999027B3197955",
+          "payee": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "amount": "1500000000000000000",
+          "expiry": "1798007772",
+          "reference": "G1 run 1",
+          "salt": "0xea4afc957a7f1cb8d5ed994444ec370a11319a3e321d626e66222b6e33f7ce3f"
+        },
+        "refHash": "0xbeb423ba7d4e899aed5c010d9e04f2aeacc3cdbb876e07480b60592521d12bf1",
+        "invoiceId": "0x45b2093a7547cb3e60c9790592ee2b800d68ca836e8e3b52cfd66d856a9f6dd6",
+        "invoiceAddress": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "payLink": "http://127.0.0.1:5174/pay#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDcwOTk3OTcwQzUxODEyZGMzQTAxMEM3ZDAxYjUwZTBkMTdkYzc5QzgiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgwMDc3NzIsInIiOiJHMSBydW4gMSIsInMiOiIweGVhNGFmYzk1N2E3ZjFjYjhkNWVkOTk0NDQ0ZWMzNzBhMTEzMTlhM2UzMjFkNjI2ZTY2MjIyYjZlMzNmN2NlM2YifQ",
+        "sanctionsOracle": "not flagged",
+        "factory": "0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97",
+        "vaultImplementation": "0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.784Z",
+      "step": 3,
+      "event": "wallet.connected",
+      "data": {
+        "chainId": "zcash:mainnet",
+        "transparent": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ",
+        "shieldedKind": "unified",
+        "shieldedLength": 42,
+        "mainnet": true,
+        "walletReportedVersion": "simulated-0.0"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.787Z",
+      "step": 3,
+      "event": "wallet.linkability",
+      "data": {
+        "outcome": "NO_HISTORY_SEEN",
+        "txCount": 0,
+        "source": "simulated",
+        "asked": [
+          {
+            "source": "simulated",
+            "outcome": "NO_HISTORY_SEEN"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.854Z",
+      "step": 4,
+      "event": "terms.ack",
+      "data": {
+        "accepted": true
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.892Z",
+      "step": 5,
+      "event": "quote.dry.request",
+      "data": {
+        "dry": true,
+        "swapType": "EXACT_OUTPUT",
+        "slippageTolerance": 100,
+        "originAsset": "nep141:zec.omft.near",
+        "depositType": "ORIGIN_CHAIN",
+        "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+        "amount": "1500000000000000000",
+        "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ",
+        "refundType": "ORIGIN_CHAIN",
+        "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "recipientType": "DESTINATION_CHAIN",
+        "deadline": "2026-12-23T06:36:12.000Z",
+        "depositMode": "SIMPLE"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.894Z",
+      "step": 5,
+      "event": "quote.dry.response",
+      "data": {
+        "request": {
+          "dry": true,
+          "swapType": "EXACT_OUTPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:zec.omft.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+          "amount": "1500000000000000000",
+          "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-23T06:36:12.000Z",
+          "depositMode": "SIMPLE"
+        },
+        "response": {
+          "amountIn": "204321",
+          "amountOut": "1500000000000000000",
+          "minAmountOut": "1500000000000000000",
+          "deadline": "2026-12-23T06:36:12.000Z",
+          "timeEstimate": 460
+        },
+        "timestamp": "2026-12-23T04:36:12.893Z"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.895Z",
+      "step": 5,
+      "event": "quote.dry.validated",
+      "data": {
+        "depositAddress": null,
+        "amountInZat": "204321",
+        "amountInFormatted": "0.00204321",
+        "clockDifferenceMs": 1
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.934Z",
+      "step": 5,
+      "event": "quote.real.request",
+      "data": {
+        "dry": false,
+        "swapType": "EXACT_OUTPUT",
+        "slippageTolerance": 100,
+        "originAsset": "nep141:zec.omft.near",
+        "depositType": "ORIGIN_CHAIN",
+        "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+        "amount": "1500000000000000000",
+        "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ",
+        "refundType": "ORIGIN_CHAIN",
+        "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "recipientType": "DESTINATION_CHAIN",
+        "deadline": "2026-12-23T06:36:12.000Z",
+        "depositMode": "SIMPLE"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.945Z",
+      "step": 5,
+      "event": "quote.real.response",
+      "data": {
+        "request": {
+          "dry": false,
+          "swapType": "EXACT_OUTPUT",
+          "slippageTolerance": 100,
+          "originAsset": "nep141:zec.omft.near",
+          "depositType": "ORIGIN_CHAIN",
+          "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+          "amount": "1500000000000000000",
+          "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ",
+          "refundType": "ORIGIN_CHAIN",
+          "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+          "recipientType": "DESTINATION_CHAIN",
+          "deadline": "2026-12-23T06:36:12.000Z",
+          "depositMode": "SIMPLE"
+        },
+        "response": {
+          "depositAddress": "t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA",
+          "amountIn": "204321",
+          "amountOut": "1500000000000000000",
+          "minAmountOut": "1500000000000000000",
+          "deadline": "2026-12-23T06:36:12.000Z",
+          "timeEstimate": 460
+        },
+        "timestamp": "2026-12-23T04:36:12.945Z"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.946Z",
+      "step": 5,
+      "event": "quote.real.validated",
+      "data": {
+        "depositAddress": "t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA",
+        "amountInZat": "204321",
+        "amountInFormatted": "0.00204321",
+        "clockDifferenceMs": 1
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:12.989Z",
+      "step": 6,
+      "event": "preflight",
+      "data": {
+        "to": "t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA",
+        "fundingSource": "shielded",
+        "sufficient": true,
+        "answerType": "string",
+        "fee": "0.0001"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:13.049Z",
+      "step": 6,
+      "event": "pay.send",
+      "data": {
+        "walletArgs": {
+          "to": "t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA",
+          "amount": "0.00204321",
+          "fundingSource": "shielded"
+        }
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:13.267Z",
+      "step": 6,
+      "event": "pay.txid",
+      "data": {
+        "txid": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "fundingSource": "shielded",
+        "to": "t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA",
+        "amount": "0.00204321"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:13.269Z",
+      "step": 6,
+      "event": "deposit.submit",
+      "data": {
+        "observedAt": "2026-12-23T04:36:13.269Z",
+        "status": "PENDING_DEPOSIT",
+        "origin": [],
+        "destination": [],
+        "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:13.273Z",
+      "step": 7,
+      "event": "status.change",
+      "data": {
+        "observedAt": "2026-12-23T04:36:13.273Z",
+        "status": "KNOWN_DEPOSIT_TX",
+        "origin": [
+          {
+            "hash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "explorerUrl": "https://blockchair.com/zcash/transaction/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        ],
+        "destination": [],
+        "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:14.778Z",
+      "step": 7,
+      "event": "status.change",
+      "data": {
+        "observedAt": "2026-12-23T04:36:14.778Z",
+        "status": "PROCESSING",
+        "origin": [
+          {
+            "hash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "explorerUrl": "https://blockchair.com/zcash/transaction/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        ],
+        "destination": [],
+        "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.282Z",
+      "step": 7,
+      "event": "status.change",
+      "data": {
+        "observedAt": "2026-12-23T04:36:16.282Z",
+        "status": "SUCCESS",
+        "origin": [
+          {
+            "hash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "explorerUrl": "https://blockchair.com/zcash/transaction/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        ],
+        "destination": [
+          {
+            "hash": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+            "explorerUrl": "https://bscscan.com/tx/0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+          }
+        ],
+        "recipient": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+        "refundTo": "t1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.283Z",
+      "step": 7,
+      "event": "track.stop",
+      "data": {
+        "reason": "SUCCESS",
+        "invoiceTokenBalance": "1500000000000000000"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.800Z",
+      "step": 8,
+      "event": "settle.send",
+      "data": {
+        "to": "0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97",
+        "from": "0x000000000000000000000000000000000000dEaD",
+        "terms": {
+          "chainId": 56,
+          "token": "0x55d398326f99059fF775485246999027B3197955",
+          "payee": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "amount": "1500000000000000000",
+          "expiry": "1798007772",
+          "reference": "G1 run 1",
+          "salt": "0xea4afc957a7f1cb8d5ed994444ec370a11319a3e321d626e66222b6e33f7ce3f"
+        }
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.815Z",
+      "step": 8,
+      "event": "settle.txhash",
+      "data": {
+        "hash": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.818Z",
+      "step": 8,
+      "event": "settle.event",
+      "data": {
+        "sent": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "txHash": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "block": "50000010",
+        "events": [
+          {
+            "invoiceId": "0x45b2093a7547cb3e60c9790592ee2b800d68ca836e8e3b52cfd66d856a9f6dd6",
+            "payee": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+            "token": "0x55d398326f99059fF775485246999027B3197955",
+            "amountDue": "1500000000000000000",
+            "amountSwept": "1500000000000000000",
+            "totalPaid": "1500000000000000000",
+            "status": 2,
+            "expiry": "1798007772",
+            "refHash": "0xbeb423ba7d4e899aed5c010d9e04f2aeacc3cdbb876e07480b60592521d12bf1",
+            "vault": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+            "previousSettledBlock": "0"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.819Z",
+      "step": 8,
+      "event": "settlement.read",
+      "data": {
+        "record": {
+          "totalPaid": "1500000000000000000",
+          "firstSettledBlock": "50000010",
+          "lastSettledBlock": "50000010",
+          "settlements": "1",
+          "pending": "0",
+          "pendingNote": null
+        },
+        "history": {
+          "status": "complete",
+          "events": [
+            {
+              "invoiceId": "0x45b2093a7547cb3e60c9790592ee2b800d68ca836e8e3b52cfd66d856a9f6dd6",
+              "payee": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+              "token": "0x55d398326f99059fF775485246999027B3197955",
+              "amountDue": "1500000000000000000",
+              "amountSwept": "1500000000000000000",
+              "totalPaid": "1500000000000000000",
+              "status": "Paid",
+              "expiry": "1798007772",
+              "refHash": "0xbeb423ba7d4e899aed5c010d9e04f2aeacc3cdbb876e07480b60592521d12bf1",
+              "vault": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+              "previousSettledBlock": "0",
+              "blockNumber": "50000010",
+              "txHash": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+              "logIndex": 0,
+              "transactionIndex": 0
+            }
+          ],
+          "reason": null,
+          "blocksRead": 1,
+          "ignoredLogs": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:16.883Z",
+      "step": 9,
+      "event": "verify.result",
+      "data": {
+        "checks": [
+          {
+            "id": "terms",
+            "status": "pass",
+            "expected": "terms, deposit address and transaction id are well formed; the identifiers are recomputed from the pinned factory",
+            "actual": "refHash 0xbeb423ba7d4e899aed5c010d9e04f2aeacc3cdbb876e07480b60592521d12bf1, invoiceId 0x45b2093a7547cb3e60c9790592ee2b800d68ca836e8e3b52cfd66d856a9f6dd6, invoice address 0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+            "source": "local",
+            "url": null
+          },
+          {
+            "id": "route",
+            "status": "pass",
+            "expected": "the record of this deposit address; swap type EXACT_OUTPUT from ZEC; recipient = invoice address; destination asset and amount = terms; quoted amountIn a positive integer; status SUCCESS; origin hashes contain the Zcash txid (also required for REFUNDED); a destination hash exists",
+            "actual": "status SUCCESS",
+            "source": "route status",
+            "url": "https://1click.chaindefuser.com/v0/status?depositAddress=t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA"
+          },
+          {
+            "id": "zcash-a",
+            "status": "pass",
+            "expected": "the transaction asked for; mined; no transparent inputs; one output pays t1TEyz4jDyZfHLbk8tGrJ8SW7hj3aD7u9cA at least 204321 zatoshi",
+            "actual": "height 3700000; 0 transparent input(s); 1 output(s) to the deposit address, largest 204321 zatoshi",
+            "source": "simulated-A",
+            "url": "https://example.invalid/simulation"
+          },
+          {
+            "id": "zcash-b",
+            "status": "pass",
+            "expected": "an independent second source (another name and another operator) reports the same height, the same number of transparent inputs and the same outputs",
+            "actual": "height 3700000; 0 transparent input(s); 1 output(s) to the deposit address, largest 204321 zatoshi; the same as simulated-A",
+            "source": "simulated-B",
+            "url": "https://example.invalid/simulation"
+          },
+          {
+            "id": "bnb-transfer",
+            "status": "pass",
+            "expected": "the reader reports chain id 56; each destination transaction succeeded and transfers token 0x55d398326f99059fF775485246999027B3197955 to 0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0; the transfers sum to at least 1500000000000000000; the amount is reached at or before expiry 1798007772; the latest Zcash block time reported is not more than two hours later",
+            "actual": "received 1500000000000000000 in 1 transaction(s); amount reached at 1798000632 (on time); Zcash block time 1798000602 in order",
+            "source": "BNB Chain RPC",
+            "url": "https://bscscan.com/tx/0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+          },
+          {
+            "id": "settlement",
+            "status": "pass",
+            "expected": "invoices(0x45b2093a7547cb3e60c9790592ee2b800d68ca836e8e3b52cfd66d856a9f6dd6) on the pinned factory 0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97: totalPaid >= 1500000000000000000, and lastSettledBlock not lower than the block of the last destination transfer of this receipt; when both are one block, the last InvoiceSettled event of that block after that transfer; apart from that order the InvoiceSettled events are detail",
+            "actual": "totalPaid 1500000000000000000 of 1500000000000000000 in 1 settlement(s); last settle in block 50000010, at or after the last transfer of this receipt (block 50000000); 0 waiting at the invoice address; history complete: 1 of 1 event(s) read",
+            "source": "BNB Chain RPC (eth_call on the pinned factory)",
+            "url": "https://bscscan.com/tx/0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+          }
+        ],
+        "verdict": {
+          "code": "PAID_ON_TIME_SHIELDED",
+          "label": "Paid on time from shielded funds",
+          "reason": null,
+          "flags": []
+        },
+        "trust": {
+          "zcashTxMapping": [
+            "simulated-A",
+            "simulated-B"
+          ],
+          "idRecomputedBy": [],
+          "statement": "Zcash details on this page come from simulated-A and simulated-B, public services run by others; the page compared their answers and did not check the Zcash chain itself.",
+          "note": "The id of a version 4 transaction is recomputed from its bytes where a source provides them. The id of a version 5 or 6 transaction cannot be recomputed from the transparent part, so for those the mapping from id to content rests on the named sources."
+        },
+        "settlement": {
+          "record": {
+            "totalPaid": "1500000000000000000",
+            "firstSettledBlock": "50000010",
+            "lastSettledBlock": "50000010",
+            "settlements": "1",
+            "pending": "0",
+            "pendingNote": null
+          },
+          "history": {
+            "status": "complete",
+            "events": [
+              {
+                "invoiceId": "0x45b2093a7547cb3e60c9790592ee2b800d68ca836e8e3b52cfd66d856a9f6dd6",
+                "payee": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+                "token": "0x55d398326f99059fF775485246999027B3197955",
+                "amountDue": "1500000000000000000",
+                "amountSwept": "1500000000000000000",
+                "totalPaid": "1500000000000000000",
+                "status": "Paid",
+                "expiry": "1798007772",
+                "refHash": "0xbeb423ba7d4e899aed5c010d9e04f2aeacc3cdbb876e07480b60592521d12bf1",
+                "vault": "0x5377ddDA105ffC0e64aeC93ED427427BaD824fE0",
+                "previousSettledBlock": "0",
+                "blockNumber": "50000010",
+                "txHash": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+                "logIndex": 0,
+                "transactionIndex": 0
+              }
+            ],
+            "reason": null,
+            "blocksRead": 1,
+            "ignoredLogs": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-23T04:36:17.439Z",
+      "step": 9,
+      "event": "snapshot",
+      "data": {
+        "criteria": [
+          {
+            "n": 1,
+            "text": "The wallet was asked with fundingSource 'shielded' and returned a transaction id (whether the funds were shielded is criterion 2)",
+            "s": "pass",
+            "note": "txid a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          },
+          {
+            "n": 2,
+            "text": "The Zcash transaction has no transparent input, on two public sources",
+            "s": "pass",
+            "note": "zcash-a pass, zcash-b pass"
+          },
+          {
+            "n": 3,
+            "text": "Route status SUCCESS within 60 minutes, with transaction ids at both ends",
+            "s": "pass",
+            "note": "route check pass; deposit to SUCCESS as observed by this page: within 60 min"
+          },
+          {
+            "n": 4,
+            "text": "USDT reached the precomputed invoice address on BNB Chain, full amount",
+            "s": "pass",
+            "note": "bnb-transfer pass"
+          },
+          {
+            "n": 5,
+            "text": "settle paid the payee and emitted InvoiceSettled",
+            "s": "pass",
+            "note": "settlement pass; event history complete, 1 event(s)"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -7,6 +7,9 @@ import { browserName } from './guards';
 export const ADAPTER_PACKAGE = '@rhea-finance/zcash-wallet-adapter';
 export const ADAPTER_VERSION = '0.2.13';
 
+/** A post to the evidence endpoint that has no answer after this time is a failed write. */
+export const WRITE_LIMIT_MS = 10_000;
+
 export const toJson = (v: unknown): string => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x), 2);
 
 /** UTC second plus a random suffix: two page loads in the same second still write two files. */
@@ -73,7 +76,7 @@ export class EvidenceLog {
     return this.armed ? 0 : this.entries.length;
   }
 
-  /** Resolves when every entry added so far has been posted (or has failed). */
+  /** Resolves when every entry added so far has been posted (or has failed, which includes no answer in time). */
   written(): Promise<void> {
     return this.chain;
   }
@@ -86,13 +89,13 @@ export class EvidenceLog {
     const body = toJson({ runId: this.runId, simulated: this.simulated, log: this.snapshot() });
     this.chain = this.chain.then(async () => {
       try {
-        const r = await fetch('/__gate/evidence', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gate': '1' }, body });
+        const r = await fetch('/__gate/evidence', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gate': '1' }, body, signal: AbortSignal.timeout(WRITE_LIMIT_MS) });
         const j = (await r.json()) as { file?: string; error?: string };
         if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
         this.file = j.file ?? null;
         this.lastError = null;
       } catch (e) {
-        this.lastError = e instanceof Error ? e.message : String(e);
+        this.lastError = e instanceof Error ? (e.name === 'TimeoutError' ? `no answer within ${WRITE_LIMIT_MS / 1000} s` : e.message) : String(e);
       }
       this.onChange();
     });

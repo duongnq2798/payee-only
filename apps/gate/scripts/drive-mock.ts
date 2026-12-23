@@ -1,7 +1,8 @@
 // Headless drive of the page. Usage: tsx scripts/drive-mock.ts mock|real [--screenshots] [--write-sample]
 // (the page must already be served on 127.0.0.1:5174)
 // mock: SIMULATED. Every step with fakes, plus the guards. Every scenario, the complete run included, answers the
-//       evidence endpoint inside the browser.
+//       evidence endpoint inside the browser. One part (pinAfterEntries) opens the page in real mode, with a SIMULATED EVM
+//       wallet and a SIMULATED chain answered inside the page: the simulation never asks for 56.json.
 // real: no wallet; stops after one dry quote. The evidence endpoint is answered inside the browser.
 // WITHOUT A FLAG A DRIVE WRITES NOTHING INSIDE THE PROJECT: `git status` is the same before and after. What a flag writes:
 //   --screenshots    mock: apps/gate/evidence-of-build/mock-run.png            (the complete SIMULATED run)
@@ -26,6 +27,7 @@ import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { USDT_BNB, implementationAddress, invoiceAddress, invoiceId, refHash, type Terms } from '@zecpay/core';
 import { chromium, type BrowserContext, type Page } from 'playwright-core';
+import * as sim from '../review4/_d';
 
 const mode = process.argv[2] === 'real' ? 'real' : 'mock';
 const writeSample = process.argv.includes('--write-sample');
@@ -61,6 +63,8 @@ const filesBefore = projectFiles();
 const MOCK_DEPLOY_TX = `0x${'d4'.repeat(32)}`; // src/mock.ts: SIMULATED deployment transaction
 const ROUTE_TEXT = 'TEXT-CHOSEN-BY-THE-SIMULATED-ROUTE'; // src/mock.ts MOCK_ROUTE_TEXT
 const NO_MATCH = 'the saved request does not match the deployment file; discard the run'; // src/App.tsx
+/** A character that is not seen or that changes the reading order. None may be on the page. */
+const HIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/;
 const NOT_WRITTEN = /The evidence file could not be written \(simulated disk failure\)\. Nothing was sent\./;
 
 const profile = mkdtempSync(join(tmpdir(), 'gate-chrome-'));
@@ -357,7 +361,7 @@ async function guards() {
   ok('quote older than 10 minutes needs a second tick');
 
   // W8: the deliberate decline of the first attempt, and what it means when the page does not recognise it.
-  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. .+ Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline\. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made\. That is an expected outcome of the first attempt, not a fault\./;
+  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. .+ Noir Wallet's documentation does not promise stable numeric error codes, so the page may not recognise your decline\. Then the three steps that appear here apply; after your own decline, with nothing in the wallet history, the run is discarded and a new request is made\. That is an expected outcome of the first attempt, not a fault\. If the page did not show code 4001 after your decline, do not decline again in the next request: approve it\.$/;
   assert.match((await p.locator('#first-decline').innerText()).replace(/\s+/g, ' '), FIRST);
   await mockCall(p, `setFault('wallet-reject')`);
   await click(p, 'Pay from shielded funds');
@@ -911,6 +915,41 @@ async function leaveWhileAsked() {
   await text(p, /Restored run from/);
   assert.equal(kinds.join(','), '');
   ok('leaving the page: no prompt before Pay; a beforeunload prompt while the wallet is asked (the operator stays, the answer still arrives, one wallet call); no prompt after the transaction id');
+
+  // X2: the same for the EVM wallet, at the settle and at the deployment, with a line that says what the page waits for.
+  const EVM_WAIT = 'Waiting for the EVM wallet: answer in its window and stay on this page.';
+  const evmAsked = async (what: 'settle' | 'deployment', step: number, answered: RegExp) => {
+    const sent = await mockCall<number>(p, 'evmCalls()');
+    await click(p, new RegExp(`Prepare ${what} transaction`));
+    await text(p, /Check this against your wallet prompt/);
+    await mockCall(p, 'holdWallet()');
+    kinds.length = 0;
+    await click(p, 'Open wallet to sign');
+    await p.locator(`#step-${step} .waits`, { hasText: EVM_WAIT }).waitFor();
+    assert.equal(await mockCall<number>(p, 'evmCalls()'), sent + 1);
+    acceptDialogs = false;
+    await p.reload({ timeout: 4000 }).catch(() => {});
+    await until(() => kinds.includes('beforeunload'), `the beforeunload prompt at the ${what}`, 8000);
+    acceptDialogs = true;
+    assert.equal(kinds.join(','), 'beforeunload');
+    assert.equal(await p.locator(`#step-${step} .waits`, { hasText: EVM_WAIT }).count(), 1);
+    await mockCall(p, 'releaseWallet()');
+    await text(p, answered);
+    assert.equal(await p.locator('.waits').count(), 0);
+    assert.equal(await mockCall<number>(p, 'evmCalls()'), sent + 1);
+    kinds.length = 0;
+    await p.reload();
+    await text(p, /Restored run from/);
+    assert.equal(kinds.join(','), '');
+  };
+  await text(p, /The invoice address holds/, 30000);
+  await evmAsked('settle', 8, /Event history:/);
+  await text(p, /factory has code/);
+  await mockCall(p, 'setFactoryAbsent(true)');
+  await click(p, 'Re-check');
+  await text(p, /check: PASS/);
+  await evmAsked('deployment', 1, /factory has code/);
+  ok(`the EVM wallet is asked (settle, deployment): the step says "${EVM_WAIT}", a reload asks first (the operator stays, the answer still arrives, one transaction), and neither is there after the answer`);
   await shut(c);
 }
 
@@ -1198,7 +1237,7 @@ async function hostileWalletText() {
   const shown = await p.locator('#step-6 p.err').first().innerText();
   assert.equal(shown, `simulated: \\u202E${'wallet-text '.repeat(20).slice(0, 68)}… (253 characters).`);
   const body = await p.locator('body').innerText();
-  assert.doesNotMatch(body, /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/);
+  assert.doesNotMatch(body, HIDDEN);
   await until(() => c.events().some((e) => e.event === 'pay.error'), 'the pay.error entry');
   assert.deepEqual(c.events().find((e) => e.event === 'pay.error')?.data, { name: 'Error', code: null, providerCode: null });
   assert.doesNotMatch(JSON.stringify([...c.files.values()]), /wallet-text/);
@@ -1355,12 +1394,17 @@ async function editedStoredRequest() {
     await click(p, 'Pay from shielded funds');
     await text(p, /Zcash transaction id:/);
     await text(p, /stopped: route state SUCCESS/, 30000); // the page writes its run no more after this
+    const requestText = () => p.locator('#step-2 pre').first().innerText();
+    const payLink = /pay link: +(\S+)/.exec(await requestText())?.[1] as string;
+    assert.match(payLink, /\/pay#v1\./);
+    assert.match(await p.locator('#step-8').innerText(), /cast send 0x/);
     // The transaction id and the quote are removed, one stored field of the request is replaced; terms, invoice address
     // and the send locks stay as they are.
     await p.evaluate((f) => {
       const run = JSON.parse(localStorage.getItem('gate.run.v1.mock') as string) as Record<string, unknown> & { request: Record<string, string> };
       Object.assign(run, { txid: '', txidSource: null, txidAt: null, successAt: null, real: null, depositAddress: null });
       run.request[f] = `0x${'ab'.repeat(32)}`;
+      run.request.payLink = 'http://127.0.0.1:5174/pay#SIMULATED-link-of-other-terms';
       localStorage.setItem('gate.run.v1.mock', JSON.stringify(run));
     }, field);
     await p.reload();
@@ -1377,6 +1421,10 @@ async function editedStoredRequest() {
     assert.ok((await quoteLine(p, 'Real')).includes(realReason), await quoteLine(p, 'Real'));
     assert.equal(await p.locator('#pay').count(), 0);
     assert.equal(await button(p, /Prepare settle transaction/).isDisabled(), true);
+    // X9: the reason stands next to the settle button, no command is offered, and the pay link comes from the terms.
+    assert.ok((await p.locator('#step-8').innerText()).includes(`disabled: ${NO_MATCH}`));
+    assert.doesNotMatch(await p.locator('#step-8').innerText(), /cast send|Equivalent command/);
+    assert.ok((await requestText()).includes(payLink) && !(await requestText()).includes('SIMULATED-link'), await requestText());
     // Also with the buttons switched on in the DOM: the same rule is applied again inside.
     const before = await mockCall<{ dry: number; real: number }>(p, 'quoteCalls()');
     for (const name of ['Indicative quote', 'Create real quote']) {
@@ -1391,7 +1439,7 @@ async function editedStoredRequest() {
     assert.equal(await has(p, /Indicative quote \(validated\)|Real quote \(validated/), false);
     assert.deepEqual(await mockCall(p, 'quoteCalls()'), before);
     assert.equal(await calls(p), 0);
-    ok(`a stored run whose ${field === 'id' ? 'invoice id' : 'reference hash'} was replaced by hand (terms, invoice address and send locks untouched): the indicative quote is off with "${NO_MATCH}" and the real quote with "${realReason}"; with the buttons forced on in the DOM no quote request is made either; no Pay button, 0 wallet calls, settle cannot be prepared`);
+    ok(`a stored run whose ${field === 'id' ? 'invoice id' : 'reference hash'} was replaced by hand (terms, invoice address and send locks untouched): the indicative quote is off with "${NO_MATCH}" and the real quote with "${realReason}"; with the buttons forced on in the DOM no quote request is made either; no Pay button, 0 wallet calls, settle cannot be prepared, with the reason next to its button and no cast line; an edited pay link is not shown, the one of the stored terms is`);
     await shut(c);
   }
 }
@@ -1490,6 +1538,217 @@ async function deployTwoTabs() {
   assert.equal(await stored(x, 'gate.deploysent.v1.mock'), null);
   ok('while another tab holds the deployment lock, "Open wallet to sign" hands nothing to the wallet');
   await shut(e);
+
+  // X1: the deployment of tab S is confirmed, so its note is gone. Tab T is told so; tab U gets no storage event and has
+  // its transaction prepared since before: only the read of the code at the factory can stop it.
+  const k = await newContext();
+  const s = await open(k);
+  await text(s, /factory has code/);
+  await mockCall(s, 'setFactoryAbsent(true)');
+  await click(s, 'Re-check');
+  await text(s, /check: PASS/);
+  const t = await open(k);
+  await text(t, /check: PASS/);
+  const u = await k.context.newPage();
+  await u.addInitScript(NO_STORAGE_EVENTS);
+  u.on('pageerror', (err) => pageErrors.push(err.message));
+  await u.goto(URL_);
+  await text(u, /check: PASS/);
+  await click(u, /Prepare deployment transaction/);
+  await text(u, /Check this against your wallet prompt/);
+  await click(s, /Prepare deployment transaction/);
+  await text(s, /Check this against your wallet prompt/);
+  await click(s, 'Open wallet to sign');
+  await text(s, /On chain: pass deployed/);
+  assert.equal(await stored(s, 'gate.deploysent.v1.mock'), null);
+  await text(t, /On chain: pass deployed/);
+  assert.equal(await t.getByRole('button', { name: /Prepare deployment transaction/ }).count(), 0);
+  assert.equal(await has(u, /On chain: fail absent/), true);
+  await click(u, 'Open wallet to sign');
+  await text(u, 'Nothing was sent: the factory already has code on BNB Chain.');
+  await text(u, /On chain: pass deployed/);
+  assert.deepEqual([await mockCall<number>(s, 'evmCalls()'), await mockCall<number>(t, 'evmCalls()'), await mockCall<number>(u, 'evmCalls()')], [1, 0, 0]);
+  await until(() => k.events().some((x) => x.event === 'deploy.not-sent' && x.data?.reason === 'the factory already has code on BNB Chain'), 'the deploy.not-sent entry');
+  // The read fails: nothing is sent either.
+  await mockCall(u, 'setFactoryAbsent(true)');
+  await click(u, 'Re-check');
+  await text(u, /check: PASS/);
+  await click(u, /Prepare deployment transaction/);
+  await text(u, /Check this against your wallet prompt/);
+  await mockCall(u, `setFault('code-unread')`);
+  await click(u, 'Open wallet to sign');
+  await text(u, 'Nothing was sent: BNB Chain could not be read (simulated: no endpoint answered).');
+  assert.equal(await mockCall<number>(u, 'evmCalls()'), 0);
+  assert.equal(await stored(u, 'gate.deploysent.v1.mock'), null);
+  ok('after the deployment of one tab is confirmed: a tab that was open before says "deployed" without a reload; a tab that was told nothing and has its transaction prepared reads the code at the factory before the wallet is asked ("Nothing was sent: the factory already has code on BNB Chain.") and checks again; a failed read stops too; one SIMULATED transaction in all');
+  await shut(k);
+}
+
+/** X5, X6: no Pay and no pre-flight while a quote is requested; what the page says while a write has no answer; its time limit. */
+async function quoteInFlight() {
+  const c = await newContext();
+  const p = await fresh(c);
+  await toRealQuote(p);
+  await preflightAndConfirm(p);
+  const first = await walletArgs(p);
+  const preflights = () => c.events().filter((e) => e.event === 'preflight').length;
+  await until(() => preflights() === 1, 'the first preflight entry');
+  assert.equal(await payDisabled(p), false);
+  const press = (name: string) => `[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(name)})).click();`;
+  // In the tick of the press nothing on the page has changed yet: only what quote() set synchronously can stop these.
+  await p.evaluate(`(() => { ${press('Indicative quote')} ${press('Pre-flight')} window.__gateMock.doublePay(); })()`);
+  await p.waitForTimeout(1500);
+  assert.equal((await mockCall<{ dry: number; real: number }>(p, 'quoteCalls()')).dry, 2);
+  assert.equal(await calls(p), 0, 'pay() in the tick of a quote request asks no wallet');
+  assert.equal(await lockCount(p), 0);
+  assert.equal(await payDisabled(p), false);
+
+  // One post to the evidence endpoint gets no answer at all (it does not leave the page); it ends only by its own time limit.
+  await p.evaluate(`(() => { const f = window.fetch; window.__noAnswer = 0; window.fetch = (u, o = {}) => (String(u).includes('/__gate/evidence') && window.__noAnswer-- > 0 ? new Promise((_, no) => o.signal && o.signal.addEventListener('abort', () => no(o.signal.reason))) : f(u, o)); })()`);
+  const notice = (n: number) => p.locator(`#step-${n} p.not-written`);
+  const SLOW = /The evidence file could not be written \(no answer within 10 s\)\. Nothing was sent\./;
+  await p.evaluate('window.__noAnswer = 1');
+  let at = Date.now();
+  await click(p, /Create real quote/);
+  await p.locator('#step-5 .waits', { hasText: 'Writing the evidence file. The route has not been asked yet.' }).waitFor();
+  assert.deepEqual(await walletArgs(p), first); // the first quote is still on the screen
+  assert.equal(await payDisabled(p), true);
+  assert.equal(await button(p, /Pre-flight/).isDisabled(), true);
+  await mockCall(p, 'doublePay()');
+  await notice(5).waitFor();
+  const quoteWait = Date.now() - at;
+  assert.match(await notice(5).innerText(), SLOW);
+  assert.equal((await mockCall<{ dry: number; real: number }>(p, 'quoteCalls()')).real, 1);
+  assert.equal(await p.locator('.waits').count(), 0);
+  await notice(5).getByRole('button', { name: 'Write again' }).click();
+  await notice(5).waitFor({ state: 'hidden' });
+  await until(() => c.events().some((e) => e.event === 'evidence.retry'), 'the written log');
+  assert.equal(c.events().some((e) => e.event === 'pay.send'), false);
+  assert.equal(preflights(), 1, 'no pre-flight ran while a quote was requested');
+  assert.equal(await payDisabled(p), false);
+
+  await p.evaluate('window.__noAnswer = 1');
+  at = Date.now();
+  await click(p, 'Pay from shielded funds');
+  await p.locator('#step-6 .waits', { hasText: 'Writing the evidence file. The wallet has not been asked yet.' }).waitFor();
+  assert.equal(await has(p, /Waiting for the wallet/), false);
+  assert.deepEqual([await calls(p), await lockCount(p)], [0, 0]);
+  await notice(6).waitFor();
+  const payWait = Date.now() - at;
+  assert.match(await notice(6).innerText(), SLOW);
+  assert.deepEqual([await calls(p), await lockCount(p)], [0, 0]);
+  assert.ok(Math.min(quoteWait, payWait) > 8000, `${quoteWait} ms and ${payWait} ms`);
+  await notice(6).getByRole('button', { name: 'Write again' }).click();
+  await notice(6).waitFor({ state: 'hidden' });
+  await mockCall(p, 'holdWallet()');
+  await click(p, 'Pay from shielded funds');
+  await text(p, /Waiting for the wallet\. Answer in the wallet window/);
+  assert.deepEqual([await calls(p), await lockCount(p), await p.locator('.waits').count()], [1, 2, 0]);
+  await mockCall(p, 'releaseWallet()');
+  await text(p, /Zcash transaction id:/);
+  assert.equal(await calls(p), 1);
+  ok(`while a quote is requested, real or indicative, Pay and Pre-flight are off and pay() called in the same tick asks no wallet; a write without an answer: the step says "Writing the evidence file. The route (at Pay: The wallet) has not been asked yet.", ends after its time limit (${(quoteWait / 1000).toFixed(1)} s and ${(payWait / 1000).toFixed(1)} s here) with "no answer within 10 s", nothing requested, no wallet asked, no send lock; the text about the open wallet window appears only with the send lock stored`);
+  await shut(c);
+}
+
+/**
+ * X7: 56.json is asked for only after the entries of the hash and the receipt were written, and a request that throws
+ * neither loses the button nor the deployment check. REAL-MODE page, because a simulation never asks for 56.json: the EVM
+ * wallet and the BNB Chain nodes are SIMULATED and answered inside the page (review4/_d.ts), and so are both write
+ * endpoints. Nothing leaves this machine; the "hash" is the constant d4d4...d4.
+ */
+async function pinAfterEntries() {
+  const g = await sim.guarded(browser, sim.realInit({ noir: false, evm: true, code: 'absent' }));
+  const p = await sim.openPage(g, 'pinAfterEntries', REAL_URL);
+  p.on('pageerror', (e) => pageErrors.push(e.message));
+  await text(p, /no code at the factory address/);
+  await text(p, /check: PASS/);
+  await p.evaluate(`localStorage.setItem('r4sim.receipt', 'success')`);
+  // The first request for 56.json is recorded and then throws, as a request does when the local server is gone.
+  await p.evaluate(`(() => { const f = window.fetch; let n = 0; window.fetch = async (u, o = {}) => { const a = await f(u, o); if (String(u).includes('/__gate/deployment') && o.method === 'POST' && n++ === 0) throw new TypeError('Failed to fetch'); return a; }; })()`);
+  await sim.r4(p, `(r4.evm.codeAfterSend = true, r4.ev.rule = { on: 'deploy.receipt', what: 'hang', times: 1 })`);
+  await click(p, /Prepare deployment transaction/);
+  await text(p, /Check this against your wallet prompt/);
+  await click(p, 'Open wallet to sign');
+  await until(async () => (await sim.posts(p)).some((x) => x.last === 'deploy.receipt' && x.outcome === 'held'), 'the held write of deploy.receipt', 30000);
+  await p.waitForTimeout(1500);
+  const pins = () => sim.r4<Array<{ evidence: string[] }>>(p, 'r4.deployPosts');
+  assert.equal((await pins()).length, 0, '56.json is not asked for while the write of deploy.receipt has no answer');
+  await sim.r4(p, 'r4.ev.release()');
+  await text(p, new RegExp(`deployed \\(${MOCK_DEPLOY_TX}\\) but 56\\.json was not written: Failed to fetch`));
+  await text(p, /On chain: pass deployed/);
+  const atPin = (await pins())[0]?.evidence ?? [];
+  assert.ok(atPin.includes('deploy.txhash:ok') && atPin.includes('deploy.receipt:ok'), atPin.join(', '));
+  await until(async () => (await sim.posts(p)).some((x) => x.outcome === 'ok' && x.events.includes('deploy.pin.refused')), 'the deploy.pin.refused entry');
+  assert.equal((await sim.posts(p)).some((x) => x.events.includes('deploy.unconfirmed')), false);
+  await sim.r4(p, `(r4.pinAnswer = { status: 200, body: { file: '56.json (SIMULATED answer of the drive: nothing was written)' } })`);
+  await click(p, 'Try to write 56.json again');
+  await text(p, /wrote 56\.json \(SIMULATED answer of the drive: nothing was written\)/);
+  assert.equal((await pins()).length, 2);
+  assert.equal(await p.getByRole('button', { name: 'Try to write 56.json again' }).count(), 0);
+  assert.deepEqual(g.aborted(), []);
+  assert.equal(existsSync(resolve(root, 'contracts/deployments/56.json')), false);
+  ok('(real-mode page, SIMULATED EVM wallet and chain, endpoints answered inside the page) 56.json is asked for only after the entries deploy.txhash and deploy.receipt were written; a request that throws ends in "56.json was not written: Failed to fetch", the deployment check runs (deployed), nothing is recorded as unconfirmed, and "Try to write 56.json again" works');
+  await g.ctx.close();
+}
+
+/** X3: the EVM wallet's announced name, and an answer of it that is no transaction hash. */
+async function hostileEvmWallet() {
+  const NAME = `EVM\u202E${'wallet-name '.repeat(20)}\u0007`; // 245 characters, chosen by a SIMULATED wallet
+  const SHOWN = `EVM\\u202E${'wallet-name '.repeat(20).slice(0, 76)}… (245 characters)`;
+  const ANSWER = /the wallet answered with something that is not a transaction hash \(simulated: \\u202E(wallet-text )+wallet-t… \(253 characters\)\)\. It may have sent the transaction: look at its history before another try/;
+  const c = await newContext({ wallets: [NAME, 'SIMULATED Wallet B'] });
+  const p = await open(c);
+  await text(p, /factory has code/);
+  assert.ok((await p.locator('.wallet-choice').first().innerText()).includes(SHOWN), await p.locator('.wallet-choice').first().innerText());
+  await p.locator('#step-1 .wallet-choice input').first().check();
+  await mockCall(p, 'setFactoryAbsent(true)');
+  await click(p, 'Re-check');
+  await text(p, /check: PASS/);
+  await click(p, /Prepare deployment transaction/);
+  await text(p, /Check this against your wallet prompt/);
+  assert.ok((await p.locator('pre.evm-preview').innerText()).includes(`wallet:  ${SHOWN}`));
+  assert.doesNotMatch(await p.locator('body').innerText(), HIDDEN);
+  await mockCall(p, `setFault('evm-no-hash')`);
+  await click(p, 'Open wallet to sign');
+  await text(p, ANSWER);
+  assert.equal(await mockCall<number>(p, 'evmCalls()'), 1);
+  const signButtons = () => p.getByRole('button', { name: 'Open wallet to sign' }).count();
+  assert.equal(await signButtons(), 0, 'after such an answer a new try needs a new preview (deployment)');
+  assert.equal(await stored(p, 'gate.deploysent.v1.mock'), null);
+  assert.equal(await p.locator('#deploy-sent').count(), 0);
+  assert.doesNotMatch(await p.locator('body').innerText(), HIDDEN);
+
+  await mockCall(p, `setFault(null)`);
+  await mockCall(p, 'setFactoryAbsent(false)');
+  await click(p, 'Re-check');
+  await text(p, /factory has code/);
+  await newRequest(p);
+  await toRealQuote(p);
+  await preflightAndConfirm(p);
+  await click(p, 'Pay from shielded funds');
+  await text(p, /The invoice address holds/, 30000);
+  await click(p, /Prepare settle transaction/);
+  await text(p, /Check this against your wallet prompt/);
+  await mockCall(p, `setFault('evm-no-hash')`);
+  await click(p, 'Open wallet to sign');
+  await p.locator('#step-8 .err', { hasText: ANSWER }).waitFor();
+  assert.equal(await signButtons(), 0, 'after such an answer a new try needs a new preview (settle)');
+  assert.equal(await has(p, /Settle transaction:/), false);
+  assert.equal((JSON.parse((await stored(p, 'gate.run.v1.mock')) as string) as { settleTx: unknown }).settleTx, null);
+  assert.doesNotMatch(await p.locator('body').innerText(), HIDDEN);
+  await mockCall(p, `setFault(null)`);
+  await click(p, /Prepare settle transaction/);
+  await text(p, /Check this against your wallet prompt/);
+  await click(p, 'Open wallet to sign');
+  await text(p, /Settle transaction:/);
+  await until(() => c.events().some((e) => e.event === 'settle.txhash'), 'the settle in the evidence snapshot');
+  const unclear = { name: 'PageError', code: 'NOT_A_TRANSACTION_HASH', providerCode: null };
+  assert.deepEqual(c.events().filter((e) => /^(deploy|settle)\.error$/.test(e.event)).map((e) => [e.event, e.data]), [['deploy.error', unclear], ['settle.error', unclear]]);
+  assert.deepEqual([c.events().filter((e) => e.event === 'deploy.txhash').length, c.events().filter((e) => e.event === 'settle.txhash').length], [0, 1]);
+  assert.doesNotMatch(JSON.stringify([...c.files.values()]), /wallet-text|wallet-name/);
+  ok('the EVM wallet: a name of 245 characters with U+202E and U+0007 is shown cut and written out in the picker and in the preview; an answer that is no transaction hash ends in an error at the deployment and at the settle (shown cut and written out), closes the preview and leaves an entry with a code of the page; nothing of it is stored as a note, used as a link or in the evidence');
+  await shut(c);
 }
 
 async function settleAndVerify(p: Page) {
@@ -1524,10 +1783,13 @@ async function mockRun() {
     ['deployment', deployment],
     ['deployTwoTabs', deployTwoTabs],
     ['actionsWaitForEvidence', actionsWaitForEvidence],
+    ['quoteInFlight', quoteInFlight],
+    ['pinAfterEntries', pinAfterEntries],
     ['watchedPaidRun', watchedPaidRun],
     ['editedStoredRequest', editedStoredRequest],
     ['unreadableRouteLists', unreadableRouteLists],
     ['hostileWalletText', hostileWalletText],
+    ['hostileEvmWallet', hostileEvmWallet],
     ['resumeWithTwoWallets', () => resumeWithTwoWallets(receipt)],
     ['fullRun', fullRun],
   ];

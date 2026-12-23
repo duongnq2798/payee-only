@@ -1,4 +1,5 @@
 // Which EVM wallet signs: discovery by EIP-6963 and the rule for choosing. The page never picks among several.
+import { remoteText } from '@zecpay/core';
 
 export interface Eip1193 {
   request(a: { method: string; params?: unknown }): Promise<unknown>;
@@ -17,6 +18,9 @@ export interface WalletChoice {
   label: string;
 }
 
+/** The name of an announced wallet as the page shows it. Both parts are the wallet's own words: cut and written out. */
+export const walletLabel = (w: Pick<Announced, 'name' | 'rdns'>): string => `${remoteText(w.name)} (${remoteText(w.rdns)})`;
+
 export function chooseWallet(announced: Announced[], picked: string | null, injected: Eip1193 | undefined): WalletChoice {
   if (announced.length === 0) {
     return injected
@@ -25,7 +29,7 @@ export function chooseWallet(announced: Announced[], picked: string | null, inje
   }
   const w = announced.length === 1 ? announced[0] : announced.find((a) => a.uuid === picked);
   if (!w) return { state: 'choose', provider: null, label: `${announced.length} wallets announced; none picked` };
-  return { state: announced.length === 1 ? 'one' : 'picked', provider: w.provider, label: `${w.name} (${w.rdns})` };
+  return { state: announced.length === 1 ? 'one' : 'picked', provider: w.provider, label: walletLabel(w) };
 }
 
 /** Collect announced wallets; returns the function that stops listening. */

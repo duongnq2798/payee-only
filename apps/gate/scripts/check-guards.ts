@@ -20,6 +20,7 @@ import {
   ensureChain,
   errorKind,
   errorText,
+  evmHashFromAnswer,
   forEvidence,
   overCap,
   preflightSufficient,
@@ -35,7 +36,7 @@ import {
   zatoshiFromString,
   type ReceiptLike,
 } from '../src/guards';
-import { EvidenceLog } from '../src/evidence';
+import { EvidenceLog, WRITE_LIMIT_MS } from '../src/evidence';
 import { RPC_URLS, readTransport } from '../src/rpc';
 import { deploySentKey, dropDiscarded, fingerprint, invoiceLockKey, isLocked, loadDeploySent, loadRun, peekDiscarded, readLocks, saveDeploySent, saveDiscarded, setLocks } from '../src/store';
 import { chooseWallet, type Announced } from '../src/wallets';
@@ -204,6 +205,17 @@ const two = [w('a'), w('b')];
 assert.deepEqual([chooseWallet(two, null, injected).state, chooseWallet(two, null, injected).provider], ['choose', null]);
 assert.equal(chooseWallet(two, 'gone', injected).provider, null);
 assert.equal(chooseWallet(two, 'b', injected).provider, two[1]?.provider);
+// X3: the announced name is the wallet's own text: cut and written out in the one label the page uses.
+const loud = { ...w('a'), name: `A\u202E${'n'.repeat(200)}`, rdns: 'x\u0007' };
+assert.equal(chooseWallet([loud], null, undefined).label, `A\\u202E${'n'.repeat(78)}… (202 characters) (x\\u0007)`);
+assert.equal(chooseWallet([w('a')], null, undefined).label, 'Wallet a (test.a)');
+
+// X3: the EVM wallet's answer to a transaction is a transaction hash or an error of the page.
+assert.equal(evmHashFromAnswer(`0x${'aB'.repeat(32)}`), `0x${'ab'.repeat(32)}`);
+for (const bad of [undefined, null, 5, {}, '', '0x', 'ab'.repeat(32), `0X${'ab'.repeat(32)}`, `0x${'ab'.repeat(33)}`, ` 0x${'ab'.repeat(32)}`, `0x${'ab'.repeat(32)}\n`, [`0x${'ab'.repeat(32)}`], { hash: `0x${'ab'.repeat(32)}` }]) {
+  assert.throws(() => evmHashFromAnswer(bad), (e: unknown) => e instanceof PageError && errorKind(e).code === 'NOT_A_TRANSACTION_HASH' && e.message.startsWith('the wallet answered with something that is not a transaction hash ('), String(bad));
+}
+assert.throws(() => evmHashFromAnswer(`\u202E${'x'.repeat(200)}`), (e: unknown) => errorText(e) === `the wallet answered with something that is not a transaction hash (\\u202E${'x'.repeat(79)}… (201 characters)). It may have sent the transaction: look at its history before another try`);
 
 // Reads: the first endpoint fails, the second answers.
 const hits: string[] = [];
@@ -376,6 +388,30 @@ assert.ok(!JSON.stringify([mixed, routeHashColumn(TEXT, 'destination')]).include
     empty.arm(true);
     await empty.written();
     assert.deepEqual([posted.length, empty.inFile], [0, false]);
+
+    // X6: a post without an answer ends by its own time limit (10 s; shortened here) and is a failed write like any other.
+    const realTimeout = AbortSignal.timeout;
+    const limits: number[] = [];
+    AbortSignal.timeout = (ms) => {
+      limits.push(ms);
+      return realTimeout.call(AbortSignal, 30);
+    };
+    const answering = globalThis.fetch;
+    try {
+      const slow = new EvidenceLog(true, () => null);
+      globalThis.fetch = ((_url: unknown, init: { signal?: AbortSignal }) => new Promise((_ok, no) => init.signal?.addEventListener('abort', () => no(init.signal?.reason)))) as unknown as typeof fetch;
+      slow.arm();
+      slow.add(6, 'pay.send');
+      const ended = await Promise.race([slow.written().then(() => 'ended'), new Promise((r) => setTimeout(() => r('still waiting'), 3000))]);
+      assert.deepEqual([ended, slow.lastError, slow.inFile, limits], ['ended', 'no answer within 10 s', false, [10_000]]);
+      assert.equal(WRITE_LIMIT_MS, 10_000);
+      globalThis.fetch = answering;
+      slow.add(0, 'evidence.retry');
+      await slow.written();
+      assert.deepEqual([slow.inFile, posted.at(-1)?.entries.map((e) => e.event)], [true, ['pay.send', 'evidence.retry']], 'the next entry posts the whole log again');
+    } finally {
+      AbortSignal.timeout = realTimeout;
+    }
   } finally {
     globalThis.fetch = realFetch;
   }

@@ -1,8 +1,8 @@
 // Every text of the payer's side, keyed by the code of its note (docs/SESSION.md section 10): what happened first, then
 // what to do. "Nothing was sent" stands only where it is certain. A remote value reaches a text cut and written out.
-import { USDT_DECIMALS, type TermsErrorCode } from '@zecpay/core';
-import { formatUnits } from 'viem';
+import type { TermsErrorCode } from '@zecpay/core';
 import { LIMITS } from './config.js';
+import { inUsdt } from './format.js';
 import type { Note, PayView, RefusalKind } from './types.js';
 
 const min = (ms: number): string => (ms === 60_000 ? '1 minute' : `${ms / 60_000} minutes`);
@@ -13,7 +13,7 @@ export function forAtLeast(ms: number): string {
   const parts = [minutes >= 60 ? count(Math.floor(minutes / 60), 'hour') : '', minutes % 60 > 0 ? count(minutes % 60, 'minute') : ''];
   return `for at least ${parts.filter((p) => p !== '').join(' and ')}`;
 }
-const most = `${formatUnits(LIMITS.maxRequest, USDT_DECIMALS)} USDT`;
+const most = inUsdt(LIMITS.maxRequest);
 
 export const TEXTS = {
   // ---- Storage ----
@@ -158,7 +158,7 @@ export const notSent = (text: string): string => `${text} Nothing was sent.`;
 
 export const REFUSALS: Record<RefusalKind, (detail: string | null) => string> = {
   paused: () => 'The route does not exchange ZEC for this request at the moment. Try again later.',
-  'too-small': (smallest) => `This amount is below the smallest one the route takes now${smallest ? `, which is ${smallest} USDT` : ''}. Ask the payee for a larger request.`,
+  'too-small': (smallest) => `This amount is below the smallest one the route takes now${smallest ? `, which is ${smallest}\u00a0USDT` : ''}. Ask the payee for a larger request.`,
   busy: () => 'The route has too many questions to answer at the moment. Try again in a minute.',
   unreachable: () => 'The route could not be reached. Check your internet connection, then try again.',
   unsafe: (codes) => `The answer of the route does not fit this request (${codes}), so it is not used. Try again later.`,

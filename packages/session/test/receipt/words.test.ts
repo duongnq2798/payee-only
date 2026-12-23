@@ -4,10 +4,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CHECK_TITLES, receiptWords } from '../../src/receipt/words.js';
 import type { PublicFacts, ReceiptWords } from '../../src/types.js';
 import { DEPLOYMENT, PAYEE, terms, usdt } from '../payee/world.js';
-import { DEPOSIT, GOOD, QUOTED, REFUND, TXID, allScenes, play, type Scene, type Staged } from './scenes.js';
+import { DEPOSIT, GOOD, QUOTED, REFUND, TXID, allScenes, play as staged, type Scene, type Staged } from './scenes.js';
 
 const ORDER: CheckId[] = ['terms', 'route', 'zcash-a', 'zcash-b', 'bnb-transfer', 'settlement'];
-let all: Array<Staged & { scene: Scene }> = [];
+/** The words with a common space in place of those at which no line breaks: how a test writes them. */
+const plain = (words: ReceiptWords): ReceiptWords => JSON.parse(JSON.stringify(words).replaceAll('\u00a0', ' ')) as ReceiptWords;
+async function play(scene: Scene, o?: Parameters<typeof staged>[1]): Promise<Staged & { raw: ReceiptWords }> {
+  const s = await staged(scene, o);
+  return { ...s, done: { ...s.done, words: plain(s.done.words) }, raw: s.done.words };
+}
+let all: Array<Staged & { raw: ReceiptWords; scene: Scene }> = [];
 beforeAll(async () => {
   const scenes = [...allScenes()];
   for (let i = 0; i < scenes.length; i += 64) all.push(...(await Promise.all(scenes.slice(i, i + 64).map(async (scene) => ({ scene, ...(await play(scene)) })))));
@@ -31,6 +37,9 @@ describe('every way a check can end', () => {
     for (const { scene, done } of all) {
       for (const text of textsOf(done.words)) expect(text, named(scene)).not.toMatch(/invoice|vault|sweep|zatoshi|\d{8,}|0x[0-9a-fA-F]{5,}|undefined|null|NaN|object|\s{2}|\.\.|^\s|\s$/i);
     }
+  });
+  it('keeps a number beside its unit and a day beside its month, where a line ends too', () => {
+    for (const { scene, raw } of all) for (const text of textsOf(raw)) expect(text, named(scene)).not.toMatch(/\d (USDT|ZEC|UTC)\b|\d (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) /);
   });
   it('gives a phrase for what passed and full sentences for the rest', () => {
     for (const { scene, done } of all) for (const c of done.words.checks) expect(/\.$/.test(c.found), `${named(scene)} ${c.found}`).toBe(c.status !== 'pass');

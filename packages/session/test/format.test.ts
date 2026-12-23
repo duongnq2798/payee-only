@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest';
 import { clock, day, inUsdt, inZec, moment, shortHex, usdt, zec } from '../src/format.js';
 
 const at = (iso: string): number => Date.parse(iso);
+/** With the spaces at which no line breaks. */
+const fixed = (text: string): string => text.replaceAll(' ', '\u00a0');
 
 describe('an amount in USDT', () => {
   test.each([
@@ -17,7 +19,7 @@ describe('an amount in USDT', () => {
     [999_999999999999999999n, '999.999999999999999999'],
   ])('%s', (v, text) => {
     expect(usdt(v)).toBe(text);
-    expect(inUsdt(v)).toBe(`${text} USDT`);
+    expect(inUsdt(v)).toBe(fixed(`${text} USDT`));
     // What is copied by hand is the amount itself: nothing was rounded, and no separator is in the way.
     expect(parseUnits(usdt(v), 18)).toBe(v);
   });
@@ -41,7 +43,7 @@ describe('an amount in ZEC keeps its value', () => {
   test('of every size the core writes', () => {
     for (const zat of [0n, 1n, 10n, 6_920_000n, 100_000_000n, 1_000_000_000n, 123_456_789_012n]) {
       expect(Number(zec(formatZatoshi(zat)))).toBe(Number(zat) / 1e8);
-      expect(inZec(zat)).toBe(`${zec(formatZatoshi(zat))} ZEC`);
+      expect(inZec(zat)).toBe(fixed(`${zec(formatZatoshi(zat))} ZEC`));
     }
   });
 });
@@ -54,10 +56,12 @@ describe('a time is in UTC and in our own words', () => {
     ['2027-01-01T00:00:00Z', '1 Jan 2027, 00:00 UTC'],
     ['2026-07-01T01:30:00+07:00', '30 Jun 2026, 18:30 UTC'],
   ])('%s', (iso, text) => {
-    expect(moment(at(iso))).toBe(text);
-    expect(`${day(at(iso))}, ${clock(at(iso))}`).toBe(text);
+    // A line may end between the day and the time, and nowhere else.
+    const [date = '', time = ''] = text.split(', ');
+    expect(moment(at(iso))).toBe(`${fixed(date)}, ${fixed(time)}`);
+    expect([day(at(iso)), clock(at(iso))]).toEqual([fixed(date), fixed(time)]);
   });
-  test('the last second a link may name', () => expect(moment(8_640_000_000_000_000)).toBe('13 Sep 275760, 00:00 UTC'));
+  test('the last second a link may name', () => expect(moment(8_640_000_000_000_000)).toBe(`${fixed('13 Sep 275760')}, ${fixed('00:00 UTC')}`));
 });
 
 test.each([

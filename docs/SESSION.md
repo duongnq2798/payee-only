@@ -310,7 +310,7 @@ Every question to the route, a Zcash source or a history service ends after `LIM
 
 ## 10. Texts
 
-Plain English a payer understands, one or two short sentences, first what happened, then what to do. No forbidden word (T4), no exclamation mark, no dash as punctuation, no "please", no blame. "Nothing was sent" is said only when it is certain. The reason why a link is refused is said in the words of this app, one text per code of the library (`LINK_REFUSED`). Numbers and limits come from `LIMITS`. A receipt says "request" and "address of this request" where the library and the contracts say invoice.
+Plain English a payer understands, one or two short sentences, first what happened, then what to do. No forbidden word (T4), no exclamation mark, no dash as punctuation, no "please", no blame. "Nothing was sent" is said only when it is certain. The reason why a link is refused is said in the words of this app, one text per code of the library (`LINK_REFUSED`). Numbers and limits come from `LIMITS`. A receipt says "request" and "address of this request" where the library and the contracts say invoice. Between a number and its unit, and inside a date, stands the space at which no line breaks (`src/format.ts`): a text that is compared or searched has to know that.
 
 ## 11. What differs from the gate page
 

@@ -1,14 +1,14 @@
 // Every text of the payee's side, of settling and of the receipt page. The rules for them: docs/SESSION.md section 10.
 // A remote value inside a text has gone through `errorText` or `remoteText` before it comes here (rule T1).
-import { MAX_REFERENCE_BYTES, USDT_DECIMALS } from '@zecpay/core';
-import { formatUnits, type Hex } from 'viem';
+import { MAX_REFERENCE_BYTES } from '@zecpay/core';
+import type { Hex } from 'viem';
 import { LIMITS } from '../config.js';
+import { inUsdt } from '../format.js';
 import { withoutStop } from '../rules.js';
 import type { DraftProblem, Note } from '../types.js';
 
 const note = (code: string, text: string): Note => ({ code, text });
 const on = (field: DraftProblem['field'], code: string, text: string): DraftProblem => ({ field, code, text });
-const usdt = (v: bigint): string => `${formatUnits(v, USDT_DECIMALS)} USDT`;
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 const details = (why: string): string => `Details: ${withoutStop(why)}.`;
 
@@ -22,8 +22,8 @@ export const DRAFT = {
   amountEmpty: on('amount', 'AMOUNT_EMPTY', 'Enter the amount in USDT.'),
   amountComma: on('amount', 'AMOUNT_COMMA', 'The amount contains a comma. Use a point for decimals, for example 25.50, and nothing between thousands.'),
   amountForm: on('amount', 'AMOUNT_FORM', 'This amount cannot be read. Use digits and a point with at most 6 decimals, for example 25.50.'),
-  amountSmall: on('amount', 'AMOUNT_SMALL', `The smallest request is ${usdt(LIMITS.minRequest)}. The cross-chain route does not take much less.`),
-  amountLarge: on('amount', 'AMOUNT_LARGE', `The largest request is ${usdt(LIMITS.maxRequest)}. The contracts are tested but not audited, so the app keeps amounts low.`),
+  amountSmall: on('amount', 'AMOUNT_SMALL', `The smallest request is ${inUsdt(LIMITS.minRequest)}. The cross-chain route does not take much less.`),
+  amountLarge: on('amount', 'AMOUNT_LARGE', `The largest request is ${inUsdt(LIMITS.maxRequest)}. The contracts are tested but not audited, so the app keeps amounts low.`),
   expiryForm: on('expiry', 'EXPIRY_FORM', 'Choose when the request expires.'),
   expiryShort: on('expiry', 'EXPIRY_SHORT', `Choose a later expiry, at least ${count(LIMITS.minExpirySeconds / 3600, 'hour')} from now. A payment needs time to arrive.`),
   expiryLong: on('expiry', 'EXPIRY_LONG', `Choose an earlier expiry, at most ${count(LIMITS.maxExpirySeconds / 86_400, 'day')} from now.`),

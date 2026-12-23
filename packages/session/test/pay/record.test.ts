@@ -140,6 +140,18 @@ test('a terms store that fails is said before anything is quoted', async () => {
   expect(w.count('route.quote')).toBe(0);
 });
 
+test('M10 a browser that cannot keep two tabs apart is told before anything is quoted, also after a retry', async () => {
+  const w = world();
+  w.ports.tabs.available = false;
+  await w.ready();
+  expect(w.snap().storage?.code).toBe('TABS_OFF');
+  expect(w.codes()).toContain('STORAGE');
+  w.session.retry();
+  await settled();
+  expect(w.snap().storage?.code).toBe('TABS_OFF');
+  expect([w.count('route.quote'), w.count('wallet.send')]).toEqual([0, 0]);
+});
+
 test('a deposit address is used unless every attempt with it was declined', () => {
   const w = world();
   w.seed([{ ended: { at: 5, why: 'declined' } }, { depositAddress: tAddress(5), ended: { at: 5, why: 'gave-up' } }]);

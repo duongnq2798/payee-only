@@ -1,6 +1,9 @@
 // The receipt page: runs the library's check of a receipt and shows what was asked, of whom, and for how long.
-// The checks, the verdict and their words are the library's. This file adds nothing to them but the label of a simulation.
-import { RouteError, decodeReceiptLink, encodeReceiptLink, verifyReceipt, type BnbReader, type ReceiptLinkData, type Terms, type VerifyResult, type ZcashSource } from '@zecpay/core';
+// The checks and the verdict are the library's. words.ts puts them into words, and this file adds the label of a simulation.
+import {
+  RouteError, decodeReceiptLink, encodeReceiptLink, txInfoProblem, verifyReceipt,
+  type BnbReader, type Check, type CheckId, type ReceiptLinkData, type Terms, type VerifyResult, type ZcashSource, type ZcashTxInfo,
+} from '@zecpay/core';
 import type { Address, Hex } from 'viem';
 import { LIMITS, type Deployment } from '../config.js';
 import { readInvoice } from '../invoices.js';
@@ -8,8 +11,10 @@ import { factsOf, linkRefusal } from '../links.js';
 import { createLive } from '../live.js';
 import { RECEIPT } from '../payee/texts.js';
 import type { Clock, Ports, Stop } from '../ports.js';
+import { publicFactsOfReceipt } from '../public.js';
 import { errorText } from '../rules.js';
-import type { Asked, ReceiptSession, ReceiptSnapshot } from '../types.js';
+import type { Asked, CheckWords, ReceiptSession, ReceiptSnapshot } from '../types.js';
+import { receiptWords, type Answers } from './words.js';
 
 type ReceiptPorts = Pick<Ports, 'simulated' | 'route' | 'bnb' | 'zcash' | 'clock' | 'page'>;
 
@@ -25,8 +30,9 @@ function repeatAfter({ verdict, checks }: VerifyResult): number | null {
 
 // ---- The questions of one check ----
 
+const isNoRecord = (e: unknown): boolean => e instanceof RouteError && e.httpStatus === 404;
 /** A service that says "I have no such record" has answered. */
-const isAnswer = (e: unknown): boolean => (e instanceof RouteError && e.httpStatus === 404) || (e instanceof Error && e.name === 'TransactionReceiptNotFoundError');
+const isAnswer = (e: unknown): boolean => isNoRecord(e) || (e instanceof Error && e.name === 'TransactionReceiptNotFoundError');
 
 /**
  * One row per service, in the order of the first question. A service that is asked several times (BNB Chain) keeps one
@@ -34,14 +40,14 @@ const isAnswer = (e: unknown): boolean => (e instanceof RouteError && e.httpStat
  */
 function createQuestions(clock: Clock, changed: () => void) {
   const rows: Asked[] = [];
-  function service(source: string) {
+  function service(source: string, checks: CheckId[]) {
     let row: Asked | null = null;
     let open = 0;
     let since = 0;
     let spent = 0;
     let failed = false;
     return async function ask<T>(question: () => Promise<T>, o: { mayFail?: boolean } = {}): Promise<T> {
-      if (row === null) rows.push((row = { source, at: 'asked', ms: null }));
+      if (row === null) rows.push((row = { source, at: 'asked', ms: null, checks }));
       const mine = row;
       if (open++ === 0) since = clock.now();
       Object.assign(mine, { at: 'asked', ms: null });
@@ -66,24 +72,70 @@ type Questions = ReturnType<typeof createQuestions>;
 
 const BNB_QUESTIONS = ['getChainId', 'getTransactionReceipt', 'getTransaction', 'getBlock', 'readContract', 'getCode', 'getBlockReceipts', 'getLogs'] as const satisfies ReadonlyArray<keyof BnbReader>;
 
-/** The ports as the library's check takes them, with every question on record. */
-function watched(ports: ReceiptPorts, q: Questions): { route: Pick<Ports['route'], 'status'>; zcash: ZcashSource[]; bnb: BnbReader } {
-  const name = (service: string): string => (ports.simulated ? RECEIPT.simulated(service) : service);
-  const askRoute = q.service(name(RECEIPT.route));
-  const askBnb = q.service(name(RECEIPT.bnb));
+/** The names of the services on the screen. */
+function names(ports: ReceiptPorts) {
+  const label = (service: string): string => (ports.simulated ? RECEIPT.simulated(service) : service);
+  return { route: label(RECEIPT.route), bnb: label(RECEIPT.bnb), zcash: (z: ZcashSource): string => z.label ?? z.name };
+}
+
+/** The ports as the library's check takes them, with every question and the answers of the route and of Zcash on record. */
+function watched(ports: ReceiptPorts, q: Questions): { sources: { route: Pick<Ports['route'], 'status'>; zcash: ZcashSource[]; bnb: BnbReader }; answers: Answers } {
+  const name = names(ports);
+  const askRoute = q.service(name.route, ['route']);
+  const askBnb = q.service(name.bnb, ['bnb-transfer', 'settlement']);
+  const zcash = new Map<string, ZcashTxInfo | null>();
+  const answers = { route: null as unknown, none: false, zcash };
   const bnb: Record<string, unknown> = {};
   for (const m of BNB_QUESTIONS) {
     const read = ports.bnb[m] as ((a?: unknown) => Promise<unknown>) | undefined;
     // The library asks getLogs when a node does not serve getBlockReceipts: that alone is no failure.
     if (typeof read === 'function') bnb[m] = (a?: unknown) => askBnb(() => read.call(ports.bnb, a), { mayFail: m === 'getBlockReceipts' });
   }
-  return {
-    route: { status: (depositAddress) => askRoute(() => ports.route.status(depositAddress)) },
+  const sources = {
+    route: {
+      async status(depositAddress: string) {
+        try {
+          const record = await askRoute(() => ports.route.status(depositAddress));
+          answers.route = record;
+          return record;
+        } catch (e) {
+          answers.none = isNoRecord(e);
+          throw e;
+        }
+      },
+    },
     bnb: bnb as unknown as BnbReader,
-    zcash: ports.zcash.map((z): ZcashSource => {
-      const ask = q.service(z.label ?? z.name);
-      return { name: z.name, operator: z.operator, label: z.label, getTx: (txid) => ask(() => z.getTx(txid)), ...(z.url ? { url: (txid) => z.url?.(txid) ?? '' } : {}) };
+    zcash: ports.zcash.map((z, i): ZcashSource => {
+      const ask = q.service(name.zcash(z), [i === 0 ? 'zcash-a' : 'zcash-b']);
+      return {
+        name: z.name,
+        operator: z.operator,
+        label: z.label,
+        async getTx(txid) {
+          const tx = await ask(() => z.getTx(txid));
+          // What the library does not use is no answer here either.
+          if (tx === null || txInfoProblem(tx, txid) === null) zcash.set(z.name, tx);
+          return tx;
+        },
+        ...(z.url ? { url: (txid) => z.url?.(txid) ?? '' } : {}),
+      };
     }),
+  };
+  return { sources, answers };
+}
+
+/** Who was asked for a check: their names on the screen, a link to the same record, and the time that the answer took. */
+function sourcesOf(ports: ReceiptPorts, asked: readonly Asked[]): (c: Check) => CheckWords['sources'] {
+  const name = names(ports);
+  return (c) => {
+    const url = ports.simulated ? null : c.url;
+    const by = (source: string): CheckWords['sources'][number] => ({ name: source, url, ms: asked.find((a) => a.source === source)?.ms ?? null });
+    if (c.id === 'terms') return [{ name: RECEIPT.here, url: null, ms: null }];
+    if (c.id === 'route') return [by(name.route)];
+    if (c.id === 'bnb-transfer' || c.id === 'settlement') return [by(name.bnb)];
+    // The library joins the names of several sources that gave no answer.
+    const asks = c.source.split(', ');
+    return ports.zcash.filter((z) => asks.includes(z.name)).map((z) => by(name.zcash(z)));
   };
 }
 
@@ -113,6 +165,7 @@ function readLink(link: string, deployment: Deployment, origin: string): { data:
 export function createReceiptSession({ link, deployment, ports }: { link: string; deployment: Deployment; ports: ReceiptPorts }): ReceiptSession {
   const { clock, page } = ports;
   const { data, view } = readLink(link, deployment, page.origin);
+  const address = view.at === 'ok' ? view.invoiceAddress : null;
   const live = createLive<ReceiptSnapshot>({ simulated: ports.simulated, link: view, check: { at: 'idle' }, invoice: null, nextCheckAt: null });
   /** Changes with every stop: what was asked for before it is dropped. */
   let epoch = 0;
@@ -151,10 +204,14 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
 
   async function verify(receipt: ReceiptLinkData, questions: Questions, current: () => boolean): Promise<void> {
     try {
-      const result = await verifyReceipt(receipt, { ...watched(ports, questions), ...deployment });
-      if (!current()) return;
+      const { sources, answers } = watched(ports, questions);
+      const result = await verifyReceipt(receipt, { ...sources, ...deployment });
+      if (!current() || address === null) return;
+      const asked = questions.asked();
+      const checked = { ...receipt, address, result, answers };
+      const words = receiptWords(checked, sourcesOf(ports, asked));
       running = null;
-      live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, asked: questions.asked(), finishedAt: clock.now() } });
+      live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, words, publicFacts: publicFactsOfReceipt(checked), asked, finishedAt: clock.now() } });
       repeatLater(repeatAfter(result));
     } catch (e) {
       if (!current()) return;

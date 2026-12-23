@@ -97,6 +97,8 @@ export interface Store {
 
 /** One tab of this browser at a time. */
 export interface TabLocks {
+  /** Whether this browser can do it at all. Without it nothing is paid (rule M10). */
+  available: boolean;
   /** Runs `work` while holding the lock; `held: false` at once when another tab holds it. */
   run<T>(name: string, work: () => Promise<T>): Promise<{ held: true; value: T } | { held: false }>;
   isHeld(name: string): Promise<boolean>;

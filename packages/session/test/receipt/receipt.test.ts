@@ -116,17 +116,17 @@ describe('the check', () => {
     void session.check();
     await w.clock.advance(100);
     expect(asked(session.getSnapshot())).toEqual([
-      { source: 'BNB Chain', at: 'asked', ms: null },
-      { source: 'Cross-chain route', at: 'asked', ms: null },
-      { source: 'Source A', at: 'asked', ms: null },
-      { source: 'Source B', at: 'asked', ms: null },
+      { source: 'BNB Chain', at: 'asked', ms: null, checks: ['bnb-transfer', 'settlement'] },
+      { source: 'The route, NEAR Intents', at: 'asked', ms: null, checks: ['route'] },
+      { source: 'Source A', at: 'asked', ms: null, checks: ['zcash-a'] },
+      { source: 'Source B', at: 'asked', ms: null, checks: ['zcash-b'] },
     ]);
     await w.clock.advance(300);
     expect(asked(session.getSnapshot())).toMatchObject([{ at: 'answered', ms: 300 }, { at: 'asked' }, { at: 'answered', ms: 300 }, { at: 'asked' }]);
     await w.clock.advance(5000);
     expect(verdict(session.getSnapshot())).toBe('PAID_ON_TIME_SHIELDED');
     // Chain id, record, status, receipt, block, and one block of events: the time with a question open, without the waits between.
-    expect(asked(session.getSnapshot()).map((a) => [a.source, a.at, a.ms])).toEqual([['BNB Chain', 'answered', 600], ['Cross-chain route', 'answered', 700], ['Source A', 'answered', 300], ['Source B', 'answered', 1200]]);
+    expect(asked(session.getSnapshot()).map((a) => [a.source, a.at, a.ms])).toEqual([['BNB Chain', 'answered', 600], ['The route, NEAR Intents', 'answered', 700], ['Source A', 'answered', 300], ['Source B', 'answered', 1200]]);
   });
   it('a service without an answer has failed; one that knows no such record has answered', async () => {
     const w = setup();
@@ -159,7 +159,7 @@ describe('the check', () => {
     const session = setup({ simulated: true }).open();
     await session.check();
     expect(session.getSnapshot().simulated).toBe(true);
-    expect(asked(session.getSnapshot()).slice(0, 2).map((a) => a.source)).toEqual(['BNB Chain (simulated)', 'Cross-chain route (simulated)']);
+    expect(asked(session.getSnapshot()).slice(0, 2).map((a) => a.source)).toEqual(['BNB Chain (simulated)', 'The route, NEAR Intents (simulated)']);
     const { check } = session.getSnapshot();
     if (check.at !== 'done') throw new Error(check.at);
     // No link of the library leads out of a simulation, and each of its sources says what it is.

@@ -63,6 +63,7 @@ function sharedTabs(store: Store): TabLocks {
   const held = locksOf.get(store) ?? new Set<string>();
   locksOf.set(store, held);
   return {
+    available: true,
     async run(name, work) {
       if (held.has(name)) return { held: false };
       held.add(name);

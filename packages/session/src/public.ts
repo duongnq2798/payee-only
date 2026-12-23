@@ -1,0 +1,81 @@
+// What everyone can see of a payment by now (docs/WEB.md section 3). Which facts are public follows from what happened,
+// never from what this page has read: a fact that is public and was not read here is `yes` with a value of null.
+import { isMainnetTransparentAddress, type StatusResponse } from '@zecpay/core';
+import { arrivalOf, recordOf, type Checked } from './receipt/words.js';
+import { zatoshiFromString } from './rules.js';
+import type { PaySnapshot, PublicFact, PublicFacts } from './types.js';
+
+const NO = { at: 'no' } as const;
+const MAYBE = { at: 'maybe' } as const;
+type OnBnbChain = Pick<PublicFacts, 'arrived' | 'settled'>;
+type OnZcash = Pick<PublicFacts, 'sent' | 'refund'>;
+
+/** The refund address that the public record of the route names; null when there is none that can be shown. */
+export function refundAddressOf(record: StatusResponse | null): string | null {
+  const to: unknown = record?.quoteResponse?.quoteRequest?.refundTo;
+  return typeof to === 'string' && isMainnetTransparentAddress(to) ? to : null;
+}
+
+/** The money at the address of the request, and the payee, whom the contract names with the first settle. `unread`: what holds without the state. */
+function onBnbChain(state: { totalPaid: bigint; pending: bigint | null } | null, payee: `0x${string}`, unread: PublicFact<never>): OnBnbChain {
+  if (state === null) return { arrived: unread, settled: unread };
+  const came = state.totalPaid + (state.pending ?? 0n);
+  return {
+    arrived: came > 0n ? { at: 'yes', amount: came, time: null } : state.pending === null ? unread : NO,
+    settled: state.totalPaid > 0n ? { at: 'yes', payee } : NO,
+  };
+}
+
+/** For the page that pays. Null: the link was refused, so there is no payment to speak of. */
+export function publicFactsOf({ link, chain, pay }: PaySnapshot): PublicFacts | null {
+  if (link.at !== 'ok') return null;
+  const { amount, payee } = link.terms;
+  const track = pay.at === 'sent' ? pay.track : null;
+  const stage = track?.stage;
+  const invoice = track?.invoice ?? (chain.at === 'ok' || chain.at === 'blocked' ? chain.invoice : null);
+  const bnb = onBnbChain(invoice, payee, stage === 'converting' ? MAYBE : NO);
+  // Nothing is read any more for a payment that is over: what its end means is known.
+  const hasArrived = stage === 'delivered' || stage === 'settled';
+  return {
+    ...onZcash(pay),
+    arrived: hasArrived && bnb.arrived.at !== 'yes' ? { at: 'yes', amount, time: null } : bnb.arrived,
+    settled: stage === 'settled' ? { at: 'yes', payee } : bnb.settled,
+  };
+}
+function onZcash(pay: PaySnapshot['pay']): OnZcash {
+  if (pay.at === 'sent' && pay.track.stage !== 'sent') {
+    const { zcash, route } = pay.track;
+    // Without an answer of a Zcash source it is what the wallet was asked for.
+    return { sent: { at: 'yes', zat: zcash?.zat ?? zatoshiFromString(pay.zec), time: zcash?.time ?? null }, refund: { at: 'yes', address: route.refundTo } };
+  }
+  if (pay.at === 'unclear' && pay.seen.at === 'something') return { sent: { at: 'yes', zat: null, time: null }, refund: { at: 'yes', address: null } };
+  // The wallet may have sent it, and nobody has shown it yet.
+  const other = pay.at === 'sent' || pay.at === 'unclear' ? MAYBE : NO;
+  return { sent: other, refund: other };
+}
+
+/** For a receipt, from the answers that its check was given. */
+export function publicFactsOfReceipt({ terms, depositAddress, result, answers }: Checked): PublicFacts {
+  const read = recordOf(answers.route);
+  // A record of this deposit address is about this payment, whatever the terms of the receipt say.
+  const record = read?.quoteResponse?.quote?.depositAddress === depositAddress ? read : null;
+  const isDone = record === null || record.status === 'SUCCESS';
+  const bnb = onBnbChain(result.settlement.record, terms.payee, isDone ? MAYBE : NO);
+  const transfer = result.checks.find((c) => c.id === 'bnb-transfer');
+  const came = transfer ? arrivalOf(transfer) : null;
+
+  // A transaction that pays somebody else says nothing about this payment.
+  const paying = [...answers.zcash.values()].flatMap((tx) => {
+    const zat = tx?.outputs.reduce((sum, o) => (o.address === depositAddress ? sum + o.valueZat : sum), 0n) ?? 0n;
+    return tx && zat > 0n ? [{ zat, height: tx.height, time: tx.blockTime === null ? null : tx.blockTime * 1000 }] : [];
+  });
+  const tx = paying.find((p) => p.time !== null) ?? paying.find((p) => p.height !== null) ?? paying[0];
+  const wasSent = tx !== undefined || (record !== null && record.status !== 'PENDING_DEPOSIT');
+  const other = answers.zcash.size === 0 && record === null ? MAYBE : NO;
+  return {
+    sent: wasSent ? { at: 'yes', zat: tx?.zat ?? null, time: tx?.time ?? null } : other,
+    refund: wasSent ? { at: 'yes', address: refundAddressOf(record) } : other,
+    arrived: came ? { at: 'yes', amount: came.amount, time: came.reachedAt === null ? null : came.reachedAt * 1000 } : bnb.arrived,
+    settled: bnb.settled,
+  };
+}

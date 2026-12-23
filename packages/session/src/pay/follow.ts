@@ -89,6 +89,9 @@ const ENOUGH_LATER = 60_000;
 /** The look-up on Zcash is part of the first round and of every so many-th after it: the sources answer a limited number of questions. */
 const ZCASH_ROUNDS = 4;
 
+/** A stage gets a time when the round before it ended at most this long ago: the slow rounds after a delivery, and an answer that takes its time. */
+const SEEN_BEGIN_MS = 5 * LIMITS.pollMs;
+
 function giveUpView(notBefore: number, seen: Unclear['seen'], now: number): Unclear['giveUp'] {
   const why =
     seen.at === 'something' ? note('GIVE_UP_ROUTE_SEEN', seen.readable)
@@ -153,6 +156,8 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   // ---- The regular reading ----
 
   let track: TrackFacts = noFacts(null);
+  /** When the last round about this payment ended; null before the first. */
+  let lookedAt: number | null = null;
   function showTrack(stopped: Note | null): void {
     const p = pay();
     if (p.at === 'sent') live.set({ pay: { ...p, track: trackView(track, reading.state() === 'on', stopped) } });
@@ -167,6 +172,8 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
       if (p.at === 'unclear') await (n % ZCASH_ROUNDS === 0 ? whereItIs(p.depositAddress, () => isUnclear(p.depositAddress)) : askRoute(p.depositAddress));
       if (p.at === 'sent') {
         await askAll(p, n);
+        const q = pay();
+        if (q.at === 'sent' && q.depositAddress === p.depositAddress) lookedAt = now();
         if (n % 2 === 0) await seeIfNeverMined();
       }
     },
@@ -198,7 +205,11 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   function takeFacts(p: Sent, facts: Partial<TrackFacts>, errors: Partial<TrackFacts['errors']>): void {
     const shownNow = pay();
     if (shownNow.at !== 'sent' || shownNow.depositAddress !== p.depositAddress) return;
+    const before = stageOf(track);
     track = { ...track, ...facts, errors: { ...track.errors, ...errors } };
+    const stage = stageOf(track);
+    // After a page load, or a time without a look, nobody knows when a stage began.
+    if (stage !== before && lookedAt !== null && now() - lookedAt <= SEEN_BEGIN_MS) track = { ...track, since: { [stage]: now(), ...track.since } };
     showTrack(shownNow.track.stopped);
     tellRoute(shownNow);
     const end = finalOf(stageOf(track));
@@ -224,7 +235,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (!newest()) return;
     // The id on the screen can be another one by now.
     const problem = r.problems[0] ?? (isOther() ? ROUTE_SAYS.otherId() : null);
-    takeFacts(p, { route: { state: r.state, readAt: now(), problem }, hashes: r.hashes.length, undecided: isOther() && which === 'unknown' }, { route: null });
+    takeFacts(p, { route: { state: r.state, readAt: now(), problem, refundTo: r.refundTo }, hashes: r.hashes.length, undecided: isOther() && which === 'unknown' }, { route: null });
   }
   /**
    * The route lists another transaction than the one on the screen: which of them is the payment? A typed id gives way. The
@@ -359,7 +370,11 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     const id = { txid: known.txid, source: known.source, sentAt: known.sentAt, receiptLink: receiptLinkOf(a, known.txid) };
     if (old.at === 'sent' && old.depositAddress === a.depositAddress) {
       // What the route and BNB Chain said is about the deposit address and still holds.
-      if (old.txid !== id.txid) track = { ...track, zcash: null, undecided: false, errors: { ...track.errors, zcash: null } };
+      if (old.txid !== id.txid) {
+        track = { ...track, zcash: null, undecided: false, errors: { ...track.errors, zcash: null } };
+        // Then a Zcash source had seen the other one, and nobody has seen this one.
+        if (stageOf(track) === 'sent') track = { ...track, since: {} };
+      }
       live.set({ pay: { ...old, ...id, track: trackView(track, old.track.polling, old.track.stopped) } });
       showEarlier();
       if (final && !track.final) {
@@ -369,6 +384,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
       return;
     }
     reading.stop();
+    lookedAt = null;
     track = noFacts(final);
     live.set({ pay: { at: 'sent', ...id, zec: formatZatoshi(BigInt(a.zat)), depositAddress: a.depositAddress, track: trackView(track, false, null) } });
     showEarlier();

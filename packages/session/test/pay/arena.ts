@@ -599,6 +599,7 @@ export function arena(r: Random, o: { hold: number }) {
         },
       },
       tabs: {
+        available: true,
         async run(name, work) {
           await null;
           if (!tab.alive) return new Promise(() => {});

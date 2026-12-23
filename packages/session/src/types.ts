@@ -1,6 +1,6 @@
 // What a screen gets to see. A session hands out one immutable snapshot at a time; a screen renders it and calls actions.
 // Nothing here holds a balance, a wallet's maximum or a shielded address (docs/SESSION.md, rule P1).
-import type { HistoryOutcome, RouteState, SettlementHistory, Terms, TermsErrorCode, VerifyResult } from '@zecpay/core';
+import type { CheckId, CheckStatus, HistoryOutcome, RouteState, SettlementHistory, Terms, TermsErrorCode, VerdictFlag, VerifyResult } from '@zecpay/core';
 import type { Address, Hex } from 'viem';
 import type { EvmWalletInfo } from './ports.js';
 
@@ -51,6 +51,25 @@ export interface InvoiceState {
   covered: boolean;
   /** Clock of this computer, ms. */
   readAt: number;
+}
+
+// ---- What everyone can see of a payment ----
+
+/**
+ * no: it is not public yet. maybe: it may be public already, and nobody who could say so has shown it. yes: everyone can
+ * see it. A value of null was not read on this page: the fact is public all the same, and a screen says so.
+ */
+export type PublicFact<T extends object> = { at: 'no' } | { at: 'maybe' } | ({ at: 'yes' } & T);
+/** In the order in which they become public. Times are milliseconds. */
+export interface PublicFacts {
+  /** The amount of ZEC that went to the deposit address, and the time of its block. */
+  sent: PublicFact<{ zat: bigint | null; time: number | null }>;
+  /** Public together with `sent`: whoever knows the deposit address finds the refund address in the record of the route. */
+  refund: PublicFact<{ address: string | null }>;
+  /** USDT at the address of the request, whether it waits there or was settled. */
+  arrived: PublicFact<{ amount: bigint; time: number | null }>;
+  /** The contract names the payee with the first settle. */
+  settled: PublicFact<{ payee: Address }>;
 }
 
 // ---- The payer ----
@@ -163,9 +182,13 @@ export interface TrackView {
    * settled: the amount is with the payee. refunded, failed, short: the route says so (short: it got less than quoted).
    */
   stage: 'sent' | 'seen' | 'converting' | 'delivered' | 'settled' | 'refunded' | 'failed' | 'short';
-  route: { state: RouteState | null; readAt: number | null; problem: string | null };
-  zcash: { at: 'unseen' | 'waiting' | 'mined'; height: number | null; transparentInputs: number | null; source: string } | null;
+  /** `refundTo`: the refund address, as the public record of the route names it; null while it was not read. */
+  route: { state: RouteState | null; readAt: number | null; problem: string | null; refundTo: string | null };
+  /** `zat`: what it pays to the deposit address. `time`: of its block, in milliseconds. */
+  zcash: { at: 'unseen' | 'waiting' | 'mined'; height: number | null; transparentInputs: number | null; source: string; zat: bigint | null; time: number | null } | null;
   invoice: InvoiceState | null;
+  /** When this page saw a stage begin, by the clock of this computer. Without a time: it had begun before the page looked, or while it did not. */
+  since: Partial<Record<TrackView['stage'], number>>;
   /** Further deposits the route lists for this deposit address, besides this one. Normally 0. */
   otherDeposits: number;
   polling: boolean;
@@ -258,7 +281,7 @@ export interface PaySnapshot {
   ownWindowOnly: boolean;
   /** Why `pay()` would refuse now, in the order a payer solves them. Empty: it may be pressed. */
   blockers: Note[];
-  /** Set when this browser's storage cannot be read or written: nothing can be paid from here. */
+  /** Set when this browser's storage cannot be read or written, or when it cannot keep two tabs apart: nothing can be paid from here. */
   storage: Note | null;
 }
 
@@ -358,7 +381,7 @@ export interface SettledInvoice {
 export type SettleView =
   | { at: 'idle'; notice: Note | null }
   | { at: 'preparing' }
-  | { at: 'wallet'; askedAt: number; invoices: number }
+  | { at: 'wallet'; askedAt: number }
   | { at: 'confirming'; hash: Hex }
   | { at: 'done'; hash: Hex; results: SettledInvoice[] }
   /**
@@ -372,6 +395,11 @@ export interface SettleSnapshot {
   /** Null while several wallets are announced and none is picked, and when there is none. */
   picked: string | null;
   settle: SettleView;
+  /**
+   * The ids of the requests that `settle` is about; empty in `idle`. From the wallet on only those for which money
+   * waited: the others are not part of the transaction.
+   */
+  settling: Hex[];
 }
 
 export interface SettleSession extends Session<SettleSnapshot> {
@@ -389,6 +417,32 @@ export interface Asked {
   source: string;
   at: 'asked' | 'answered' | 'failed';
   ms: number | null;
+  /** The checks that need its answers. For a Zcash source that is an expectation: the first one with the transaction in a block becomes the first source. */
+  checks: CheckId[];
+}
+
+/** One check of a receipt, in words for a person. */
+export interface CheckWords {
+  id: CheckId;
+  status: CheckStatus;
+  /** What is checked. */
+  title: string;
+  expected: string;
+  /** What the sources say. A phrase when the check passed, else one or two sentences. */
+  found: string;
+  /** Who said it, and how long the answer took. Empty when nobody was asked. */
+  sources: Array<{ name: string; url: string | null; ms: number | null }>;
+  /** The library's own words, with base units and whole ids. For whoever wants them, never in place of the others. */
+  exact: { expected: string; actual: string };
+}
+export interface ReceiptWords {
+  /** The verdict. */
+  headline: string;
+  /** The check that the verdict rests on, and what it found. Null when all six passed. */
+  why: { check: CheckId; text: string } | null;
+  /** What is true besides the headline. */
+  also: Array<{ flag: VerdictFlag; text: string }>;
+  checks: CheckWords[];
 }
 export interface ReceiptSnapshot {
   simulated: boolean;
@@ -397,7 +451,8 @@ export interface ReceiptSnapshot {
     | { at: 'idle' }
     /** The first check, or one that somebody pressed. A repeat by itself keeps the last result until it has its own. */
     | { at: 'running'; asked: Asked[] }
-    | { at: 'done'; result: VerifyResult; asked: Asked[]; finishedAt: number }
+    /** `result` is the library's. A screen shows `words` and `publicFacts`, and of the result only the sentence about its sources (`trust`). */
+    | { at: 'done'; result: VerifyResult; words: ReceiptWords; publicFacts: PublicFacts; asked: Asked[]; finishedAt: number }
     | { at: 'failed'; text: string };
   /** The invoice on BNB Chain, read next to the check: it stays readable when the route no longer keeps its record. */
   invoice: InvoiceState | null;

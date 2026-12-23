@@ -24,6 +24,7 @@ export function browserStore(win: BrowserWindow): Store {
 export function browserTabs(win: BrowserWindow): TabLocks {
   const locks = (): LockManager | undefined => win.navigator.locks;
   return {
+    available: locks() !== undefined,
     async run(name, work) {
       const manager = locks();
       if (!manager) throw new AppError('this browser cannot keep two tabs apart');

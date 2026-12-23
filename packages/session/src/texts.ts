@@ -20,6 +20,8 @@ export const TEXTS = {
   STORAGE_UNREADABLE: () =>
     'What this browser stored about this payment cannot be read, so nothing can be paid from here. Look in your wallet whether you already paid. If you did not, open the link in another browser.',
   STORAGE_OFF: () => 'This browser does not keep data for this site, so nothing can be paid from here. Allow this site to store data, then try again.',
+  TABS_OFF: () =>
+    'This browser cannot keep two tabs from paying the same request twice, so nothing can be paid from here. Use an up-to-date browser, and open this page at an address that begins with https.',
   STORAGE_WRITE: () => 'This browser could not store the payment, so the wallet was not asked. Nothing was sent. Allow this site to store data, then try again.',
   STORAGE_COPY: () => 'The transaction id of this payment is known, but this browser could not store it. Copy the receipt link now and keep it.',
   STORAGE_CHANGE: () => 'This browser could not store the last change of this payment. Allow this site to store data, then try again.',

@@ -48,6 +48,7 @@ function browser() {
       },
     };
     const tabs: TabLocks = {
+      available: true,
       async run(name, work) {
         if (locks.has(name)) return { held: false };
         locks.set(name, me);

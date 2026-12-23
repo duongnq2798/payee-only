@@ -125,6 +125,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
       c.run++;
       c.lastAct = ports.clock.now();
       prepare.resume();
+      if (!ports.tabs.available) live.set({ storage: note('TABS_OFF') });
       stops = [
         ports.store.onChange((changed) => {
           if (changed === null || changed === `${keyPrefix(ports.simulated)}terms`) prepare.readTerms();
@@ -151,7 +152,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
     retry() {
       if (!c.started || c.pressing) return;
       c.lastAct = ports.clock.now();
-      live.set({ storage: null });
+      live.set({ storage: ports.tabs.available ? null : note('TABS_OFF') });
       readAll();
     },
     acceptTerms: prepare.acceptTerms,

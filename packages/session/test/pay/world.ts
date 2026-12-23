@@ -206,6 +206,7 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
       },
     },
     tabs: {
+      available: true,
       async run(name, work) {
         if (b.held.has(name)) return { held: false };
         b.held.add(name);

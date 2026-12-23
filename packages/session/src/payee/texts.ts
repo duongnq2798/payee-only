@@ -72,7 +72,9 @@ function ended(reverted: boolean): string {
 
 export const RECEIPT = {
   stopped: (why: string) => `The check stopped, and nothing was concluded. Try again in a moment. ${details(why)}`,
-  route: 'Cross-chain route',
+  /** The sources, by the names on the screen. A Zcash source brings its own. */
+  here: 'This device',
+  route: 'The route, NEAR Intents',
   bnb: 'BNB Chain',
   simulated: (service: string) => `${service} (simulated)`,
   /** In place of the library's words about its sources, which speak of public services and of the Zcash chain. */

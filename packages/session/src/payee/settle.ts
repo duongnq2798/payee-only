@@ -45,9 +45,9 @@ function settleTx(factory: Deployment['factory'], terms: readonly Terms[]): EvmT
 /** One settle, from its press to its end. `reset()` and the next press leave it: from then on it shows and asks nothing. */
 interface Attempt {
   goesOn(): boolean;
-  show(v: SettleView): void;
-  /** The wallet is about to be asked for the transaction. Throws when this attempt was left: then nothing is asked. */
-  asked(invoices: number): void;
+  show(v: SettleView, settling?: Hex[]): void;
+  /** The wallet is about to be asked for the transaction that settles these. Throws when this attempt was left: then nothing is asked. */
+  asked(invoices: Hex[]): void;
   answered(): void;
 }
 
@@ -56,8 +56,8 @@ export function createSettleSession({ deployment, ports }: { deployment: Deploym
   let chosen: string | null = null;
   const pickedOf = (wallets: EvmWalletInfo[]): string | null =>
     wallets.some((w) => w.id === chosen) ? chosen : wallets.length === 1 ? (wallets[0]?.id ?? null) : null;
-  const live = createLive<SettleSnapshot>({ simulated: ports.simulated, wallets: ports.evm.list(), picked: null, settle: idle(null) }, (s) => ({ picked: pickedOf(s.wallets) }));
-  const show = (settle: SettleView): void => live.set({ settle });
+  const live = createLive<SettleSnapshot>({ simulated: ports.simulated, wallets: ports.evm.list(), picked: null, settle: idle(null), settling: [] }, (s) => ({ picked: pickedOf(s.wallets) }));
+  const show = (settle: SettleView, settling?: Hex[]): void => live.set({ settle, ...(settle.at === 'idle' ? { settling: [] } : settling ? { settling } : {}) });
   let stopWallets: Stop | null = null;
 
   let presses = 0;
@@ -67,12 +67,12 @@ export function createSettleSession({ deployment, ports }: { deployment: Deploym
     let cancel: Stop = () => {};
     const me: Attempt = {
       goesOn: () => mine === presses,
-      show(v) {
-        if (me.goesOn()) show(v);
+      show(v, settling) {
+        if (me.goesOn()) show(v, settling);
       },
       asked(invoices) {
         if (!me.goesOn()) throw new AppError('this settle was left before the wallet was asked');
-        me.show({ at: 'wallet', askedAt: ports.clock.now(), invoices });
+        me.show({ at: 'wallet', askedAt: ports.clock.now() }, invoices);
         cancel = ports.clock.after(LIMITS.walletOverdueMs, () => {
           me.show({ at: 'unclear', text: SETTLE.silent, hash: null });
           silent();
@@ -110,7 +110,7 @@ export function createSettleSession({ deployment, ports }: { deployment: Deploym
         account,
         tx: settleTx(factory, waiting.map(([, terms]) => terms)),
         asked: () => {
-          me.asked(waiting.length);
+          me.asked(waiting.map(([id]) => id));
           asked = true;
         },
       });
@@ -172,7 +172,7 @@ export function createSettleSession({ deployment, ports }: { deployment: Deploym
       let silent = (): void => {};
       const silence = new Promise<void>((r) => (silent = r));
       const me = newAttempt(() => silent());
-      me.show({ at: 'preparing' });
+      me.show({ at: 'preparing' }, [...new Set(requests.map((r) => invoiceId(r.terms, factory)))]);
       const ended = run(requests, me)
         .catch((e: unknown) => idle(SETTLE.notSent(evmWalletReason(e))))
         .then(me.show);

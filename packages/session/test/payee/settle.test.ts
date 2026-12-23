@@ -64,9 +64,26 @@ describe('settling', () => {
     expect(w.e.sent.map((t) => t.to)).toEqual([DEPLOYMENT.factory]);
     expect(w.chain.balance(PAYEE)).toBe(usdt('25'));
     expect(w.views.map((x) => x.at)).toEqual(['preparing', 'wallet', 'confirming', 'done']);
-    expect(w.views[1]).toMatchObject({ invoices: 1, askedAt: w.clock.now() });
+    expect(w.views[1]).toEqual({ at: 'wallet', askedAt: w.clock.now() });
     w.session.reset();
     expect(w.now()).toEqual({ at: 'idle', notice: null });
+  });
+  it('names the requests it is about: all that were asked for, and from the wallet on those for which money waits', async () => {
+    const w = setup();
+    const ids: Array<[string, number[]]> = [];
+    const which = new Map([1, 2, 3].map((n) => [facts(n).invoiceId as string, n]));
+    w.session.subscribe(() => {
+      const { settle, settling } = w.session.getSnapshot();
+      ids.push([settle.at, settling.map((id) => which.get(id) ?? 0)]);
+    });
+    w.chain.deliver(T(1));
+    w.chain.deliver(T(3));
+    await w.session.settle([facts(1), facts(2), facts(3), facts(1)]);
+    expect(ids).toEqual([['preparing', [1, 2, 3]], ['wallet', [1, 3]], ['confirming', [1, 3]], ['done', [1, 3]]]);
+    w.session.reset();
+    expect(w.session.getSnapshot().settling).toEqual([]);
+    await w.session.settle([facts(2)]);
+    expect(w.session.getSnapshot()).toMatchObject({ settle: { at: 'idle', notice: { code: 'NOTHING_WAITING' } }, settling: [] });
   });
   it('a second part: what this transaction moved and the total are two numbers', async () => {
     const w = setup();

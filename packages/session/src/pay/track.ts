@@ -2,6 +2,7 @@
 // follows from them together with the invoice on BNB Chain (docs/SESSION.md sections 5.5 and 5.6). Nothing here throws.
 import { RouteError, parseStatusResponse, readRouteHashes, txInfoProblem, type HistoryOutcome, type RouteState, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
 import type { Route } from '../ports.js';
+import { refundAddressOf } from '../public.js';
 import { errorText } from '../rules.js';
 import { ROUTE_SAYS } from '../texts.js';
 import type { InvoiceState, Note, TrackView } from '../types.js';
@@ -9,7 +10,7 @@ import type { Looked } from './bridge.js';
 import type { Final } from './record.js';
 
 export type RouteRead =
-  | { at: 'record'; state: RouteState; /** Lowercase, without 0x, in list order. */ hashes: string[]; problems: string[] }
+  | { at: 'record'; state: RouteState; /** Lowercase, without 0x, in list order. */ hashes: string[]; problems: string[]; refundTo: string | null }
   /** The route answered for this address with something that cannot be read. */
   | { at: 'bad-record'; text: string }
   | { at: 'unread'; text: string };
@@ -18,7 +19,7 @@ export async function readRoute(route: Route, depositAddress: string): Promise<R
   try {
     const record = parseStatusResponse(await route.status(depositAddress));
     const origin = readRouteHashes(record.swapDetails.originChainTxHashes, 'origin');
-    return { at: 'record', state: record.status, hashes: origin.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')), problems: origin.problems };
+    return { at: 'record', state: record.status, hashes: origin.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')), problems: origin.problems, refundTo: refundAddressOf(record) };
   } catch (e) {
     return { at: e instanceof RouteError && e.code === 'BAD_RESPONSE' ? 'bad-record' : 'unread', text: errorText(e) };
   }
@@ -76,12 +77,14 @@ async function askSource(source: ZcashSource, txid: string, depositAddress: stri
   const name = source.label ?? source.name;
   try {
     const answer: unknown = await source.getTx(txid);
-    if (answer === null) return { at: 'unseen', zcash: { at: 'unseen', height: null, transparentInputs: null, source: name }, error: null };
+    if (answer === null) return { at: 'unseen', zcash: { at: 'unseen', height: null, transparentInputs: null, source: name, zat: null, time: null }, error: null };
     const problem = txInfoProblem(answer, txid);
     if (problem) throw new Error(problem);
-    const { height, transparentInputs, outputs } = answer as ZcashTxInfo;
+    const { height, blockTime, transparentInputs, outputs } = answer as ZcashTxInfo;
     const at = height === null ? 'waiting' : 'mined';
-    return { at: outputs.some((o) => o.address === depositAddress) ? at : 'other', zcash: { at, height, transparentInputs, source: name }, error: null };
+    const paying = outputs.filter((o) => o.address === depositAddress);
+    const zat = paying.reduce((sum, o) => sum + o.valueZat, 0n);
+    return { at: paying.length > 0 ? at : 'other', zcash: { at, height, transparentInputs, source: name, zat, time: blockTime === null ? null : blockTime * 1000 }, error: null };
   } catch (e) {
     return { at: 'unread', zcash: null, error: `${name} could not be read (${errorText(e)})` };
   }
@@ -121,6 +124,7 @@ export interface TrackFacts {
   hashes: number;
   zcash: TrackView['zcash'];
   invoice: InvoiceState | null;
+  since: TrackView['since'];
   errors: { route: string | null; invoice: string | null; zcash: string | null };
   /** Stored as the end of this payment. */
   final: Final | null;
@@ -129,10 +133,11 @@ export interface TrackFacts {
 }
 
 export const noFacts = (final: Final | null): TrackFacts => ({
-  route: { state: null, readAt: null, problem: null },
+  route: { state: null, readAt: null, problem: null, refundTo: null },
   hashes: 0,
   zcash: null,
   invoice: null,
+  since: {},
   errors: { route: null, invoice: null, zcash: null },
   final,
   undecided: false,
@@ -160,6 +165,7 @@ export function trackView(f: TrackFacts, polling: boolean, stopped: Note | null)
     route: f.route,
     zcash: f.zcash,
     invoice: f.invoice,
+    since: f.since,
     otherDeposits: Math.max(0, f.hashes - 1),
     polling,
     stopped,

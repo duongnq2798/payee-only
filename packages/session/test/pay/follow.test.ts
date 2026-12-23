@@ -605,6 +605,79 @@ describe('T2 the stage of a sent payment', () => {
   });
 });
 
+describe('the facts of a sent payment', () => {
+  const quoted = (refundTo: unknown, status = 'PROCESSING') => async (): Promise<unknown> => ({ status, swapDetails: {}, quoteResponse: { quoteRequest: { refundTo } } });
+  test('the ZEC that reached the deposit address, and the time of its block', async () => {
+    const w = await paid((x) => {
+      const outputs = [{ address: deposit(1), valueZat: 5_000_000n }, { address: MINE, valueZat: 7n }, { address: null, valueZat: 9n }, { address: deposit(1), valueZat: 11n }];
+      x.zcashTx = tx({ height: 3_800_000, blockTime: 1_800_000_000, outputs });
+    });
+    expect(w.pay('sent').track.zcash).toMatchObject({ zat: 5_000_011n, time: 1_800_000_000_000 });
+  });
+  test('a source that does not know the transaction names no amount and no time', async () => {
+    expect((await paid()).pay('sent').track.zcash).toEqual({ at: 'unseen', height: null, transparentInputs: null, source: 'fake zcash', zat: null, time: null });
+  });
+  test('the refund address comes from the record of the route, and only when it is one', async () => {
+    const w = await paid((x) => (x.status = quoted(MINE)));
+    expect(w.pay('sent').track.route.refundTo).toBe(MINE);
+    for (const other of [SHIELDED, 'tmXyz', 7, null, undefined, { a: MINE }]) expect((await paid((x) => (x.status = quoted(other)))).pay('sent').track.route.refundTo).toBeNull();
+    expect((await paid()).pay('sent').track.route.refundTo).toBeNull();
+  });
+
+  test('a stage that begins while the page looks gets its time, and keeps it', async () => {
+    const w = await paid();
+    expect(w.pay('sent').track).toMatchObject({ stage: 'sent', since: {} });
+    w.status = record('KNOWN_DEPOSIT_TX');
+    await w.clock.advance(LIMITS.pollMs);
+    const seen = w.clock.now();
+    expect(w.pay('sent').track).toMatchObject({ stage: 'seen', since: { seen } });
+    w.status = record('PROCESSING');
+    await w.clock.advance(3 * LIMITS.pollMs);
+    const converting = seen + LIMITS.pollMs;
+    expect(w.pay('sent').track.since).toEqual({ seen, converting });
+    w.status = record('SUCCESS');
+    w.chain.pending = w.terms.amount;
+    await w.clock.advance(LIMITS.pollMs);
+    const delivered = w.clock.now();
+    await w.clock.advance(LIMITS.pollMs);
+    // From here on the page looks at a quarter of the pace.
+    w.chain.pending = 0n;
+    w.chain.paid = w.terms.amount;
+    await w.clock.advance(4 * LIMITS.pollMs);
+    expect(w.pay('sent').track.stage).toBe('settled');
+    expect(w.pay('sent').track.since).toEqual({ seen, converting, delivered, settled: delivered + 5 * LIMITS.pollMs });
+  });
+  test('a stage that had begun before the page load has no time', async () => {
+    const w = await paid((x) => (x.status = record('PROCESSING')));
+    expect([w.pay('sent').track.stage, w.pay('sent').track.since]).toEqual(['converting', {}]);
+  });
+  test('a stage that began while nobody looked has no time', async () => {
+    const w = await paid();
+    w.session.stop();
+    w.status = record('PROCESSING');
+    await w.clock.advance(20 * MINUTE);
+    w.session.start();
+    await settled();
+    expect([w.pay('sent').track.stage, w.pay('sent').track.since]).toEqual(['converting', {}]);
+    w.status = record('REFUNDED');
+    await w.clock.advance(LIMITS.pollMs);
+    expect(w.pay('sent').track.since).toEqual({ refunded: w.clock.now() });
+  });
+  test('the time of another transaction id does not stay with a new one', async () => {
+    const { w, answer } = await atWallet();
+    await w.clock.advance(LIMITS.walletOverdueMs);
+    expect(await w.session.useTxid(TXID)).toBeNull();
+    await w.clock.advance(LIMITS.pollMs);
+    w.zcashTx = async (id) => (id === TXID ? tx()(id) : null);
+    await w.clock.advance(2 * LIMITS.pollMs);
+    expect(w.pay('sent')).toMatchObject({ txid: TXID, track: { stage: 'seen', since: { seen: expect.any(Number) } } });
+    answer.resolve(TXID_2);
+    await settled();
+    expect(w.pay('sent').txid).toBe(TXID_2);
+    expect([w.pay('sent').track.stage, w.pay('sent').track.since]).toEqual(['sent', {}]);
+  });
+});
+
 describe('following a sent payment', () => {
   test('counts further deposits, and asks the Zcash source every second round until it has a height', async () => {
     const w = await paid((x) => {

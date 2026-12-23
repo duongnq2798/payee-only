@@ -58,6 +58,7 @@ describe('the locks', () => {
   });
   it('M10 nothing runs in a browser without locks', async () => {
     const tabs = browserTabs(fakeWindow({ navigator: {} }));
+    expect([tabs.available, browserTabs(fakeWindow({ navigator: { locks: fakeLocks() } })).available]).toEqual([false, true]);
     const work = vi.fn(async () => {});
     await expect(tabs.run('pay', work)).rejects.toThrow('two tabs');
     expect(work).not.toHaveBeenCalled();

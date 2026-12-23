@@ -31,3 +31,6 @@ h2_reverse_quotes.json
 h2_ua_probe.json
 h3_status_unfunded.json
 h3_status_unfunded.orchestrator-rerun.json
+
+# throwaway browser profiles of the design checks
+design/**/.taste-skill/chrome-check/

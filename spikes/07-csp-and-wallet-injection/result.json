@@ -1,0 +1,40 @@
+{
+  "runAt": "2026-12-23T12:52:00.336Z",
+  "browser": "Chromium 161.0.8219.4",
+  "policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://1click.chaindefuser.com; base-uri 'none'; form-action 'none'",
+  "rows": {
+    "none": {
+      "providerAtFirstScript": "object",
+      "answer": "answer to ping",
+      "pageInlineScriptRan": true,
+      "pageMaySetInnerHtml": true,
+      "extensionInlineScriptRan": false,
+      "extensionScriptElementRan": true,
+      "violations": []
+    },
+    "strict, header and meta": {
+      "providerAtFirstScript": "object",
+      "answer": "answer to ping",
+      "pageInlineScriptRan": false,
+      "pageMaySetInnerHtml": true,
+      "extensionInlineScriptRan": false,
+      "extensionScriptElementRan": true,
+      "violations": [
+        "script-src-elem inline",
+        "script-src-elem inline"
+      ]
+    },
+    "strict and trusted types": {
+      "providerAtFirstScript": "object",
+      "answer": "answer to ping",
+      "pageInlineScriptRan": false,
+      "pageMaySetInnerHtml": false,
+      "extensionInlineScriptRan": false,
+      "extensionScriptElementRan": true,
+      "violations": [
+        "script-src-elem inline",
+        "script-src-elem inline"
+      ]
+    }
+  }
+}

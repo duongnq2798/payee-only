@@ -1,0 +1,32 @@
+[profile.default]
+src = "src"
+out = "out"
+test = "test"
+libs = []
+# The compiler settings of contracts/foundry.toml. With them the tests build the real factory
+# to the same bytecode, so it gets the predicted address.
+solc_version = "0.8.27"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 10000
+bytecode_hash = "none"
+cbor_metadata = false
+# Nothing is installed here: OpenZeppelin, forge-std and the factory come from contracts/.
+allow_paths = ["../../contracts"]
+remappings = [
+  "payee-only/=../../contracts/",
+  "forge-std/=../../contracts/lib/forge-std/src/",
+  "@openzeppelin/contracts/=../../contracts/node_modules/@openzeppelin/contracts/",
+]
+fs_permissions = [
+  { access = "read", path = "../../contracts/deployments" },
+  { access = "read", path = "../../contracts/test-vectors" },
+]
+
+[invariant]
+runs = 64
+depth = 64
+fail_on_revert = false
+
+[lint]
+lint_on_build = false

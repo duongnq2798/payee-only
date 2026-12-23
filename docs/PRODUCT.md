@@ -41,12 +41,12 @@ Wallet swaps (Noir Wallet's Swap, Zashi CrossPay) are payer-side tools. Nobody i
 | ZEC adoption | Shielded ZEC becomes spendable on anything priced in USDT on BNB Chain, with no BNB and no EVM wallet on the payer's side |
 | BNB Chain value | New paying users for BNB Chain sellers; USDT arrives on BNB Chain; contracts and events other BNB Chain applications can build on |
 | User experience | One approval; exact amount; a real waiting state; defined outcomes for partial, duplicate, late and refunded payments |
-| Adoption potential | A link for one-off requests; a library and component for shops; an on-chain read for dApps; no backend to run |
+| Adoption potential | A link for one-off requests; for developers a library, a command-line check of receipts and two small worked examples (an on-chain sale, a shop server); an on-chain read for dApps; no backend to run |
 
 ## Adoption path after the hackathon
 
 1. Payment links for one-off requests (freelance work, over-the-counter deals, donations).
-2. A library and a React component for shops on BNB Chain.
+2. The library for shops on BNB Chain, starting from the two examples in `examples/`. Ready-made screens for React only when a shop asks for them.
 3. On-chain use: release a mint, an escrow or an order when its invoice is paid.
 4. The reverse direction: the payer pays USDT on BNB Chain, the payee receives ZEC and shields it.
 5. More Zcash wallets through the standard payment URI.
@@ -57,7 +57,8 @@ No business model is claimed. The route provider offers an integrator fee only t
 
 - The payment is public: amount, time and payee are visible, and the payer's refund address is publicly linked to it. This is not an anonymity tool.
 - The payer side needs Noir Wallet, which runs in desktop Chrome only.
-- A payment takes roughly 8 to 15 minutes (Zcash confirmations plus the route).
+- We expect a payment to take roughly 8 to 15 minutes. That is an estimate; we have not measured it on a payment of our own yet.
+- The bridge that credits ZEC stands still at times: about two hours of planned maintenance on 2026-12-23, about 20 minutes on 2026-12-22. The app looks before the payer sends anything. What happens to ZEC that arrives meanwhile is not known to us.
 - It depends on a third-party route that can delay, hold, refuse or refund a transfer, and that excludes certain jurisdictions.
 - The contracts are small and tested but not audited.
 - The receipt check trusts its data sources for the link between a Zcash transaction id and its bytes; it uses two independent sources.

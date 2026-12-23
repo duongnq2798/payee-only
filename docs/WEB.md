@@ -1,6 +1,6 @@
 # The web app
 
-Status: draft 1, 2026-12-23. Folder `apps/web`. Built after the owner has picked a concept; this file holds everything that does not depend on the pick. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If they disagree with this file, they win; stop and report it.
+Status: draft 2, 2026-12-23 (in line with `docs/SESSION.md` draft 4). Folder `apps/web`. Built after the owner has picked a concept; this file holds everything that does not depend on the pick. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If they disagree with this file, they win; stop and report it.
 
 A screen shows a snapshot of a session and calls its actions. It holds no rule of its own, and no number that `LIMITS` already holds.
 
@@ -28,7 +28,8 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 - A band at the top of every simulated page: "Simulation. No wallet, no money, no network." It does not scroll away and cannot be closed. The page title starts with "Simulation:".
 - A request made in the simulation carries the reference prefix `[simulation] `. The real payment page refuses a request with it: otherwise a link copied out of the demo would be a real request, payable with real money.
 - The simulated wallet window is drawn by the page inside a frame that says "Simulated wallet". It does not imitate the look of Noir Wallet.
-- A small control panel lets a judge choose what goes wrong (the price moves, the payer declines, the answer is lost, a refund). Each choice says in one line which rule it shows.
+- A small control panel lets a judge choose what goes wrong (the price moves, the payer declines, the answer is lost, the bridge stands still, a refund). Each choice says in one line which rule it shows.
+- Every snapshot says `simulated`. A screen shows the band from that field and not from the address, and makes no link of a hash there.
 
 ## 3. What each state shows
 
@@ -54,14 +55,19 @@ The terms are on the screen from the first moment, because they are in the link:
 | `quote: asking` | The last amount greyed, or a placeholder of the same width | (waits) |
 | `quote: shown` | "You send 0.0692 ZEC", "The payee receives exactly 48.50 USDT", the most it can cost, the route's own time estimate | Pay from shielded ZEC |
 | `quote: refused` | The reason; `too-small`: the smallest amount; `paused`: the link to the route's status page | Try again |
+| `bridge: still` | The text of the view (for how long nothing was recorded, that a payment sent now could be stuck), the link to the route's status page, one tick "Pay all the same" (`acceptStill`). The amount stays readable | Pay from shielded ZEC, off until the tick |
+| `bridge: unread` | One sentence in small type: the check could not be made. Nothing is blocked | unchanged |
 | `pay: preparing` | The three short steps, the current one marked | none |
-| `pay: ask-price` | Old and new amount side by side | Pay 0.0701 ZEC |
-| `pay: ask-maximum` | That the wallet did not say whether the balance is enough | Ask the wallet anyway |
+| `pay: ask-price` | Old and new amount side by side; "Not now" leaves without paying (`refreshQuote`) | Pay 0.0701 ZEC |
+| `pay: ask-maximum` | That the wallet did not say whether the balance is enough; "Not now" as above | Ask the wallet anyway |
 | `pay: other-tab` | That another tab is at the wallet | none |
 | `pay: wallet` | Amount and deposit address in the form the wallet shows them, to compare; the time left of the approval window; `overdue`: what to look at in the wallet | none |
-| `pay: unclear` | What is known, what is read by itself and when last; the way to the transaction id in the wallet; below, folded: "The wallet did not send it" with three ticks | none, then "Try the payment again" |
+| `pay: unclear` | What is known; what public data says about this payment, who said it and when it was read last (`seen`); the way to the transaction id in the wallet; when the bridge stands still, that the payment cannot go on before it moves; below, folded: "The wallet did not send it" with three ticks, and why it is not possible yet (`giveUp.why`) | none, then "Try the payment again" |
 | `pay: sent` | The steps with their times: Approved, Seen on Zcash, Converting, Delivered on BNB Chain, Settled to the payee; the receipt link from the first moment | Copy the receipt link |
 | … `refunded`, `failed`, `short` | What the route says, where the ZEC goes, how long it can take, whom to ask | Pay again (`refunded`, `failed`: after `forget`) |
+| `earlier` is there, next to any of these | That a payment the payer gave up went out after all, with its amount, transaction id and receipt link, and that the payee may be paid twice. It stands above the payment and cannot be closed | unchanged |
+| blocker `WALLET_BUSY` | That the wallet still has an earlier request of this page | none |
+| `storage` is set | The text, at the button's place. `STORAGE_COPY`: with the receipt link to copy | none |
 
 `beforeunload` asks before the page is left while `pay.at` is `preparing` or `wallet`.
 
@@ -78,11 +84,11 @@ The terms are on the screen from the first moment, because they are in the link:
 
 ### `/requests`
 
-Empty (what will stand here, one link to `/new`), reading, list, one entry unreadable, whole list unreadable (raw text to copy), offline. States of an entry: Open, Part of it came, Arrived, Paid, Overpaid, Expired (a mark next to the state, not a state). Settle: for one entry or all that wait; no EVM wallet, several wallets to choose from, wrong chain, at the wallet, confirming, done with one line per request, unclear.
+Empty (what will stand here, one link to `/new`), reading, list, one entry unreadable, whole list unreadable (raw text to copy), offline. States of an entry: Open, Part of it came, Arrived, Paid, Overpaid, Expired (a mark next to the state, not a state). An entry shows when its state was read, and says so when a later reading failed. Settle: for one entry or all that wait; no EVM wallet, several wallets to choose from, wrong chain, preparing (can be left), at the wallet, confirming, done with one line per request, unclear with or without a transaction hash. The CSV file gets U+FEFF in front.
 
 ### `/r`
 
-No link (paste field), refused link, checking (the six checks fill in the order in which the answers really come, with the source and the time each took), verdict with flags, "could not check" for a source that is down, still in progress (next look in … seconds), the state of the invoice next to the verdict. "Try to cheat": change the amount in this receipt and check it again; the page runs the same checks on the changed receipt and shows which one refuses it.
+No link (paste field), refused link, checking (the six checks fill in the order in which the answers really come, with the source and the time each took), verdict with flags, "could not check" for a source that is down, still in progress (next look in … seconds), the state of the invoice next to the verdict, also when the route no longer keeps its record. "Try to cheat": change the amount in this receipt and check it again; the page runs the same checks on the changed receipt and shows which one refuses it.
 
 ## 4. Rules for every screen
 
@@ -103,7 +109,7 @@ No link (paste field), refused link, checking (the six checks fill in the order 
 | Bundles | One entry per page. Landing page: at most 200 kB of JavaScript (gzip) in total. The wallet adapter loads on `/pay` only, the EVM wallet code on `/requests` and `/r` only |
 | Static HTML | Landing page, terms and the frame of every other page are rendered at build time, so that the first paint needs no script |
 | Between pages | Cross-document view transitions where the browser has them; nothing depends on them |
-| Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts and images from the own origin only; `connect-src` lists the services of `docs/SPEC.md` section 3 and nothing else; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `frame-ancestors 'none'` (header only). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
+| Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts and images from the own origin only; `connect-src` lists the services of `docs/SPEC.md` section 3 that a browser asks (route, ZecBlock, Blockchair, ChainSafe, the four BNB Chain endpoints, the NEAR endpoint) and nothing else; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `frame-ancestors 'none'` (header only). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
 | Other headers | `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Permissions-Policy` without camera, microphone, location |
 | Requests to others | None from the landing page and the terms. The other pages ask only the services of SPEC section 3; the terms page names each of them and what it learns |
 | Host | Any static host that serves `/pay` from `pay.html`. The choice, the account and the domain are the owner's |

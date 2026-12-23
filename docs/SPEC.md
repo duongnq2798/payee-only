@@ -61,6 +61,7 @@ Product consequence: before the payer pays, the app looks up the public history 
 | Public RPC, alternates | `https://bsc-dataseed1.defibit.io`, `https://bsc-dataseed1.ninicoin.io`, `https://bsc-rpc.publicnode.com` |
 | Zcash data, browser, first | ZecBlock (formerly CipherScan) API: `https://api.zecblock.com/v1/transactions/<txid>/verbose` and `https://api.zecblock.com/v1/addresses/<t-address>` (CORS open, no key, 600 requests per 60 s in its response headers; spike 05) |
 | Zcash data, browser, second | Blockchair API `https://api.blockchair.com/zcash/dashboards/transaction/<txid>` and `.../dashboards/address/<address>` (CORS open; about 30 requests a minute per address, then HTTP 430) |
+| State of the bridge, browser | `https://near.api.pocket.network`, NEAR JSON-RPC (`block`, `query` for `ft_total_supply` of `zec.omft.near`); CORS open also in a browser (2026-12-23), no key; `spikes/08-bridge-pulse/`. It learns the IP address of the visitor and nothing about the payment |
 | Zcash data, browser, fallback | ChainSafe gRPC-web proxy `https://zcash-mainnet.chainsafe.dev` (`GetTransaction`, `GetBlock`). No documented terms or limits, and it appears to forward to zec.rocks: its operator is recorded as `zec.rocks`, so it never counts as independent of the Node source |
 | Zcash data, Node | lightwalletd gRPC `zec.rocks:443` (no CORS, not callable from a browser) |
 | Longest settlement history walk | 25 blocks (section 5, rule 9) |
@@ -262,6 +263,7 @@ packages/session/     The app without its screens: request, pay, settle, check (
 packages/verify-cli/  Command-line verifier for a receipt link
 apps/gate/            Local-only page that runs one real payment end to end and writes evidence (Gate G1)
 apps/web/             The real app (after the design pick)
+examples/             Two worked integrations: a contract that hands over an NFT when a request is paid, a shop server
 design/               Design brief and concept rounds
 docs/                 This spec, the build plan, runbooks
 evidence/             Evidence of real runs (public data only)
@@ -388,7 +390,7 @@ Made by the orchestrator for the real app; the owner can change each of them. Th
 3. **Amounts.** A request is at least 1.5 USDT (the route's smallest amount was named as a little more than 1 USDT; when it names a larger one, the app shows that) and at most 500 USDT while the contracts are not audited and the route may hold a payment for review.
 4. **Expiry.** One hour to 90 days, 24 hours by default. Nothing is sent when less than 30 minutes are left before the deadline of the quote or the expiry.
 5. **One press.** The app takes the indicative quote by itself, and one press runs the real quote, the wallet's maximum, the last checks and the request to the wallet. It asks a second time only when the real quote is more than 2% above the amount on the screen, or when the wallet's maximum cannot be read.
-6. **No second payment.** Before the wallet is asked, BNB Chain is read: a request whose amount is already covered is not paid again. After an unclear outcome the wallet is never asked again for the same deposit address, and a new attempt needs 30 minutes, a fresh look at the route and three confirmations of the payer.
+6. **No second payment.** Before the wallet is asked, BNB Chain is read: a request whose amount is already covered is not paid again. After an unclear outcome the wallet is never asked again for the same deposit address, and a new attempt needs 30 minutes, a fresh look at the route and at the deposit address on Zcash, and three confirmations of the payer. The look at Zcash is there because the route hears of a deposit from the bridge, and the bridge can stand still.
 7. **State of the route.** Its public token list is read before the payer starts; the official status page is linked. Before the wallet is asked, the app also looks whether the bridge that credits ZEC has recorded anything in the last 15 minutes (`spikes/08-bridge-pulse/`). If not, it says since when, recommends to wait, and lets the payer go on only after a separate confirmation. If the check cannot be made, it says so and does not block.
 8. **Refund address.** The wallet's own transparent address, or another transparent address that the payer types and calls their own (section 8: no intermediary address). Both get the history check. A shielded refund address is not offered: it would publish a shielded address of the payer.
 9. **Reference.** The form turns every space character into U+0020, joins runs and cuts both ends; the strict character rule stays, with a help text. The matching rule inside the library waits until after Gate G1, because the gate page uses the library as it is.

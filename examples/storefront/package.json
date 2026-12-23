@@ -1,0 +1,21 @@
+{
+  "name": "@payeeonly/example-storefront",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example: a shop that asks for USDT on BNB Chain, takes shielded ZEC, and reads the contract to know that an order is paid.",
+  "scripts": {
+    "start": "node server.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zecpay/core": "workspace:*",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

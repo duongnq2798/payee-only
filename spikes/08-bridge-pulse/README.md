@@ -16,6 +16,8 @@ Three independent public endpoints gave the same answer at every moment we asked
 
 So the app uses the first one. The other two stay in this script, as a cross-check.
 
+Asked from a page in a real browser (Chromium, a page of another origin, 2026-12-23 13:57 UTC): the endpoint lets the page send JSON with `content-type: application/json`. The first answer took 2.3 seconds, the next ones about 0.35 seconds each. 1,600 blocks were 15.3 minutes. The supply 50,000 blocks earlier (about eight hours) was still readable.
+
 | Moment | Answer | What we know about that moment from elsewhere |
 |---|---|---|
 | 2026-12-22, 10:55 UTC | standing still since 10:36:45 | One of our reviewers was refused quotes for this pair from 10:31 to 10:39 UTC. No announcement is known to us |
@@ -46,11 +48,13 @@ The route refuses quotes during a planned maintenance. That covers most cases, b
 
 ## What the app does with it
 
-While the payer looks at the amount, so that nobody waits for it: read the supply now and 15 minutes ago. The answer may not be older than two minutes when the wallet is asked.
+The rules are in `docs/SESSION.md`, M13 and section 5.7. While the payer looks at the amount, so that nobody waits for it: read the supply now and 15 minutes ago. The answer may not be older than two minutes when the wallet is asked.
 
 - **Different:** go on, say nothing.
 - **The same:** say since when the bridge has recorded nothing, recommend to wait, and look again every minute. The payer may go on after a separate confirmation, because a quiet night can look the same.
 - **No endpoint answers:** say that this check could not be made. It does not block.
+
+The same look matters after an unclear answer of the wallet. The route learns of a deposit from the bridge, so while the bridge stands still, "the route has seen nothing" does not say that nothing was sent. Before a payer may give such a payment up, the app therefore also looks the deposit address up on Zcash.
 
 ## Limits
 

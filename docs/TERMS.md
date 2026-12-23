@@ -1,0 +1,90 @@
+# Text of the page `/terms`
+
+Draft 1, 2026-12-23. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and `research/notes/compliance-1click-tos.md`. This is an engineer's text, not reviewed by a lawyer.
+
+Open for the owner: the contact in section 10.
+
+---
+
+# Terms of use
+
+Version 2026-12-23
+
+You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, and reads public data.
+
+## 1. What this is
+
+Payee Only is open source software, made by one developer for the BNB Privacy Hackathon. No company stands behind it, and there is no support desk. It is not a bank, an exchange, a custodian or a payment service. It never holds your money and cannot move it: only your wallet can.
+
+We take no fee.
+
+## 2. Who may not use it
+
+You may not use this site if a sanctions list names you or your wallet address, or if you are owned or controlled by somebody on such a list. You may not use it if you live in, are in, or act for somebody in a country or region that the route excludes. The route's operator keeps the list and can change it: [restricted jurisdictions](https://docs.near-intents.org/security-compliance/restricted-jurisdictions). On 23 December 2026 it named Belarus, Central African Republic, Cuba, Democratic Republic of the Congo, Haiti, Iran, Iraq, Kuwait, Lebanon, Libya, Mali, Myanmar, North Korea, Papua New Guinea, Russia, Somalia, South Sudan, Sudan, Syria, Venezuela and Yemen, and in Ukraine the regions Crimea, Donetsk, Kherson, Luhansk, Sevastopol and Zaporizhzhia. Do not use a VPN or another person to get around this.
+
+The refund address must be your own.
+
+## 3. The route
+
+Your ZEC is changed into USDT by the 1Click Swap API, a public service of Intents Technology Limited (British Virgin Islands). They provide the technology. We do not run it, we are not their partner, and they have not looked at this site.
+
+You have no contract with Intents Technology and no claim against them because of this site. As far as the law allows, you release them, their affiliates and their people from liability for your use of it. They give you no warranty of any kind, and they do not promise a price, that a swap goes through, or that the service is up.
+
+## 4. What can happen to a payment
+
+- **It is final.** Nobody can take back a transaction on Zcash or BNB Chain. Money sent to a wrong address or on a wrong network is gone.
+- **It has one address and a time limit.** Every payment gets its own deposit address. Do not send to it a second time, or after its time has passed: the money can be lost.
+- **It can wait.** The route, a bridge or a network can delay, block or hold a payment, for a time or without an end. Their rules against crime and sanctions can be the reason, and nobody has to tell you.
+- **It can come back.** If the route cannot deliver, it sends the ZEC to your refund address, less its fees. Fees are not returned, even when a swap fails.
+- **It can go wrong on the way between chains.** A bridge is software, run by others. It can fail or stand still.
+- **It can take longer than we think.** Our estimate is 8 to 15 minutes. It is not a promise.
+
+## 5. The price
+
+The price you see first is a preview. When you press Pay, the site takes the real price. If it is more than 2% higher than the one on your screen, you are asked again. More than 10% higher is refused. The payee gets exactly the USDT amount of the request.
+
+The ZEC amount that your wallet shows is the most the payment takes, apart from Zcash's network fee. It holds:
+
+- the route's fees: the services that change and move the money are paid from it, and the route charges 0.25% more because this site uses it without a key;
+- a margin of 1%, in case the price moves against you before the swap is done.
+
+What the swap does not need goes back to your refund address. The route can take a fee from it, so after a small payment there may be nothing left to send. If the price moves in your favour, the route keeps a part of the gain, half of it by its fee page on 23 December 2026. If it moves against you within the margin, you bear all of it.
+
+## 6. Your part
+
+You take the risks of wallets, blockchains and digital assets yourself. You are responsible for your wallet, its recovery phrase and your computer, and for checking the request before you pay: who is paid, how much, for what. We do not know the payee and do not check what they sell. Refunds for goods are between you and them. So are taxes.
+
+## 7. The contracts
+
+The money goes through a small contract on BNB Chain that can only send it to the payee. The contract is tested. It has not been audited. A mistake in it can cost the whole payment, so do not send an amount that you cannot afford to lose.
+
+## 8. What is public, and what we store
+
+The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
+
+This site has no server of its own that stores anything, no cookies and no statistics. Your browser keeps your payments and requests on your computer until you remove them. The terms of a request stand behind the # of its link, and a browser does not send that part to the host.
+
+The site asks these services from your browser. Each of them sees your IP address.
+
+| Service | When | What it learns |
+|---|---|---|
+| 1Click Swap API | You look at a price, you pay, somebody checks a receipt | The amount, the address of the request, your refund address, the id of your transaction |
+| ZecBlock and Blockchair | Before you pay, while a payment is on its way, somebody checks a receipt | The refund address, the deposit address, the id of the transaction |
+| A Zcash node of ChainSafe | A payment is on its way, somebody checks a receipt | The id of the transaction |
+| Public nodes of BNB Chain: bnbchain.org, defibit.io, ninicoin.io, publicnode.com | Every page with a request | The address of the request and the payee |
+| A public node of NEAR: pocket.network | Before you pay | That somebody asked whether the ZEC bridge moves. Nothing about your payment |
+| The host of this site | Always | Which page you open, not which request |
+
+Your wallet asks services of its own. Its maker says which.
+
+## 9. No advice, no promise
+
+Nothing here is advice about money, law or tax, and nothing here recommends that you buy, sell or hold a cryptoasset. The site is a tool that you use on your own initiative. This holds for people in the United Kingdom in particular: neither we nor Intents Technology recommend trading in cryptoassets, and nothing here is an invitation or an inducement to deal in them.
+
+The site and the contract come as they are, without a warranty. As far as the law allows, we are not liable for a loss that comes from using them.
+
+## 10. Changes and contact
+
+When the meaning of these terms changes, the version changes too, and the site asks you again before the next payment. Questions and mistakes: the issues page of the public repository.
+
+---

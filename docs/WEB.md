@@ -53,7 +53,7 @@ The terms are on the screen from the first moment, because they are in the link:
 | `wallet: wrong-network` | Which network is needed | Try again |
 | connected | The refund address and the result of its history check; "Use another address of mine"; what everyone will see and what stays shielded; terms of use with one tick | Pay from shielded ZEC |
 | `quote: asking` | The last amount greyed, or a placeholder of the same width | (waits) |
-| `quote: shown` | "You send 0.0692 ZEC", "The payee receives exactly 48.50 USDT", the most it can cost, the route's own time estimate | Pay from shielded ZEC |
+| `quote: shown` | "You send 0.0692 ZEC", "The payee receives exactly 48.50 USDT", the most it can cost, that the amount holds the route's fees and a margin of 1% whose unused part goes back to the refund address less a fee, the route's own time estimate | Pay from shielded ZEC |
 | `quote: refused` | The reason; `too-small`: the smallest amount; `paused`: the link to the route's status page | Try again |
 | `bridge: still` | The text of the view (for how long nothing was recorded, that a payment sent now could be stuck), the link to the route's status page, one tick "Pay all the same" (`acceptStill`). The amount stays readable | Pay from shielded ZEC, off until the tick |
 | `bridge: unread` | One sentence in small type: the check could not be made. Nothing is blocked | unchanged |

@@ -56,6 +56,7 @@ No business model is claimed. The route provider offers an integrator fee only t
 ## Honest limits
 
 - The payment is public: amount, time and payee are visible, and the payer's refund address is publicly linked to it. This is not an anonymity tool.
+- The ZEC amount holds the route's fees and a margin of 1% for price moves. By the route's documentation the part that the swap does not need goes back to the payer's public refund address, also when all goes well. A fee can use it up: on a small payment nothing comes back.
 - The payer side needs Noir Wallet, which runs in desktop Chrome only.
 - We expect a payment to take roughly 8 to 15 minutes. That is an estimate; we have not measured it on a payment of our own yet.
 - The bridge that credits ZEC stands still at times: about two hours of planned maintenance on 2026-12-23, about 20 minutes on 2026-12-22. The app looks before the payer sends anything. What happens to ZEC that arrives meanwhile is not known to us.

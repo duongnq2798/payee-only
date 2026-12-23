@@ -10,17 +10,11 @@ Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
 A seller asks for an exact amount in USDT and sends a link. The payer opens it with Noir Wallet and approves once; the money comes out of shielded ZEC. A public cross-chain route changes the ZEC and delivers exact USDT to an address on BNB Chain that was computed from the terms of the request. From that address the money can go to one place: the payee named in the terms.
 
-```mermaid
-flowchart LR
-  A["Payee<br/>amount, reference, expiry"] -->|"address computed in the browser"| B["Pay link<br/>terms after the #"]
-  B --> C["Payer<br/>Noir Wallet, one approval"]
-  C -->|"shielded ZEC"| D["One-time deposit address<br/>on Zcash"]
-  D -->|"NEAR Intents route"| E["Address of the request<br/>on BNB Chain"]
-  E -->|"settle, by anyone"| F["Payee's own wallet<br/>exact USDT"]
-  F -.-> G["Receipt link<br/>six checks on public data"]
-```
+![The payee asks for 48.50 USDT and sends a pay link. The payer approves once in Noir Wallet and pays from shielded ZEC. From there on everyone can see the payment: sent on Zcash, converted by NEAR Intents, delivered on BNB Chain to the address of this request, settled to the payee. Anyone with the receipt link can check it on public data.](docs/architecture.svg)
 
-There is no account, no fee, no server that stores anything and no admin key. The payer needs no BNB. The payee needs no ZEC and no Zcash software.
+White is what the three people have on their screens, orange is what everyone can see. The line of the money changes colour where the payment becomes public. Ours are the app in the three browsers and the two contracts behind the address of the request; Noir Wallet, the route (NEAR Intents) and the two chains are used as they are.
+
+There is no account, no server that stores anything and no admin key, and we take no fee; what the route costs is part of the amount of ZEC that the payer sees before paying. The payer needs no BNB. The payee needs no ZEC and no Zcash software.
 
 The name: a cheque crossed with two parallel strokes and the words "account payee" can be paid to the named payee and to nobody else. The contract does the same to an address.
 

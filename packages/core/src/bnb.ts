@@ -5,6 +5,7 @@ import { decodeEventLog, parseAbi, parseAbiItem, toEventSelector, zeroAddress, t
 import { BNB_CHAIN_ID, MAX_HISTORY_HOPS, SANCTIONS_ORACLE } from './constants.js';
 import { invoiceId as deriveInvoiceId } from './invoice.js';
 import { refHash, type Terms } from './terms.js';
+import { errorText, own, remoteText } from './errors.js';
 
 /**
  * The slice of a viem PublicClient these helpers use; a PublicClient can be passed as it is, and a test can fake it.
@@ -46,7 +47,10 @@ export const invoiceFactoryAbi = parseAbi([
 ]);
 
 const same = (a: unknown, b: string): boolean => typeof a === 'string' && a.toLowerCase() === b.toLowerCase();
-const errText = (e: unknown): string => (e instanceof Error ? e.message.split('\n')[0] ?? e.message : String(e));
+/** The text of an error of a BNB Chain node or of its transport: a remote value, shown through remoteText (SPEC section 7). */
+const errText = (e: unknown): string => errorText(e);
+/** An error written by this library: its message holds the library's own words only, and is shown whole. */
+const problem = (message: string): Error => own(new Error(message));
 const isUint = (v: unknown): v is bigint => typeof v === 'bigint' && v >= 0n;
 const MAX_UINT256 = (1n << 256n) - 1n;
 const MAX_UINT64 = (1n << 64n) - 1n;
@@ -67,7 +71,7 @@ export async function chainIdProblem(client: BnbReader): Promise<string | null> 
     if (typeof client?.getChainId !== 'function') return 'the BNB Chain reader cannot report its chain id';
     const id: unknown = await client.getChainId();
     if (id === BNB_CHAIN_ID || id === BigInt(BNB_CHAIN_ID)) return null;
-    const shown = typeof id === 'number' || typeof id === 'bigint' ? String(id) : 'of an unexpected shape';
+    const shown = typeof id === 'number' || typeof id === 'bigint' ? remoteText(id) : 'of an unexpected shape';
     return `the BNB Chain reader reports chain id ${shown}, not ${BNB_CHAIN_ID}`;
   } catch (e) {
     return `the chain id of the BNB Chain reader could not be read: ${errText(e)}`;
@@ -127,8 +131,8 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
   }
   if (receipt === null || receipt === undefined) return { state: 'not-found' };
   const r = receipt as { status?: unknown; blockNumber?: unknown; logs?: unknown; transactionHash?: unknown; transactionIndex?: unknown };
-  if ((r.status !== 'success' && r.status !== 'reverted') || !isUint(r.blockNumber) || !Array.isArray(r.logs)) throw new Error('unexpected receipt shape');
-  if (!same(r.transactionHash, txHash)) throw new Error('the receipt returned is not the receipt of the transaction asked for');
+  if ((r.status !== 'success' && r.status !== 'reverted') || !isUint(r.blockNumber) || !Array.isArray(r.logs)) throw problem('unexpected receipt shape');
+  if (!same(r.transactionHash, txHash)) throw problem('the receipt returned is not the receipt of the transaction asked for');
   if (r.status === 'reverted') return { state: 'reverted', blockNumber: r.blockNumber };
   let amount = 0n;
   let kind: TransferFound['kind'];
@@ -138,8 +142,8 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
   if (token === zeroAddress) {
     kind = 'native';
     const tx = (await client.getTransaction({ hash: txHash })) as { to?: unknown; value?: unknown; hash?: unknown } | null;
-    if (!tx || !isUint(tx.value)) throw new Error('unexpected transaction shape');
-    if (tx.hash !== undefined && !same(tx.hash, txHash)) throw new Error('the transaction returned is not the transaction asked for');
+    if (!tx || !isUint(tx.value)) throw problem('unexpected transaction shape');
+    if (tx.hash !== undefined && !same(tx.hash, txHash)) throw problem('the transaction returned is not the transaction asked for');
     if (same(tx.to, invoiceAddress)) amount = tx.value;
   } else {
     kind = 'erc20';
@@ -161,10 +165,10 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
     }
   }
   const block = (await client.getBlock({ blockNumber: r.blockNumber })) as { timestamp?: unknown; number?: unknown } | null;
-  if (!block || !isUint(block.timestamp) || block.timestamp === 0n || block.timestamp > 0xffffffffffn) throw new Error('unexpected block shape');
+  if (!block || !isUint(block.timestamp) || block.timestamp === 0n || block.timestamp > 0xffffffffffn) throw problem('unexpected block shape');
   // The time of this block decides "on time" and the two-hour rule: it must be the block asked for (SPEC section 7).
   const isBlockAskedFor = block.number === r.blockNumber || (positionOf(block.number) !== null && BigInt(block.number as number) === r.blockNumber);
-  if (!isBlockAskedFor) throw new Error('the block returned is not the block asked for');
+  if (!isBlockAskedFor) throw problem('the block returned is not the block asked for');
   return {
     state: 'success', kind, amount, blockNumber: r.blockNumber, blockTime: Number(block.timestamp),
     logIndex: positionKnown ? lastLog : null, transactionIndex: positionOf(r.transactionIndex),
@@ -204,14 +208,14 @@ export async function readSettlementRecord(client: BnbReader, args: { factory: A
   const { factory, terms } = args;
   const id = deriveInvoiceId(terms, factory);
   const rec: unknown = await client.readContract({ address: factory, abi: invoiceFactoryAbi, functionName: 'invoices', args: [id] });
-  if (!Array.isArray(rec) || rec.length !== 4 || !rec.every(isUint)) throw new Error('invoices(id) answered with an unexpected shape');
+  if (!Array.isArray(rec) || rec.length !== 4 || !rec.every(isUint)) throw problem('invoices(id) answered with an unexpected shape');
   const [totalPaid, firstSettledBlock, lastSettledBlock, settlements] = rec as [bigint, bigint, bigint, bigint];
   if (!isUint256(totalPaid) || !isUint64(firstSettledBlock) || !isUint64(lastSettledBlock) || !isUint64(settlements)) {
-    throw new Error('invoices(id) answered with a number outside the range of its type (uint256, uint64)');
+    throw problem('invoices(id) answered with a number outside the range of its type (uint256, uint64)');
   }
   const empty = settlements === 0n;
   if (empty ? totalPaid !== 0n || firstSettledBlock !== 0n || lastSettledBlock !== 0n : totalPaid === 0n || firstSettledBlock === 0n || firstSettledBlock > lastSettledBlock) {
-    throw new Error('invoices(id) answered with a record that no settle can produce');
+    throw problem('invoices(id) answered with a record that no settle can produce');
   }
   let pending: bigint | null = null;
   let pendingNote: string | null = null;
@@ -222,7 +226,7 @@ export async function readSettlementRecord(client: BnbReader, args: { factory: A
     if (!Array.isArray(st) || st.length !== 3 || !isUint(st[1]) || !isUint(st[2])) pendingNote = 'statusOf answered with an unexpected shape';
     else if (!isUint256(st[1]) || !isUint256(st[2])) pendingNote = 'statusOf answered with a number outside uint256';
     else if (st[1] !== totalPaid) pendingNote = 'statusOf and invoices(id) report different totals (the record changed between the two reads, or the RPC is inconsistent)';
-    else if (!fits(st[0], st[1])) pendingNote = `statusOf reports status ${String(st[0])}, which does not fit its total (${SETTLEMENT_STATUS[statusIndexOf(st[1], terms.amount)]} expected)`;
+    else if (!fits(st[0], st[1])) pendingNote = `statusOf reports status ${remoteText(st[0])}, which does not fit its total (${SETTLEMENT_STATUS[statusIndexOf(st[1], terms.amount)]} expected)`;
     else pending = st[2];
   } catch (e) {
     pendingNote = `statusOf failed: ${errText(e)}`;

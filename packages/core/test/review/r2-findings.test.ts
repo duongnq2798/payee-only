@@ -5,13 +5,12 @@
 // R2-F7 (one source counted once gives PAID_ON_TIME_SHIELDED_ONE_SOURCE, not NOT_VERIFIABLE).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { getAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { assessRefundAddress } from '../../src/linkability.js';
 import { checkQuoteAgainstAddress as validateQuoteResponse } from '../../src/route.js';
 import { QuoteValidationError, type QuoteRequest } from '../../src/route.js';
 import { newCalls } from '../fake-chain.js';
-import { sampleTerms } from '../helpers.js';
+import { SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS } from '../helpers.js';
 import { DEST, OTHER_T, QUOTED, line, routeRec, run, sources, st, terms, zinfo, zsrc } from './harness.js';
 
 describe('R2-F1 [P0] verify.ts: a destination hash listed twice is counted twice', () => {
@@ -70,7 +69,7 @@ describe('R2-F3 [P1] verify.ts: a quoted amount of zero switches off the "pays t
 });
 
 describe('R2-F4 [P1] verify.ts: the route record is not checked to be the record of this deposit address', () => {
-  // The status record carries quoteResponse.quote.depositAddress (see fixtures/route-status-unfunded.json); verify.ts never reads it.
+  // The status record carries quoteResponse.quote.depositAddress (see fixtures/route-status-unfunded-synthetic.json); verify.ts never reads it.
   it('record whose own deposit address is another address: the route check must fail', async () => {
     const r = await run(sources({ route: routeRec({ depositAddress: OTHER_T }) }));
     expect(st(r, 'route'), line(r)).toBe('fail');
@@ -81,13 +80,13 @@ describe('R2-F4 [P1] verify.ts: the route record is not checked to be the record
 describe('R2-F5 [P1] route.ts: the ZEC amount string handed to the wallet is the server string, compared after rounding', () => {
   // route.ts lines 313-317 compare parseUnits(amountInFormatted, 8) with amountIn; viem parseUnits ROUNDS extra decimals,
   // and line 329 returns the server string unchanged. SPEC 6.6 passes this string to signAndSendTransaction.
-  const fx = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/route-quote-real.json', import.meta.url)), 'utf8')) as { request: QuoteRequest; response: any };
-  const ctx = { terms: sampleTerms({ amount: 10n ** 18n }), invoiceAddress: getAddress('0xdead000000000000000000000000000000000000'), now: Date.parse('2026-12-22T03:49:12.994Z'), indicativeAmountIn: 4321005n };
+  const fx = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/route-quote-synthetic.json', import.meta.url)), 'utf8')) as { request: QuoteRequest; response: any };
+  const ctx = { terms: SYN_TERMS, invoiceAddress: SYN_INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   it.each([
     ['nine decimals, rounds down to the quoted zatoshi', '0.043210049'],
     ['nine decimals, half a zatoshi less, rounds up', '0.043210045'],
     ['twenty decimals', '0.04321005000000000001'],
-    ['no integer part', '.004321005'],
+    ['no integer part', '.04321005'],
     ['leading zeros', '000.04321005'],
     ['trailing zeros beyond 8 decimals', '0.0432100500'],
   ])('%s (%s): rejected, or replaced by the canonical 8-decimal string', (_l, formatted) => {

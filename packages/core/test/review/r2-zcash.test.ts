@@ -225,6 +225,8 @@ describe('R2 zcash: outputs and scripts', () => {
 
 describe('R2 zcash: Blockchair source', () => {
   const body = (over: { tx?: Record<string, unknown>; outputs?: unknown[]; key?: string } = {}): unknown => ({
+    // Draft 4 (R4-F5): a Blockchair transaction answer is read only with the service's own status code 200 (context.code).
+    context: { code: 200 },
     data: {
       [over.key ?? TXID]: {
         transaction: { hash: TXID, version: 5, block_id: 3_700_000, time: '2026-12-01 00:00:00', input_count: 0, ...over.tx },
@@ -243,12 +245,14 @@ describe('R2 zcash: Blockchair source', () => {
   it('rate limits, server errors and broken bodies throw (unavailable); only 404 or an empty data set means unknown', async () => {
     for (const status of [400, 402, 429, 430, 435, 500, 503]) await expect(src(status, { data: null, context: { code: status } }).getTx(TXID)).rejects.toBeInstanceOf(SourceError);
     await expect(src(200, 'not json').getTx(TXID)).rejects.toBeInstanceOf(SourceError);
-    await expect(src(200, { data: { [TXID]: { transaction: {}, outputs: [] } } }).getTx(TXID)).rejects.toBeInstanceOf(SourceError);
-    await expect(src(200, { data: { [TXID]: { transaction: { version: 5, input_count: 0 } } } }).getTx(TXID)).rejects.toBeInstanceOf(SourceError);
+    // Draft 4 (R4-F5): with the service's own status code, so that the broken shape is what is refused.
+    await expect(src(200, { data: { [TXID]: { transaction: {}, outputs: [] } }, context: { code: 200 } }).getTx(TXID)).rejects.toBeInstanceOf(SourceError);
+    await expect(src(200, { data: { [TXID]: { transaction: { version: 5, input_count: 0 } } }, context: { code: 200 } }).getTx(TXID)).rejects.toBeInstanceOf(SourceError);
     await expect(src(200, body({ outputs: [{ recipient: DEPOSIT }] })).getTx(TXID)).rejects.toBeInstanceOf(SourceError);
     await expect(src(200, body({ outputs: [{ recipient: DEPOSIT, value: 1.5 }] })).getTx(TXID)).rejects.toBeInstanceOf(Error);
     expect(await src(404, {}).getTx(TXID)).toBeNull();
-    expect(await src(200, { data: [] }).getTx(TXID)).toBeNull();
+    // Draft 4 (R4-F5): "an empty data set means unknown" only under the service's own status code 200.
+    expect(await src(200, { data: [], context: { code: 200 } }).getTx(TXID)).toBeNull();
     // an answer keyed by another transaction id is not taken for this one
     expect(await src(200, body({ key: 'ee'.repeat(32) })).getTx(TXID)).toBeNull();
     await expect(src(200, body()).getTx(TXID.toUpperCase())).rejects.toBeInstanceOf(SourceError);

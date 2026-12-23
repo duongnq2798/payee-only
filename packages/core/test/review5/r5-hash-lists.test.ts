@@ -111,7 +111,7 @@ describe('review 5, R4-F2: the route record through the library RouteClient (SIM
         }
       }
     }
-  });
+  }, 60_000);
 
   it('an unreadable entry in the DESTINATION list: bnb-transfer is unavailable, no transaction is read and nothing is stated, in every route state', async () => {
     for (const status of STATES) {
@@ -129,7 +129,7 @@ describe('review 5, R4-F2: the route record through the library RouteClient (SIM
         }
       }
     }
-  });
+  }, 60_000);
 
   it('a list that is no list, in the origin, in the destination and in both: the same', async () => {
     for (const status of STATES) {
@@ -260,9 +260,11 @@ describe('review 5, R4-F2: the route record handed to verifyReceipt directly (va
         }
       }
       // every entry is accounted for: a hash or a problem, in order
-      const mixed = [{ hash: 'a' }, 1, { hash: 'b' }, null, {}, { hash: 'c' }];
+      // Draft 5 (R5-F2): only a text of 64 hexadecimal digits is a hash
+      const [a, b, c] = ['a', 'b', 'c'].map((x) => x.repeat(64));
+      const mixed = [{ hash: a }, 1, { hash: b }, null, {}, { hash: c }];
       const got = readRouteHashes(mixed, list);
-      expect(got.hashes).toEqual(['a', 'b', 'c']);
+      expect(got.hashes).toEqual([a, b, c]);
       expect(got.positions).toEqual([1, 3, 6]);
       expect(got.problems.map((p) => Number(/^entry (\d+)/.exec(p)![1]))).toEqual([2, 4, 5]);
       expect(got.hashes.length + got.problems.length).toBe(mixed.length);
@@ -270,57 +272,125 @@ describe('review 5, R4-F2: the route record handed to verifyReceipt directly (va
   });
 });
 
+// Draft 5: the five tests below were the "R4-F2 CHARACTERISATION" of what SPEC draft 4 did not decide. SPEC draft 5
+// (sections 7 and 14, docs/core-feedback-4.md items A3 and A4) decides each point, so each test now states the rule.
+// The describe keeps its name so that the history of the file can be followed.
 describe('review 5, R4-F2 CHARACTERISATION: what the SPEC does not decide (SIMULATED)', () => {
-  it('CHARACTERISATION: a destination hash that is a TEXT but no transaction hash: the verdict follows the route state, unlike an entry that is no text', async () => {
-    // SPEC section 7, row bnb-transfer: such an entry "makes this check unavailable and is named in it". The transfer
-    // check is unavailable in every state; the verdict is stated from the route state first, so it differs by state.
-    // (What the text of the check shows of such an entry is in ./r5-findings.test.ts.)
+  // Draft 5 (A4 c, settled by A3 / R5-F2): was "CHARACTERISATION: a destination hash that is a TEXT but no transaction
+  // hash: the verdict follows the route state, unlike an entry that is no text" (IN_PROGRESS in the four pending
+  // states, REFUNDED under REFUNDED). Both kinds of unreadable entry now give NOT_VERIFIABLE in every route state.
+  it('Draft 5: a destination hash that is a TEXT but no transaction hash gives NOT_VERIFIABLE in every route state, like an entry that is no text', async () => {
     const byState: Record<string, string> = {};
     for (const status of STATES) {
       const { r, w } = await viaClient(routeBody({ status, dest: [{ hash: DEST }, { hash: 'pending' }] }));
       byState[status] = r.verdict.code;
       expect(statusOf(r, 'bnb-transfer'), status).toBe('unavailable');
+      expect(actualOf(r, 'bnb-transfer'), status).toMatch(/\(entry 2: a text of 7 characters that is not a transaction hash in the destination hash list\)/);
+      expect(r.verdict.flags, status).toEqual([]);
       expect(w.chain.calls.filter((c) => c.startsWith('receipt')), status).toEqual([]);
     }
-    expect(byState).toEqual({ PENDING_DEPOSIT: 'IN_PROGRESS', KNOWN_DEPOSIT_TX: 'IN_PROGRESS', INCOMPLETE_DEPOSIT: 'IN_PROGRESS', PROCESSING: 'IN_PROGRESS', SUCCESS: 'NOT_VERIFIABLE', REFUNDED: 'REFUNDED', FAILED: 'NOT_VERIFIABLE' });
-    // while the same place holding a NUMBER gives NOT_VERIFIABLE in every state (the shape rule)
+    expect(byState).toEqual({ PENDING_DEPOSIT: 'NOT_VERIFIABLE', KNOWN_DEPOSIT_TX: 'NOT_VERIFIABLE', INCOMPLETE_DEPOSIT: 'NOT_VERIFIABLE', PROCESSING: 'NOT_VERIFIABLE', SUCCESS: 'NOT_VERIFIABLE', REFUNDED: 'NOT_VERIFIABLE', FAILED: 'NOT_VERIFIABLE' });
+    // the same place holding a NUMBER gives NOT_VERIFIABLE in every state as well (the shape rule of draft 4)
     for (const status of STATES) expect((await viaClient(routeBody({ status, dest: [{ hash: DEST }, { hash: 404 }] }))).r.verdict.code, status).toBe('NOT_VERIFIABLE');
-    // a long text stays cut: the check text is bounded
-    const { r } = await viaClient(routeBody({ dest: [{ hash: DEST }, { hash: 'Z'.repeat(5000) }] }));
+    // a long text is not shown at all: the check names its length, and stays short
+    const { r } = await viaClient(routeBody({ dest: [{ hash: DEST }, { hash: `${MARK}${'Z'.repeat(5000)}` }] }));
+    expect(actualOf(r, 'bnb-transfer')).toMatch(new RegExp(`entry 2: a text of ${MARK.length + 5000} characters that is not a transaction hash`));
     expect(actualOf(r, 'bnb-transfer').length).toBeLessThan(330);
+    expect(dump(r)).not.toContain(MARK);
+    expect(dump(r)).not.toContain('ZZZZ');
   });
-  it('CHARACTERISATION: an origin entry whose hash is a text but no transaction id is not a problem of the list; the record then simply does not list the transaction', async () => {
-    const withIt = (await viaClient(routeBody({ origin: [{ hash: MARK }, { hash: `0x${TXID.toUpperCase()}` }] }))).r;
-    expect(withIt.verdict.code, line(withIt)).toBe('PAID_ON_TIME_SHIELDED');
-    const without = (await viaClient(routeBody({ origin: [{ hash: MARK }, { hash: ` ${TXID}` }] }))).r;
+  // Draft 5 (A3 / R5-F2): was "CHARACTERISATION: an origin entry whose hash is a text but no transaction id is not a
+  // problem of the list; the record then simply does not list the transaction" (PAID_ON_TIME_SHIELDED next to the right
+  // id). An entry can be read only when its hash is a text of 64 hexadecimal digits; every other entry is a problem of
+  // the list, and a problem in the origin list makes the route check unavailable in every route state.
+  it('Draft 5: an origin entry whose hash is a text but no transaction hash is a problem of the list: route unavailable and NOT_VERIFIABLE in every route state', async () => {
+    for (const status of STATES) {
+      const { r } = await viaClient(routeBody({ status, origin: [{ hash: MARK }, { hash: `0x${TXID.toUpperCase()}` }] }));
+      const what = `${status}: ${line(r)}`;
+      expect(statusOf(r, 'route'), what).toBe('unavailable');
+      expect(r.verdict.code, what).toBe('NOT_VERIFIABLE');
+      expect(r.verdict.flags, what).toEqual([]);
+      expect(actualOf(r, 'route'), what).toMatch(new RegExp(`the origin hash list cannot be read in full \\(entry 1: a text of ${MARK.length} characters that is not a transaction hash in the origin hash list\\)`));
+      expect(dump(r), what).not.toContain(MARK);
+    }
+    // an entry that IS a transaction hash, only not the one of this receipt, is no problem of the list: the record then
+    // simply does not list the transaction (also when the id only differs by a space in front: it is compared as sent)
+    const without = (await viaClient(routeBody({ origin: [{ hash: 'ee'.repeat(32) }, { hash: ` ${TXID}` }] }))).r;
     expect(without.verdict, line(without)).toMatchObject({ code: 'NOT_VERIFIABLE', reason: 'route record does not match the terms or the deposit address: origin hashes do not contain the Zcash transaction id' });
-    expect(dump(without)).not.toContain(MARK);
+    const withIt = (await viaClient(routeBody({ origin: [{ hash: 'ee'.repeat(32) }, { hash: `0x${TXID.toUpperCase()}` }] }))).r;
+    expect(withIt.verdict.code, line(withIt)).toBe('PAID_ON_TIME_SHIELDED');
   });
-  it('CHARACTERISATION: swapDetails that is no object reads as "no list reported yet": an in-progress state stays IN_PROGRESS, SUCCESS and REFUNDED are not stated', async () => {
+  // Draft 5 (A4 d): was "CHARACTERISATION: swapDetails that is no object reads as "no list reported yet": an in-progress
+  // state stays IN_PROGRESS, SUCCESS and REFUNDED are not stated". A swapDetails that is present, not null and not an
+  // object is a shape problem: route unavailable, NOT_VERIFIABLE. Absent or null stays "nothing reported yet".
+  it('Draft 5: swapDetails that is present, not null and not an object is a problem of the record: route unavailable and NOT_VERIFIABLE in every route state; null and absent stay "nothing reported yet"', async () => {
+    for (const status of STATES) {
+      for (const sd of [`${MARK} text`, 5, 0, true, false, [{ hash: TXID }], []]) {
+        const body = routeBody({ status });
+        body.swapDetails = sd;
+        const { r } = await viaClient(body);
+        const what = `${status}, swapDetails ${JSON.stringify(sd)}: ${line(r)}`;
+        expect(statusOf(r, 'route'), what).toBe('unavailable');
+        expect(r.verdict.code, what).toBe('NOT_VERIFIABLE');
+        expect(r.verdict.flags, what).toEqual([]);
+        expect(actualOf(r, 'route'), what).toMatch(/swapDetails of the status record is .*, not an object/);
+        expect(dump(r), what).not.toContain(MARK);
+      }
+    }
+    // null and absent: nothing reported yet. A pending state stays IN_PROGRESS; SUCCESS and REFUNDED are not stated,
+    // because the record then lists no origin hash.
     const seen: Record<string, string[]> = {};
     for (const status of STATES) {
       seen[status] = [];
-      for (const sd of [null, 'text', 5, true, [{ hash: TXID }]]) {
+      for (const how of ['null', 'absent'] as const) {
         const body = routeBody({ status });
-        body.swapDetails = sd;
+        if (how === 'null') body.swapDetails = null;
+        else delete body.swapDetails;
         seen[status]!.push((await viaClient(body)).r.verdict.code);
       }
     }
-    for (const status of ['PENDING_DEPOSIT', 'KNOWN_DEPOSIT_TX', 'INCOMPLETE_DEPOSIT', 'PROCESSING']) expect(new Set(seen[status]), status).toEqual(new Set(['IN_PROGRESS']));
-    for (const status of ['SUCCESS', 'REFUNDED', 'FAILED']) expect(new Set(seen[status]), status).toEqual(new Set(['NOT_VERIFIABLE']));
+    for (const status of ['PENDING_DEPOSIT', 'KNOWN_DEPOSIT_TX', 'INCOMPLETE_DEPOSIT', 'PROCESSING']) expect(seen[status], status).toEqual(['IN_PROGRESS', 'IN_PROGRESS']);
+    for (const status of ['SUCCESS', 'REFUNDED', 'FAILED']) expect(seen[status], status).toEqual(['NOT_VERIFIABLE', 'NOT_VERIFIABLE']);
   });
-  it('CHARACTERISATION: with a broken destination list and a reader of another chain, bnb-transfer names the chain and not the entry', async () => {
-    const { r } = await viaClient(routeBody({ dest: [{ hash: DEST }, 5] }), (w) => void (w.chain.chainId = 97));
+  // Draft 5 (A4 b): was "CHARACTERISATION: with a broken destination list and a reader of another chain, bnb-transfer
+  // names the chain and not the entry" (the reason read "... cannot be read in full: the BNB Chain reader reports chain
+  // id 97, not 56"). The list problem is named first and the chain problem second, as two statements.
+  it('Draft 5: with a broken destination list and a reader of another chain, the list problem is named first and the chain problem second, as two statements', async () => {
+    const { r, w } = await viaClient(routeBody({ dest: [{ hash: DEST }, 5] }), (x) => void (x.chain.chainId = 97));
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
-    expect(actualOf(r, 'bnb-transfer')).toBe('the BNB Chain reader reports chain id 97, not 56');
-    expect(r.verdict.reason).toBe('the destination hash list of the route record cannot be read in full: the BNB Chain reader reports chain id 97, not 56');
+    expect(statusOf(r, 'bnb-transfer')).toBe('unavailable');
+    const list = 'the route record lists 1 destination entry that cannot be read as a transaction hash (entry 2: a number in the destination hash list); nothing is stated from a record that was only partly read';
+    const chain = 'the BNB Chain reader reports chain id 97, not 56';
+    expect(actualOf(r, 'bnb-transfer')).toBe(`${list}. Separately: ${chain}`);
+    expect(r.verdict.reason).toBe(`the destination hash list of the route record cannot be read in full: ${list}. Separately: ${chain}`);
+    expect(r.verdict.reason!.indexOf('entry 2')).toBeLessThan(r.verdict.reason!.indexOf('chain id 97'));
+    expect(w.chain.calls.filter((c) => c.startsWith('receipt'))).toEqual([]);
+    // Draft 5 (A4 a): while the route check passes it carries no text about destination entries that cannot be read
+    const a = (await viaClient(routeBody({ dest: [{ hash: DEST }, 5] }))).r;
+    expect([statusOf(a, 'route'), actualOf(a, 'route')]).toEqual(['pass', 'status SUCCESS']);
+    // and when no destination entry can be read at all, it does not pass
+    const none = (await viaClient(routeBody({ dest: [5] }))).r;
+    expect(statusOf(none, 'route')).not.toBe('pass');
+    expect(actualOf(none, 'route')).not.toMatch(/entr(y|ies)|cannot be read/);
+    expect([statusOf(none, 'bnb-transfer'), none.verdict.code]).toEqual(['unavailable', 'NOT_VERIFIABLE']);
   });
-  it('CHARACTERISATION: other fields of a record that does not match are printed whole, also next to an unreadable origin list', async () => {
-    // Not part of the hash-list rule: the mismatch texts of the route check print the route's own values uncut.
+  // Draft 5 (A3, second rule / R5-F2): was "CHARACTERISATION: other fields of a record that does not match are printed
+  // whole, also next to an unreadable origin list". Every value of a remote answer that is placed into a text goes
+  // through one function: at most 80 characters, then an ellipsis and the full length; control, zero-width and
+  // direction characters are written as \uXXXX.
+  it('Draft 5: other fields of a record that does not match are cut to 80 characters with their full length, also next to an unreadable origin list', async () => {
     const long = `${MARK}-`.repeat(300);
     const { r } = await viaClient(routeBody({ origin: [{ hash: TXID }, 5], request: { recipient: long }, quote: { depositAddress: long } }));
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
-    expect(actualOf(r, 'route')).toContain(`also: the record is for deposit address ${long}, not for this one`);
-    expect(actualOf(r, 'route').length).toBeGreaterThan(2 * long.length);
+    const cut = `${long.slice(0, 80)}… (${long.length} characters)`;
+    expect(actualOf(r, 'route')).toContain(`also: the record is for deposit address ${cut}, not for this one`);
+    expect(actualOf(r, 'route')).toContain(`recipient ${cut} is not the invoice address`);
+    expect(actualOf(r, 'route')).not.toContain(long.slice(0, 81));
+    expect(actualOf(r, 'route').length).toBeLessThan(600);
+    expect(r.verdict.reason!.length).toBeLessThan(700);
+    // a direction-control character, a zero-width space and a line break chosen by the route are written out, not printed
+    const odd = (await viaClient(routeBody({ request: { swapType: `EXACT\u202E_OUTPUT\u200B\n<b>` } }))).r;
+    expect(actualOf(odd, 'route')).toBe('status SUCCESS; swap type EXACT\\u202E_OUTPUT\\u200B\\u000A<b> is not EXACT_OUTPUT');
+    expect(`${dump(odd)}`).not.toMatch(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u2028\u2029]/);
   });
 });

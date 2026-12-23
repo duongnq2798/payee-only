@@ -1,7 +1,7 @@
 // Review 5, attacks on the rules of SPEC draft 4 that do not read BNB Chain: R4-F1 (the sentence that names the Zcash
 // sources), R4-F3 (an answer to a dry request carries no deposit address), R4-F10 (no other routing), R4-F4 (stale marks
 // of the address lookups) and R4-F5 (Blockchair: the status code of the service, coinbase).
-// EVERYTHING HERE IS SIMULATED except the two recorded real answers named where they are read
+// EVERYTHING HERE IS SIMULATED or SYNTHETIC except the two recorded real answers named where they are read
 // (test/fixtures/spike05-cipherscan-address-*.json). No network.
 // A test here passes while the rule holds. Behaviour the SPEC does not decide is marked "CHARACTERISATION".
 import { readFileSync } from 'node:fs';
@@ -190,7 +190,7 @@ describe('review 5, R4-F3 and R4-F10: quote validation through the public functi
           expect(run({ ...request, [key]: value } as unknown as QuoteRequest, answerOf(request), indicative), `request ${what}`).toEqual({ ok: false, codes: [code] });
           expect(run({ ...request, [key]: value } as unknown as QuoteRequest, answerOf(request, {}, { [key]: value }), indicative), `both ${what}`).toEqual({ ok: false, codes: [code, code] });
         }
-        // null and absent pass on both sides (the recorded real status record echoes these keys as null)
+        // null and absent pass on both sides (the synthetic status record echoes the two virtual-chain keys as null)
         expect(run({ ...request, [key]: null } as unknown as QuoteRequest, answerOf(request, {}, { [key]: null }), indicative).ok).toBe(true);
         const absent = answerOf(request);
         delete absent.quoteRequest[key];
@@ -205,19 +205,19 @@ describe('review 5, R4-F3 and R4-F10: quote validation through the public functi
     const inherited = answerOf(request);
     inherited.quoteRequest = Object.assign(Object.create({ customRecipientMsg: 'inherited' }), inherited.quoteRequest);
     expect(run(request, inherited)).toEqual({ ok: false, codes: ['CUSTOM_RECIPIENT_MSG'] });
-    // the referral key is not one of the three: the recorded real record carries it as null, and a value passes
+    // the referral key is not one of the three: the synthetic status record carries it as null, and a value passes
     expect(run(request, answerOf(request, {}, { referral: 'someone' })).ok).toBe(true);
   });
   it('CHARACTERISATION (R4-F10): only the three spellings of the SPEC are looked at; another spelling of the same key passes', () => {
     const request = requestOf(true);
     for (const key of ['VirtualChainRecipient', 'virtualchainrecipient', 'virtual_chain_recipient', 'customRecipientMessage', 'virtualChainRecipient ']) expect(run(request, answerOf(request, {}, { [key]: 'account.near' })), key).toEqual({ ok: true, deposit: null });
   });
-  it('the recorded real status record (test/fixtures/route-status-unfunded.json) echoes the two virtual-chain keys as null: an honest echo of that shape passes', () => {
-    const real = fixture('route-status-unfunded.json').response.quoteResponse.quoteRequest as Record<string, unknown>;
-    expect([real.virtualChainRecipient, real.virtualChainRefundRecipient, real.customRecipientMsg, real.referral]).toEqual([null, null, undefined, null]);
+  it('the synthetic status record (test/fixtures/route-status-unfunded-synthetic.json) echoes the two virtual-chain keys as null: an honest echo of that shape passes', () => {
+    const echo = fixture('route-status-unfunded-synthetic.json').response.quoteResponse.quoteRequest as Record<string, unknown>;
+    expect([echo.virtualChainRecipient, echo.virtualChainRefundRecipient, echo.customRecipientMsg, echo.referral]).toEqual([null, null, undefined, null]);
     const request = requestOf(false);
-    // every key of the real echo that the request of the SPEC does not carry, with the real value
-    const extra = Object.fromEntries(Object.entries(real).filter(([k]) => !(k in request)));
+    // every key of the synthetic echo that the request of the SPEC does not carry, with its value
+    const extra = Object.fromEntries(Object.entries(echo).filter(([k]) => !(k in request)));
     expect(Object.keys(extra).sort()).toEqual(['appFees', 'confidentiality', 'referral', 'virtualChainRecipient', 'virtualChainRefundRecipient']);
     expect(run(request, answerOf(request, {}, extra), QUOTED)).toEqual({ ok: true, deposit: DEPOSIT });
   });
@@ -339,13 +339,34 @@ describe('review 5, R4-F4: stale marks of the address lookups (the recorded real
     expect(staleBoth.asked).toEqual(['zecblock', 'blockchair']);
   });
 
-  it('CHARACTERISATION (beyond the SPEC list): other spellings of "not current" are still read as current', async () => {
-    // The SPEC names the marks one by one, and the library implements that list. These answers say in other words that
-    // they are not current, and still give "no history seen". Reported as hardening, not as a broken rule.
+  // Draft 5 (docs/core-feedback-4.md, A5): this was ONE test, "CHARACTERISATION (beyond the SPEC list): other spellings
+  // of "not current" are still read as current", with 13 cases that all gave NO_HISTORY_SEEN. SPEC draft 5 (section 7,
+  // "Linkability") widens the list of stale marks by three rules. The 13 cases are split: the 7 that the three rules
+  // cover now expect COULD_NOT_CHECK; the other 6 keep the outcome they had and are named as open points (SPEC
+  // section 10, "Stale marks not applied").
+  it('Draft 5: the stale marks written wider (meta.stale other than false; a freshness or cache part that is no object; Blockchair cache that is no object or live other than true) give COULD_NOT_CHECK', async () => {
+    const zbStale: Array<[string, (b: any) => void]> = [
+      ['meta.stale "true" (a text)', (b) => void (b.meta.stale = 'true')], // rule 1: any value other than the boolean false
+      ['meta.stale 1', (b) => void (b.meta.stale = 1)], // rule 1
+      ['meta.freshness a bare text "outdated"', (b) => void (b.meta.freshness = 'outdated')], // rule 2: present and not an object
+    ];
+    const seen: Record<string, string> = {};
+    for (const [name, edit] of zbStale) seen[name] = (await zb(edit)).outcome;
+    expect(seen).toEqual(Object.fromEntries(zbStale.map(([name]) => [name, 'COULD_NOT_CHECK'])));
+    // rule 3, Blockchair: context.cache.live present with any value other than the boolean true; context.cache not an object
+    const bcStale = [{ cache: { live: 'false' } }, { cache: { live: 0 } }, { cache: { live: null } }, { cache: 'stale' }];
+    for (const context of bcStale) expect(await bc(context), JSON.stringify(context)).toBe('COULD_NOT_CHECK');
+    // none of them hides use: a used address stays "has history" with every ZecBlock mark
+    for (const [name, edit] of zbStale) {
+      const b = structuredClone(usedFx);
+      edit(b);
+      expect((await zecblockAddressSource(jsonFetch(b)).lookup(usedFx.data.address)).outcome, name).toBe('HAS_HISTORY');
+    }
+  });
+  it('Draft 5, OPEN POINTS (SPEC section 10, "Stale marks not applied"): these other spellings of "not current" are still read as current', async () => {
+    // Kept as they were: a freshness part that is absent; fields the recorded answers do not carry (lagBlocks, a cache
+    // status); the age of generatedAt and observedAt and of a Blockchair cache window, which would need the caller's clock.
     const zbPass: Array<[string, (b: any) => void]> = [
-      ['meta.stale "true" (a text)', (b) => void (b.meta.stale = 'true')],
-      ['meta.stale 1', (b) => void (b.meta.stale = 1)],
-      ['meta.freshness a bare text "outdated"', (b) => void (b.meta.freshness = 'outdated')],
       ['meta.cache.status "expired"', (b) => void (b.meta.cache.status = 'expired')],
       ['meta.freshness absent', (b) => void delete b.meta.freshness],
       ['meta.freshness.lagBlocks 5000', (b) => void (b.meta.freshness.lagBlocks = 5000)],
@@ -355,7 +376,7 @@ describe('review 5, R4-F4: stale marks of the address lookups (the recorded real
     const seen: Record<string, string> = {};
     for (const [name, edit] of zbPass) seen[name] = (await zb(edit)).outcome;
     expect(seen).toEqual(Object.fromEntries(zbPass.map(([name]) => [name, 'NO_HISTORY_SEEN'])));
-    const bcPass = [{ cache: { live: 'false' } }, { cache: { live: 0 } }, { cache: { live: null } }, { cache: 'stale' }, { cache: { live: true, since: '2025-01-01 00:00:00', until: '2025-01-01 00:01:00' } }];
+    const bcPass = [{ cache: { live: true, since: '2025-01-01 00:00:00', until: '2025-01-01 00:01:00' } }];
     for (const context of bcPass) expect(await bc(context), JSON.stringify(context)).toBe('NO_HISTORY_SEEN');
   });
 });
@@ -406,8 +427,9 @@ describe('review 5, R4-F5: a Blockchair transaction answer needs the service cod
       e.inputs = [{ transaction_hash: '00'.repeat(32), index: 4294967295, recipient: null, value: 0 }];
     };
     expect(await get(one)).toMatchObject({ transparentInputs: 1 });
-    // a count of one with no input listed: the fields of the answer disagree, the answer is not used
-    expect(await get((b) => void ((b.data[TXID].transaction.is_coinbase = true), (b.data[TXID].transaction.input_count = 1)))).toBe('error: blockchair: input_count 1 differs from the 0 input(s) listed');
+    // Draft 5 (R5-F1): a count of one with no input listed is the form of the live service; any other count is refused
+    expect(await get((b) => void ((b.data[TXID].transaction.is_coinbase = true), (b.data[TXID].transaction.input_count = 1)))).toMatchObject({ transparentInputs: 1 });
+    expect(await get((b) => void ((b.data[TXID].transaction.is_coinbase = true), (b.data[TXID].transaction.input_count = 2)))).toBe('error: blockchair: input_count 2 differs from the 0 input(s) listed');
     for (const v of ['true', 'false', 1, 0, 'yes', {}, []]) expect(await get((b) => void (b.data[TXID].transaction.is_coinbase = v)), JSON.stringify(v)).toBe('error: blockchair: is_coinbase is neither true nor false');
     // not a coinbase: the count is the count
     for (const v of [false, null, undefined]) expect(await get((b) => void (b.data[TXID].transaction.is_coinbase = v)), String(v)).toMatchObject({ transparentInputs: 0 });

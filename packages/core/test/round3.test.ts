@@ -1,7 +1,7 @@
 // Round 3: the rules SPEC draft 4 adds for the findings R4-F1 to R4-F10 of the third independent review.
 // One test (or more) per rule; each fails when its rule is switched off (the mutation check of this round).
-// Everything here is SIMULATED (fake sources, ./fake-chain.ts, ./review/harness.ts) except the recorded real answers
-// in ./fixtures, which are public data recorded earlier. No network.
+// Everything here is SIMULATED (fake sources, ./fake-chain.ts, ./review/harness.ts) or SYNTHETIC (the route fixtures)
+// except the recorded answers of the Zcash sources in ./fixtures, which are public data recorded earlier. No network.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import { refHash } from '../src/terms.js';
 import type { VerifyResult, VerifySources } from '../src/verify.js';
 import { blockchairSource, SourceError } from '../src/zcash/sources.js';
 import { fakeChain, newCalls, type FakeChainOptions, type FakeSettlement, type FakeTransferTx } from './fake-chain.js';
-import { DEPOSIT, FACTORY, nativeTerms, PAYEE, PIN, REFUND, sampleTerms, TXID, VAULT_IMPL } from './helpers.js';
+import { DEPOSIT, FACTORY, nativeTerms, PAYEE, PIN, REFUND, sampleTerms, SYN_AMOUNT_IN, SYN_NOW, TXID, VAULT_IMPL } from './helpers.js';
 import { DEST, EXPIRY, ID, RH, VAULT, line, routeRec, run, sources, st, terms, zinfo, zsrc } from './review/harness.js';
 
 const read = (p: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8'));
@@ -82,15 +82,16 @@ describe('R4-F2: the hash lists of a route record are kept as sent and read by O
     expect('originChainTxHashes' in absent.swapDetails).toBe(false);
     expect('destinationChainTxHashes' in absent.swapDetails).toBe(false);
     expect(parseStatusResponse(raw({ originChainTxHashes: null })).swapDetails.originChainTxHashes).toBeNull();
-    // the recorded real answer: both lists are there and empty
-    const real = parseStatusResponse(read('./fixtures/route-status-unfunded.json').response);
-    expect(real.swapDetails.originChainTxHashes).toEqual([]);
-    expect(real.swapDetails.destinationChainTxHashes).toEqual([]);
+    // the synthetic unfunded answer: both lists are there and empty
+    const unfunded = parseStatusResponse(read('./fixtures/route-status-unfunded-synthetic.json').response);
+    expect(unfunded.swapDetails.originChainTxHashes).toEqual([]);
+    expect(unfunded.swapDetails.destinationChainTxHashes).toEqual([]);
   });
-  it('readRouteHashes: absent or null is "not reported yet" (no hash, no problem); a list of objects with a text hash is read whole', () => {
+  it('readRouteHashes: absent or null is "not reported yet" (no hash, no problem); a list of objects with a transaction hash is read whole', () => {
     for (const v of [undefined, null]) expect(readRouteHashes(v, 'origin')).toEqual({ hashes: [], positions: [], problems: [] });
     expect(readRouteHashes([], 'destination')).toEqual({ hashes: [], positions: [], problems: [] });
-    expect(readRouteHashes([{ hash: 'aa', explorerUrl: 'u' }, { hash: '' }], 'origin')).toEqual({ hashes: ['aa', ''], positions: [1, 2], problems: [] });
+    // Draft 5 (R5-F2): an entry is read only when its hash is 64 hexadecimal digits, with or without 0x (was: any text)
+    expect(readRouteHashes([{ hash: 'aa'.repeat(32), explorerUrl: 'u' }, { hash: `0x${'BB'.repeat(32)}` }], 'origin')).toEqual({ hashes: ['aa'.repeat(32), `0x${'BB'.repeat(32)}`], positions: [1, 2], problems: [] });
     expect(entry.readRouteHashes).toBe(readRouteHashes); // exported from the package entry
   });
   it('readRouteHashes: a value that is not a list is one problem', () => {
@@ -104,8 +105,9 @@ describe('R4-F2: the hash lists of a route record are kept as sent and read by O
     expect(readRouteHashes(0, 'destination').problems).toEqual(['the list itself: a number in place of the destination hash list']);
   });
   it('readRouteHashes: an entry that is not an object with a text hash is a problem that names the list, the position from 1 and the kind of value', () => {
-    const got = readRouteHashes([{ hash: 'aa' }, 12345, null, SECRET, { hash: 12345 }, {}, [SECRET], { hash: 'bb' }, true, { hash: null }, undefined], 'destination');
-    expect(got.hashes).toEqual(['aa', 'bb']);
+    // Draft 5 (R5-F2): the two readable entries carry transaction hashes (was: the texts 'aa' and 'bb')
+    const got = readRouteHashes([{ hash: 'aa'.repeat(32) }, 12345, null, SECRET, { hash: 12345 }, {}, [SECRET], { hash: 'bb'.repeat(32) }, true, { hash: null }, undefined], 'destination');
+    expect(got.hashes).toEqual(['aa'.repeat(32), 'bb'.repeat(32)]);
     expect(got.positions).toEqual([1, 8]);
     expect(got.problems).toEqual([
       'entry 2: a number in the destination hash list',
@@ -191,13 +193,13 @@ describe('R4-F2: the hash lists of a route record are kept as sent and read by O
 
 // ---------------------------------------------------------------------------------------------------------------
 describe('R4-F3 and R4-F10: the quote rules of SPEC draft 4, through the public validateQuoteResponse', () => {
-  const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-  const t = sampleTerms({ amount: 10n ** 18n, expiry: BigInt(Math.floor(NOW / 1000) + 24 * 3600) });
-  const ctx: QuoteContext = { terms: t, ...PIN, now: NOW, indicativeAmountIn: 4321005n };
+  const NOW = SYN_NOW;
+  const t = sampleTerms({ expiry: BigInt(Math.floor(NOW / 1000) + 24 * 3600) });
+  const ctx: QuoteContext = { terms: t, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   const request = (dry: boolean): QuoteRequest => buildQuoteRequest({ terms: t, ...PIN, refundTo: REFUND, dry, now: NOW });
-  /** A SIMULATED answer of the route to `req`: the recorded real quote, with the echo of this request. */
+  /** A SIMULATED answer of the route to `req`: the synthetic quote, with the echo of this request. */
   const answer = (req: QuoteRequest): any => {
-    const fx = read('./fixtures/route-quote-real.json') as { response: any };
+    const fx = read('./fixtures/route-quote-synthetic.json') as { response: any };
     const res = structuredClone(fx.response);
     res.quoteRequest = { ...res.quoteRequest, ...req };
     if (req.dry) delete res.quote.depositAddress;
@@ -260,14 +262,14 @@ describe('R4-F3 and R4-F10: the quote rules of SPEC draft 4, through the public 
     dryRes.quoteRequest.customRecipientMsg = 'x';
     expect(codes(dry, dryRes)).toEqual(['CUSTOM_RECIPIENT_MSG']);
   });
-  it('R4-F10: the recorded real answers name no other routing', () => {
-    const quote = read('./fixtures/route-quote-real.json').response.quoteRequest;
-    const status = read('./fixtures/route-status-unfunded.json').response.quoteResponse.quoteRequest;
+  it('R4-F10: the synthetic fixtures name no other routing', () => {
+    const quote = read('./fixtures/route-quote-synthetic.json').response.quoteRequest;
+    const status = read('./fixtures/route-status-unfunded-synthetic.json').response.quoteResponse.quoteRequest;
     for (const key of ['virtualChainRecipient', 'virtualChainRefundRecipient', 'customRecipientMsg']) {
       expect(quote[key] ?? null, `quote ${key}`).toBeNull();
       expect(status[key] ?? null, `status ${key}`).toBeNull();
     }
-    expect(status.virtualChainRecipient).toBeNull(); // the real status record echoes the key, as null
+    expect(status.virtualChainRecipient).toBeNull(); // the synthetic status record echoes the key, as null
   });
 });
 

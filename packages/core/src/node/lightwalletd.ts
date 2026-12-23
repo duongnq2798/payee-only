@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { credentials, loadPackageDefinition, status, type ServiceError } from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
 import { LIGHTWALLETD_DEFAULT_HOST, ZEC_ROCKS_OPERATOR } from '../constants.js';
+import { errorText, own } from '../errors.js';
 import { SourceError, txInfoFromRaw, type ZcashSource, type ZcashTxInfo } from '../zcash/sources.js';
 
 const PROTO = fileURLToPath(new URL('../../proto/lightwalletd.proto', import.meta.url));
 const TXID_RE = /^[0-9a-f]{64}$/;
 const FORK_HEIGHT = '18446744073709551615';
+/** A SourceError written by this library (see zcash/sources.ts): verifyReceipt shows its message whole. */
+const sourceError = (source: string, detail: string): SourceError => own(new SourceError(source, detail));
 
 /** RawTransaction as the proto loader returns it: bytes and the height as a decimal string. */
 export interface LightwalletdRawTx {
@@ -63,7 +66,7 @@ export function lightwalletdSource(opts: LightwalletdOptions = {}): ZcashSource 
       client = undefined;
     },
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
-      if (!TXID_RE.test(txid)) throw new SourceError(name, 'invalid transaction id');
+      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       const c = get();
       // lightwalletd takes the hash in internal byte order (reversed display order).
       const hash = Buffer.from(txid, 'hex').reverse();
@@ -73,14 +76,15 @@ export function lightwalletdSource(opts: LightwalletdOptions = {}): ZcashSource 
       } catch (e) {
         const se = e as ServiceError;
         if (se.code === status.NOT_FOUND) return null;
-        throw new SourceError(name, se.message ?? String(e));
+        // The text of a gRPC error comes from the server: a remote value, shown through remoteText (SPEC section 7).
+        throw sourceError(name, errorText(e));
       }
       if (!raw || !(raw.data instanceof Uint8Array) || raw.data.length === 0 || typeof raw.height !== 'string' || !/^[0-9]{1,20}$/.test(raw.height)) {
-        throw new SourceError(name, 'unexpected answer shape');
+        throw sourceError(name, 'unexpected answer shape');
       }
       // Height 0: not mined. Height 2^64-1: mined in a block that is not in the main chain.
       const mined = raw.height !== '0' && raw.height !== FORK_HEIGHT;
-      if (mined && raw.height.length > 9) throw new SourceError(name, 'height is out of range');
+      if (mined && raw.height.length > 9) throw sourceError(name, 'height is out of range');
       const height = mined ? Number(raw.height) : null;
       // Parse and, for version 4, check the id against the bytes before anything else is asked.
       const info = txInfoFromRaw({ source: name, txid, rawHex: Buffer.from(raw.data).toString('hex'), height, blockTime: null });

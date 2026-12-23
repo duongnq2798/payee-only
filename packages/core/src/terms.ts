@@ -2,7 +2,7 @@
 import { base64urlnopad } from '@scure/base';
 import { concat, getAddress, hexToBytes, keccak256, toBytes, zeroAddress, type Address, type Hex } from 'viem';
 import { ALLOWED_TOKENS, BNB_CHAIN_ID, MAX_LINK_EXPIRY, MAX_REFERENCE_BYTES } from './constants.js';
-import { TermsError } from './errors.js';
+import { HIDDEN_CHARACTER, TermsError } from './errors.js';
 import { isMainnetTransparentAddress } from './zcash/address.js';
 
 export { TermsError, type TermsErrorCode } from './errors.js';
@@ -56,16 +56,13 @@ const SALT_RE = /^0x[0-9a-f]{64}$/;
 const TXID_RE = /^[0-9a-f]{64}$/;
 const AMOUNT_RE = /^[0-9]+$/;
 const VERSION = 'v1';
-/**
- * SPEC section 4, by Unicode property and not by a list: a reference may not hold a code point of general category
- * Cc, Cf, Cs, Co, Zl or Zp, a Zs other than U+0020, a code point with Default_Ignorable_Code_Point, or U+2800.
- * These are the characters a payer cannot see or that change the reading order.
- */
-const HIDDEN_RE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/u;
 
-/** The first code point of `text` that the reference rule refuses, as "U+XXXX", or null when there is none. */
+/**
+ * The first code point of `text` that the reference rule refuses, as "U+XXXX", or null when there is none. SPEC section
+ * 4: a reference may not hold a character a payer cannot see or that changes the reading order (HIDDEN_CHARACTER).
+ */
 export function hiddenCharacterIn(text: string): string | null {
-  const m = HIDDEN_RE.exec(text);
+  const m = HIDDEN_CHARACTER.exec(text);
   if (!m) return null;
   return `U+${(m[0].codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}`;
 }

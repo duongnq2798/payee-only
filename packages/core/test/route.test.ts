@@ -3,17 +3,17 @@ import { fileURLToPath } from 'node:url';
 import { getAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { ASSET_ID_BNB, ASSET_ID_USDT_BNB, MAX_ZATOSHI, ROUTE_STATES, TOKENS_WITH_NATIVE, USDT_BNB } from '../src/constants.js';
-// The recorded real quote was made for a burn-style recipient that no terms derive. Its rules are therefore run through
-// checkQuoteAgainstAddress, which takes the invoice address as given and is not exported from the package entry; the
-// public validateQuoteResponse derives the address and is tested in test/review3/r3-resolved.test.ts.
+// The synthetic quote is made for terms the public functions produce, so the public validateQuoteResponse accepts it
+// (tested below). The rule tests run through checkQuoteAgainstAddress, which takes the invoice address as given and is
+// not exported from the package entry, so that a rule about the recipient can be changed on its own.
 import { checkQuoteAgainstAddress as validateQuoteResponse, type QuoteRulesContext as QuoteContext } from '../src/route.js';
 import { invoiceAddress } from '../src/invoice.js';
+import { validateQuoteResponse as validatePublicQuote } from '../src/route.js';
 import { buildQuoteRequest, formatZatoshi, parseStatusResponse, QuoteValidationError, RouteClient, RouteError, type QuoteProblem, type QuoteRequest } from '../src/route.js';
-import { DEPOSIT, nativeTerms, PIN, REFUND, sampleTerms } from './helpers.js';
+import { DEPOSIT, nativeTerms, PIN, REFUND, sampleTerms, SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS, syntheticAddress } from './helpers.js';
 
 const fx = (n: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url)), 'utf8'));
 const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-const INVOICE = getAddress('0xdead000000000000000000000000000000000000'); // the recipient of the recorded real quote
 
 describe('buildQuoteRequest', () => {
   it('matches the spec exactly (snapshot, key order included)', () => {
@@ -60,12 +60,13 @@ describe('buildQuoteRequest', () => {
   });
 });
 
-describe('validateQuoteResponse on the recorded real quote', () => {
-  const { request, response } = fx('route-quote-real.json') as { request: QuoteRequest; response: any };
-  const terms = sampleTerms({ amount: 10n ** 18n });
-  // NOW is one hour before the recorded request deadline and three days before the quote's own deadline.
-  // The fixture is a real quote (dry: false), so the indicative amount is required: its own amountIn is supplied.
-  const ctx: QuoteContext = { terms, invoiceAddress: INVOICE, now: NOW, indicativeAmountIn: 4321005n };
+describe('validateQuoteResponse on the synthetic quote', () => {
+  const fixture = fx('route-quote-synthetic.json') as { synthetic: boolean; note: string; request: QuoteRequest; response: any };
+  const { request, response } = fixture;
+  const terms = SYN_TERMS;
+  // SYN_NOW is two hours before the synthetic request deadline and three days and two hours before the quote deadline.
+  // The fixture has the form of a real quote (dry: false), so the indicative amount is required: its own amountIn is supplied.
+  const ctx: QuoteContext = { terms, invoiceAddress: SYN_INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   const clone = (): any => structuredClone(response);
   /** The same answer as the answer to a dry request: the echo says dry too, and (round 3, R4-F3) it carries no deposit address. */
   const asDry = (r: any): any => {
@@ -83,11 +84,18 @@ describe('validateQuoteResponse on the recorded real quote', () => {
       throw e;
     }
   };
-  it('accepts the untouched real response and returns what the wallet needs', () => {
+  it('accepts the untouched synthetic response and returns what the wallet needs', () => {
     const v = validateQuoteResponse(request, response, ctx);
     expect(v.depositAddress).toBe(DEPOSIT);
     expect(v.amountInZat).toBe(4321005n);
     expect(v.amountInFormatted).toBe('0.04321005');
+  });
+  it('the synthetic quote is one the public functions can produce: built request, derived addresses, accepted by the public validator', () => {
+    expect(fixture.synthetic).toBe(true);
+    expect(fixture.note).toMatch(/NOT an answer of the route/);
+    expect(request).toEqual(buildQuoteRequest({ terms, ...PIN, refundTo: syntheticAddress('synthetic fixture: route refund address'), dry: false, now: SYN_NOW }));
+    expect(response.quote.depositAddress).toBe(syntheticAddress('synthetic fixture: route deposit address'));
+    expect(validatePublicQuote(request, response, { terms, ...PIN, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN })).toEqual({ depositAddress: DEPOSIT, amountInZat: 4321005n, amountInFormatted: '0.04321005', quoteDeadline: '2026-12-04T14:00:00.000Z' });
   });
   it('rejects a changed recipient', () => {
     const r = clone();
@@ -99,16 +107,16 @@ describe('validateQuoteResponse on the recorded real quote', () => {
     const r = clone();
     r.quoteRequest.destinationAsset = ASSET_ID_BNB;
     expect(problemsOf(r)).toEqual(['DESTINATION_ASSET']);
-    expect(problemsOf(response, request, { ...ctx, terms: nativeTerms({ amount: 10n ** 18n }), allowedTokens: TOKENS_WITH_NATIVE })).toEqual(['DESTINATION_ASSET', 'DESTINATION_ASSET']); // the echo and the held request
+    expect(problemsOf(response, request, { ...ctx, terms: nativeTerms({ amount: SYN_TERMS.amount }), allowedTokens: TOKENS_WITH_NATIVE })).toEqual(['DESTINATION_ASSET', 'DESTINATION_ASSET']); // the echo and the held request
     // without the wider allow list the terms themselves are refused
-    expect(problemsOf(response, request, { ...ctx, terms: nativeTerms({ amount: 10n ** 18n }) })).toContain('TERMS');
+    expect(problemsOf(response, request, { ...ctx, terms: nativeTerms({ amount: SYN_TERMS.amount }) })).toContain('TERMS');
   });
   it('rejects a changed amount, and a quote that would deliver less', () => {
     const r = clone();
-    r.quoteRequest.amount = '999999999999999999';
+    r.quoteRequest.amount = '24999999999999999999';
     expect(problemsOf(r)).toEqual(['AMOUNT']);
     const low = clone();
-    low.quote.amountOut = '999999999999999999';
+    low.quote.amountOut = '24999999999999999999';
     expect(problemsOf(low)).toContain('AMOUNT_OUT_TOO_LOW');
     const lowMin = clone();
     lowMin.quote.minAmountOut = '1';
@@ -163,7 +171,7 @@ describe('validateQuoteResponse on the recorded real quote', () => {
     delete none.quote.minAmountOut;
     expect(problemsOf(none)).toEqual(['AMOUNT_OUT_TOO_LOW']);
     const more = clone();
-    more.quote.amountOut = '1000000000000000001';
+    more.quote.amountOut = '25000000000000000001';
     expect(problemsOf(more)).toEqual([]);
   });
   it('SPEC 6.5: amountIn is a positive integer, at most 21 million ZEC and at most 110% of the indicative quote', () => {
@@ -173,15 +181,15 @@ describe('validateQuoteResponse on the recorded real quote', () => {
       r.quote.amountInFormatted = formatZatoshi(zat);
       return problemsOf(r, request, { ...ctx, indicativeAmountIn: zat, ...c }); // by default the indicative amount is the amount itself
     };
-    expect(withIn(4321005n, { indicativeAmountIn: 4321005n })).toEqual([]);
+    expect(withIn(4321005n, { indicativeAmountIn: SYN_AMOUNT_IN })).toEqual([]);
     expect(withIn(110n, { indicativeAmountIn: 100n })).toEqual([]); // exactly 110%
     expect(withIn(111n, { indicativeAmountIn: 100n })).toEqual(['AMOUNT_IN_TOO_HIGH']);
-    expect(withIn(182441n, { indicativeAmountIn: 4321005n })).toEqual(['AMOUNT_IN_TOO_HIGH']); // 110% is 182440.5
-    expect(withIn(182440n, { indicativeAmountIn: 4321005n })).toEqual([]);
-    expect(withIn(1n, { indicativeAmountIn: 4321005n })).toEqual([]); // cheaper is fine
+    expect(withIn(4753106n, { indicativeAmountIn: SYN_AMOUNT_IN })).toEqual(['AMOUNT_IN_TOO_HIGH']); // 110% is 4753105.5
+    expect(withIn(4753105n, { indicativeAmountIn: SYN_AMOUNT_IN })).toEqual([]);
+    expect(withIn(1n, { indicativeAmountIn: SYN_AMOUNT_IN })).toEqual([]); // cheaper is fine
     expect(withIn(MAX_ZATOSHI)).toEqual([]);
     expect(withIn(MAX_ZATOSHI + 1n)).toEqual(['AMOUNT_IN_TOO_HIGH']);
-    expect(withIn(MAX_ZATOSHI, { indicativeAmountIn: 4321005n })).toEqual(['AMOUNT_IN_TOO_HIGH']);
+    expect(withIn(MAX_ZATOSHI, { indicativeAmountIn: SYN_AMOUNT_IN })).toEqual(['AMOUNT_IN_TOO_HIGH']);
     expect(() => withIn(4321005n, { indicativeAmountIn: 0n })).toThrow(RouteError);
     expect(() => withIn(4321005n, { indicativeAmountIn: 1.5 as never })).toThrow(RouteError);
   });
@@ -192,7 +200,7 @@ describe('validateQuoteResponse on the recorded real quote', () => {
       return problemsOf(r);
     };
     for (const ok of ['0.04321005']) expect(fmt(ok)).toEqual([]);
-    for (const bad of ['0.043210050', '0.0432100500', '0.043210049', '.004321005', '00.04321005', '0.04321005 ', '1.65855e-3', '0,004321005', '4321005', '', null, 0.04321005]) expect(fmt(bad), String(bad)).toEqual(['AMOUNT_IN']);
+    for (const bad of ['0.043210050', '0.0432100500', '0.043210049', '.04321005', '00.04321005', '0.04321005 ', '4.321005e-2', '0,04321005', '4321005', '', null, 0.04321005]) expect(fmt(bad), String(bad)).toEqual(['AMOUNT_IN']);
     // a whole number of ZEC may be written with or without decimals, but never rounded
     const whole = clone();
     whole.quote.amountIn = '200000000';
@@ -207,11 +215,11 @@ describe('validateQuoteResponse on the recorded real quote', () => {
   });
   it('SPEC 6.5: neither the request deadline nor the quote deadline may have passed', () => {
     const at = (now: number | Date): QuoteProblem['code'][] => problemsOf(response, request, { ...ctx, now });
-    expect(at(Date.parse('2026-12-22T04:49:12.993Z'))).toEqual([]);
-    expect(at(Date.parse('2026-12-22T04:49:12.994Z'))).toEqual(['DEADLINE']); // the request deadline itself
+    expect(at(Date.parse('2026-12-01T13:59:59.999Z'))).toEqual([]);
+    expect(at(Date.parse('2026-12-01T14:00:00.000Z'))).toEqual(['DEADLINE']); // the request deadline itself
     expect(at(new Date('2026-12-04T14:00:00.000Z'))).toEqual(['DEADLINE', 'QUOTE_DEADLINE']);
     const stale = clone();
-    stale.quote.deadline = '2026-12-22T03:49:12.994Z'; // equal to now
+    stale.quote.deadline = '2026-12-01T12:00:00.000Z'; // equal to now
     expect(problemsOf(stale)).toEqual(['QUOTE_DEADLINE']);
     for (const bad of ['yesterday', '', 5, {}]) {
       const r = clone();
@@ -224,14 +232,14 @@ describe('validateQuoteResponse on the recorded real quote', () => {
     expect(problemsOf(asDry(none), { ...request, dry: true })).toEqual([]); // an indicative quote need not
     expect(validateQuoteResponse(request, response, ctx).quoteDeadline).toBe('2026-12-04T14:00:00.000Z');
     expect(() => validateQuoteResponse(request, response, { ...ctx, now: new Date('x') })).toThrow(RouteError);
-    expect(() => validateQuoteResponse(request, response, { terms, invoiceAddress: INVOICE } as never)).toThrow(RouteError);
+    expect(() => validateQuoteResponse(request, response, { terms, invoiceAddress: SYN_INVOICE } as never)).toThrow(RouteError);
   });
   it('SPEC 6.5: the terms are validated, and a token without a route asset is a problem of its own', () => {
     expect(problemsOf(response, request, { ...ctx, terms: sampleTerms({ amount: 0n }) })).toContain('TERMS');
     const odd = getAddress('0x2170Ed0880ac9A755fd29B2688956BD959F933F8');
     const r = clone();
     delete r.quoteRequest.destinationAsset;
-    expect(problemsOf(r, request, { ...ctx, terms: sampleTerms({ amount: 10n ** 18n, token: odd }), allowedTokens: [odd] })).toEqual(['DESTINATION_ASSET', 'DESTINATION_ASSET']);
+    expect(problemsOf(r, request, { ...ctx, terms: { ...SYN_TERMS, token: odd }, allowedTokens: [odd] })).toEqual(['DESTINATION_ASSET', 'DESTINATION_ASSET']);
   });
   it('formatZatoshi: 8 decimals at most, no trailing zeros, no exponent, bigint only', () => {
     expect(formatZatoshi(4321005n)).toBe('0.04321005');
@@ -254,21 +262,21 @@ describe('validateQuoteResponse on the recorded real quote', () => {
     r.quoteRequest.amount = '1';
     expect(problemsOf(r).sort()).toEqual(['AMOUNT', 'RECIPIENT']);
   });
-  it('USDT constant is what the real quote targets', () => {
+  it('USDT constant is what the synthetic quote targets', () => {
     expect(request.destinationAsset).toBe(ASSET_ID_USDT_BNB);
     expect(USDT_BNB.toLowerCase()).toBe('0x55d398326f99059ff775485246999027b3197955');
   });
 });
 
 describe('status', () => {
-  it('parses the recorded real PENDING_DEPOSIT response', () => {
-    const s = parseStatusResponse(fx('route-status-unfunded.json').response);
+  it('parses the synthetic PENDING_DEPOSIT response', () => {
+    const s = parseStatusResponse(fx('route-status-unfunded-synthetic.json').response);
     expect(s.status).toBe('PENDING_DEPOSIT');
     expect(s.swapDetails.originChainTxHashes).toEqual([]);
-    expect(s.quoteResponse?.quoteRequest.recipient).toBe('0xdead000000000000000000000000000000000000');
+    expect(s.quoteResponse?.quoteRequest.recipient).toBe('0x1621309Aa0aD528c8Dc6adc276D263c4936B968C');
   });
   it.each([...ROUTE_STATES])('parses state %s', (state) => {
-    const base = fx('route-status-unfunded.json').response;
+    const base = fx('route-status-unfunded-synthetic.json').response;
     expect(parseStatusResponse({ ...base, status: state }).status).toBe(state);
   });
   it('rejects an unknown state and a non-object', () => {
@@ -289,10 +297,10 @@ describe('RouteClient with an injected fetch', () => {
     });
   it('calls the four endpoints with the documented shapes', async () => {
     calls.length = 0;
-    const status = fx('route-status-unfunded.json').response;
-    const c = mk((url) => (url.includes('/v0/tokens') ? { status: 200, body: [{ assetId: ASSET_ID_BNB, decimals: 18, blockchain: 'bsc', symbol: 'BNB' }] } : url.includes('/v0/quote') ? { status: 201, body: fx('route-quote-real.json').response } : { status: 200, body: status }));
+    const status = fx('route-status-unfunded-synthetic.json').response;
+    const c = mk((url) => (url.includes('/v0/tokens') ? { status: 200, body: [{ assetId: ASSET_ID_BNB, decimals: 18, blockchain: 'bsc', symbol: 'BNB' }] } : url.includes('/v0/quote') ? { status: 201, body: fx('route-quote-synthetic.json').response } : { status: 200, body: status }));
     expect((await c.tokens())[0]!.symbol).toBe('BNB');
-    const q = await c.quote(fx('route-quote-real.json').request);
+    const q = await c.quote(fx('route-quote-synthetic.json').request);
     expect(q.quote.depositAddress).toBe(DEPOSIT);
     expect((await c.status('t1abc')).status).toBe('PENDING_DEPOSIT');
     expect((await c.submitDeposit({ txHash: 'ab'.repeat(32), depositAddress: 't1abc' })).status).toBe('PENDING_DEPOSIT');

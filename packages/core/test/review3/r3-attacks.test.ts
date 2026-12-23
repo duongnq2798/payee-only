@@ -15,7 +15,7 @@ import { VERDICT_CODES, VERDICT_FLAGS, verifyReceipt, type VerdictCode, type Ver
 import { SourceError, blockchairSource, chainsafeLightwalletdSource, txInfoProblem, zecblockSource } from '../../src/zcash/sources.js';
 import { TruncatedTx, parseTransparentPrefix } from '../../src/zcash/tx.js';
 import { settledLog, type FakeLogFields } from '../fake-chain.js';
-import { DEPOSIT, FACTORY, PAYEE, PIN, REFUND, TXID, VAULT_IMPL, goodJson, rawBlob, sampleTerms } from '../helpers.js';
+import { DEPOSIT, FACTORY, PAYEE, PIN, REFUND, TXID, VAULT_IMPL, goodJson, rawBlob, sampleTerms, SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS } from '../helpers.js';
 import { DEST, EXPIRY, ID, OTHER, PAID_CODES, QUOTED, RH, VAULT, line, routeRec, run, sources, st, terms, zinfo, zsrc } from '../review/harness.js';
 
 const read = (p: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8'));
@@ -409,14 +409,16 @@ describe('R3 Zcash sources: answers that must not be used', () => {
     }
   });
   it('Blockchair: values as floats, negative numbers, hex or exponent strings, a height of 0, an answer for another id', async () => {
-    const body = (tx: Record<string, unknown> = {}, outputs: unknown[] = [{ recipient: DEPOSIT, value: 5 }]): unknown => ({ data: { [TXID]: { transaction: { hash: TXID, version: 5, block_id: 3_693_577, time: '2026-12-19 15:05:10', input_count: 0, ...tx }, inputs: [], outputs } } });
+    // Draft 4 (R4-F5): a Blockchair transaction answer is read only with the service's own status code 200 (context.code).
+    const body = (tx: Record<string, unknown> = {}, outputs: unknown[] = [{ recipient: DEPOSIT, value: 5 }]): unknown => ({ context: { code: 200 }, data: { [TXID]: { transaction: { hash: TXID, version: 5, block_id: 3_693_577, time: '2026-12-19 15:05:10', input_count: 0, ...tx }, inputs: [], outputs } } });
     const get = (b: unknown) => blockchairSource(jsonFetch(b)).getTx(TXID);
     for (const value of [5.5, -1, '5.5', '-1', '0x5', '5e3', '', ' 5', null, undefined, true, [5], 2_100_000_000_000_001, '2100000000000001', 1e300]) await expect(get(body({}, [{ recipient: DEPOSIT, value }])), String(value)).rejects.toBeInstanceOf(SourceError);
     for (const input_count of [-1, 0.5, '0', null, undefined, 1e300]) await expect(get(body({ input_count })), String(input_count)).rejects.toBeInstanceOf(SourceError);
     for (const block_id of [0, 1.5, '3693577', -2, 1e300]) await expect(get(body({ block_id })), String(block_id)).rejects.toBeInstanceOf(SourceError);
     for (const hash of ['ee'.repeat(32), TXID.toUpperCase(), undefined]) await expect(get(body({ hash })), String(hash)).rejects.toBeInstanceOf(SourceError);
     // the entry is keyed by another id: the source does not know this transaction
-    expect(await blockchairSource(jsonFetch({ data: { ['ee'.repeat(32)]: { transaction: { hash: TXID }, outputs: [] } } })).getTx(TXID)).toBeNull();
+    // Draft 4 (R4-F5): "does not know this transaction" is said only under the service's own status code 200.
+    expect(await blockchairSource(jsonFetch({ context: { code: 200 }, data: { ['ee'.repeat(32)]: { transaction: { hash: TXID }, outputs: [] } } })).getTx(TXID)).toBeNull();
     // not in a block: no height, no block time
     expect(await get(body({ block_id: -1 }))).toMatchObject({ height: null, blockTime: null });
     // an output to something that is not a mainnet t-address has no address
@@ -467,10 +469,9 @@ describe('R3 Zcash sources: answers that must not be used', () => {
 });
 
 describe('R3 quote validation: every echoed field altered one at a time, and the bounds at their edges', () => {
-  const fx = read('../fixtures/route-quote-real.json') as { request: QuoteRequest; response: any };
-  const INVOICE = getAddress('0xdead000000000000000000000000000000000000');
-  const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-  const ctx: QuoteContext = { terms: sampleTerms({ amount: 10n ** 18n }), invoiceAddress: INVOICE, now: NOW, indicativeAmountIn: 4321005n };
+  const fx = read('../fixtures/route-quote-synthetic.json') as { request: QuoteRequest; response: any };
+  const NOW = SYN_NOW;
+  const ctx: QuoteContext = { terms: SYN_TERMS, invoiceAddress: SYN_INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   const codes = (res: unknown, req: QuoteRequest = fx.request, c: QuoteContext = ctx): QuoteProblem['code'][] => {
     try {
       validateQuoteResponse(req, res, c);
@@ -489,7 +490,7 @@ describe('R3 quote validation: every echoed field altered one at a time, and the
     ['recipient', 'RECIPIENT'], ['recipientType', 'RECIPIENT_TYPE'], ['destinationAsset', 'DESTINATION_ASSET'], ['amount', 'AMOUNT'], ['swapType', 'SWAP_TYPE'], ['originAsset', 'ORIGIN_ASSET'],
     ['refundTo', 'REFUND_TO'], ['refundType', 'REFUND_TYPE'], ['depositType', 'DEPOSIT_TYPE'], ['depositMode', 'DEPOSIT_MODE'], ['deadline', 'DEADLINE'],
   ];
-  it('the untouched real answer passes and returns the locally formatted amount and the route deposit address', () => {
+  it('the untouched synthetic answer passes and returns the locally formatted amount and the route deposit address', () => {
     expect(validateQuoteResponse(fx.request, fx.response, ctx)).toEqual({ depositAddress: fx.response.quote.depositAddress, amountInZat: 4321005n, amountInFormatted: '0.04321005', quoteDeadline: fx.response.quote.deadline });
   });
   it.each(echoed)('echoed %s altered, removed, null or of another type: %s is reported and nothing else', (field, code) => {
@@ -518,8 +519,8 @@ describe('R3 quote validation: every echoed field altered one at a time, and the
     expect(at(111n, 100n)).toEqual(['AMOUNT_IN_TOO_HIGH']);
     expect(at(1n, 1n)).toEqual([]);
     expect(at(2n, 1n)).toEqual(['AMOUNT_IN_TOO_HIGH']);
-    expect(at(4321005n, 3928187n)).toEqual([]); // 4321005 * 100 = 432100500 <= 3928187 * 110 = 432100580
-    expect(at(4321005n, 3928186n)).toEqual(['AMOUNT_IN_TOO_HIGH']); // 3928186 * 110 = 16585470
+    expect(at(4321005n, 3928187n)).toEqual([]); // 4321005 * 100 = 432100500 <= 3928187 * 110 = 432100570
+    expect(at(4321005n, 3928186n)).toEqual(['AMOUNT_IN_TOO_HIGH']); // 3928186 * 110 = 432100460
     expect(at(2_100_000_000_000_000n, 2_100_000_000_000_000n)).toEqual([]);
     expect(at(2_100_000_000_000_001n, 2_100_000_000_000_001n)).toEqual(['AMOUNT_IN_TOO_HIGH']); // above 21 million ZEC, whatever the indicative amount
     expect(at(1n, 1_000_000n)).toEqual([]); // a cheaper quote is fine
@@ -535,8 +536,8 @@ describe('R3 quote validation: every echoed field altered one at a time, and the
     expect(codes(fx.response, fx.request, { ...ctx, now: new Date(Date.parse(fx.request.deadline) - 1) })).toEqual([]);
   });
   it('amountOut and minAmountOut one unit below the terms', () => {
-    expect(mut((r) => (r.quote.amountOut = (10n ** 18n - 1n).toString()))).toEqual(['AMOUNT_OUT_TOO_LOW']);
-    expect(mut((r) => (r.quote.minAmountOut = (10n ** 18n - 1n).toString()))).toEqual(['AMOUNT_OUT_TOO_LOW']);
+    expect(mut((r) => (r.quote.amountOut = (SYN_TERMS.amount - 1n).toString()))).toEqual(['AMOUNT_OUT_TOO_LOW']);
+    expect(mut((r) => (r.quote.minAmountOut = (SYN_TERMS.amount - 1n).toString()))).toEqual(['AMOUNT_OUT_TOO_LOW']);
     expect(mut((r) => delete r.quote.minAmountOut)).toEqual(['AMOUNT_OUT_TOO_LOW']);
   });
   it('every problem is reported, not only the first', () => {
@@ -577,9 +578,9 @@ describe('R3 amount formatting: the string for the wallet', () => {
     }
   });
   it('the server string must be the same number written plainly: trailing zeros, leading zeros, more than 8 decimals are refused', () => {
-    const fx = read('../fixtures/route-quote-real.json') as { request: QuoteRequest; response: any };
-    const ctx: QuoteContext = { terms: sampleTerms({ amount: 10n ** 18n }), invoiceAddress: getAddress('0xdead000000000000000000000000000000000000'), now: Date.parse('2026-12-22T03:49:12.994Z'), indicativeAmountIn: 4321005n };
-    for (const f of ['0.043210050', '00.04321005', '0.043210049', '.004321005', '0.04321005 ', '1.65855e-3', '0,004321005', '0.04321006']) {
+    const fx = read('../fixtures/route-quote-synthetic.json') as { request: QuoteRequest; response: any };
+    const ctx: QuoteContext = { terms: SYN_TERMS, invoiceAddress: SYN_INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
+    for (const f of ['0.043210050', '00.04321005', '0.043210049', '.04321005', '0.04321005 ', '4.321005e-2', '0,04321005', '0.04321006']) {
       const res = structuredClone(fx.response);
       res.quote.amountInFormatted = f;
       expect(() => validateQuoteResponse(fx.request, res, ctx), f).toThrow(QuoteValidationError);
@@ -685,7 +686,9 @@ describe('R3 decisions of SPEC draft 3 on what was CURRENT BEHAVIOUR under draft
     expect(cut.verdict.code, line(cut)).toBe('NOT_VERIFIABLE');
     expect(cut.verdict.code).not.toBe('PARTIALLY_PAID');
     expect(st(cut, 'bnb-transfer')).toBe('unavailable');
-    expect(cut.checks[4]!.actual).toContain(h2.slice(0, -1));
+    // Draft 5 (R5-F2): the entry is named by list, position and kind, never by its value.
+    expect(cut.checks[4]!.actual).toContain('entry 2: a text of 65 characters that is not a transaction hash in the destination hash list');
+    expect(cut.checks[4]!.actual).not.toContain(h2.slice(0, -1));
     // listed cleanly, the same data reads as paid
     expect((await run(sources({ route: routeRec({ dest: [h1, h2] }), bnb: { txs } }))).verdict.code).toBe('PAID_ON_TIME_SHIELDED');
   });
@@ -703,17 +706,31 @@ describe('R3 decisions of SPEC draft 3 on what was CURRENT BEHAVIOUR under draft
     for (const ok of ['Rechnung Nr. 42 — café ☕ 日本', 'فاتورة ١٢', 'a b', '⠁⠃ braille with dots']) expect(() => validateTerms(sampleTerms({ reference: ok })), ok).not.toThrow();
   });
   it('R3-F10 (SPEC draft 3): the echo of dry and slippageTolerance must equal the request; minAmountIn above amountIn and unknown echoed fields are still not looked at', () => {
-    const fx = read('../fixtures/route-quote-real.json') as { request: QuoteRequest; response: any };
-    const ctx: QuoteContext = { terms: sampleTerms({ amount: 10n ** 18n }), invoiceAddress: getAddress('0xdead000000000000000000000000000000000000'), now: Date.parse('2026-12-22T03:49:12.994Z'), indicativeAmountIn: 4321005n };
+    const fx = read('../fixtures/route-quote-synthetic.json') as { request: QuoteRequest; response: any };
+    const ctx: QuoteContext = { terms: SYN_TERMS, invoiceAddress: SYN_INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
     for (const [m, code] of [[(r: any) => (r.quoteRequest.dry = true), /DRY/], [(r: any) => (r.quoteRequest.slippageTolerance = 5000), /SLIPPAGE/], [(r: any) => delete r.quoteRequest.dry, /DRY/], [(r: any) => delete r.quoteRequest.slippageTolerance, /SLIPPAGE/]] as const) {
       const res = structuredClone(fx.response);
       m(res);
       expect(() => validateQuoteResponse(fx.request, res, ctx)).toThrow(code);
     }
-    for (const m of [(r: any) => (r.quote.minAmountIn = '99999999999'), (r: any) => (r.quoteRequest.virtualChainRecipient = OTHER)]) {
+    // Draft 4 (R4-F10): the echoed request must not name other routing. An echo that carries virtualChainRecipient was
+    // "not looked at" under draft 3; it is now refused with its own problem code. The original point of this test is kept
+    // with a field the SPEC does not list (`referral`): such a field is still not compared.
+    for (const m of [(r: any) => (r.quote.minAmountIn = '99999999999'), (r: any) => (r.quoteRequest.referral = OTHER)]) {
       const res = structuredClone(fx.response);
       m(res);
       expect(() => validateQuoteResponse(fx.request, res, ctx)).not.toThrow();
+    }
+    {
+      const res = structuredClone(fx.response);
+      res.quoteRequest.virtualChainRecipient = OTHER;
+      let problems: string[] = [];
+      try {
+        validateQuoteResponse(fx.request, res, ctx);
+      } catch (e) {
+        problems = ((e as { problems?: Array<{ code: string }> }).problems ?? []).map((p) => p.code);
+      }
+      expect(problems).toEqual(['VIRTUAL_CHAIN_RECIPIENT']);
     }
   });
   it('R3-F2 context (SPEC: IN_PROGRESS needs only a matching record): an unfunded quote and any transaction id read as "Payment in progress"', async () => {

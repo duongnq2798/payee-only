@@ -3,10 +3,11 @@
 // unexpected shape makes its check "unavailable". Browser-safe.
 import type { Address, Hex } from 'viem';
 import { chainIdProblem, readDestinationTx, readSettlementHistory, readSettlementRecord, type BnbReader, type DestinationTx, type SettlementHistory, type SettlementRecord } from './bnb.js';
-import { ASSET_ID_ZEC, MAX_ZATOSHI, NATIVE_TOKEN, ROUTE_BASE_URL, ZCASH_AFTER_BNB_MAX_SECONDS, routeAssetIdOf } from './constants.js';
+import { ASSET_ID_ZEC, MAX_DESTINATION_TRANSACTIONS, MAX_ZATOSHI, NATIVE_TOKEN, ROUTE_BASE_URL, ZCASH_AFTER_BNB_MAX_SECONDS, routeAssetIdOf } from './constants.js';
 import { invoiceAddress as deriveInvoiceAddress, invoiceId as deriveInvoiceId } from './invoice.js';
 import { RouteError, parseStatusResponse, readRouteHashes, type StatusResponse } from './route.js';
 import { refHash, validateTerms, type Terms } from './terms.js';
+import { errorText, remoteText, shownEntries } from './errors.js';
 import { isMainnetTransparentAddress } from './zcash/address.js';
 import { sameTxFacts, txInfoProblem, type ZcashSource, type ZcashTxInfo } from './zcash/sources.js';
 
@@ -103,7 +104,13 @@ export interface VerifyResult {
 }
 
 const TXID_RE = /^[0-9a-f]{64}$/;
-const msg = (e: unknown): string => (e instanceof Error ? e.message.split('\n')[0] ?? e.message : String(e));
+/** The text of an error about the receipt data itself (the terms, the deposit address, the transaction id): local input, the library's own words. */
+const localMsg = (e: unknown): string => (e instanceof Error ? e.message.split('\n')[0] ?? e.message : String(e));
+/**
+ * The text of an error of a source (the route, a Zcash source, a BNB Chain node). An error this library wrote is shown
+ * whole; any other error text is a remote value and goes through remoteText (SPEC section 7).
+ */
+const msg = (e: unknown): string => errorText(e);
 const bscTx = (h: string): string => `https://bscscan.com/tx/${h}`;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const TRUST_NOTE =
@@ -124,30 +131,21 @@ async function readZcash(src: ZcashSource, txid: string): Promise<ZRead> {
 }
 
 /**
- * The destination entries of a route record (SPEC section 7, row bnb-transfer). The list is read by readRouteHashes,
- * the one reader of a route hash list. Each text hash is trimmed and lowercased, then the list is deduplicated; a hash
- * written without the 0x prefix is the same hash and gets the prefix.
- * - `shape`: the problems readRouteHashes found (the list is no list, an entry is no object with a text hash). They
- *   name the position and the kind of value, never the value.
- * - `unreadable`: those problems, and every text hash that is still not 64 hex digits, shown cut and escaped.
- * With any of them the caller makes the transfer check unavailable: no verdict is stated from a record that was only
- * partly read.
+ * The destination entries of a route record (SPEC section 7, rows route and bnb-transfer). The list is read by
+ * readRouteHashes, the one reader of a route hash list: an entry can be read only when it is an object whose `hash`,
+ * after trimming, is a text of 64 hexadecimal digits, with or without 0x. Each hash is lowercased and gets the 0x
+ * prefix, then the list is deduplicated.
+ * - `problems`: what readRouteHashes could not read (the list is no list, an entry is no object with a text hash, a
+ *   text hash is not a transaction hash). Each names the position and the kind of value, never the value.
+ * With any problem the caller makes the transfer check unavailable and the verdict NOT_VERIFIABLE, in every route
+ * state: no verdict is stated from a record that was only partly read.
  */
-function destinationHashes(rawList: unknown): { hashes: Hex[]; unreadable: string[]; shape: string[] } {
+function destinationHashes(rawList: unknown): { hashes: Hex[]; problems: string[] } {
   const hashes = new Set<Hex>();
-  const show = (v: string): string => JSON.stringify(v).slice(0, 90);
   const read = readRouteHashes(rawList, 'destination');
-  const unreadable: string[] = [...read.problems];
-  read.hashes.forEach((h, k) => {
-    const m = /^(?:0x)?([0-9a-f]{64})$/.exec(h.trim().toLowerCase());
-    if (m) hashes.add(`0x${m[1] as string}`);
-    else unreadable.push(`entry ${read.positions[k] as number}: ${show(h)}`);
-  });
-  return { hashes: [...hashes], unreadable, shape: read.problems };
+  for (const h of read.hashes) hashes.add(`0x${h.toLowerCase().replace(/^0x/, '')}`);
+  return { hashes: [...hashes], problems: read.problems };
 }
-
-/** At most five problems of a list in one text; the rest is counted. */
-const shownProblems = (xs: string[]): string => (xs.length <= 5 ? xs.join('; ') : `${xs.slice(0, 5).join('; ')}; and ${xs.length - 5} more`);
 
 const listOf = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
@@ -203,10 +201,10 @@ export async function verifyReceipt(input: ReceiptInput, s: VerifySources): Prom
     vault = deriveInvoiceAddress(terms, { factory: s.factory, vaultImplementation: s.vaultImplementation });
   } catch (e) {
     const checks: Check[] = [
-      { id: 'terms', status: 'fail', expected: 'valid terms, deposit address and transaction id', actual: msg(e), source: 'local', url: null },
+      { id: 'terms', status: 'fail', expected: 'valid terms, deposit address and transaction id', actual: localMsg(e), source: 'local', url: null },
       ...unavailableChecks(rest, 'terms are invalid'),
     ];
-    return notVerifiable(checks, `invalid receipt data: ${msg(e)}`);
+    return notVerifiable(checks, `invalid receipt data: ${localMsg(e)}`);
   }
   const termsCheck: Check = {
     id: 'terms',
@@ -309,9 +307,8 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   let originMissing = false;
   let quotedZat: bigint | null = null;
   let destHashes: Hex[] = [];
-  let destUnreadable: string[] = [];
-  /** The destination list is no list, or holds an entry that is no object with a text hash. */
-  let destShape: string[] = [];
+  /** What could not be read of the destination list: it is no list, or holds an entry that cannot be read. Stated in bnb-transfer only. */
+  let destProblems: string[] = [];
   if (!routeRes.ok) {
     const e = routeRes.e;
     const why = e instanceof RouteError && e.httpStatus === 404 ? 'the route has no record of this deposit address (records may expire)' : msg(e);
@@ -321,24 +318,31 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     const st = route.status;
     const qr: unknown = route.quoteResponse?.quoteRequest;
     const q: unknown = route.quoteResponse?.quote;
-    ({ hashes: destHashes, unreadable: destUnreadable, shape: destShape } = destinationHashes(route.swapDetails.destinationChainTxHashes));
+    ({ hashes: destHashes, problems: destProblems } = destinationHashes(route.swapDetails.destinationChainTxHashes));
     // The origin list goes through the same reader. A problem in it makes this check unavailable.
-    const originRead = readRouteHashes(route.swapDetails.originChainTxHashes, 'origin');
-    const originListed = originRead.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')).includes(zcashTxid);
-    const destListed = destHashes.length + destUnreadable.length;
+    const rawOrigin: unknown = route.swapDetails.originChainTxHashes;
+    const originRead = readRouteHashes(rawOrigin, 'origin');
+    // "Lists the transaction of this receipt" is decided on the hash text AS THE ROUTE SENT IT, in any case and with or
+    // without 0x, as before draft 5: an entry that only becomes the id after trimming can be read (it is no problem of
+    // the list) but is not the id of this receipt.
+    const originListed = originRead.positions.some((p) => {
+      const sent: unknown = ((rawOrigin as unknown[])[p - 1] as { hash?: unknown } | null)?.hash;
+      return typeof sent === 'string' && sent.toLowerCase().replace(/^0x/, '') === zcashTxid;
+    });
     const problems: string[] = [];
     if (!isRecord(qr) || !isRecord(q)) {
       routeCheck = { id: 'route', status: 'unavailable', expected: routeExpected, actual: `status ${st}; the record carries no quote to compare with the terms`, source: 'route status', url: routeUrl };
     } else {
-      if (q.depositAddress !== depositAddress) problems.push(`the record is for deposit address ${String(q.depositAddress)}, not for this one`);
-      if (qr.swapType !== 'EXACT_OUTPUT') problems.push(`swap type ${String(qr.swapType)} is not EXACT_OUTPUT`);
-      if (qr.originAsset !== ASSET_ID_ZEC) problems.push(`origin asset ${String(qr.originAsset)} is not ZEC`);
-      if (typeof qr.recipient !== 'string' || qr.recipient.toLowerCase() !== vault.toLowerCase()) problems.push(`recipient ${String(qr.recipient)} is not the invoice address`);
+      // The fields of the record are values of a remote answer: each goes through remoteText (SPEC section 7).
+      if (q.depositAddress !== depositAddress) problems.push(`the record is for deposit address ${remoteText(q.depositAddress)}, not for this one`);
+      if (qr.swapType !== 'EXACT_OUTPUT') problems.push(`swap type ${remoteText(qr.swapType)} is not EXACT_OUTPUT`);
+      if (qr.originAsset !== ASSET_ID_ZEC) problems.push(`origin asset ${remoteText(qr.originAsset)} is not ZEC`);
+      if (typeof qr.recipient !== 'string' || qr.recipient.toLowerCase() !== vault.toLowerCase()) problems.push(`recipient ${remoteText(qr.recipient)} is not the invoice address`);
       const wantAsset = routeAssetIdOf(terms.token);
-      if (wantAsset === undefined || qr.destinationAsset !== wantAsset) problems.push(`destination asset ${String(qr.destinationAsset)} differs from the terms`);
-      if (qr.amount !== terms.amount.toString()) problems.push(`amount ${String(qr.amount)} differs from the terms`);
+      if (wantAsset === undefined || qr.destinationAsset !== wantAsset) problems.push(`destination asset ${remoteText(qr.destinationAsset)} differs from the terms`);
+      if (qr.amount !== terms.amount.toString()) problems.push(`amount ${remoteText(qr.amount)} differs from the terms`);
       if (typeof q.amountIn === 'string' && /^[0-9]{1,16}$/.test(q.amountIn) && BigInt(q.amountIn) > 0n && BigInt(q.amountIn) <= MAX_ZATOSHI) quotedZat = BigInt(q.amountIn);
-      else problems.push(`quoted amountIn ${String(q.amountIn)} is not a positive integer`);
+      else problems.push(`quoted amountIn ${remoteText(q.amountIn)} is not a positive integer`);
       // SUCCESS and REFUNDED are statements about a transaction: the record must list the one of this receipt.
       if ((st === 'SUCCESS' || st === 'REFUNDED') && !originListed) {
         if (st === 'SUCCESS') problems.push('origin hashes do not contain the Zcash transaction id');
@@ -351,15 +355,16 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
         status = 'unavailable';
         const notListed = (st === 'SUCCESS' || st === 'REFUNDED') && !originListed ? ', and the record does not list this transaction among the entries that can be read' : '';
         const also = problems.length > 0 ? `; also: ${problems.join('; ')}` : '';
-        actual = `status ${st}; the origin hash list cannot be read in full (${shownProblems(originRead.problems)})${notListed}; nothing is stated from a record that was only partly read${also}`;
+        actual = `status ${st}; the origin hash list cannot be read in full (${shownEntries(originRead.problems)})${notListed}; nothing is stated from a record that was only partly read${also}`;
       } else if (problems.length > 0) {
         status = 'fail';
         routeMismatch = problems.join('; ');
         actual = `status ${st}; ${routeMismatch}`;
       } else if (st === 'SUCCESS') {
-        status = destListed > 0 ? 'pass' : 'pending';
-        if (destListed === 0) actual = 'status SUCCESS; no destination transaction hash yet';
-        else if (destUnreadable.length > 0) actual = `status SUCCESS; ${destUnreadable.length} of ${destListed} destination entries cannot be read as a transaction hash`;
+        // "A destination hash exists" passes on a hash that was READ. What could not be read of the destination list
+        // is a matter of bnb-transfer and is stated there only (SPEC section 7): this check says nothing about it.
+        status = destHashes.length > 0 ? 'pass' : 'pending';
+        if (destHashes.length === 0) actual = destProblems.length === 0 ? 'status SUCCESS; no destination transaction hash yet' : 'status SUCCESS; no destination transaction hash was read';
       } else if (st === 'REFUNDED') {
         status = 'fail';
         if (originMissing) actual = 'status REFUNDED; the record does not list this Zcash transaction among its origin hashes';
@@ -477,8 +482,17 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   const nativeToken = terms.token === NATIVE_TOKEN;
   const bnbSource = 'BNB Chain RPC';
   const bnbExpected = `the reader reports chain id 56; each destination transaction succeeded and transfers token ${terms.token} to ${vault}; the transfers sum to at least ${terms.amount}; the amount is reached at or before expiry ${terms.expiry}; the latest Zcash block time reported is not more than two hours later`;
-  // Nothing is read from a reader of another chain, and nothing from a record that lists an entry that cannot be read.
-  const readable = chainProblem === null && destUnreadable.length === 0 ? destHashes : [];
+  /** Why the destination list is not read, in words; null when it is read in full. */
+  const destListProblem =
+    destProblems.length > 0
+      ? `the route record lists ${destProblems.length} destination ${destProblems.length === 1 ? 'entry' : 'entries'} that cannot be read as a transaction hash (${shownEntries(destProblems)}); nothing is stated from a record that was only partly read`
+      : destHashes.length > MAX_DESTINATION_TRANSACTIONS
+        ? `the route record lists ${destHashes.length} different destination transactions; more than ${MAX_DESTINATION_TRANSACTIONS} are not read, and nothing is stated from a part of them`
+        : null;
+  /** A link is given only for a list that was read in full. */
+  const bnbUrl = destListProblem === null && destHashes[0] ? bscTx(destHashes[0]) : null;
+  // Nothing is read from a reader of another chain, and nothing from a record whose list is not read in full.
+  const readable = chainProblem === null && destListProblem === null ? destHashes : [];
   const destReads: DestRead[] = await Promise.all(
     readable.map(async (hash): Promise<DestRead> => {
       try {
@@ -514,34 +528,35 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   const lastTransferBlock = allRead ? (transfers[transfers.length - 1] as { blockNumber: bigint }).blockNumber : null;
   const late = reachedAt !== null && BigInt(reachedAt) > terms.expiry;
   const orderBad = reachedAt !== null && zcashTime !== null && zcashTime > reachedAt + ZCASH_AFTER_BNB_MAX_SECONDS;
-  const bnbUrl = destHashes[0] ? bscTx(destHashes[0]) : null;
   let bnbStatus: CheckStatus;
   let bnbActual: string;
   let bnbBad: string | null = null;
   /** Every transfer was read, and the order rule could not be applied for want of a Zcash block time. */
   let noBlockTime = false;
-  if (chainProblem !== null) {
+  if (destListProblem !== null) {
+    // An entry that cannot be read is named before any other problem (SPEC section 7, row bnb-transfer); a reader of
+    // another chain is a second statement behind it.
+    bnbStatus = 'unavailable';
+    bnbActual = chainProblem === null ? destListProblem : `${destListProblem}. Separately: ${chainProblem}`;
+  } else if (chainProblem !== null) {
     bnbStatus = 'unavailable';
     bnbActual = chainProblem;
-  } else if (destHashes.length === 0 && destUnreadable.length === 0) {
+  } else if (destHashes.length === 0) {
     bnbStatus = route ? 'pending' : 'unavailable';
     bnbActual = route ? 'the route has not reported a destination transaction' : 'no route record to find the destination transaction';
-  } else if (destUnreadable.length > 0) {
-    bnbStatus = 'unavailable';
-    bnbActual = `the route record lists ${destUnreadable.length} destination ${destUnreadable.length === 1 ? 'entry' : 'entries'} that cannot be read as a transaction hash (${shownProblems(destUnreadable)}); nothing is stated from a record that was only partly read`;
   } else if (readErrors.length > 0) {
     bnbStatus = 'unavailable';
-    bnbActual = `a BNB Chain read failed (${readErrors.join('; ')})`;
+    bnbActual = `a BNB Chain read failed (${shownEntries(readErrors)})`;
   } else if (notPaying.length > 0) {
     bnbStatus = 'fail';
-    bnbBad = `destination transaction ${notPaying.join('; ')}`;
+    bnbBad = `destination transaction ${shownEntries(notPaying)}`;
     bnbActual = bnbBad;
   } else if (hiddenNative.length > 0) {
     bnbStatus = 'unavailable';
-    bnbActual = `no direct native transfer to the invoice address in ${hiddenNative.join(', ')}; transfers made inside a contract call are not visible without traces`;
+    bnbActual = `no direct native transfer to the invoice address in ${shownEntries(hiddenNative, ', ')}; transfers made inside a contract call are not visible without traces`;
   } else if (notVisible.length > 0) {
     bnbStatus = 'pending';
-    bnbActual = `destination transaction ${notVisible.join(', ')} is not visible on BNB Chain yet`;
+    bnbActual = `destination transaction ${shownEntries(notVisible, ', ')} is not visible on BNB Chain yet`;
   } else if (zcashTime === null) {
     // The two-hour rule is never skipped: without a Zcash block time this check cannot say pass or fail.
     noBlockTime = true;
@@ -642,9 +657,11 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   if (routeCheck.status === 'unavailable' || route === null) return done('NOT_VERIFIABLE', `route record unavailable: ${routeCheck.actual}`);
   if (routeMismatch) return done('NOT_VERIFIABLE', `route record does not match the terms or the deposit address: ${routeMismatch}`);
   if (route.status === 'FAILED') return done('NOT_VERIFIABLE', 'the route reports FAILED');
-  // A destination list that is no list, or an entry that is no object with a text hash: whatever state the route
-  // reports, no verdict (not "in progress", not "refunded", not a paid one) is stated from a record that was only partly read.
-  if (destShape.length > 0) return done('NOT_VERIFIABLE', `the destination hash list of the route record cannot be read in full: ${bnbCheck.actual}`);
+  // A destination list that is no list, or an entry that cannot be read (no object with a text hash, or a text that is
+  // not a transaction hash): whatever state the route reports, no verdict (not "in progress", not "refunded", not a
+  // paid one) is stated from a record that was only partly read. The list problem is named first; a reader of another
+  // chain is a second statement (bnbCheck.actual carries both, in that order).
+  if (destListProblem !== null) return done('NOT_VERIFIABLE', `the destination hash list of the route record cannot be read in full: ${bnbCheck.actual}`);
   if (route.status === 'REFUNDED') {
     // REFUNDED is a statement about this transaction, not about the deposit address.
     if (originMissing) return done('NOT_VERIFIABLE', 'the route reports REFUNDED, but its record does not list this transaction among its origin hashes');

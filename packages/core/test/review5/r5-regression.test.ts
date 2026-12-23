@@ -1,5 +1,5 @@
 // Review 5, regressions after the third fix round: the honest payment, every verdict code of the SPEC table reached by
-// changing ONE fact, every flag, and the recorded real answers of test/fixtures.
+// changing ONE fact, every flag, the SYNTHETIC route fixtures and the recorded real Zcash answers of test/fixtures.
 // The worlds are SIMULATED (test/review4/sim.ts and ./r5-chain.ts). Where a recorded REAL answer is read, the test name
 // says "recorded real"; everything around it (route record, BNB Chain) stays SIMULATED. No network.
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { zecblockSource, type ZcashSource } from '../../src/zcash/sources.js';
 import {
   B_SETTLE, DEPOSIT, DEST, EXPIRY, PIN, TERMS, TXID, actualOf, honestFacts, honestWorld, jsonFetch, line, routeBody, setZcash, sourcesOf, statusOf, verifyWorld, type World,
 } from '../review4/sim.js';
+import { SYN_AMOUNT_IN, SYN_NOW, SYN_TERMS } from '../helpers.js';
 import { N, block, chainOf, settle, transfer, tx, verifyOn } from './r5-chain.js';
 
 const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)), 'utf8'));
@@ -91,11 +92,12 @@ describe('review 5 regression: every verdict code of the SPEC table is reached b
   });
 });
 
-describe('review 5 regression: the recorded real answers of test/fixtures', () => {
-  const quoteFx = fixture('route-quote-real.json') as { note: string; request: QuoteRequest; response: any };
-  const statusFx = fixture('route-status-unfunded.json') as { response: any };
-  const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-  const t: Terms = { ...TERMS, amount: 10n ** 18n, expiry: 1_798_761_600n };
+describe('review 5 regression: the synthetic route fixtures and the recorded real Zcash answers of test/fixtures', () => {
+  const quoteFx = fixture('route-quote-synthetic.json') as { note: string; request: QuoteRequest; response: any };
+  const statusFx = fixture('route-status-unfunded-synthetic.json') as { response: any };
+  const NOW = SYN_NOW;
+  /** Other terms than the synthetic quote was made for, with the same amount. */
+  const t: Terms = { ...TERMS, expiry: 1_798_761_600n };
   const codesOf = (f: () => unknown): string[] => {
     try {
       f();
@@ -106,14 +108,15 @@ describe('review 5 regression: the recorded real answers of test/fixtures', () =
     }
   };
 
-  it('recorded real quote (dry false): every rule passes for the recipient it was made for; the public validator refuses it for the recipient only', () => {
-    const ctx: QuoteRulesContext = { terms: t, invoiceAddress: quoteFx.request.recipient as `0x${string}`, now: NOW, indicativeAmountIn: 4321005n };
+  it('synthetic quote (dry false): every rule passes for the recipient it was made for; the public validator accepts it for its own terms and refuses it under other terms for the recipient only', () => {
+    const ctx: QuoteRulesContext = { terms: t, invoiceAddress: quoteFx.request.recipient as `0x${string}`, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN };
     expect(checkQuoteAgainstAddress(quoteFx.request, quoteFx.response, ctx)).toEqual({ depositAddress: 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr', amountInZat: 4321005n, amountInFormatted: '0.04321005', quoteDeadline: '2026-12-04T14:00:00.000Z' });
-    expect(codesOf(() => validateQuoteResponse(quoteFx.request, quoteFx.response, { terms: t, ...PIN, now: NOW, indicativeAmountIn: 4321005n }))).toEqual(['RECIPIENT', 'RECIPIENT']);
-    // the real echo carries none of the three routing keys
+    expect(codesOf(() => validateQuoteResponse(quoteFx.request, quoteFx.response, { terms: SYN_TERMS, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN }))).toEqual([]);
+    expect(codesOf(() => validateQuoteResponse(quoteFx.request, quoteFx.response, { terms: t, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN }))).toEqual(['RECIPIENT', 'RECIPIENT']);
+    // the synthetic echo carries none of the three routing keys
     for (const k of ['virtualChainRecipient', 'virtualChainRefundRecipient', 'customRecipientMsg']) expect(quoteFx.response.quoteRequest[k] ?? null, k).toBeNull();
   });
-  it('recorded real quote turned into a dry one by hand (SIMULATED edit): with its deposit address it is refused (R4-F3), without it it passes', () => {
+  it('synthetic quote turned into a dry one by hand (SIMULATED edit): with its deposit address it is refused (R4-F3), without it it passes', () => {
     const ctx: QuoteRulesContext = { terms: t, invoiceAddress: quoteFx.request.recipient as `0x${string}`, now: NOW };
     const dryRequest = { ...quoteFx.request, dry: true };
     const withAddress = structuredClone(quoteFx.response);
@@ -123,7 +126,7 @@ describe('review 5 regression: the recorded real answers of test/fixtures', () =
     delete without.quote.depositAddress;
     expect(checkQuoteAgainstAddress(dryRequest, without, ctx)).toMatchObject({ depositAddress: null, amountInZat: 4321005n });
   });
-  it('recorded real status record (PENDING_DEPOSIT, unfunded): the lists are kept as sent and read without a problem', () => {
+  it('synthetic status record (PENDING_DEPOSIT, unfunded): the lists are kept as sent and read without a problem', () => {
     const parsed = parseStatusResponse(statusFx.response);
     expect(parsed.status).toBe('PENDING_DEPOSIT');
     expect(parsed.swapDetails.originChainTxHashes).toEqual([]);
@@ -131,18 +134,18 @@ describe('review 5 regression: the recorded real answers of test/fixtures', () =
     expect(readRouteHashes(parsed.swapDetails.originChainTxHashes, 'origin')).toEqual({ hashes: [], positions: [], problems: [] });
     expect(readRouteHashes(parsed.swapDetails.destinationChainTxHashes, 'destination')).toEqual({ hashes: [], positions: [], problems: [] });
   });
-  it('recorded real status record through verifyReceipt: it is the record of other terms, so nothing is stated (route and BNB Chain around it SIMULATED)', async () => {
+  it('synthetic status record through verifyReceipt: it is the record of other terms, so nothing is stated (route and BNB Chain around it SIMULATED)', async () => {
     const w = honestWorld();
     w.route.body = statusFx.response;
     const r = await verifyWorld(w);
     expect(r.verdict.code, line(r)).toBe('NOT_VERIFIABLE');
     expect(statusOf(r, 'route')).toBe('fail');
     expect(r.verdict.reason).toBe(
-      `route record does not match the terms or the deposit address: the record is for deposit address t1WbXzjCJuhPCDtotWZZFHQFUTLLsiumtiy, not for this one; swap type EXACT_INPUT is not EXACT_OUTPUT; recipient 0xdead000000000000000000000000000000000000 is not the invoice address; amount 200000 differs from the terms`,
+      `route record does not match the terms or the deposit address: the record is for deposit address t1YzBVvXhUEGK8qVXhSL7nYx4KECnr9VCKZ, not for this one; swap type EXACT_INPUT is not EXACT_OUTPUT; recipient 0x1621309Aa0aD528c8Dc6adc276D263c4936B968C is not the invoice address; amount 750000 differs from the terms`,
     );
     // for the deposit address of that record the other three differences remain
-    const own = await verifyReceipt({ terms: TERMS, depositAddress: 't1WbXzjCJuhPCDtotWZZFHQFUTLLsiumtiy', zcashTxid: TXID }, sourcesOf(w));
-    expect(own.verdict.reason).toBe('route record does not match the terms or the deposit address: swap type EXACT_INPUT is not EXACT_OUTPUT; recipient 0xdead000000000000000000000000000000000000 is not the invoice address; amount 200000 differs from the terms');
+    const own = await verifyReceipt({ terms: TERMS, depositAddress: 't1YzBVvXhUEGK8qVXhSL7nYx4KECnr9VCKZ', zcashTxid: TXID }, sourcesOf(w));
+    expect(own.verdict.reason).toBe('route record does not match the terms or the deposit address: swap type EXACT_INPUT is not EXACT_OUTPUT; recipient 0x1621309Aa0aD528c8Dc6adc276D263c4936B968C is not the invoice address; amount 750000 differs from the terms');
   });
 
   const txs = fixture('zcash-tx.json') as Array<{ label: string; txid: string; height: number; version: number }>;
@@ -182,7 +185,7 @@ describe('review 5 regression: the recorded real answers of test/fixtures', () =
     const under = await verifyReceipt(input, { ...sourcesOf(w), zcash: [zecblock, second] });
     expect(under.verdict, line(under)).toMatchObject({ code: 'NOT_VERIFIABLE', reason: 'the Zcash transaction does not pay the deposit address the quoted amount' });
   });
-  it('the deposit address of the SIMULATED worlds is not an address of a recorded real answer', () => {
+  it('the deposit address of the SIMULATED worlds is not an address of a synthetic route fixture', () => {
     expect([quoteFx.response.quote.depositAddress, statusFx.response.quoteResponse.quote.depositAddress]).not.toContain(DEPOSIT);
   });
 });

@@ -16,6 +16,20 @@ import { blockchairSource, chainsafeLightwalletdSource, zecblockSource } from '.
 import { parseTransparentPrefix } from '../src/zcash/tx.js';
 import { FACTORY, PAYEE, sampleTerms, VAULT_IMPL } from './helpers.js';
 
+/** The keys of a JSON value at every level, as paths such as "quote.amountIn" or "quoteRequest.appFees[].fee". */
+const keyPaths = (v: unknown, at = '', out = new Set<string>()): Set<string> => {
+  if (Array.isArray(v)) for (const x of v) keyPaths(x, `${at}[]`, out);
+  else if (typeof v === 'object' && v !== null) {
+    for (const [k, x] of Object.entries(v)) {
+      out.add(at === '' ? k : `${at}.${k}`);
+      keyPaths(x, at === '' ? k : `${at}.${k}`, out);
+    }
+  }
+  return out;
+};
+/** Keys of the synthetic quote (the form of a real quote) that the answer to a dry request does not carry. */
+const REAL_QUOTE_ONLY_KEYS = ['quote.deadline', 'quote.depositAddress', 'quote.timeWhenInactive'];
+
 const LIVE = process.env.LIVE === '1';
 const LIVE_BLOCKCHAIR = LIVE && process.env.LIVE_BLOCKCHAIR === '1';
 interface TxFixture { label: string; txid: string; height: number; version: number; rawHex: string; compact: { transparentInputs: number; outputCount: number; outputs: Array<{ valueZat: string }> | null } }
@@ -43,6 +57,20 @@ describe.skipIf(!LIVE)('live (LIVE=1)', () => {
     expect(v.amountInFormatted).toBe(formatZatoshi(v.amountInZat));
     // the same response validated against itself as the indicative quote is within the 110% bound
     expect(validateQuoteResponse(req, res, { terms, factory: FACTORY, vaultImplementation: VAULT_IMPL, now: Date.now(), indicativeAmountIn: v.amountInZat }).amountInZat).toBe(v.amountInZat);
+  }, 30_000);
+
+  it('route: the key set of a live dry answer is the key set of the SYNTHETIC quote (keys only; nothing is stored)', async () => {
+    const synthetic = (JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/route-quote-synthetic.json', import.meta.url)), 'utf8')) as { response: unknown }).response;
+    const expected = [...keyPaths(synthetic)].filter((k) => !REAL_QUOTE_ONLY_KEYS.includes(k)).sort();
+    const now = Date.now();
+    const terms = sampleTerms({ expiry: BigInt(Math.floor(now / 1000) + 24 * 3600) });
+    const refundTo = scriptToAddress(`76a914${'42'.repeat(20)}88ac`)!;
+    const req = buildQuoteRequest({ terms, factory: FACTORY, vaultImplementation: VAULT_IMPL, refundTo, dry: true, now });
+    // The answer stays in memory: only key names are printed, and nothing is written to a file.
+    const live = [...keyPaths(await new RouteClient().quote(req))].sort();
+    const difference = { onlyInLive: live.filter((k) => !expected.includes(k)), onlyInSynthetic: expected.filter((k) => !live.includes(k)) };
+    console.log('LIVE route dry quote key set:', show({ liveKeys: live.length, comparedKeys: expected.length, difference }));
+    expect(difference).toEqual({ onlyInLive: [], onlyInSynthetic: [] });
   }, 30_000);
 
   it(`BNB Chain: eth_call and eth_getBlockReceipts on ${BNB_RPC_URL}`, async () => {

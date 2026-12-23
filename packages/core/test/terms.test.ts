@@ -52,7 +52,7 @@ describe('receipt link', () => {
   });
   it('rejects a bad deposit address and a bad transaction id', () => {
     const blob = encodePayLink('https://x', sampleTerms()).split('#v1.')[1]!;
-    expect(codeOf(() => decodeReceiptLink(`#v1.${blob}.t1K74wjzeVo8g5X53neCK2aBVcoJfNA3ms4.${TXID}`, PIN))).toBe('BAD_DEPOSIT_ADDRESS');
+    expect(codeOf(() => decodeReceiptLink(`#v1.${blob}.${DEPOSIT.slice(0, -1)}${DEPOSIT.endsWith('4') ? '3' : '4'}.${TXID}`, PIN))).toBe('BAD_DEPOSIT_ADDRESS');
     expect(codeOf(() => decodeReceiptLink(`#v1.${blob}.0xdead.${TXID}`, PIN))).toBe('BAD_DEPOSIT_ADDRESS');
     expect(codeOf(() => decodeReceiptLink(`#v1.${blob}.${DEPOSIT}.${TXID.toUpperCase()}`, PIN))).toBe('BAD_TXID');
     expect(codeOf(() => decodeReceiptLink(`#v1.${blob}.${DEPOSIT}.abcd`, PIN))).toBe('BAD_TXID');

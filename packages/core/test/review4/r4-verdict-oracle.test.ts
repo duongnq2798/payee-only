@@ -152,6 +152,21 @@ function derive(f: Facts): Derived {
   };
 }
 
+/**
+ * Draft 4 (R4-F8): "settled" for this receipt. The record covers the amount, and the last settle is in a LATER block
+ * than the last transfer of the receipt, or in the SAME block when the order inside the block can be read and the
+ * settle comes after the transfer. In the SIMULATED chain of ./sim.ts a settle log has log index 3 + n and a transfer
+ * log has log index 0, so a settle in the block of the transfer always comes after it; the order can be read exactly
+ * when the RPC serves the history (`serveHistory`). An order that cannot be read counts as not yet settled.
+ */
+const settledFor = (f: Facts, d: Derived): boolean => {
+  if (!(d.totalPaid >= A) || d.lastTransferBlock === null) return false;
+  if (d.lastSettled > d.lastTransferBlock) return true;
+  const orderReadable = f.serveHistory;
+  const settleComesAfter = true; // ./sim.ts: log index 3 + n of a settle, 0 of the transfer
+  return d.lastSettled === d.lastTransferBlock && orderReadable && settleComesAfter;
+};
+
 const flagsOf = (f: Facts, d: Derived): string[] => {
   const out: string[] = [];
   if (d.reachedAt !== null && d.reachedAt > EXPIRY) out.push('LATE');
@@ -172,6 +187,10 @@ function predict(f: Facts): { code: string; flags: string[] } {
   if (!d.routeMatches) return v('NOT_VERIFIABLE'); // does not match the terms or the deposit address
   if (r.status === 'SUCCESS' && !r.originHas) return v('NOT_VERIFIABLE');
   if (r.status === 'FAILED') return v('NOT_VERIFIABLE');
+  // Draft 5 (R5-F2): a destination entry that cannot be read, a text that is not a transaction hash included, gives
+  // NOT_VERIFIABLE in EVERY route state. Under draft 4 this reading stated REFUNDED or IN_PROGRESS from the route state
+  // first and came to the entry only under SUCCESS (the line "a record that was only partly read" further down, now here).
+  if (d.unreadable > 0) return v('NOT_VERIFIABLE');
   if (r.status === 'REFUNDED') return v(r.originHas ? 'REFUNDED' : 'NOT_VERIFIABLE');
   if (r.status !== 'SUCCESS') return v('IN_PROGRESS');
   if (d.differing.length > 0) return v('NOT_VERIFIABLE'); // the Zcash sources disagree
@@ -179,7 +198,6 @@ function predict(f: Facts): { code: string; flags: string[] } {
   if (d.agreeing.length === 0 && d.notConfirming.length > 0) return v('NOT_VERIFIABLE'); // a second source answered and does not confirm
   if (d.a.paid < QUOTED) return v('NOT_VERIFIABLE'); // does not pay the deposit address the quoted amount
   if (!d.chainOk) return v('NOT_VERIFIABLE');
-  if (d.unreadable > 0) return v('NOT_VERIFIABLE'); // a record that was only partly read
   if (d.distinct.length === 0) return v('IN_PROGRESS'); // SUCCESS and no destination transfer visible yet
   if (d.distinct.some((k) => f.tx[k].status === 'reverted' || (f.tx[k].status === 'success' && f.tx[k].toVault === 0n))) return v('NOT_VERIFIABLE');
   if (d.distinct.some((k) => f.tx[k].status === 'unknown')) return v('IN_PROGRESS');
@@ -187,7 +205,7 @@ function predict(f: Facts): { code: string; flags: string[] } {
   if (d.reachedAt !== null && d.zTime > d.reachedAt + 7200) return v('NOT_VERIFIABLE');
   if (!d.recordRead) return v('NOT_VERIFIABLE');
   if (d.reachedAt === null) return v('PARTIALLY_PAID');
-  if (!(d.totalPaid >= A && d.lastTransferBlock !== null && d.lastSettled >= d.lastTransferBlock)) return v('AWAITING_SETTLEMENT');
+  if (!settledFor(f, d)) return v('AWAITING_SETTLEMENT'); // Draft 4 (R4-F8): the same-block rule, see settledFor
   if (d.reachedAt > EXPIRY) return v('PAID_LATE');
   if (d.a.tInputs > 0) return v('PAID_FROM_TRANSPARENT');
   if (d.used.length === 1) return v('PAID_ON_TIME_SHIELDED_ONE_SOURCE');
@@ -213,7 +231,8 @@ function violated(f: Facts, r: VerifyResult): string[] {
   }
   if (SETTLED.includes(code)) {
     need(delivered, 'transfers that reach the amount');
-    need(d.totalPaid >= A && d.lastTransferBlock !== null && d.lastSettled >= d.lastTransferBlock, 'a record that covers the amount, settled at or after the last transfer');
+    // Draft 4 (R4-F8): in one block the settle must be shown to come after the transfer, see settledFor
+    need(settledFor(f, d), 'a record that covers the amount, settled after the last transfer (a later block, or the same block with the settle shown to come after)');
     need(d.zTime !== null && d.reachedAt !== null && d.zTime <= d.reachedAt + 7200, 'the Zcash block at most two hours after the transfer');
   }
   if (code === 'PAID_ON_TIME_SHIELDED') {
@@ -228,12 +247,14 @@ function violated(f: Facts, r: VerifyResult): string[] {
   }
   if (code === 'PAID_FROM_TRANSPARENT') need(d.a !== null && d.a.tInputs > 0 && d.reachedAt !== null && d.reachedAt <= EXPIRY, 'transparent inputs, on time');
   if (code === 'PAID_LATE') need(d.reachedAt !== null && d.reachedAt > EXPIRY, 'the amount reached after the expiry');
-  if (code === 'AWAITING_SETTLEMENT') need(delivered && !(d.totalPaid >= A && d.lastTransferBlock !== null && d.lastSettled >= d.lastTransferBlock), 'delivered and not settled for this receipt');
+  if (code === 'AWAITING_SETTLEMENT') need(delivered && !settledFor(f, d), 'delivered and not settled for this receipt'); // Draft 4 (R4-F8)
   if (code === 'PARTIALLY_PAID') need(d.allRead && d.sum < A, 'every transfer read, summing to less than the amount');
-  if (code === 'REFUNDED') need(routeUsable && f.route.status === 'REFUNDED' && f.route.originHas, 'a matching REFUNDED record that lists the transaction');
+  // Draft 5 (R5-F2): REFUNDED and IN_PROGRESS are statements too, and none is made from a record with a destination
+  // entry that cannot be read (`d.unreadable === 0` added to both).
+  if (code === 'REFUNDED') need(routeUsable && f.route.status === 'REFUNDED' && f.route.originHas && d.unreadable === 0, 'a matching REFUNDED record that lists the transaction and whose destination list was read in full');
   if (code === 'IN_PROGRESS') {
     const pendingState = ['PENDING_DEPOSIT', 'KNOWN_DEPOSIT_TX', 'INCOMPLETE_DEPOSIT', 'PROCESSING'].includes(f.route.status);
-    need(routeUsable && (pendingState || (f.route.status === 'SUCCESS' && f.route.originHas && (d.distinct.length === 0 || d.distinct.some((k) => f.tx[k].status === 'unknown')))), 'a matching record in a pending state, or SUCCESS with a transfer not visible yet');
+    need(routeUsable && d.unreadable === 0 && (pendingState || (f.route.status === 'SUCCESS' && f.route.originHas && (d.distinct.length === 0 || d.distinct.some((k) => f.tx[k].status === 'unknown')))), 'a matching record, read in full, in a pending state, or SUCCESS with a transfer not visible yet');
   }
   if (code === 'NOT_VERIFIABLE') need(typeof r.verdict.reason === 'string' && r.verdict.reason.length > 0, 'a reason');
   // flags that state a fact

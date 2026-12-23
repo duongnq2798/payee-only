@@ -106,4 +106,11 @@ describe('lightwalletdSource with an injected client', () => {
     src.close();
     expect(f.closed).toBe(1);
   });
+  it('Round 3b (SPEC draft 5): the text of a gRPC error is a remote value: cut to 80 characters and written out', async () => {
+    const text = `server says\u202E\u200B\r${'Q'.repeat(300)}TAIL-NEVER-SHOWN`;
+    const message = await lightwalletdSource({ client: fake({ [v5.txid]: { error: { code: 14, message: text } } }).client })
+      .getTx(v5.txid)
+      .then(() => 'no error', (e: unknown) => (e as Error).message);
+    expect(message).toBe(`lightwalletd: server says\\u202E\\u200B\\u000D${'Q'.repeat(66)}… (${text.length} characters)`);
+  });
 });

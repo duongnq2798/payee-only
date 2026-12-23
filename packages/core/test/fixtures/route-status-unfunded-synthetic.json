@@ -1,0 +1,71 @@
+{
+ "synthetic": true,
+ "note": "SYNTHETIC status answer of an unfunded quote (PENDING_DEPOSIT). It is NOT an answer of the route and no value of it was copied from one: the key names follow the shape of the route API, the constants that a request fixes are the public ones, and every other value is made up, apart from the nulls, empty lists and zero refunds that an unfunded quote has by its nature. It is the record of another quote than route-quote-synthetic.json (EXACT_INPUT, an amount in zatoshi), so it matches no terms of the tests; the recipient is the invoice address of vector 1 of contracts/test-vectors/invoices.json. The deposit address is made like the one of the quote fixture from the text \"synthetic fixture: route status deposit address\", the refund address from \"synthetic fixture: route refund address\".",
+ "response": {
+  "status": "PENDING_DEPOSIT",
+  "updatedAt": "2026-12-01T12:00:03.000Z",
+  "correlationId": "synthetic-correlation-id-2-not-from-the-route",
+  "swapDetails": {
+   "depositedAmount": null,
+   "depositedAmountUsd": null,
+   "depositedAmountFormatted": null,
+   "intentHashes": [],
+   "nearTxHashes": [],
+   "amountIn": null,
+   "amountInFormatted": null,
+   "amountInUsd": null,
+   "amountOut": null,
+   "amountOutFormatted": null,
+   "amountOutUsd": null,
+   "slippage": null,
+   "refundedAmount": "0",
+   "refundedAmountFormatted": "0",
+   "refundedAmountUsd": "0",
+   "refundReason": null,
+   "refundFee": "10000",
+   "withdrawFee": "12500000000000000",
+   "originChainTxHashes": [],
+   "destinationChainTxHashes": []
+  },
+  "quoteResponse": {
+   "timestamp": "2026-12-01T12:00:00.000Z",
+   "signature": "synthetic-signature-not-from-the-route",
+   "quoteRequest": {
+    "dry": false,
+    "swapType": "EXACT_INPUT",
+    "depositMode": "SIMPLE",
+    "slippageTolerance": 100,
+    "originAsset": "nep141:zec.omft.near",
+    "depositType": "ORIGIN_CHAIN",
+    "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+    "amount": "750000",
+    "refundTo": "t1fBqc2VTwVFRhdaEEcHwYHomNedvDsCDtV",
+    "refundType": "ORIGIN_CHAIN",
+    "recipient": "0x1621309Aa0aD528c8Dc6adc276D263c4936B968C",
+    "recipientType": "DESTINATION_CHAIN",
+    "deadline": "2026-12-01T14:00:00.000Z",
+    "appFees": [],
+    "virtualChainRecipient": null,
+    "virtualChainRefundRecipient": null,
+    "referral": null,
+    "confidentiality": "public"
+   },
+   "quote": {
+    "amountIn": "750000",
+    "amountInFormatted": "0.0075",
+    "amountInUsd": "4.390000000000",
+    "minAmountIn": "750000",
+    "amountOut": "4321000000000000000",
+    "amountOutFormatted": "4.321",
+    "amountOutUsd": "4.318000000000",
+    "minAmountOut": "4277790000000000000",
+    "timeWhenInactive": "2026-12-04T14:00:00.000Z",
+    "depositAddress": "t1YzBVvXhUEGK8qVXhSL7nYx4KECnr9VCKZ",
+    "deadline": "2026-12-04T14:00:00.000Z",
+    "timeEstimate": 300,
+    "refundFee": "10000",
+    "withdrawFee": "12500000000000000"
+   }
+  }
+ }
+}

@@ -2,7 +2,7 @@
 // the tests of the fix round do not use. EVERY TEST IN THIS FILE PASSES: the rule held. The attempts that got through
 // are in r4-findings.test.ts. Tests named "CHARACTERISATION" pin behaviour that follows the letter of the SPEC and that
 // the orchestrator may want to decide on; they are listed in the review report.
-// EVERYTHING HERE IS SIMULATED (see ./sim.ts) or a recorded public fixture. No network.
+// EVERYTHING HERE IS SIMULATED (see ./sim.ts), a SYNTHETIC route fixture or a recorded public fixture. No network.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ import {
   B_SETTLE, B_TRANSFER, CHANGE_T, DEPOSIT, DEST, EXPIRY, FACTORY, ID, PIN, QUOTED, REFUND_T, TERMS, TXID, T_TRANSFER, USDT, VAULT, VAULT_IMPL, actualOf, blockchairBody, honestFacts, honestWorld, jsonFetch, line,
   routeBody, setZcash, simFetch, simReader, simV5Hex, sourcesOf, statusOf, verifyWorld, zecblockBody, type World,
 } from './sim.js';
+import { SYN_AMOUNT_IN, SYN_NOW, SYN_TERMS } from '../helpers.js';
 
 const A = TERMS.amount;
 const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)), 'utf8'));
@@ -155,11 +156,11 @@ describe('R3-F2 attacks: REFUNDED is a statement about the transaction of the re
 });
 
 describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQuoteResponse', () => {
-  // The recorded real quote, with ONE field changed in the request and in the echo: the recipient, which becomes the
-  // invoice address of the terms below. Every other value is the recorded real answer.
-  const fx = fixture('route-quote-real.json') as { request: QuoteRequest; response: any };
-  const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-  const t: Terms = { ...TERMS, amount: 10n ** 18n, expiry: 1_798_761_600n };
+  // The SYNTHETIC quote, with ONE field changed in the request and in the echo: the recipient, which becomes the
+  // invoice address of the terms below (their amount is the amount of the quote). Every other value is the fixture's.
+  const fx = fixture('route-quote-synthetic.json') as { request: QuoteRequest; response: any };
+  const NOW = SYN_NOW;
+  const t: Terms = { ...TERMS, expiry: 1_798_761_600n };
   const invoice = invoiceAddress(t, PIN);
   const request: QuoteRequest = { ...fx.request, recipient: invoice };
   const answer = (): any => {
@@ -167,7 +168,7 @@ describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQu
     r.quoteRequest.recipient = invoice;
     return r;
   };
-  const ctx: QuoteContext = { terms: t, ...PIN, now: NOW, indicativeAmountIn: 4321005n };
+  const ctx: QuoteContext = { terms: t, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   const codes = (req: QuoteRequest, res: unknown, c: QuoteContext): string[] => {
     try {
       validateQuoteResponse(req, res, c);
@@ -177,10 +178,10 @@ describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQu
       return [`threw ${(e as Error).name}: ${e instanceof RouteError ? e.code : ''}`];
     }
   };
-  it('the recorded real quote with the recipient replaced by the derived invoice address validates', () => {
+  it('the synthetic quote with the recipient replaced by the derived invoice address validates', () => {
     expect(validateQuoteResponse(request, answer(), ctx)).toEqual({ depositAddress: 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr', amountInZat: 4321005n, amountInFormatted: '0.04321005', quoteDeadline: '2026-12-04T14:00:00.000Z' });
   });
-  it('the untouched recorded real quote is refused by the public function for the recipient only (it was made for another recipient)', () => {
+  it('the untouched synthetic quote is refused by the public function for the recipient only (it was made for another recipient)', () => {
     expect(codes(fx.request, fx.response, ctx)).toEqual(['RECIPIENT', 'RECIPIENT']);
   });
   it('R3-F3, the reviewer cases through the public function: no indicative amount, with the real amount and with 21 million ZEC', () => {
@@ -195,7 +196,7 @@ describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQu
   it('R3-F3: an indicative amount that is not a positive bigint is a caller error, never a skipped bound', () => {
     for (const bad of [0n, -1n, 4321005, '4321005', null, NaN, {}]) expect(codes(request, answer(), { ...ctx, indicativeAmountIn: bad as never }), String(bad)).toEqual(['threw RouteError: BAD_INPUT']);
   });
-  it('R3-F3: the bound in integers at its edge (110% of 3928187 is 4321005.8)', () => {
+  it('R3-F3: the bound in integers at its edge (110% of 3928187 is 4321005.7)', () => {
     expect(codes(request, answer(), { ...ctx, indicativeAmountIn: 3928187n })).toEqual([]);
     expect(codes(request, answer(), { ...ctx, indicativeAmountIn: 3928186n })).toEqual(['AMOUNT_IN_TOO_HIGH']);
   });
@@ -213,21 +214,21 @@ describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQu
     res.quoteRequest.recipient = expiredInvoice;
     expect(codes({ ...request, recipient: expiredInvoice }, res, { ...ctx, terms: expired })).toEqual(['EXPIRED', 'DEADLINE']);
     expect(codes(request, answer(), { ...ctx, now: Math.floor(Date.parse('2027-06-01T00:00:00Z') / 1000) })).toEqual(['threw RouteError: BAD_INPUT']);
-    for (const deadline of ['2027', 'December 25, 2026', '2026-12-25', '2026-12-04T14:00:00.000']) {
+    for (const deadline of ['2027', 'December 4, 2026', '2026-12-04', '2026-12-04T14:00:00.000']) {
       const r = answer();
       r.quote.deadline = deadline;
       expect(codes(request, r, ctx), deadline).toEqual(['QUOTE_DEADLINE']);
     }
   });
   it('R3-F10: further time forms that Date.parse reads and the validator must not', () => {
-    for (const deadline of ['2026-12-04T14:00:00.000z', '2026-12-25t04:49:12.994Z', '2026-12-04T14:00:00.000 Z', '2026-12-25T04:49:12,994Z', '2026-12-04T14:00:00.000+0000', '2026-12-04T14:00:00.000+00', '20261225T044912Z', '2026-12-25T4:49:12Z', '+002026-12-04T14:00:00.000Z', '2026-12-04T14:00:00.000Z\n', '2026-12-25T04:49:12.Z', '2026-12-04T14:00:00.000+24:00', 1798174152994, ['2026-12-04T14:00:00.000Z'], true]) {
+    for (const deadline of ['2026-12-04T14:00:00.000z', '2026-12-04t14:00:00.000Z', '2026-12-04T14:00:00.000 Z', '2026-12-04T14:00:00,000Z', '2026-12-04T14:00:00.000+0000', '2026-12-04T14:00:00.000+00', '20261204T140000Z', '2026-12-04T4:00:00Z', '+002026-12-04T14:00:00.000Z', '2026-12-04T14:00:00.000Z\n', '2026-12-04T14:00:00.Z', '2026-12-04T14:00:00.000+24:00', Date.parse('2026-12-04T14:00:00.000Z'), ['2026-12-04T14:00:00.000Z'], true]) {
       const r = answer();
       r.quote.deadline = deadline;
       expect(codes(request, r, ctx), String(deadline)).toEqual(['QUOTE_DEADLINE']);
     }
     // a zone offset is a zone: one hour ahead of UTC names the same instant
     const off = answer();
-    off.quote.deadline = '2026-12-25T05:49:12.994+01:00';
+    off.quote.deadline = '2026-12-04T15:00:00.000+01:00';
     expect(codes(request, off, ctx)).toEqual([]);
   });
   it('R3-F10: the quote deadline and the request deadline against `now`, to the millisecond', () => {
@@ -297,7 +298,7 @@ describe('R3-F3 / R3-F10 / R3-F14 (5, 10) attacks, through the PUBLIC validateQu
         one.quoteRequest[key] = value;
         expect(codes(request, one, ctx), `${key} ${JSON.stringify(value)}`).toEqual([code]);
       }
-      // The real status record echoes these keys as null (test/fixtures/route-status-unfunded.json): null and absent pass.
+      // The synthetic status record echoes the two virtual-chain keys as null (test/fixtures/route-status-unfunded-synthetic.json): null and absent pass.
       const asNull = answer();
       asNull.quoteRequest[key] = null;
       expect(codes(request, asNull, ctx), `${key} null`).toEqual([]);
@@ -801,7 +802,8 @@ describe('R3-F11 attacks: destination entries (the SIMULATED record handed to ve
     expect(actualOf(r, 'bnb-transfer')).toMatch(/1 destination entry that cannot be read as a transaction hash \(entry 2: /);
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
     expect(r.verdict.flags).toEqual([]);
-    expect(actualOf(r, 'route')).toMatch(/1 of 2 destination entries cannot be read/);
+    // Draft 5 (A4 a): an entry problem of the destination list is stated in bnb-transfer only.
+    expect(actualOf(r, 'route')).toBe('status SUCCESS');
   });
   it.each([['a bare text', DEST], ['null', null], ['a number', 7], ['a list', [{ hash: DEST }]], ['an object without a hash', { txHash: DEST }]])('an entry that is no object with a hash (%s): the same', async (_l, entry) => {
     const r = await direct([{ hash: DEST }, entry]);
@@ -814,13 +816,22 @@ describe('R3-F11 attacks: destination entries (the SIMULATED record handed to ve
     expect(actualOf(r, 'bnb-transfer')).toMatch(/the list itself/);
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
   });
-  it('a hostile entry is shown cut to 90 characters and escaped, never whole', async () => {
+  // Draft 5 (R5-F2): this test was "a hostile entry is shown cut to 90 characters and escaped, never whole" and expected
+  // the cut text ('entry 1: "<img src=x onerror=alert(1)>\\nAAAA') in the check. SPEC draft 5, section 7: an entry whose
+  // hash is a text but not a transaction hash is a problem named by list, position and kind ("a text of N characters
+  // that is not a transaction hash"); the value itself is never shown.
+  it('Draft 5 (R5-F2), was "shown cut to 90 characters and escaped": a hostile entry is named by position and kind, and its text is never shown', async () => {
     const hostile = `<img src=x onerror=alert(1)>\n${'A'.repeat(5000)}`;
     const r = await direct([{ hash: hostile }]);
     const shown = actualOf(r, 'bnb-transfer');
     expect(shown.length).toBeLessThan(400);
     expect(shown).not.toContain('\n');
-    expect(shown).toContain('entry 1: "<img src=x onerror=alert(1)>\\nAAAA');
+    expect(shown).toContain(`entry 1: a text of ${hostile.length} characters that is not a transaction hash`);
+    const whole = JSON.stringify(r, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+    expect(whole).not.toContain('<img');
+    expect(whole).not.toContain('AAAA');
+    expect(statusOf(r, 'bnb-transfer')).toBe('unavailable');
+    expect(r.verdict.code).toBe('NOT_VERIFIABLE');
   });
   it('through the RouteClient too, an entry whose hash is a text that is no hash makes the check unavailable', async () => {
     const r = await verifyWorld(world((w) => void (w.route.body = routeBody({ dest: [{ hash: DEST }, { hash: 'pending' }] }))));
@@ -1223,15 +1234,15 @@ describe('further attacks on the verifier as a whole (SIMULATED sources)', () =>
   }, 120_000);
 });
 
-describe('step 4: the recorded real quote under the stricter rules (public fixture, no network)', () => {
-  // The fixture is a real 1Click answer of 2026-12-22 for the recipient 0xdead000000000000000000000000000000000000
-  // ("a burn-style address, not an invoice address", says its own note). No terms derive that address, so the public
-  // validator, which derives the recipient, cannot accept it; every other rule is checked here on the untouched answer.
-  const fx = fixture('route-quote-real.json') as { note: string; request: QuoteRequest; response: any };
-  const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-  const t: Terms = { ...TERMS, amount: 10n ** 18n, expiry: 1_798_761_600n };
-  it('every stricter rule passes on the untouched real answer when the rules are given the recipient it was made for (the non-public rule function)', () => {
-    const ctx: QuoteRulesContext = { terms: t, invoiceAddress: fx.request.recipient as `0x${string}`, now: NOW, indicativeAmountIn: 4321005n };
+describe('step 4: the synthetic quote under the stricter rules (SYNTHETIC fixture, no network)', () => {
+  // The fixture is a SYNTHETIC answer made for the invoice address of SYN_TERMS. The terms `t` below are other terms of
+  // the same amount, so the public validator, which derives the recipient, cannot accept the untouched answer under them;
+  // every other rule is checked here on the untouched answer, with the recipient it was made for.
+  const fx = fixture('route-quote-synthetic.json') as { synthetic: boolean; note: string; request: QuoteRequest; response: any };
+  const NOW = SYN_NOW;
+  const t: Terms = { ...TERMS, expiry: 1_798_761_600n };
+  it('every stricter rule passes on the untouched synthetic answer when the rules are given the recipient it was made for (the non-public rule function)', () => {
+    const ctx: QuoteRulesContext = { terms: t, invoiceAddress: fx.request.recipient as `0x${string}`, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN };
     expect(checkQuoteAgainstAddress(fx.request, fx.response, ctx)).toEqual({ depositAddress: 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr', amountInZat: 4321005n, amountInFormatted: '0.04321005', quoteDeadline: '2026-12-04T14:00:00.000Z' });
     // and each new rule bites on it
     const problems = (c: Partial<QuoteRulesContext>, edit: (r: any) => void = () => {}): string[] => {
@@ -1245,28 +1256,30 @@ describe('step 4: the recorded real quote under the stricter rules (public fixtu
       }
     };
     expect(problems({ indicativeAmountIn: undefined })).toEqual(['INDICATIVE_MISSING']);
-    expect(problems({ indicativeAmountIn: 150_777n })).toEqual(['AMOUNT_IN_TOO_HIGH']);
+    expect(problems({ indicativeAmountIn: 3_928_186n })).toEqual(['AMOUNT_IN_TOO_HIGH']);
     expect(problems({ now: Math.floor(NOW / 1000) })).toEqual(['threw BAD_INPUT']);
     expect(problems({ now: Date.parse(fx.request.deadline) })).toEqual(['DEADLINE']);
     expect(problems({ terms: { ...t, expiry: BigInt(Math.floor(Date.parse(fx.request.deadline) / 1000) - 1) } })).toEqual(['DEADLINE']);
     expect(problems({ terms: { ...t, expiry: BigInt(Math.floor(NOW / 1000)) } })).toEqual(['EXPIRED', 'DEADLINE']);
     expect(problems({}, (r) => void (r.quoteRequest.dry = true))).toEqual(['DRY']);
     expect(problems({}, (r) => void (r.quoteRequest.slippageTolerance = 500))).toEqual(['SLIPPAGE']);
-    expect(problems({}, (r) => void (r.quote.deadline = '2026-12-25 04:49:12'))).toEqual(['QUOTE_DEADLINE']);
+    expect(problems({}, (r) => void (r.quote.deadline = '2026-12-04 14:00:00'))).toEqual(['QUOTE_DEADLINE']);
     expect(problems({}, (r) => void (r.quote.depositAddress = '0xdead000000000000000000000000000000000000'))).toEqual(['DEPOSIT_ADDRESS']);
     expect(problems({}, (r) => void (r.quote.depositMemo = 'memo'))).toEqual(['DEPOSIT_MEMO']);
     expect(problems({}, (r) => void (r.quote.minAmountOut = '999999999999999999'))).toEqual(['AMOUNT_OUT_TOO_LOW']);
     expect(problems({}, (r) => void (r.quote.amountInFormatted = '0.0432100'))).toEqual(['AMOUNT_IN']);
   });
-  it('the public validator refuses the untouched real answer for exactly one reason, twice: the recipient is not the derived invoice address', () => {
+  it('the public validator accepts the untouched synthetic answer for its own terms; under other terms it refuses it for exactly one reason, twice: the recipient is not the derived invoice address', () => {
+    expect(validateQuoteResponse(fx.request, fx.response, { terms: SYN_TERMS, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN }).amountInZat).toBe(SYN_AMOUNT_IN);
     let codes: string[] = [];
     try {
-      validateQuoteResponse(fx.request, fx.response, { terms: t, ...PIN, now: NOW, indicativeAmountIn: 4321005n });
+      validateQuoteResponse(fx.request, fx.response, { terms: t, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN });
     } catch (e) {
       codes = (e as QuoteValidationError).problems.map((p) => p.code);
     }
     expect(codes).toEqual(['RECIPIENT', 'RECIPIENT']);
-    expect(fx.note).toMatch(/not an invoice address/);
+    expect(fx.synthetic).toBe(true);
+    expect(fx.note).toMatch(/NOT an answer of the route/);
   });
 });
 

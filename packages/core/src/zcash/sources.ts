@@ -7,6 +7,7 @@ import {
   ZEC_ROCKS_OPERATOR,
   ZECBLOCK_API_URL,
 } from '../constants.js';
+import { errorText, own, remoteText } from '../errors.js';
 import { isMainnetTransparentAddress } from './address.js';
 import { computeV4Txid, parseTransparentPrefix, shieldedTailProblem } from './tx.js';
 
@@ -55,7 +56,16 @@ const TXID_RE = /^[0-9a-f]{64}$/;
 const defaultFetch: FetchFn = (...a) => globalThis.fetch(...a);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+/**
+ * A SourceError written by this library. Its detail holds the library's own words; every value of a remote answer in
+ * it went through remoteText (SPEC section 7), so verifyReceipt shows the message whole. A SourceError made elsewhere
+ * is shown through remoteText like any other foreign error.
+ */
+const sourceError = (source: string, detail: string): SourceError => own(new SourceError(source, detail));
+/** The text of an error of a transport (fetch): a remote value. */
+const errText = (e: unknown): string => errorText(e);
+/** The text of an error of this library's own byte parser (zcash/tx.ts): the library's words and numbers read from the bytes. */
+const parserText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /**
  * Range check of a source's answer (SPEC section 7). Returns null when the answer is usable, otherwise what is wrong.
@@ -110,13 +120,13 @@ export function txInfoFromRaw(args: { source: string; txid: string; rawHex: stri
   try {
     prefix = parseTransparentPrefix(rawHex);
   } catch (e) {
-    throw new SourceError(source, `transaction bytes not readable: ${errText(e)}`);
+    throw sourceError(source, `transaction bytes not readable: ${parserText(e)}`);
   }
   const tail = shieldedTailProblem(rawHex);
-  if (tail) throw new SourceError(source, `transaction bytes not usable: ${tail}`);
+  if (tail) throw sourceError(source, `transaction bytes not usable: ${tail}`);
   let idCheckedFromBytes = false;
   if (prefix.version === 4) {
-    if (computeV4Txid(rawHex) !== txid) throw new SourceError(source, 'the bytes do not hash to the requested transaction id');
+    if (computeV4Txid(rawHex) !== txid) throw sourceError(source, 'the bytes do not hash to the requested transaction id');
     idCheckedFromBytes = true;
   }
   const info: ZcashTxInfo = {
@@ -129,7 +139,7 @@ export function txInfoFromRaw(args: { source: string; txid: string; rawHex: stri
     idCheckedFromBytes,
   };
   const problem = txInfoProblem(info, txid);
-  if (problem) throw new SourceError(source, problem);
+  if (problem) throw sourceError(source, problem);
   return info;
 }
 
@@ -138,21 +148,22 @@ async function getJson(name: string, fetchFn: FetchFn, url: string): Promise<{ s
   try {
     res = await fetchFn(url, { headers: { accept: 'application/json' } });
   } catch (e) {
-    throw new SourceError(name, errText(e));
+    throw sourceError(name, errText(e));
   }
   if (res.status === 404) return { status: 404, json: null };
-  if (!res.ok) throw new SourceError(name, `HTTP ${res.status}`);
+  if (!res.ok) throw sourceError(name, `HTTP ${res.status}`);
   try {
     return { status: res.status, json: await res.json() };
   } catch {
-    throw new SourceError(name, 'response is not JSON');
+    throw sourceError(name, 'response is not JSON');
   }
 }
 
 /**
  * Blockchair: CORS open, about 30 requests a minute per address, then HTTP 430. It returns parsed fields, not bytes.
  * An answer is read only with the service's own status code 200 (context.code); a coinbase transaction (is_coinbase
- * true) counts as one transparent input.
+ * true) counts as one transparent input. The live service marks a coinbase with is_coinbase true, an input_count of 0
+ * or 1 and no input listed (seen on 2026-12-22: input_count 1 with an empty list); both forms are accepted.
  */
 export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
   const name = 'blockchair';
@@ -162,32 +173,37 @@ export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
     label: 'Blockchair',
     url: (txid: string) => `https://blockchair.com/zcash/transaction/${txid}`,
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
-      if (!TXID_RE.test(txid)) throw new SourceError(name, 'invalid transaction id');
+      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       const { status, json } = await getJson(name, fetchFn, `${BLOCKCHAIR_ZCASH_TX_URL}${txid}`);
       if (status === 404) return null;
       // The service's own status code (SPEC section 7): the answer is read only when it carries context.code 200.
       // Anything else (another code, no code, no context object) is "the source could not answer", also when data is
       // null or empty. It is never read as "the transaction is unknown".
       const context = isRecord(json) ? json.context : undefined;
-      if (!isRecord(context)) throw new SourceError(name, 'the answer carries no context object with the status code of the service');
-      if (context.code !== 200) throw new SourceError(name, context.code === undefined ? 'the answer carries no status code of the service' : `the service reports its own status code ${String(context.code)}`);
+      if (!isRecord(context)) throw sourceError(name, 'the answer carries no context object with the status code of the service');
+      if (context.code !== 200) throw sourceError(name, context.code === undefined ? 'the answer carries no status code of the service' : `the service reports its own status code ${remoteText(context.code)}`);
       const data = isRecord(json) ? json.data : undefined;
       const entry = isRecord(data) ? data[txid] : undefined;
       if (entry === undefined || entry === null) return null;
-      if (!isRecord(entry) || !isRecord(entry.transaction) || !Array.isArray(entry.inputs) || !Array.isArray(entry.outputs)) throw new SourceError(name, 'unexpected response shape');
+      if (!isRecord(entry) || !isRecord(entry.transaction) || !Array.isArray(entry.inputs) || !Array.isArray(entry.outputs)) throw sourceError(name, 'unexpected response shape');
       const t = entry.transaction;
-      if (t.hash !== txid) throw new SourceError(name, 'the answer is for another transaction id');
-      if (!isCount(t.version)) throw new SourceError(name, 'version is not a non-negative integer');
-      if (!isCount(t.input_count)) throw new SourceError(name, 'input_count is not a non-negative integer');
-      // The fields of one answer must agree with each other: "no transparent inputs" may not rest on one number.
-      if (entry.inputs.length !== t.input_count) throw new SourceError(name, `input_count ${t.input_count} differs from the ${entry.inputs.length} input(s) listed`);
+      if (t.hash !== txid) throw sourceError(name, 'the answer is for another transaction id');
+      if (!isCount(t.version)) throw sourceError(name, 'version is not a non-negative integer');
+      if (!isCount(t.input_count)) throw sourceError(name, 'input_count is not a non-negative integer');
+      if (t.is_coinbase !== undefined && t.is_coinbase !== null && typeof t.is_coinbase !== 'boolean') throw sourceError(name, 'is_coinbase is neither true nor false');
+      // A coinbase answer in one of the two forms of the live service (SPEC section 7): is_coinbase true, input_count 0
+      // or 1, and NO input listed (the coinbase input spends no earlier output, so the service lists none).
+      const coinbaseForm = t.is_coinbase === true && entry.inputs.length === 0 && (t.input_count === 0 || t.input_count === 1);
+      // For every other transaction the fields of one answer must agree with each other: "no transparent inputs" may
+      // not rest on one number.
+      if (!coinbaseForm && entry.inputs.length !== t.input_count) throw sourceError(name, `input_count ${t.input_count} differs from the ${entry.inputs.length} input(s) listed`);
       if (t.output_count !== undefined && t.output_count !== null && t.output_count !== entry.outputs.length) {
-        throw new SourceError(name, `output_count ${String(t.output_count)} differs from the ${entry.outputs.length} output(s) listed`);
+        throw sourceError(name, `output_count ${remoteText(t.output_count)} differs from the ${entry.outputs.length} output(s) listed`);
       }
       // block_id is -1 (or null) while the transaction is in the mempool.
       let height: number | null = null;
       if (t.block_id !== null && t.block_id !== undefined && t.block_id !== -1) {
-        if (!isCount(t.block_id) || t.block_id === 0) throw new SourceError(name, 'block_id is not a block height');
+        if (!isCount(t.block_id) || t.block_id === 0) throw sourceError(name, 'block_id is not a block height');
         height = t.block_id;
       }
       let blockTime: number | null = null;
@@ -197,23 +213,22 @@ export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
       }
       const outputs: ZcashTxOutput[] = [];
       for (const o of entry.outputs as unknown[]) {
-        if (!isRecord(o)) throw new SourceError(name, 'an output is not an object');
-        if (o.transaction_hash !== undefined && o.transaction_hash !== null && o.transaction_hash !== txid) throw new SourceError(name, 'an output listed in the answer belongs to another transaction');
+        if (!isRecord(o)) throw sourceError(name, 'an output is not an object');
+        if (o.transaction_hash !== undefined && o.transaction_hash !== null && o.transaction_hash !== txid) throw sourceError(name, 'an output listed in the answer belongs to another transaction');
         let valueZat: bigint;
         if (isCount(o.value)) valueZat = BigInt(o.value);
         else if (typeof o.value === 'string' && /^[0-9]{1,16}$/.test(o.value)) valueZat = BigInt(o.value);
-        else throw new SourceError(name, 'an output value is not a non-negative integer');
-        if (valueZat > MAX_ZATOSHI) throw new SourceError(name, 'an output value is above the 21 million ZEC supply');
+        else throw sourceError(name, 'an output value is not a non-negative integer');
+        if (valueZat > MAX_ZATOSHI) throw sourceError(name, 'an output value is above the 21 million ZEC supply');
         const address = typeof o.recipient === 'string' && isMainnetTransparentAddress(o.recipient) ? o.recipient : null;
         outputs.push({ address, valueZat });
       }
       // A coinbase transaction counts as one transparent input, as in the byte parser: its funds do not come from a
       // shielded pool, so "no input listed" must not read as "no transparent input".
-      if (t.is_coinbase !== undefined && t.is_coinbase !== null && typeof t.is_coinbase !== 'boolean') throw new SourceError(name, 'is_coinbase is neither true nor false');
-      const transparentInputs = t.is_coinbase === true && t.input_count === 0 ? 1 : t.input_count;
+      const transparentInputs = coinbaseForm ? 1 : t.input_count;
       const info: ZcashTxInfo = { txid, version: t.version, height, blockTime, transparentInputs, outputs, idCheckedFromBytes: false };
       const problem = txInfoProblem(info, txid);
-      if (problem) throw new SourceError(name, problem);
+      if (problem) throw sourceError(name, problem);
       return info;
     },
   };
@@ -231,49 +246,49 @@ export function zecblockSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
     label: 'ZecBlock',
     url: (txid: string) => `${ZECBLOCK_API_URL}/transactions/${txid}/verbose`,
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
-      if (!TXID_RE.test(txid)) throw new SourceError(name, 'invalid transaction id');
+      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       const { status, json } = await getJson(name, fetchFn, `${ZECBLOCK_API_URL}/transactions/${txid}/verbose`);
       if (status === 404) return null;
-      if (!isRecord(json) || !isRecord(json.data)) throw new SourceError(name, 'unexpected response shape');
+      if (!isRecord(json) || !isRecord(json.data)) throw sourceError(name, 'unexpected response shape');
       const data = json.data;
       const d = data.decoded;
-      if (!isRecord(d) || typeof data.hex !== 'string') throw new SourceError(name, 'unexpected response shape');
-      if (d.txid !== txid || (data.txid !== undefined && data.txid !== txid)) throw new SourceError(name, 'the answer is for another transaction id');
-      if (isRecord(json.meta) && json.meta.network !== undefined && json.meta.network !== 'mainnet') throw new SourceError(name, 'the answer is not for mainnet');
+      if (!isRecord(d) || typeof data.hex !== 'string') throw sourceError(name, 'unexpected response shape');
+      if (d.txid !== txid || (data.txid !== undefined && data.txid !== txid)) throw sourceError(name, 'the answer is for another transaction id');
+      if (isRecord(json.meta) && json.meta.network !== undefined && json.meta.network !== 'mainnet') throw sourceError(name, 'the answer is not for mainnet');
       // A transaction that is not in a block has no height and no block hash. One in a side chain has in_active_chain false.
       let height: number | null = null;
       const noBlock = (d.height === undefined || d.height === null) && (d.blockhash === undefined || d.blockhash === null);
       if (!noBlock && d.in_active_chain !== false) {
-        if (d.in_active_chain !== true) throw new SourceError(name, 'the answer does not say whether the block is in the main chain');
-        if (!isCount(d.height) || d.height === 0) throw new SourceError(name, 'height is not a block height');
+        if (d.in_active_chain !== true) throw sourceError(name, 'the answer does not say whether the block is in the main chain');
+        if (!isCount(d.height) || d.height === 0) throw sourceError(name, 'height is not a block height');
         height = d.height;
       }
       let blockTime: number | null = null;
       if (height !== null) {
-        if (!isCount(d.blocktime) || d.blocktime === 0) throw new SourceError(name, 'block time is not a positive integer');
+        if (!isCount(d.blocktime) || d.blocktime === 0) throw sourceError(name, 'block time is not a positive integer');
         blockTime = d.blocktime;
       }
       const info = txInfoFromRaw({ source: name, txid, rawHex: data.hex, height, blockTime });
       // The service's own decoding must agree with what the bytes say.
-      if (d.hex !== undefined && (typeof d.hex !== 'string' || d.hex.toLowerCase() !== data.hex.trim().toLowerCase())) throw new SourceError(name, 'the decoded part carries other bytes than the answer');
-      if (d.version !== undefined && d.version !== info.version) throw new SourceError(name, 'decoded version differs from the bytes');
-      if (d.vin !== undefined && (!Array.isArray(d.vin) || d.vin.length !== info.transparentInputs)) throw new SourceError(name, 'decoded inputs differ from the bytes');
+      if (d.hex !== undefined && (typeof d.hex !== 'string' || d.hex.toLowerCase() !== data.hex.trim().toLowerCase())) throw sourceError(name, 'the decoded part carries other bytes than the answer');
+      if (d.version !== undefined && d.version !== info.version) throw sourceError(name, 'decoded version differs from the bytes');
+      if (d.vin !== undefined && (!Array.isArray(d.vin) || d.vin.length !== info.transparentInputs)) throw sourceError(name, 'decoded inputs differ from the bytes');
       if (d.vout !== undefined) {
         // Output by output: the value and the address the service decoded are the ones the bytes hold.
         const parsed = parseTransparentPrefix(data.hex).outputs;
-        if (!Array.isArray(d.vout) || d.vout.length !== parsed.length) throw new SourceError(name, 'decoded outputs differ from the bytes');
+        if (!Array.isArray(d.vout) || d.vout.length !== parsed.length) throw sourceError(name, 'decoded outputs differ from the bytes');
         (d.vout as unknown[]).forEach((v, i) => {
           const want = parsed[i] as (typeof parsed)[number];
-          if (!isRecord(v) || !isRecord(v.scriptPubKey)) throw new SourceError(name, `decoded output ${i} is not readable`);
+          if (!isRecord(v) || !isRecord(v.scriptPubKey)) throw sourceError(name, `decoded output ${i} is not readable`);
           const zat = isCount(v.valueZat) ? BigInt(v.valueZat) : typeof v.valueZat === 'string' && /^[0-9]{1,16}$/.test(v.valueZat) ? BigInt(v.valueZat) : null;
-          if (zat === null || zat !== want.valueZat) throw new SourceError(name, `decoded output ${i} carries another value than the bytes`);
+          if (zat === null || zat !== want.valueZat) throw sourceError(name, `decoded output ${i} carries another value than the bytes`);
           const sp = v.scriptPubKey;
-          if (sp.hex !== undefined && (typeof sp.hex !== 'string' || sp.hex.toLowerCase() !== want.scriptHex)) throw new SourceError(name, `decoded output ${i} carries another script than the bytes`);
-          if (sp.addresses !== undefined && sp.addresses !== null && !Array.isArray(sp.addresses)) throw new SourceError(name, `decoded output ${i} is not readable`);
+          if (sp.hex !== undefined && (typeof sp.hex !== 'string' || sp.hex.toLowerCase() !== want.scriptHex)) throw sourceError(name, `decoded output ${i} carries another script than the bytes`);
+          if (sp.addresses !== undefined && sp.addresses !== null && !Array.isArray(sp.addresses)) throw sourceError(name, `decoded output ${i} is not readable`);
           const list = Array.isArray(sp.addresses) ? (sp.addresses as unknown[]) : [];
           const decoded = list.length === 1 && typeof list[0] === 'string' ? list[0] : null;
           // A script that is not a standard P2PKH or P2SH has no single address here; the service may list none or several.
-          if (want.address !== null ? decoded !== want.address : list.length === 1) throw new SourceError(name, `decoded output ${i} names another address than the bytes`);
+          if (want.address !== null ? decoded !== want.address : list.length === 1) throw sourceError(name, `decoded output ${i} names another address than the bytes`);
         });
       }
       return info;
@@ -387,28 +402,28 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
       res = await fetchFn(`${service}/${method}`, { method: 'POST', headers: { 'content-type': 'application/grpc-web+proto', 'x-grpc-web': '1', accept: 'application/grpc-web+proto' }, body });
       bytes = new Uint8Array(await res.arrayBuffer());
     } catch (e) {
-      throw new SourceError(name, errText(e));
+      throw sourceError(name, errText(e));
     }
-    if (!res.ok) throw new SourceError(name, `HTTP ${res.status}`);
+    if (!res.ok) throw sourceError(name, `HTTP ${res.status}`);
     // A gRPC-web answer says so. A body of the right shape under another content type (an error page, a cache) is not one.
     const contentType = res.headers.get('content-type') ?? '';
-    if (!contentType.trim().toLowerCase().startsWith('application/grpc-web')) throw new SourceError(name, `the answer is not gRPC-web (content type "${contentType.slice(0, 60)}")`);
+    if (!contentType.trim().toLowerCase().startsWith('application/grpc-web')) throw sourceError(name, `the answer is not gRPC-web (content type "${remoteText(contentType)}")`);
     let frames;
     try {
       frames = readGrpcWebFrames(bytes);
     } catch (e) {
-      throw new SourceError(name, `unreadable gRPC-web body: ${errText(e)}`);
+      throw sourceError(name, `unreadable gRPC-web body: ${errText(e)}`);
     }
     // The status is in the trailer frame, or in the response headers when there is no message at all.
     const fromTrailer = frames.trailers === null ? null : /(?:^|\n)grpc-status:\s*([0-9]+)/i.exec(frames.trailers);
     const grpcStatus = fromTrailer ? fromTrailer[1] : res.headers.get('grpc-status');
     if (grpcStatus === '5') return null; // NOT_FOUND
-    if (grpcStatus !== '0') throw new SourceError(name, grpcStatus === null || grpcStatus === undefined ? 'no gRPC status in the answer' : `gRPC status ${grpcStatus}`);
-    if (frames.messages.length !== 1) throw new SourceError(name, `expected one message, got ${frames.messages.length}`);
+    if (grpcStatus !== '0') throw sourceError(name, grpcStatus === null || grpcStatus === undefined ? 'no gRPC status in the answer' : `gRPC status ${remoteText(grpcStatus)}`);
+    if (frames.messages.length !== 1) throw sourceError(name, `expected one message, got ${frames.messages.length}`);
     try {
       return readProtobuf(frames.messages[0] as Uint8Array);
     } catch (e) {
-      throw new SourceError(name, `unreadable message: ${errText(e)}`);
+      throw sourceError(name, `unreadable message: ${errText(e)}`);
     }
   };
 
@@ -436,7 +451,7 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
     operator: ZEC_ROCKS_OPERATOR,
     label: 'a ChainSafe-hosted lightwalletd proxy',
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
-      if (!TXID_RE.test(txid)) throw new SourceError(name, 'invalid transaction id');
+      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       // TxFilter { hash = 3 }: the id in internal byte order (reversed).
       const fields = await call('GetTransaction', Uint8Array.from([0x1a, 32, ...fromHex(txid).reverse()]));
       if (fields === null) return null;
@@ -446,11 +461,11 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
         if (f.no === 1n && f.bytes) raw = f.bytes;
         if (f.no === 2n && f.varint !== undefined) big = f.varint;
       }
-      if (!raw || raw.length === 0) throw new SourceError(name, 'the answer carries no transaction bytes');
+      if (!raw || raw.length === 0) throw sourceError(name, 'the answer carries no transaction bytes');
       // Height 0: not mined. Height 2^64-1: mined in a block that is not in the main chain.
       let height: number | null = null;
       if (big !== 0n && big !== MAX_UINT64) {
-        if (big > 0x7fffffffn) throw new SourceError(name, 'height is out of range');
+        if (big > 0x7fffffffn) throw sourceError(name, 'height is out of range');
         height = Number(big);
       }
       // Parse and, for version 4, check the id against the bytes before anything else is asked.

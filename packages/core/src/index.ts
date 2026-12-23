@@ -9,6 +9,9 @@ export type {
   BuildQuoteInput, QuoteContext, QuoteProblem, QuoteRequest, QuoteResponse, RouteClientOptions, RouteHashListName, RouteHashes, RouteState, RouteToken, StatusResponse, TxDetails,
   ValidatedQuote,
 } from './route.js';
+// errors.ts also holds two helpers for this library's own error texts. They are not part of the package: an application
+// passes every remote value it prints itself through remoteText.
+export { REMOTE_TEXT_MAX, remoteText } from './errors.js';
 export * from './bnb.js';
 export * from './verify.js';
 export * from './linkability.js';

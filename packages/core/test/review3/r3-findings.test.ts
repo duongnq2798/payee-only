@@ -1,6 +1,6 @@
 // Review 3 (2026-12-22): findings. EVERY TEST IN THIS FILE FAILS ON PURPOSE against the library as reviewed.
 // Each test states the behaviour the review asks for and carries the name of its finding (R3-Fn).
-// SIMULATED sources only, plus the recorded fixtures of the earlier runs. No network.
+// SIMULATED sources only, plus the SYNTHETIC route quote fixture. No network.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getAddress } from 'viem';
@@ -11,7 +11,7 @@ import { checkQuoteAgainstAddress as validateQuoteResponse, type QuoteRulesConte
 import type { QuoteRequest } from '../../src/route.js';
 import { blockchairSource, txInfoProblem, zecblockSource } from '../../src/zcash/sources.js';
 import { settledLog, type FakeLogFields } from '../fake-chain.js';
-import { DEPOSIT, FACTORY, PAYEE, TXID, sampleTerms } from '../helpers.js';
+import { DEPOSIT, FACTORY, PAYEE, SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS, TXID } from '../helpers.js';
 import { EXPIRY, ID, QUOTED, RH, SETTLED_CODES, VAULT, line, routeRec, run, sources, st, terms, zinfo, zsrc } from '../review/harness.js';
 
 const read = (p: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8'));
@@ -50,8 +50,8 @@ describe('R3-F3 [P2] route.ts: the 110% bound of SPEC 6.5 is skipped without not
   // route.ts lines 393-399: the bound is applied only when ctx.indicativeAmountIn is given. apps/gate passes
   // `dry?.amountInZat`, which is undefined when no indicative quote is held; the app blocks that path itself today
   // (App.tsx: "an indicative quote first"), so the library is the only layer that fails open.
-  const fx = read('../fixtures/route-quote-real.json') as { request: QuoteRequest; response: any };
-  const ctx: QuoteContext = { terms: sampleTerms({ amount: 10n ** 18n }), invoiceAddress: getAddress('0xdead000000000000000000000000000000000000'), now: Date.parse('2026-12-22T03:49:12.994Z') };
+  const fx = read('../fixtures/route-quote-synthetic.json') as { request: QuoteRequest; response: any };
+  const ctx: QuoteContext = { terms: SYN_TERMS, invoiceAddress: SYN_INVOICE, now: SYN_NOW };
   it('a real quote (dry: false) of 21 million ZEC for 1 USDT, no indicative amount given: must be refused', () => {
     expect(fx.request.dry).toBe(false);
     const res = structuredClone(fx.response);
@@ -59,7 +59,7 @@ describe('R3-F3 [P2] route.ts: the 110% bound of SPEC 6.5 is skipped without not
     res.quote.amountInFormatted = '21000000';
     expect(() => validateQuoteResponse(fx.request, res, ctx)).toThrow();
   });
-  it('the untouched real quote, no indicative amount given: must be refused too (the rule cannot be applied)', () => {
+  it('the untouched synthetic quote, no indicative amount given: must be refused too (the rule cannot be applied)', () => {
     expect(() => validateQuoteResponse(fx.request, fx.response, ctx)).toThrow();
   });
 });
@@ -194,19 +194,18 @@ describe('R3-F9 [P2] linkability.ts: "no history seen" from an answer that carri
 });
 
 describe('R3-F10 [P2] route.ts: validateQuoteResponse accepts a request that is not the request of the terms in time', () => {
-  const fx = read('../fixtures/route-quote-real.json') as { request: QuoteRequest; response: any };
-  const INVOICE = getAddress('0xdead000000000000000000000000000000000000');
-  const NOW = Date.parse('2026-12-22T03:49:12.994Z');
-  const ctx: QuoteContext = { terms: sampleTerms({ amount: 10n ** 18n }), invoiceAddress: INVOICE, now: NOW, indicativeAmountIn: 4321005n };
+  const fx = read('../fixtures/route-quote-synthetic.json') as { request: QuoteRequest; response: any };
+  const NOW = SYN_NOW;
+  const ctx: QuoteContext = { terms: SYN_TERMS, invoiceAddress: SYN_INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   it('an invoice that expired before `now` (the request deadline lies after the expiry)', () => {
-    const expired = sampleTerms({ amount: 10n ** 18n, expiry: BigInt(Math.floor(NOW / 1000) - 1000) });
+    const expired = { ...SYN_TERMS, expiry: BigInt(Math.floor(NOW / 1000) - 1000) };
     expect(() => validateQuoteResponse(fx.request, fx.response, { ...ctx, terms: expired })).toThrow();
   });
   it('`now` given in seconds instead of milliseconds switches every deadline check off', () => {
     const afterEverything = Math.floor(Date.parse('2027-06-01T00:00:00Z') / 1000);
     expect(() => validateQuoteResponse(fx.request, fx.response, { ...ctx, now: afterEverything })).toThrow();
   });
-  it.each(['2027', 'December 25, 2026', '2026-12-25', '2026-12-04T14:00:00.000'])('a quote deadline that is not an ISO time with a zone (%s)', (deadline) => {
+  it.each(['2027', 'December 4, 2026', '2026-12-04', '2026-12-04T14:00:00.000'])('a quote deadline that is not an ISO time with a zone (%s)', (deadline) => {
     const res = structuredClone(fx.response);
     res.quote.deadline = deadline;
     expect(() => validateQuoteResponse(fx.request, res, ctx)).toThrow();

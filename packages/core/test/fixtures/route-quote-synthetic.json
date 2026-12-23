@@ -1,0 +1,59 @@
+{
+ "synthetic": true,
+ "note": "SYNTHETIC quote answer (EXACT_OUTPUT, dry false). It is NOT an answer of the route and no value of it was copied from one: the key names follow the shape of the route API, the constants that a request fixes are the public ones, and every other value is made up (quoteWaitingTimeMs 0 and insured false are the defaults of request parameters). The request is what buildQuoteRequest makes for the terms of vector 1 of contracts/test-vectors/invoices.json at 2026-12-01T12:00:00.000Z, so the recipient is that invoice address. The deposit address is a mainnet t1 address whose hash160 is the first 20 bytes of the SHA-256 of the text \"synthetic fixture: route deposit address\", the refund address the same from \"synthetic fixture: route refund address\"; no key is known for either.",
+ "request": {
+  "dry": false,
+  "swapType": "EXACT_OUTPUT",
+  "slippageTolerance": 100,
+  "originAsset": "nep141:zec.omft.near",
+  "depositType": "ORIGIN_CHAIN",
+  "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+  "amount": "25000000000000000000",
+  "refundTo": "t1fBqc2VTwVFRhdaEEcHwYHomNedvDsCDtV",
+  "refundType": "ORIGIN_CHAIN",
+  "recipient": "0x1621309Aa0aD528c8Dc6adc276D263c4936B968C",
+  "recipientType": "DESTINATION_CHAIN",
+  "deadline": "2026-12-01T14:00:00.000Z",
+  "depositMode": "SIMPLE"
+ },
+ "response": {
+  "quote": {
+   "amountIn": "4321005",
+   "amountInFormatted": "0.04321005",
+   "amountInUsd": "25.300000000000",
+   "minAmountIn": "4277794",
+   "amountOut": "25000000000000000000",
+   "amountOutFormatted": "25.0",
+   "amountOutUsd": "24.980000000000",
+   "minAmountOut": "25000000000000000000",
+   "timeEstimate": 300,
+   "refundFee": "10000",
+   "withdrawFee": "12500000000000000",
+   "deadline": "2026-12-04T14:00:00.000Z",
+   "timeWhenInactive": "2026-12-04T14:00:00.000Z",
+   "depositAddress": "t1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr"
+  },
+  "quoteRequest": {
+   "dry": false,
+   "swapType": "EXACT_OUTPUT",
+   "slippageTolerance": 100,
+   "originAsset": "nep141:zec.omft.near",
+   "depositType": "ORIGIN_CHAIN",
+   "destinationAsset": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+   "amount": "25000000000000000000",
+   "refundTo": "t1fBqc2VTwVFRhdaEEcHwYHomNedvDsCDtV",
+   "refundType": "ORIGIN_CHAIN",
+   "recipient": "0x1621309Aa0aD528c8Dc6adc276D263c4936B968C",
+   "recipientType": "DESTINATION_CHAIN",
+   "deadline": "2026-12-01T14:00:00.000Z",
+   "depositMode": "SIMPLE",
+   "confidentiality": "public",
+   "quoteWaitingTimeMs": 0,
+   "insured": false,
+   "appFees": []
+  },
+  "signature": "synthetic-signature-not-from-the-route",
+  "timestamp": "2026-12-01T12:00:00.000Z",
+  "correlationId": "synthetic-correlation-id-1-not-from-the-route"
+ }
+}

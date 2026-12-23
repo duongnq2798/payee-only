@@ -336,8 +336,11 @@ describe('verifyReceipt is deterministic, pure, and does not throw on malformed 
     const r = await run(sources({ route: routeRec({ dest: ['0x1234', 'not a hash', DEST] }) }));
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
     expect(st(r, 'bnb-transfer')).toBe('unavailable');
-    expect(r.checks[4]!.actual).toContain('0x1234');
-    expect(r.checks[4]!.actual).toContain('not a hash');
+    // Draft 5 (R5-F2): the entry is named by position and kind; the text the route chose is never shown
+    expect(r.checks[4]!.actual).toContain('entry 1: a text of 6 characters that is not a transaction hash in the destination hash list');
+    expect(r.checks[4]!.actual).toContain('entry 2: a text of 10 characters that is not a transaction hash in the destination hash list');
+    expect(r.checks[4]!.actual).not.toContain('0x1234');
+    expect(r.checks[4]!.actual).not.toContain('not a hash');
     const none = await run(sources({ route: routeRec({ dest: ['0x1234', ''] }) }));
     expect(none.verdict.code).toBe('NOT_VERIFIABLE');
     // trimmed and lowercased, the same hash twice is one hash

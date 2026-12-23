@@ -1,11 +1,16 @@
 # @zecpay/core
 
 Terms, links, invoice addresses, route client, Zcash readers, BNB Chain readers and receipt verification
-(docs/SPEC.md draft 4, sections 2 to 7). Entry `.` is browser-safe (no Node built-ins, checked by `pnpm check:browser`);
+(docs/SPEC.md draft 5, sections 2 to 7). Entry `.` is browser-safe (no Node built-ins, checked by `pnpm check:browser`);
 `./node` adds `lightwalletdSource` (gRPC).
 
 Commands: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm check:browser`.
-`LIVE=1 pnpm test` adds read-only network checks (a dry route quote, `eth_call` and `eth_getBlockReceipts` on the public
+No answer of the route API is kept in the repository (SPEC section 8). `test/fixtures/route-quote-synthetic.json` and
+`test/fixtures/route-status-unfunded-synthetic.json` are SYNTHETIC: the shape of the route's answers, every value made up
+(each file says how). One opt-in check compares the set of keys of a live dry answer with the set of keys of the
+synthetic quote and stores nothing: `LIVE=1 pnpm exec vitest run test/live.test.ts -t "key set"`.
+
+`LIVE=1 pnpm test` adds read-only network checks (a dry route quote and its key set, `eth_call` and `eth_getBlockReceipts` on the public
 BNB Chain RPC, ZecBlock, the ChainSafe proxy, lightwalletd). The Blockchair check also needs `LIVE_BLOCKCHAIR=1`.
 
 Factory and vault implementation addresses always come from the caller (the pinned deployment file
@@ -13,7 +18,7 @@ Factory and vault implementation addresses always come from the caller (the pinn
 The tests read that file too.
 
 If your code was written against the previous version, read "Migration from the previous version" at the end first;
-its part "Round 3" lists what SPEC draft 4 changed.
+its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what SPEC draft 5 changed.
 
 ## Public API
 
@@ -76,15 +81,21 @@ its part "Round 3" lists what SPEC draft 4 changed.
     own deadline has the same form and lies after `now` (`QUOTE_DEADLINE`). The function does not read the clock.
 - `amountInFormatted` is produced here by `formatZatoshi(amountInZat)`. The route's own string must equal it exactly;
   it is never passed on to the wallet.
-- `parseStatusResponse(json)`: checks that the answer is an object with a known state. The two hash lists
-  (`swapDetails.originChainTxHashes`, `swapDetails.destinationChainTxHashes`) are handed out exactly as the route sent
-  them: nothing is filtered, nothing is defaulted, an absent list stays absent. Their type is `unknown`.
+- `parseStatusResponse(json)`: checks that the answer is an object with a known state. A `swapDetails` that is
+  present, not null and not an object (a text, a number, a truth value, a list) is a problem of the record: the function
+  throws `RouteError` (`BAD_RESPONSE`, "swapDetails of the status record is a number, not an object: ..."), naming the
+  kind and never the value. An absent or null `swapDetails` is "nothing reported yet" and becomes `{}`. The two hash
+  lists (`swapDetails.originChainTxHashes`, `swapDetails.destinationChainTxHashes`) are handed out exactly as the route
+  sent them: nothing is filtered, nothing is defaulted, an absent list stays absent. Their type is `unknown`.
 - `readRouteHashes(value, 'origin' | 'destination')` -> `RouteHashes { hashes, positions, problems }`: the one reader of
   such a list. Absent or null means "not reported yet" (no hash, no problem). A value that is not a list is one problem.
-  An entry that is not an object with a text `hash` is one problem. A problem text names the list, the position
-  (counting from 1) and the kind of value (`a number`, `null`, `a text of N characters`, `an object without a text
-  hash`, `a list`, ...); it never contains the value. `hashes` are the text hashes as sent, `positions` their places in
-  the list. A caller that finds `problems` must not state anything from that list.
+  An entry can be read only when it is an object whose `hash`, after trimming, is a text of 64 hexadecimal digits, with
+  or without `0x`. Every other entry is one problem. A problem text names the list, the position (counting from 1) and
+  the kind of value (`a number`, `null`, `a list`, `an object without a text hash`, `a text of N characters that is not
+  a transaction hash`, ...); it never contains the value. `hashes` are the hashes that were read, trimmed, in the
+  route's own spelling of case and `0x` (nothing but 64 hexadecimal digits with or without `0x` ever appears there);
+  `positions` are their places in the list. Every entry is accounted for: `hashes.length + problems.length` is the
+  length of the list. A caller that finds `problems` must not state anything from that list.
 - `RouteError`, `QuoteValidationError`, types `BuildQuoteInput`, `QuoteContext`, `QuoteRequest`, `QuoteResponse`,
   `StatusResponse`, `QuoteProblem`, `ValidatedQuote`, `RouteState`, `RouteHashes`, `RouteHashListName`, `TxDetails`.
 
@@ -106,7 +117,11 @@ its part "Round 3" lists what SPEC draft 4 changed.
   The answer must list its inputs, as many as `input_count` says; `output_count`, when present, equals the outputs
   listed; an output that names another transaction is refused. The answer is read only when it carries the service's
   own status code 200 (`context.code`): another code, no code or no `context` object is a source error, also with empty
-  data, and never "unknown transaction". A coinbase transaction (`is_coinbase: true`) counts as one transparent input.
+  data, and never "unknown transaction". A coinbase transaction counts as one transparent input: an answer with
+  `is_coinbase: true`, an `input_count` of 0 or 1 and an empty `inputs` list is accepted in both forms (the live
+  service sends the count 1 and lists no input). For every other transaction, and for a coinbase answer that lists
+  inputs, the count must equal the number of inputs listed. An `is_coinbase` that is neither true, false nor null is
+  refused.
 - `chainsafeLightwalletdSource(fetch?, baseUrl?)`: lightwalletd through a gRPC-web proxy hosted by ChainSafe:
   `GetTransaction`, then `GetBlock` for the time of the block at the reported height. When `GetBlock` fails or answers
   for another height, `blockTime` stays null. An answer whose content type does not start with `application/grpc-web`
@@ -204,14 +219,27 @@ source becomes an `unavailable` check.
   value pairs. A second source that answers but does not know the transaction, or disagrees, gives `NOT_VERIFIABLE`. A
   second source that does not answer gives the `..._ONE_SOURCE` code.
 - The route record must be the record of this deposit address, a ZEC to BNB Chain swap for the amount due with a
-  positive quoted amount. Both hash lists go through `readRouteHashes`. A problem in the origin list (the list is no
-  list, an entry is no object with a text hash) makes `route` `unavailable`; a problem in the destination list makes
-  `bnb-transfer` `unavailable`. Either way the problem is named in the check and the verdict is `NOT_VERIFIABLE`, in
-  every route state: never `IN_PROGRESS`, `REFUNDED`, `PARTIALLY_PAID` or a paid verdict. Destination hashes are trimmed
-  and lowercased, then deduplicated (a hash written without `0x` is the same hash). A text hash that is still not a
-  transaction hash makes `bnb-transfer` `unavailable` as well and gives `NOT_VERIFIABLE` once the route reports
-  `SUCCESS`: nothing is stated from a record that was only partly read. Every destination transaction must exist,
-  succeed and pay the invoice address.
+  positive quoted amount. A `swapDetails` that is present, not null and not an object makes `route` `unavailable`
+  (see `parseStatusResponse`). Both hash lists go through `readRouteHashes`. A problem in the origin list (the list is
+  no list, an entry cannot be read, a `hash` text that is not a transaction hash included) makes `route` `unavailable`;
+  a problem in the destination list makes `bnb-transfer` `unavailable` and is stated there only. Either way the problem
+  is named in the check by list, position and kind, never by the value, and the verdict is `NOT_VERIFIABLE` in EVERY
+  route state: never `IN_PROGRESS`, `REFUNDED`, `PARTIALLY_PAID` or a paid verdict. Nothing is read from BNB Chain for
+  a record that was only partly read.
+  - While the `route` check passes, its text says nothing about destination entries (`status SUCCESS`). "A destination
+    hash exists" passes on a hash that was read; when the list has problems and no entry could be read the check is
+    `pending` with `status SUCCESS; no destination transaction hash was read`.
+  - `bnb-transfer` names the list problem before any other problem. With a reader of another chain as well, the text
+    is two statements, the list first: `the route record lists 1 destination entry that cannot be read as a
+    transaction hash (entry 2: a number in the destination hash list); nothing is stated from a record that was only
+    partly read. Separately: the BNB Chain reader reports chain id 97, not 56`. The reason of the verdict is
+    `the destination hash list of the route record cannot be read in full: ` followed by that text.
+  - Destination hashes are trimmed and lowercased, then deduplicated (a hash written without `0x` is the same hash).
+    An origin hash counts as the transaction of the receipt when the text the route sent equals the id, in any case
+    and with or without `0x`; an id with white space around it can be read, but is not counted.
+  Every destination transaction must exist, succeed and pay the invoice address.
+- Every value of a remote answer that appears in `checks[].expected`, `checks[].actual`, `verdict.reason` or
+  `trust.statement` went through `remoteText` (see "Values of a remote answer in a text").
 - `trust { zcashTxMapping, idRecomputedBy, statement, note }` names the sources the Zcash facts rest on; `statement` is
   the sentence for the receipt page. It follows the facts in use:
   - one independent source reports the transaction: "Only X answered, so the Zcash payment is not confirmed by a second
@@ -240,21 +268,66 @@ lists every service that saw the address, so the page can say which. `zecblockAd
   and EVERY field about the address zero or empty. A field this library does not know that carries a value, or a known
   field with a value it cannot read (a count of -1), stands in the way.
 - Stale marks. Each one gives `COULD_NOT_CHECK` with the reason in `answers[].detail`; none of them hides history.
-  - ZecBlock: `meta.stale` true; `meta.freshness` or `meta.cache` marked stale (a text with "stale", or `stale: true`);
+  - ZecBlock: `meta.stale` present with any value other than the truth value `false` (`true`, `"true"`, `1`, `null`,
+    ...); `meta.freshness` or `meta.cache` present and not an object (a text, a number, `null`, a list);
+    `meta.freshness` or `meta.cache` marked stale (`status` with "stale", or `stale: true`);
     a `meta.freshness.status` other than the values recorded from the live service
     (`ZECBLOCK_FRESHNESS_STATUS_RECORDED`, today only `"unknown"`); an `ageSeconds` above `MAX_ANSWER_AGE_SECONDS` (900)
     in `meta.freshness` or `meta.cache`; an `ageSeconds` that is neither null nor a non-negative number; a numeric
     `meta.source.indexedHeight` below the floor, or one that is neither null nor a height.
-  - Blockchair: `context.cache.live` false.
+  - Blockchair: `context.cache` present and not an object; `context.cache.live` present with any value other than
+    the truth value `true` (`false`, `"false"`, `0`, `null`, ...).
   The answers recorded by spike 05 (`test/fixtures/spike05-cipherscan-address-*.json`) carry none of these marks and
-  give the outcomes they gave before.
+  give the outcomes they gave before. Not a stale mark (open points of SPEC section 10): a `meta.freshness` or
+  `meta.cache` part that is absent; fields the recorded answers do not carry (`lagBlocks`, a cache `status`); the age
+  of `meta.generatedAt`, of `meta.source.observedAt` or of a Blockchair cache window, which would need the caller's
+  clock.
 - Anything else is `COULD_NOT_CHECK`, never "no history".
+
+### Values of a remote answer in a text (`errors`)
+- `remoteText(value: unknown): string` and `REMOTE_TEXT_MAX` (80): the ONE function for a value that comes from a
+  remote answer (the route record, a Zcash source, an address lookup, a BNB Chain node, the text of an error of a
+  transport, a node or a wallet) and is placed into a text a person reads (SPEC section 7). It shows at most 80
+  characters; a longer value is followed by an ellipsis and its full length (`<first 80 characters>… (1553
+  characters)`), and a surrogate pair is never cut in two. It writes out, as `\uXXXX` or above U+FFFF as `\u{XXXXX}`,
+  every character that a reference may not hold (see "Terms" above; one rule by Unicode property for both places):
+  control and format characters, zero-width and bidirectional ones, separators, spaces other than U+0020, code points
+  that render as nothing, private-use code points, U+2800 and a surrogate without its other half. A value that is not
+  a text is shown in its usual form (a number, a truth value, `null`, `undefined`), as JSON (an object, a list) or by
+  its kind, with the same cut. A short value without such characters comes back unchanged. It never throws. It does not
+  escape markup: place the result as text, never as HTML.
+- A text shows at most five entries of a list whose length the remote side chooses (destination transactions, entries
+  that cannot be read, fields of an address answer), then how many more there are.
+- An application uses the same function for every remote value it prints itself: a state name, an asset id or an
+  address of a route record, the text of an error of the route, of a node or of a wallet, a field of a quote answer.
+  Values the library computed itself, or took from the terms after validating them, need no such call.
+- Where the library uses it (the inventory of round 3b):
+  - `verifyReceipt`, check `route`: the deposit address, swap type, origin asset, recipient, destination asset, amount
+    and quoted `amountIn` of a record that does not match;
+  - `verifyReceipt`, every check: the text of an error of the route source, of a Zcash source and of the BNB Chain
+    reader (the first line of the text, then `remoteText`). An error this library wrote itself (`RouteError`,
+    `SourceError` of its own sources, the BNB Chain read problems) is shown whole: its words are the library's own and
+    its remote parts went through `remoteText` where the message was written;
+  - `RouteClient`: the message of an HTTP error of the route, the text of a transport error (`NETWORK`), an unknown
+    state name;
+  - `validateQuoteResponse`: `QuoteProblem.actual` (the value the route sent);
+  - the Zcash sources: a transport error, the service's own status code, `output_count`, a gRPC status and content
+    type, the text of a gRPC error (`./node`);
+  - the linkability check: names and values of the fields of an answer, the service's own status code, an index
+    height, a transport error, the error of a source written elsewhere;
+  - the BNB Chain reads: a chain id, the status number of `statusOf`, the error texts of the node.
+- Left out on purpose: values the library validated before printing them (a route state checked against the known
+  states, heights, counts, amounts, hashes of 64 hexadecimal digits, HTTP status numbers); the names, labels and URLs
+  of sources (configuration of the caller, not a remote answer); the messages of the byte parser (the library's own
+  words and numbers read from bytes); the messages about a link or about terms (`TermsError`: local input, not a
+  remote answer). The problems of a hash list never show a value at all.
 
 ### Constants (`constants`)
 Every constant of the SPEC table, the factory deployment salt included: `FACTORY_DEPLOY_SALT_TEXT`
 (`"invoice-factory.v1"`) and `FACTORY_DEPLOY_SALT` (its keccak256; a test compares it with
 `contracts/deployments/predicted.json`). `MIN_ROUTE_ZATOSHI` (132000) is the "smallest route amount" of the table; no
-rule of this library uses it (see "Known limits"). `QUOTE_SLIPPAGE_BPS` (100) and `MIN_NOW_MS` (10^12) are new.
+rule of this library uses it (see "Known limits"). `QUOTE_SLIPPAGE_BPS` (100) and `MIN_NOW_MS` (10^12) are new, and so
+is `MAX_DESTINATION_TRANSACTIONS` (16, the most different destination transactions of one route record that are read).
 
 ## What each data source is trusted for
 - Route status: which transactions belong to the swap (origin and destination hashes) and the quoted ZEC amount. It is
@@ -276,17 +349,15 @@ rule of this library uses it (see "Known limits"). `QUOTE_SLIPPAGE_BPS` (100) an
   that the bytes do not end right behind the transparent part. Version 5 gets the full length walk.
 - The order inside one block is read from log indexes for token transfers. For native BNB a plain transfer has no log,
   so the transaction indexes are compared; a transfer and a settle inside one transaction then count as "not after".
-- A destination entry whose `hash` is a text but not a transaction hash is shown in the check cut to 90 characters and
-  escaped, as before. The problems `readRouteHashes` reports (wrong kinds of values) never show the value.
+- `remoteText` does not escape markup, and it does not mark letters of other scripts that look like Latin ones.
+- A route record that lists more than 16 different destination transactions is not read (`NOT_VERIFIABLE`).
+- The stale marks of the linkability check are a list. An answer that says "not current" in another way (a freshness
+  part that is absent, `lagBlocks`, an old `generatedAt`) still reads as current; see "Linkability" above.
 - The freshness status values of ZecBlock other than `"unknown"` are not documented by the service; the library treats
   every other value as a stale mark until one is recorded from a live answer and added to
   `ZECBLOCK_FRESHNESS_STATUS_RECORDED`.
 - `MIN_ROUTE_ZATOSHI` is carried as a constant of the SPEC table only. A quote below it is not refused here: the SPEC
   states no such rule and the route enforces its own minimum.
-- The recorded real quote in `test/fixtures/route-quote-real.json` was made for a burn-style recipient that no terms
-  derive. `validateQuoteResponse` therefore refuses it for the recipient, as it must. The tests run every other rule
-  against it through `checkQuoteAgainstAddress` in `src/route.ts`, which takes the invoice address as given and is not
-  exported from the package entry.
 
 ## Migration from the previous version
 Every changed signature, before and after. `factory` and `vaultImplementation` come from the deployment file.
@@ -387,6 +458,76 @@ Inputs that now give another result:
 - a ZecBlock or Blockchair address answer with a stale mark: `COULD_NOT_CHECK` (could read as "no history seen");
 - at the 25-block bound, a block named as first that holds no first settlement: the reason says so (it said that the
   first settlement was read).
+
+### Round 3b (SPEC draft 5, findings R5-F1 and R5-F2 and the points of `docs/core-feedback-4.md`, part A)
+No verdict code, no flag, no function and no type was removed or renamed. No signature changed.
+
+| Before | After |
+|---|---|
+| (none) | `remoteText(value: unknown): string`, `REMOTE_TEXT_MAX` (80), exported from the package entry |
+| `readRouteHashes`: `hashes` held every text `hash` as sent (`"pending"`, `""`, a link) | `hashes` holds only texts of 64 hexadecimal digits with or without `0x`, trimmed; every other text is a problem (`entry N: a text of M characters that is not a transaction hash in the origin hash list`) |
+| `parseStatusResponse`: a `swapDetails` that was a text, a number, a truth value or a list became `{}` | it throws `RouteError` (`BAD_RESPONSE`); absent or null still becomes `{}` |
+| `QuoteProblem.actual`: the whole value the route sent | the value through `remoteText` (at most 80 characters, special characters written out) |
+| `RouteError` of an HTTP error: the route's message whole (or 200 characters of the body) | the message through `remoteText` |
+
+What the gate page must change:
+
+- **Hash lists.** `readRouteHashes(...).hashes` no longer needs a form check before a link is built from an entry: each
+  one is 64 hexadecimal digits, with or without `0x`, trimmed. A check of your own that names an entry "a text of N
+  characters that is not a transaction hash" is no longer needed: the library reports that entry in `.problems` now, with the same
+  words (`entry N: a text of M characters that is not a transaction hash in the destination hash list`), and it is no
+  longer in `.hashes`. The rule of round 3 stays: with problems, state nothing from that list. A page that compares an
+  origin hash with the Zcash id of the receipt should compare the text as sent (`.hashes` are trimmed; the library
+  counts an id only when the route sent it without white space).
+- **A status record whose `swapDetails` is no object.** `RouteClient.status()` and `parseStatusResponse` now throw
+  `RouteError` with code `BAD_RESPONSE` for it. Treat it like any other unreadable record ("the route record cannot be
+  read"); do not read it as "no transaction reported yet". Absent or null `swapDetails` is still "nothing reported
+  yet".
+- **Remote values the page prints itself.** Pass each one through `remoteText` from `@zecpay/core` and place the
+  result as text: a state name or an address of a route record, a field of a quote answer, the text of an error of
+  the route, of a node or of a wallet. Do not write a second function for it. The texts of `VerifyResult`
+  (`checks[].expected`, `checks[].actual`, `verdict.reason`, `trust.statement`), `QuoteProblem.actual`,
+  `RouteError.message`, `SourceError.message` and `RefundAddressAssessment.answers[].detail` already went through it:
+  show them as they are, and do not pass them through `remoteText` a second time (a long own sentence of the library
+  would be cut).
+- **Texts.** Do not match the texts of a check against fixed strings. These changed:
+  - `route`, `actual`: while the check passes it is `status SUCCESS` with nothing about destination entries (was
+    `status SUCCESS; N of M destination entries cannot be read ...`); with problems and no entry read it is `pending`
+    with `status SUCCESS; no destination transaction hash was read`;
+  - `bnb-transfer`, `actual`: an entry that is a text but no transaction hash is named by position and length (was shown
+    cut to 90 characters); with a reader of another chain as well, the list problem comes first and the chain problem
+    follows after `. Separately: ` (was the chain problem alone);
+  - a value of a record that does not match the terms (deposit address, recipient, asset, amount, swap type) is cut to
+    80 characters with its full length behind it (was shown whole);
+  - an error text of a transport, a node or a source written elsewhere is cut the same way (was shown whole).
+- **Test doubles and mock records.** A mock route record must list hashes of 64 hexadecimal digits (`[{ hash }]`); a
+  mock hash such as `"0xabc"` or `"dest-1"` is now a problem of the list and gives `NOT_VERIFIABLE`. A mock
+  `swapDetails` must be an object, null or absent.
+
+Inputs that now give another result:
+
+- a destination entry whose `hash` is a text but not a transaction hash: `NOT_VERIFIABLE` in every route state (was
+  `IN_PROGRESS` in the pending states and `REFUNDED` under `REFUNDED`; `NOT_VERIFIABLE` only under `SUCCESS`);
+- an origin entry whose `hash` is a text but not a transaction hash: `route` `unavailable` and `NOT_VERIFIABLE` in every
+  route state (the entry was read as "another hash", so the verdict followed the rest of the record);
+- a `swapDetails` that is a text, a number, a truth value or a list: `route` `unavailable` and `NOT_VERIFIABLE` (was read
+  as "nothing reported yet": `IN_PROGRESS` in a pending state);
+- a Blockchair coinbase answer with `input_count: 1` and no input listed (the form of the live service): read, one
+  transparent input (was a source error, so the source "could not answer");
+- a ZecBlock address answer with `meta.stale` other than `false`, or a `meta.freshness` / `meta.cache` that is no
+  object; a Blockchair address answer with a `context.cache` that is no object or a `context.cache.live` other than
+  `true`: `COULD_NOT_CHECK` (could read as "no history seen").
+
+### Round 3c (SPEC draft 6, the open points of the fifth review)
+No verdict code, no flag, no function and no type was removed or renamed. No signature changed. New constant:
+`MAX_DESTINATION_TRANSACTIONS` (16).
+
+| Before | After |
+|---|---|
+| `remoteText` wrote out a list of ranges (controls, zero-width and bidirectional characters, U+2028, U+2029) | every character a reference may not hold, by Unicode property; above U+FFFF as `\u{XXXXX}` |
+| a record with any number of destination transactions was read, and a check named every one | more than 16 different ones: nothing is read, `bnb-transfer` is `unavailable`, `NOT_VERIFIABLE` |
+| check texts and address details joined every entry of a list | at most five entries, then `and N more` |
+| `bnb-transfer` carried a link when one entry of the list could be read | a link only when the list was read in full |
 
 ## Moving from the first draft of this package
 - `verifyReceipt`: `zcashA` / `zcashB` became `zcash: ZcashSource[]`; `verdict.flags` and `settlement` are new; codes

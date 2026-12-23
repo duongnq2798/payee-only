@@ -71,6 +71,8 @@ export const MAX_HISTORY_HOPS = 25;
 
 /** The Zcash block may be at most this many seconds later than the BNB Chain block of the transfer (SPEC section 7). */
 export const ZCASH_AFTER_BNB_MAX_SECONDS = 2 * 60 * 60;
+/** The most different destination transactions of one route record that are read (SPEC section 7, row bnb-transfer). */
+export const MAX_DESTINATION_TRANSACTIONS = 16;
 
 /** The current time handed to the quote functions is in milliseconds: a value below this is refused (SPEC section 6). */
 export const MIN_NOW_MS = 1_000_000_000_000;

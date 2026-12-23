@@ -1,21 +1,20 @@
-// R2 review, check 1: can a tampered quote response pass validateQuoteResponse? Based on the recorded real quote.
+// R2 review, check 1: can a tampered quote response pass validateQuoteResponse? Based on the SYNTHETIC quote fixture.
 // Updated for SPEC draft 2: the tests that pinned "CURRENT BEHAVIOUR (P2 ...)" now state the rule that replaced it,
-// and the context carries the current time (one hour before the recorded request deadline).
+// and the context carries the current time (two hours before the synthetic request deadline).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { base58 } from '@scure/base';
-import { getAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { checkQuoteAgainstAddress as validateQuoteResponse, type QuoteRulesContext as QuoteContext } from '../../src/route.js';
 import { QuoteValidationError, type QuoteProblem, type QuoteRequest } from '../../src/route.js';
 import { isMainnetTransparentAddress } from '../../src/zcash/address.js';
-import { DEPOSIT, sampleTerms } from '../helpers.js';
+import { DEPOSIT, sampleTerms, SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS } from '../helpers.js';
 
-const fx = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/route-quote-real.json', import.meta.url)), 'utf8')) as { request: QuoteRequest; response: any };
-const INVOICE = getAddress('0xdead000000000000000000000000000000000000');
-const terms = sampleTerms({ amount: 10n ** 18n });
-const ctx: QuoteContext = { terms, invoiceAddress: INVOICE, now: Date.parse('2026-12-22T03:49:12.994Z'), indicativeAmountIn: 4321005n };
+const fx = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/route-quote-synthetic.json', import.meta.url)), 'utf8')) as { request: QuoteRequest; response: any };
+const INVOICE = SYN_INVOICE;
+const terms = SYN_TERMS;
+const ctx: QuoteContext = { terms, invoiceAddress: INVOICE, now: SYN_NOW, indicativeAmountIn: SYN_AMOUNT_IN };
 const codes = (res: unknown, req: QuoteRequest = fx.request, c: QuoteContext = ctx): QuoteProblem['code'][] => {
   try {
     validateQuoteResponse(req, res, c);
@@ -39,7 +38,7 @@ const b58check = (payload: number[]): string => {
 };
 const hash20 = Array.from({ length: 20 }, (_, i) => (i * 37 + 11) & 255);
 
-describe('R2 quote: the untouched real response passes', () => {
+describe('R2 quote: the untouched synthetic response passes', () => {
   it('baseline', () => expect(codes(fx.response)).toEqual([]));
 });
 
@@ -62,23 +61,23 @@ describe('R2 quote: tampered recipient, asset, amount', () => {
     }
   });
   it('another amount; numeric tricks are not read as numbers', () => {
-    for (const v of ['999999999999999999', '1000000000000000001', '1e18', '1E18', '+1000000000000000000', '1000000000000000000.0', '01000000000000000000', ' 1000000000000000000', '1000000000000000000\n', '0xde0b6b3a7640000', '1_000_000_000_000_000_000', 1000000000000000000, 1e18, null, undefined, ['1000000000000000000']]) {
+    for (const v of ['24999999999999999999', '25000000000000000001', '25e18', '25E18', '+25000000000000000000', '25000000000000000000.0', '025000000000000000000', ' 25000000000000000000', '25000000000000000000\n', '0x15af1d78b58c40000', '25_000_000_000_000_000_000', 25000000000000000000, 25e18, null, undefined, ['25000000000000000000']]) {
       expect(mut((r) => (r.quoteRequest.amount = v)), JSON.stringify(v)).toContain('AMOUNT');
     }
   });
   it('amountOut and minAmountOut below the terms, or not plain integers', () => {
-    for (const v of ['999999999999999999', '1e18', '+1000000000000000000', '1000000000000000000.0', ' 1000000000000000000', '1000000000000000000\n', '0xde0b6b3a7640000', '-1', '', 1e18, null, undefined]) {
+    for (const v of ['24999999999999999999', '25e18', '+25000000000000000000', '25000000000000000000.0', ' 25000000000000000000', '25000000000000000000\n', '0x15af1d78b58c40000', '-1', '', 25e18, null, undefined]) {
       expect(mut((r) => (r.quote.amountOut = v)), JSON.stringify(v)).toContain('AMOUNT_OUT_TOO_LOW');
     }
-    for (const v of ['999999999999999999', '1e18', '+1000000000000000000', '', 1e18, null]) {
+    for (const v of ['24999999999999999999', '25e18', '+25000000000000000000', '', 25e18, null]) {
       expect(mut((r) => (r.quote.minAmountOut = v)), JSON.stringify(v)).toContain('AMOUNT_OUT_TOO_LOW');
     }
   });
   it('amountIn and amountInFormatted that are not plain decimals or do not agree', () => {
-    for (const v of ['0', '00', '+4321005', '-4321005', '1.65855e5', '4321005.0', ' 4321005', '4321005\n', '0x287df', '', 4321005, null, undefined]) {
+    for (const v of ['0', '00', '+4321005', '-4321005', '4.321005e6', '4321005.0', ' 4321005', '4321005\n', '0x41eeed', '', 4321005, null, undefined]) {
       expect(mut((r) => (r.quote.amountIn = v)), JSON.stringify(v)).toContain('AMOUNT_IN');
     }
-    for (const v of ['1.65855e-3', '4321005e-8', '+0.04321005', '-0.04321005', ' 0.04321005', '0.04321005 ', '0,004321005', '0.04321006', '0.0432100', '0.432100500', '4321005', '', '.', '0.04321005 ZEC', 0.04321005, null, undefined]) {
+    for (const v of ['4.321005e-2', '4321005e-8', '+0.04321005', '-0.04321005', ' 0.04321005', '0.04321005 ', '0,04321005', '0.04321006', '0.0432100', '4.32100500', '4321005', '', '.', '0.04321005 ZEC', 0.04321005, null, undefined]) {
       expect(mut((r) => (r.quote.amountInFormatted = v)), JSON.stringify(v)).toContain('AMOUNT_IN');
     }
   });
@@ -144,7 +143,7 @@ describe('R2 quote: the P2 hardening findings, now rules (SPEC section 6 step 5)
     expect(mut((r) => (r.quote.depositMemo = '12345'))).toEqual(['DEPOSIT_MEMO']);
   });
   it('with terms whose token has no route asset, the quote is refused whatever the response says', () => {
-    const odd: QuoteContext = { ...ctx, terms: sampleTerms({ amount: 10n ** 18n, token: '0x1111111111111111111111111111111111111111' }) };
+    const odd: QuoteContext = { ...ctx, terms: sampleTerms({ amount: SYN_TERMS.amount, token: '0x1111111111111111111111111111111111111111' }) };
     const r = structuredClone(fx.response);
     delete r.quoteRequest.destinationAsset;
     expect(codes(r, fx.request, odd)).toEqual(['TERMS', 'DESTINATION_ASSET', 'DESTINATION_ASSET']);
@@ -158,13 +157,16 @@ describe('R2 quote: the P2 hardening findings, now rules (SPEC section 6 step 5)
     r.quote.amountInFormatted = '21000000';
     r.quote.deadline = '2001-01-01T00:00:00.000Z';
     // against the indicative quote the payer saw, the amount is far above 110%
-    expect(codes(r, fx.request, { ...ctx, indicativeAmountIn: 4321005n })).toEqual(['QUOTE_DEADLINE', 'AMOUNT_IN_TOO_HIGH']);
+    expect(codes(r, fx.request, { ...ctx, indicativeAmountIn: SYN_AMOUNT_IN })).toEqual(['QUOTE_DEADLINE', 'AMOUNT_IN_TOO_HIGH']);
     // without an indicative amount only the supply bound applies: exactly 21 million ZEC is the last value it lets through.
     // Draft 3 (R3-F3): that is so for a dry request only; a real quote without the indicative amount is refused outright.
     const noIndicative: QuoteContext = { ...ctx, indicativeAmountIn: undefined };
     expect(codes(r, fx.request, noIndicative)).toEqual(['QUOTE_DEADLINE', 'INDICATIVE_MISSING']);
     const dryRequest = { ...fx.request, dry: true };
     r.quoteRequest.dry = true;
+    // Draft 4 (R4-F3): an answer to a dry request carries no deposit address (one that does is refused with
+    // DRY_DEPOSIT_ADDRESS), so the SIMULATED dry answer made from the non-dry one drops it.
+    delete r.quote.depositAddress;
     expect(codes(r, dryRequest, noIndicative)).toEqual(['QUOTE_DEADLINE']);
     r.quote.amountIn = '2100000000000001';
     r.quote.amountInFormatted = '21000000.00000001';

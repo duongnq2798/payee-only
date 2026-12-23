@@ -13,7 +13,7 @@ import {
   ZEC_DECIMALS,
   routeAssetIdOf,
 } from './constants.js';
-import { RouteError, TermsError } from './errors.js';
+import { RouteError, TermsError, errorText, own, remoteText } from './errors.js';
 import { invoiceAddress as deriveInvoiceAddress } from './invoice.js';
 import { validateTerms, type Terms, type TermsOptions } from './terms.js';
 import { isMainnetTransparentAddress } from './zcash/address.js';
@@ -135,7 +135,7 @@ export class RouteClient {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch (e) {
-      throw new RouteError('NETWORK', e instanceof Error ? e.message : String(e));
+      throw own(new RouteError('NETWORK', errorText(e)));
     }
     const text = await res.text();
     let json: unknown = undefined;
@@ -145,16 +145,17 @@ export class RouteClient {
       /* handled below */
     }
     if (!res.ok) {
-      const msg = typeof json === 'object' && json !== null && 'message' in json ? String((json as { message: unknown }).message) : text.slice(0, 200);
-      throw new RouteError('HTTP', msg, res.status);
+      // The text of the route's own error is a remote value (SPEC section 7): cut and written out by remoteText.
+      const msg = remoteText(typeof json === 'object' && json !== null && 'message' in json ? (json as { message: unknown }).message : text);
+      throw own(new RouteError('HTTP', msg, res.status));
     }
-    if (json === undefined) throw new RouteError('BAD_RESPONSE', 'response is not JSON', res.status);
+    if (json === undefined) throw own(new RouteError('BAD_RESPONSE', 'response is not JSON', res.status));
     return json;
   }
 
   async tokens(): Promise<RouteToken[]> {
     const j = await this.call('GET', '/v0/tokens');
-    if (!Array.isArray(j)) throw new RouteError('BAD_RESPONSE', 'tokens response is not an array');
+    if (!Array.isArray(j)) throw own(new RouteError('BAD_RESPONSE', 'tokens response is not an array'));
     return j as RouteToken[];
   }
 
@@ -162,7 +163,7 @@ export class RouteClient {
   async quote(req: QuoteRequest): Promise<QuoteResponse> {
     const j = await this.call('POST', '/v0/quote', req);
     if (typeof j !== 'object' || j === null || typeof (j as QuoteResponse).quote !== 'object') {
-      throw new RouteError('BAD_RESPONSE', 'quote response has no quote');
+      throw own(new RouteError('BAD_RESPONSE', 'quote response has no quote'));
     }
     return j as QuoteResponse;
   }
@@ -179,18 +180,26 @@ export class RouteClient {
 }
 
 /**
- * Shape check of a status response; throws RouteError BAD_RESPONSE when it is not an object or names no known state.
+ * Shape check of a status response; throws RouteError BAD_RESPONSE when it is not an object, names no known state, or
+ * carries a `swapDetails` that is present, not null and not an object (a text, a number, a truth value, a list): that
+ * is a problem of the record, not "nothing reported yet" (SPEC section 7, row route). An absent or null `swapDetails`
+ * is "nothing reported yet" and becomes an empty object.
  * The two hash lists (swapDetails.originChainTxHashes, swapDetails.destinationChainTxHashes) are kept exactly as the
- * route sent them: no entry is dropped, a value that is not a list stays what it is, an absent list stays absent
- * (SPEC section 7, row route). `readRouteHashes` turns such a value into hashes and problems.
+ * route sent them: no entry is dropped, a value that is not a list stays what it is, an absent list stays absent.
+ * `readRouteHashes` turns such a value into hashes and problems.
  */
 export function parseStatusResponse(j: unknown): StatusResponse {
-  if (typeof j !== 'object' || j === null) throw new RouteError('BAD_RESPONSE', 'status response is not an object');
+  if (typeof j !== 'object' || j === null) throw own(new RouteError('BAD_RESPONSE', 'status response is not an object'));
   const o = j as Record<string, unknown>;
   if (typeof o.status !== 'string' || !(ROUTE_STATES as readonly string[]).includes(o.status)) {
-    throw new RouteError('BAD_RESPONSE', `unknown route state ${JSON.stringify(o.status)}`);
+    throw own(new RouteError('BAD_RESPONSE', `unknown route state ${typeof o.status === 'string' ? `"${remoteText(o.status)}"` : remoteText(o.status)}`));
   }
-  const sd = (typeof o.swapDetails === 'object' && o.swapDetails !== null ? o.swapDetails : {}) as Record<string, unknown>;
+  const raw: unknown = o.swapDetails;
+  if (raw !== undefined && raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) {
+    // Named by kind only: the value is chosen by the route.
+    throw own(new RouteError('BAD_RESPONSE', `swapDetails of the status record is ${kindOfValue(raw)}, not an object: the record cannot be read`));
+  }
+  const sd = (raw ?? {}) as Record<string, unknown>;
   return { ...(o as object), status: o.status as RouteState, swapDetails: { ...sd } } as StatusResponse;
 }
 
@@ -198,16 +207,24 @@ export function parseStatusResponse(j: unknown): StatusResponse {
 export type RouteHashListName = 'origin' | 'destination';
 
 export interface RouteHashes {
-  /** The text hashes of the entries that are objects with a text `hash`, as the route sent them, in list order. */
+  /**
+   * The hashes of the entries that can be read, in list order: each is the entry's `hash` text after trimming, and is
+   * 64 hexadecimal digits with or without `0x` (in the route's own spelling of upper and lower case). Nothing else
+   * ever appears here, so a caller may print these texts.
+   */
   hashes: string[];
   /** For each of `hashes`, the position of its entry in the list, counting from 1. */
   positions: number[];
   /**
    * What could not be read, one text per problem. Each names the list, the position (counting from 1) and the KIND of
-   * value found there. It never contains the value: that text is chosen by the route.
+   * value found there ("a number", "null", "a list", "an object without a text hash", "a text of N characters that is
+   * not a transaction hash"). It never contains the value: that text is chosen by the route.
    */
   problems: string[];
 }
+
+/** A transaction hash as a route record may spell it, after trimming: 64 hexadecimal digits, with or without 0x. */
+const ROUTE_TX_HASH_RE = /^(?:0x)?[0-9a-f]{64}$/i;
 
 /** The kind of a value, in words that say nothing about the value itself (a text is described by its length). */
 function kindOfValue(v: unknown): string {
@@ -226,9 +243,12 @@ function kindOfValue(v: unknown): string {
  * `swapDetails.destinationChainTxHashes`, as parseStatusResponse hands them out). SPEC section 7, row route:
  * - absent or null: the route has not reported the list yet. No hashes, no problem;
  * - a value that is not a list: one problem ("the list itself: ...");
- * - an entry that is not an object with a text `hash`: one problem ("entry N: ...").
- * Nothing is dropped without a word: a caller that finds `problems` must not state anything from the list. Whether a
- * text hash is a transaction id of its chain is not judged here.
+ * - an entry can be read only when it is an object whose `hash`, after trimming, is a text of 64 hexadecimal digits,
+ *   with or without `0x`. Every other entry is one problem ("entry N: ..."): an entry that is no object with a text
+ *   `hash`, and an entry whose `hash` is a text that is not a transaction hash ("entry N: a text of M characters that
+ *   is not a transaction hash ...", M being the length of the text as sent).
+ * Nothing is dropped without a word and no value is shown: a caller that finds `problems` must not state anything from
+ * the list. Every entry of a list is accounted for: `hashes.length + problems.length` is the length of the list.
  */
 export function readRouteHashes(value: unknown, list: RouteHashListName): RouteHashes {
   const name = `${list === 'origin' ? 'origin' : 'destination'} hash list`;
@@ -241,9 +261,13 @@ export function readRouteHashes(value: unknown, list: RouteHashListName): RouteH
   for (let i = 0; i < value.length; i++) {
     const x: unknown = value[i];
     const isObject = typeof x === 'object' && x !== null && !Array.isArray(x);
-    if (isObject && typeof (x as { hash?: unknown }).hash === 'string') {
-      out.hashes.push((x as { hash: string }).hash);
-      out.positions.push(i + 1);
+    const hash: unknown = isObject ? (x as { hash?: unknown }).hash : undefined;
+    if (typeof hash === 'string') {
+      const trimmed = hash.trim();
+      if (ROUTE_TX_HASH_RE.test(trimmed)) {
+        out.hashes.push(trimmed);
+        out.positions.push(i + 1);
+      } else out.problems.push(`entry ${i + 1}: a text of ${hash.length} characters that is not a transaction hash in the ${name}`);
     } else out.problems.push(`entry ${i + 1}: ${isObject ? 'an object without a text hash' : kindOfValue(x)} in the ${name}`);
   }
   return out;
@@ -351,9 +375,9 @@ export function parseIsoTime(s: unknown): number | null {
 /**
  * NOT PART OF THE PACKAGE ENTRY (src/index.ts does not export it, and the package's export map exposes only "." and
  * "./node"). The context of checkQuoteAgainstAddress: the rules of SPEC section 6 step 5 against a GIVEN invoice
- * address. It exists for one reason: the recorded real quote (test/fixtures/route-quote-real.json) was made for a
- * burn-style recipient that no terms derive, and the tests must be able to run every other rule against that untouched
- * real answer. Application code calls validateQuoteResponse, which derives the address itself.
+ * address. It exists for the tests only: they run one rule at a time against a chosen invoice address (the synthetic
+ * quote of test/fixtures/route-quote-synthetic.json is accepted by the public validator as it is). Application code
+ * calls validateQuoteResponse, which derives the address itself.
  */
 export interface QuoteRulesContext {
   terms: Terms;
@@ -389,8 +413,13 @@ function zecStringToZatoshi(s: string): bigint {
  */
 export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknown, ctx: QuoteRulesContext): ValidatedQuote {
   const problems: QuoteProblem[] = [];
+  // `actual` is a value of the route's answer (or of the request the caller holds): it goes through remoteText, the one
+  // function for remote values in a text (SPEC section 7). `addOwn` is for a text this library wrote itself.
   const add = (code: QuoteProblem['code'], expected: string, actual: unknown): void => {
-    problems.push({ code, expected, actual: typeof actual === 'string' ? actual : JSON.stringify(actual) ?? 'undefined' });
+    problems.push({ code, expected, actual: remoteText(actual) });
+  };
+  const addOwn = (code: QuoteProblem['code'], expected: string, actual: string): void => {
+    problems.push({ code, expected, actual });
   };
   const r = response as Partial<QuoteResponse> | null;
   if (typeof r !== 'object' || r === null || typeof r.quote !== 'object' || r.quote === null || typeof r.quoteRequest !== 'object' || r.quoteRequest === null) {
@@ -408,7 +437,7 @@ export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknow
   } catch (e) {
     if (!(e instanceof TermsError)) throw e;
     termsOk = false;
-    add('TERMS', 'valid terms', e.message);
+    addOwn('TERMS', 'valid terms', e.message);
   }
   const wantAsset = routeAssetIdOf(terms.token);
   const wantAmount = typeof terms.amount === 'bigint' ? terms.amount.toString() : 'a bigint amount';
@@ -435,13 +464,13 @@ export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknow
   if (request.refundType !== 'ORIGIN_CHAIN') add('REFUND_TYPE', 'ORIGIN_CHAIN', request.refundType);
   if (request.depositType !== 'ORIGIN_CHAIN') add('DEPOSIT_TYPE', 'ORIGIN_CHAIN', request.depositType);
   if (request.depositMode !== 'SIMPLE') add('DEPOSIT_MODE', 'SIMPLE', request.depositMode);
-  if (!isMainnetTransparentAddress(request.refundTo) || q.refundTo !== request.refundTo) add('REFUND_TO', String(request.refundTo), q.refundTo);
-  if (q.deadline !== request.deadline) add('DEADLINE', String(request.deadline), q.deadline);
+  if (!isMainnetTransparentAddress(request.refundTo) || q.refundTo !== request.refundTo) add('REFUND_TO', remoteText(request.refundTo), q.refundTo);
+  if (q.deadline !== request.deadline) add('DEADLINE', remoteText(request.deadline), q.deadline);
   // The echoed dry flag and slippage tolerance equal what was sent, and what was sent is the request of SPEC section 6.
   if (typeof request.dry !== 'boolean') add('DRY', 'a request that says whether it is dry', request.dry);
-  else if (q.dry !== request.dry) add('DRY', String(request.dry), q.dry);
+  else if (q.dry !== request.dry) add('DRY', remoteText(request.dry), q.dry);
   if (request.slippageTolerance !== QUOTE_SLIPPAGE_BPS) add('SLIPPAGE', String(QUOTE_SLIPPAGE_BPS), request.slippageTolerance);
-  else if (q.slippageTolerance !== request.slippageTolerance) add('SLIPPAGE', String(request.slippageTolerance), q.slippageTolerance);
+  else if (q.slippageTolerance !== request.slippageTolerance) add('SLIPPAGE', remoteText(request.slippageTolerance), q.slippageTolerance);
   if (q.confidentiality !== undefined && q.confidentiality !== 'public') add('CONFIDENTIALITY', 'public', q.confidentiality);
   if (q.appFees !== undefined && q.appFees !== null && (!Array.isArray(q.appFees) || q.appFees.length > 0)) add('APP_FEES', 'none', q.appFees);
   // No other routing: these three keys are absent or null in the echo, and in the request the caller holds.
@@ -454,7 +483,7 @@ export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknow
   // Times. The request belongs to the terms in time: now is before the expiry, and the request deadline lies after
   // now and not after the expiry. The quote's own deadline lies after now. Deadlines are strict ISO times with a zone.
   const expiryMs = typeof terms.expiry === 'bigint' ? terms.expiry * 1000n : null;
-  if (termsOk && expiryMs !== null && BigInt(nowMs) >= expiryMs) add('EXPIRED', `a time before the invoice expiry ${terms.expiry}`, iso(nowMs));
+  if (termsOk && expiryMs !== null && BigInt(nowMs) >= expiryMs) addOwn('EXPIRED', `a time before the invoice expiry ${terms.expiry}`, iso(nowMs));
   const requestDeadlineMs = parseIsoTime(request.deadline);
   if (requestDeadlineMs === null) add('DEADLINE', 'an ISO 8601 date and time with a zone (YYYY-MM-DDTHH:MM:SS[.fff]Z)', request.deadline);
   else if (requestDeadlineMs <= nowMs) add('DEADLINE', `a deadline after ${iso(nowMs)}`, request.deadline);

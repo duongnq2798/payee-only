@@ -8,6 +8,7 @@ import {
   blockchairSource, browserZcashSources, chainsafeLightwalletdSource, SourceError, txInfoFromRaw, txInfoProblem, zecblockSource, type ZcashTxInfo,
 } from '../src/zcash/sources.js';
 import { computeV4Txid, parseTransparentPrefix, UnsupportedTxVersion } from '../src/zcash/tx.js';
+import { DEPOSIT } from './helpers.js';
 
 const read = (n: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url)), 'utf8'));
 interface TxFixture { label: string; txid: string; height: number; version: number; rawHex: string; compact: { transparentInputs: number; outputCount: number } }
@@ -246,7 +247,7 @@ describe('chainsafeLightwalletdSource on the answers recorded by spike 05 (gRPC-
 
 describe('blockchairSource (SIMULATED answers): further range checks', () => {
   const TX = V[5].txid;
-  const body = (tx: Record<string, unknown> = {}, outputs: unknown[] = [{ recipient: 't1LFZPC9XRNnLjsSnGaW56SNdf4iGzhi4wr', value: 5 }]): unknown => ({
+  const body = (tx: Record<string, unknown> = {}, outputs: unknown[] = [{ recipient: DEPOSIT, value: 5 }]): unknown => ({
     data: { [TX]: { transaction: { hash: TX, version: 5, block_id: 3_693_577, time: '2026-12-19 15:05:10', input_count: 0, ...tx }, inputs: [], outputs } },
     context: { code: 200 }, // round 3 (R4-F5): an answer is read only with the service's own status code 200
   });

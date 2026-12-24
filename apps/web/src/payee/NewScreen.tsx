@@ -23,7 +23,7 @@ const NEXT: ReadonlyArray<[what: string, more: string]> = [
   ['You send the link', 'Whoever has it can read the request.'],
   ['The payer approves one payment', 'In Noir Wallet, from shielded ZEC.'],
   ['The USDT arrives', 'At the address of this request. From there it can only go to you.'],
-  ['Somebody presses settle', 'It moves to your wallet. Anyone can press it, for a small network fee in BNB.'],
+  ['You settle it, for a little BNB', 'One press moves it to your wallet. Anybody else can press it for you and pay the network fee.'],
 ];
 
 const Left = ({ beside }: { beside: ReactNode }) => (
@@ -84,6 +84,9 @@ const RequestAddress = ({ address }: { address: NewView['address'] }) => (
 /** What the press made, under the main action: nothing over it has to move for it. */
 const Made = ({ link, simulated, another }: { link: string; simulated: boolean; another: () => void }) => (
   <>
+    <Row name="When the USDT has arrived">
+      <p className="max-w-text">It waits at the address of this request. To settle it to your wallet, you or anybody else with this link needs a little BNB for the network fee.</p>
+    </Row>
     <Row name="The link">
       <LinkText link={link} />
     </Row>

@@ -3,9 +3,8 @@
 import { LIMITS, checkDraft, factsOf, type Deployment, type Draft, type DraftCheck, type Note, type RequestFacts } from '@payeeonly/session';
 import { USDT_DECIMALS } from '@zecpay/core';
 import { getAddress, parseUnits, type Address, type Hex } from 'viem';
-import { clock, day, usdt } from '../ground/format.ts';
+import { clock, day, shownReference, usdt } from '../ground/format.ts';
 import type { MarkState } from '../kit/index.ts';
-import { referenceText } from './reference.ts';
 
 /** In the order in which they stand on the sheet. */
 export const FIELDS = ['reference', 'amount', 'payee', 'expiry'] as const;
@@ -63,7 +62,7 @@ export function look(typed: Typed, x: { now: number; salt: Hex; deployment: Depl
 /** A field that was left shows its text as it will stand in the request. One that is not right stays as it was typed. */
 export function tidy(typed: Typed, field: FieldName, simulated: boolean, { reference, problems }: DraftCheck): Typed {
   if (problems.some((p) => p.field === field)) return typed;
-  if (field === 'reference') return { ...typed, reference: referenceText(reference, simulated) };
+  if (field === 'reference') return { ...typed, reference: shownReference(reference, simulated) };
   return field === 'amount' ? { ...typed, amount: usdt(parseUnits(typed.amount.trim(), USDT_DECIMALS)) } : typed;
 }
 
@@ -144,7 +143,7 @@ export function newView(s: NewSnapshot): NewView {
       title: 'Request',
       state: { mark: 'done', word: 'Terms fixed' },
       fixed: true,
-      fields: { amount: as(usdt(terms.amount)), reference: as(referenceText(terms.reference, simulated)), payee: as(terms.payee), expiry: as(typed.expiry) },
+      fields: { amount: as(usdt(terms.amount)), reference: as(shownReference(terms.reference, simulated)), payee: as(terms.payee), expiry: as(typed.expiry) },
       careful: null,
       address: { at: 'in-use', address: made.invoiceAddress },
       standing: null,

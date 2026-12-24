@@ -4,6 +4,8 @@ import { Address, Button, Facts } from '../kit/index.ts';
 import type { WalletView } from './view.ts';
 
 const TITLE = 'Simulated wallet';
+/** Between the question and what comes out from under it. */
+const GAP = 16;
 
 /**
  * A wallet is a window of its own: whoever goes by keyboard is in it as soon as it asks, and back at the same place after
@@ -21,6 +23,23 @@ function useWindow(asks: boolean) {
       if (before.isConnected && (here === document.body || place.current?.contains(here))) before.focus({ preventScroll: true });
     };
   }, [asks]);
+  useEffect(() => {
+    const card = place.current;
+    if (!asks || !card) return;
+    // The last line of the page has room to come out from under the question.
+    document.body.style.paddingBlockEnd = `${card.offsetHeight + GAP}px`;
+    /** A browser takes what the question covers for visible, and leaves it there when the Tab key comes to it. */
+    const comeOut = ({ target }: FocusEvent): void => {
+      if (!(target instanceof Element) || card.contains(target) || !target.matches(':focus-visible')) return;
+      const [it, over] = [target.getBoundingClientRect(), card.getBoundingClientRect()];
+      if (it.right > over.left && it.left < over.right && it.bottom + GAP > over.top) window.scrollBy(0, it.bottom + GAP - over.top);
+    };
+    document.addEventListener('focusin', comeOut);
+    return () => {
+      document.removeEventListener('focusin', comeOut);
+      document.body.style.paddingBlockEnd = '';
+    };
+  }, [asks]);
   return place;
 }
 
@@ -31,11 +50,11 @@ const Title = () => <p className="text-small text-ink-2">{TITLE}</p>;
  * narrow one it takes at most the lower half. In a wide one it lies over the column that is not the sheet, and on a receipt
  * over the first column of the sheet, so that the six checks beside it stay in sight.
  */
-const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-1 min-[60rem]:px-frame';
-const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-3 min-[60rem]:rounded-t-sheet min-[60rem]:border-x min-[60rem]:px-4 min-[60rem]:shadow-float';
+const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-1 min-[60rem]:bottom-4 min-[60rem]:px-frame';
+const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-3 [@media(max-height:30rem)]:max-h-[calc(100dvh-7rem)] min-[60rem]:rounded-sheet min-[60rem]:border min-[60rem]:px-4';
 const HALF = 'min-[60rem]:max-h-[80dvh] min-[60rem]:max-w-[calc(50%-1.5rem)]';
 const SLIM = 'min-[60rem]:max-w-[27rem]';
-const RISES = 'transition-transform duration-240 starting:translate-y-full';
+const RISES = 'transition-transform duration-240 starting:translate-y-[calc(100%+1rem)]';
 
 export function Wallet({ view, answer }: { view: WalletView; answer: (approved: boolean) => void }) {
   const asks = view.at === 'asks';
@@ -68,8 +87,8 @@ export function Wallet({ view, answer }: { view: WalletView; answer: (approved: 
             )}
             <Facts as="line" facts={view.also} />
             <p className="text-small">{view.note}</p>
-            {/* In a low window the facts scroll and the two answers stay. */}
-            <p className="sticky bottom-0 grid grid-cols-2 gap-3 bg-ground pb-3 min-[60rem]:pb-4">
+            {/* The facts scroll and the two answers stay. In a window as low as at 400 % the answers would leave no room for the facts. */}
+            <p className="sticky bottom-0 [@media(max-height:30rem)]:static grid grid-cols-2 gap-3 bg-ground pb-3 min-[60rem]:pb-4">
               <Button onPress={() => answer(true)}>Approve</Button>
               <Button kind="outline" onPress={() => answer(false)}>
                 Decline

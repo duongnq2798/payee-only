@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, moment, shownReference, usdt } from '../ground/format.ts';
 import { Action, Address, Amount, Band, Body, Button, Face, Facts, Field, Fields, Holding, InPlace, Machine, Mark, Row, Sheet, Steps, TabPanel, Tabs, Terms, type Tab } from '../kit/index.ts';
-import { pathOf } from '../pages.ts';
-import { SIMULATION } from '../shared/simulation.ts';
+import { WAYS_IN } from '../shared/simulation.ts';
 import { Stays } from '../shared/Stays.tsx';
 import { CHECKS, FIRST, NOT_CHECKED, NOT_PAID } from './first.ts';
 import { heroView, type HeroSnapshot, type ShownBand, type ViewId } from './hero.ts';
@@ -159,20 +158,22 @@ export function Hero({ snapshot, actions }: HeroProps) {
   const { title, state, problems, action } = heroView(snapshot);
   const { view } = snapshot;
   return (
-    <div className="grid gap-x-12 gap-y-8 min-[60rem]:grid-cols-2 min-[60rem]:grid-rows-[auto_1fr]">
+    <div className="grid gap-x-12 gap-y-8 min-[60rem]:grid-cols-2 min-[60rem]:gap-y-12 min-[60rem]:grid-rows-[auto_1fr]">
       <div>
         <h1 className="text-headline">
           Request USDT, <span className="min-[48rem]:whitespace-nowrap">get paid from</span> <span className="min-[48rem]:whitespace-nowrap">shielded ZEC</span>
         </h1>
         <p className="mt-4 max-w-text text-lead min-[60rem]:mt-6">Send a link for an exact amount on BNB Chain. The payer approves one payment in Noir Wallet. Anyone can check the receipt.</p>
+        <p className="mt-3 max-w-text">The payment reveals no balance, shielded history or shielded address of the payer.</p>
         <p className="mt-6 grid gap-3 min-[29rem]:flex min-[29rem]:flex-wrap min-[60rem]:mt-8">
-          <Button href={pathOf('new')}>Request a payment</Button>
-          <Button kind="outline" href={SIMULATION.href}>
-            {SIMULATION.text}
-          </Button>
+          {WAYS_IN.map(({ href, text }, i) => (
+            <Button key={href} kind={i === 0 ? 'ink' : 'outline'} href={href}>
+              {text}
+            </Button>
+          ))}
         </p>
       </div>
-      <div className="min-[60rem]:self-end">
+      <div>
         <Tabs name="One request, three people" tabs={TABS} selected={view} onSelect={(id) => actions.select(id as ViewId)} panel={PANEL} />
       </div>
       <div translate="no" onFocus={actions.touch} onPointerDown={actions.touch} className="max-[24rem]:[&_.sheet-head]:min-h-[4.5rem] -mt-4 min-w-0 min-[60rem]:col-start-2 min-[60rem]:row-span-2 min-[60rem]:row-start-1 min-[60rem]:mt-0">

@@ -47,7 +47,7 @@ export function bandOf(page: PageName, s: StageSnapshot | null): BandView {
     time:
       s.time === 'running'
         ? { says: 'Time runs faster here: a minute in about a second.', short: 'A minute in about a second', press: 'Stop', held: true }
-        : { says: 'Time runs as it does outside: a payment takes about eight minutes.', short: 'Time runs as it does outside', press: 'Go on faster', held: false },
+        : { says: 'Time runs as it does outside. In this simulation a payment takes about eight minutes.', short: 'Time runs as it does outside', press: 'Go on faster', held: false },
   };
 }
 
@@ -58,7 +58,7 @@ export type WalletView =
   | { at: 'asks'; says: string; slim: boolean; asks: string; facts: Array<{ name: string; value: string; address?: true }>; also: Array<{ name: string; value: string }>; note: string };
 
 const IDLE: Partial<Record<PageName, string>> = {
-  'demo/new': 'A request needs no wallet.',
+  'demo/new': 'This page opens with an example, and you can change it. A request needs no wallet.',
   'demo/pay': 'Nothing to approve. It asks here when you connect and pay.',
 };
 
@@ -90,6 +90,8 @@ export interface SideView {
   wallet: WalletView;
   /** Time that a person has to move, in words and as a press. */
   wait: { says: string; press: string } | null;
+  /** The payment waits to be settled: the way to the page where the payee does it. */
+  settle: { says: string; press: string; href: string } | null;
   /** What this page offers where it is empty. */
   offer: { says: string; press: string; busy: boolean; failed: string | null } | null;
   troubles: Array<Pick<Trouble, 'id' | 'title' | 'rule' | 'how'> & { on: boolean }>;
@@ -119,6 +121,7 @@ function offerOf(page: PageName, s: StageSnapshot | null): SideView['offer'] {
 export const sideOf = (page: PageName, s: StageSnapshot | null): SideView => ({
   wallet: walletOf(page, s),
   wait: waitOf(s),
+  settle: s?.arrived ? { says: 'The USDT waits at the address of the request. In this simulation you are the payee as well.', press: 'Settle it as the payee', href: pathOf('demo/requests') } : null,
   offer: offerOf(page, s),
   troubles: TROUBLES.filter((t) => t.on.includes(page)).map(({ id, title, rule, how }) => ({ id, title, rule, how, on: s?.on.includes(id) ?? false })),
   on: TROUBLES.filter((t) => s?.on.includes(t.id)).map((t) => t.title.charAt(0).toLowerCase() + t.title.slice(1)),

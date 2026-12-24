@@ -4,7 +4,7 @@
 //   axe       no finding of axe-core at 390 and at 1440
 //   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
 //   motion    with reduced motion nothing goes on moving
-//   paper     one page A4, with every id whole and without a button
+//   paper     one page upright and two across, on A4 and on Letter, also without margins
 // On /demo/r, with payments that the simulation made before:
 //   paid      a link that is opened directly, the paper of the page itself, and a second receipt in the same tab
 //   progress  one that is still under way finishes on the screen, is settled there, and is checked again by itself
@@ -25,7 +25,22 @@ const { show, each, parts } = statesOf('receipt');
 // ---- The page itself ----
 
 const MARGIN = { top: '0.4in', bottom: '0.4in', left: '0.4in', right: '0.4in' };
+const PAPERS = [
+  { paper: 'A4', pages: 1, format: 'A4', margin: MARGIN },
+  { paper: 'A4-bare', pages: 1, format: 'A4' },
+  { paper: 'A4-across', pages: 2, format: 'A4', margin: MARGIN, landscape: true },
+  { paper: 'Letter', pages: 1, format: 'Letter', margin: MARGIN },
+  { paper: 'Letter-across', pages: 2, format: 'Letter', margin: MARGIN, landscape: true },
+] as const;
 const pagesOf = (pdf: Buffer): number => pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length ?? 0;
+async function prints(page: Page, name: string): Promise<void> {
+  mkdirSync(out, { recursive: true });
+  for (const { paper, pages, ...how } of PAPERS) {
+    const pdf = await page.pdf(how);
+    writeFileSync(resolve(out, `${name}-${paper}.pdf`), pdf);
+    see(`the pages of ${name} on ${paper}`, pagesOf(pdf), pages);
+  }
+}
 
 const headline = (page: Page, text: string): Promise<void> => page.locator('.sheet h2', { hasText: text }).first().waitFor();
 const again = (page: Page): Promise<void> => page.getByRole('button', { name: 'Check again' }).click();
@@ -88,12 +103,8 @@ const PARTS: Parts = {
   },
 
   async paper(open) {
-    mkdirSync(out, { recursive: true });
     await each(open, [DESKTOP], async (page, name) => {
-      if (name.startsWith('paste') || name === 'static') return;
-      const pdf = await page.pdf({ format: 'A4', margin: MARGIN });
-      writeFileSync(resolve(out, `${name}.pdf`), pdf);
-      see(`the pages of ${name}`, pagesOf(pdf), 1);
+      if (!name.startsWith('paste') && name !== 'static') await prints(page, name);
     });
   },
 
@@ -111,10 +122,7 @@ const PARTS: Parts = {
       see('and it leads there', [((await heading.boundingBox())?.y ?? -1) >= 0, await heading.evaluate((e) => e === document.activeElement), page.url()], [true, true, made.links.paid]);
       see('sideways', await sideways(page), 0);
       await axe(page, `the receipt at ${view.width}`);
-      const pdf = await page.pdf({ format: 'A4', margin: MARGIN });
-      mkdirSync(out, { recursive: true });
-      writeFileSync(resolve(out, `demo-r-${view.width}.pdf`), pdf);
-      see('the pages of paper', pagesOf(pdf), 1);
+      await prints(page, `demo-r-${view.width}`);
       // Another link in the same tab is another receipt.
       await page.evaluate((hash) => void (window.location.hash = hash), new URL(made.links.waits).hash);
       await headline(page, 'Arrived at the address of this request');
@@ -220,7 +228,8 @@ const PARTS: Parts = {
     await field.fill(made.links.paid.replace(/(.{60})/g, '$1\n  '));
     await press.click();
     await headline(page, 'Paid on time from shielded funds');
-    see('the focus', await page.evaluate(() => document.activeElement?.id), 'main');
+    see('the focus', await page.evaluate(() => document.activeElement?.id), 'verdict');
+    see('the page starts with the verdict', await page.evaluate(() => window.scrollY), 0);
     see('the address of the page', page.url(), made.links.paid);
     await page.goBack();
     await page.getByRole('heading', { name: 'Check a receipt' }).waitFor();
@@ -233,6 +242,16 @@ const PARTS: Parts = {
     await field.fill(made.links.paid);
     await press.click();
     await page.waitForURL(/\/demo\/r#/);
+    await headline(page, 'Paid on time from shielded funds');
+    // With the address of the real page before it: that one says so, and asks nobody.
+    const asked: string[] = [];
+    page.on('request', (r) => void (r.url().startsWith(made.origin) || asked.push(r.url())));
+    await made.open(`/r${new URL(made.links.paid).hash}`, PHONE);
+    await page.getByText('This receipt was made in a simulation').first().waitFor();
+    await page.waitForTimeout(1_000);
+    see('the services that were asked', asked, []);
+    await shot(page, resolve(out, 'simulated-390.png'));
+    await page.getByRole('link', { name: 'Open it in the simulation' }).click();
     await headline(page, 'Paid on time from shielded funds');
     see('what went wrong', problems, []);
   },

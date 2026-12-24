@@ -102,7 +102,7 @@ export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, 
     <div id={id}>
       <Sheet title="Request" state={v.state && <Mark state={v.state.mark}>{v.state.word}</Mark>} band={<WhatEveryoneSees sheet={v} payee={entry.terms.payee} />}>
         <Terms
-          reference={v.reference ?? <span className="text-ink-2">No reference</span>}
+          reference={v.reference ?? ''}
           amount={v.amount}
           unit="USDT"
           on="on BNB Chain"

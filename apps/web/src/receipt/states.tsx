@@ -149,14 +149,14 @@ const Screen = ({ name = 'demo/r', receipt = null, ...more }: Shown) => (
 
 const state = <T,>(name: string, made: () => Promise<T>, show: (value: T) => Shown): State => staged(name, made, (value) => <Screen {...show(value)} />);
 const result = (name: string, made: () => Promise<ReceiptSnapshot[]>, which: (seen: ReceiptSnapshot[]) => ReceiptSnapshot = last): State => state(name, made, (seen) => ({ receipt: which(seen) }));
-const paste = (typed = '', problem: string | null = null, pay: string | null = null, deployed?: string | null): NonNullable<ReceiptScreenProps['paste']> => ({
-  typed, problem, pay, onType: nothing, onOpen: nothing, ...(deployed !== undefined && { deployed }),
+const paste = (typed = '', problem: string | null = null, other: NonNullable<ReceiptScreenProps['paste']>['other'] = null, deployed?: string | null): NonNullable<ReceiptScreenProps['paste']> => ({
+  typed, problem, other, onType: nothing, onOpen: nothing, ...(deployed !== undefined && { deployed }),
 });
 const pasted = (name: string, change: (p: Paid) => string): State =>
   state(name, payment, (p) => {
     const typed = change(p);
     const found = readPasted(typed, p.at);
-    return { beside: BESIDE, paste: paste(typed, found.at === 'refused' ? found.text : null, found.at === 'pay' ? found.href : null) };
+    return { beside: BESIDE, paste: paste(typed, found.at === 'refused' ? found.text : null, found.at === 'pay' ? { is: 'pay', href: found.href } : null) };
   });
 const asked = (seen: readonly ReceiptSnapshot[], answers: number): ReceiptSnapshot => there(seen.findLast((s) => s.check.at === 'running' && s.check.asked.length === 4 && s.check.asked.filter((a) => a.at === 'answered').length === answers));
 const cheating = (name: string, wanted: (o: Original) => Wanted, o: { fault?: Fault; is?: 'typed' | 'running' } = {}): State =>
@@ -178,6 +178,7 @@ export const STATES: State[] = [
   pasted('paste-nothing', () => ''),
   pasted('paste-cut', (p) => p.receiptLink.slice(0, -20)),
   pasted('paste-pay', (p) => p.facts.payLink),
+  state('paste-of-the-simulation', payment, (p) => ({ name: 'r', paste: paste(p.receiptLink, null, { is: 'simulated', href: p.receiptLink }) })),
   pasted('paste-rubbish', () => 'the receipt for January'),
   state('asked', RECEIPTS.paid, (seen) => ({ receipt: asked(seen, 0) })),
   state('answers', slowZcash, (seen) => ({ receipt: asked(seen, 2) })),

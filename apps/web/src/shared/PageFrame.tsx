@@ -4,7 +4,7 @@ import type { PageProps } from '../ground/page.ts';
 import { Button } from '../kit/button.tsx';
 import { Frame, type FootItem } from '../kit/frame.tsx';
 import { pageOf, pathOf, type PageName } from '../pages.ts';
-import { SIMULATION } from './simulation.ts';
+import { SIMULATION, WAYS_IN } from './simulation.ts';
 
 /** Bills of Exchange Act 1882, section 81A (docs/SPEC.md section 16). */
 const NAME = 'Two strokes across a cheque with the words "account payee" mean that it is paid to the named payee and to nobody else.';
@@ -27,7 +27,7 @@ export const PageFrame = ({ name, band, bleed, children }: PageFrameProps) => (
   <Frame
     home={pathOf('index')}
     navigation={navigationOf(name)}
-    action={name === 'index' && <Button href={pathOf('new')}>Request a payment</Button>}
+    action={name === 'index' && <Button href={WAYS_IN[0].href}>{WAYS_IN[0].text}</Button>}
     band={band}
     foot={footOf(name)}
     note={NAME}

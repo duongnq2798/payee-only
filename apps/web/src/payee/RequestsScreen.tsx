@@ -79,7 +79,8 @@ export function RequestsScreen({ name, band, beside, book, now, chosen, settling
     <PageFrame name={name} band={band}>
       <div className={`${GRID} ${high ? HIGH : ''}`}>
         {inside}
-        {beside && <div className={`pt-6 min-[60rem]:pt-10 ${LEFT}`}>{beside}</div>}
+        {/* Not before the list: it would stand in its place, and be pushed away under a finger. */}
+        {beside && view.at !== 'held' && <div className={`pt-6 min-[60rem]:pt-10 ${LEFT}`}>{beside}</div>}
       </div>
     </PageFrame>
   );

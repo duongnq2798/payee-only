@@ -1,5 +1,7 @@
 // Every state of the two pages as HTML: one heading for the page, one main action, no word that the product may not say.
+import { cloneElement, type ReactElement } from 'react';
 import { expect, test } from 'vitest';
+import type { PageProps } from '../../src/ground/page.ts';
 import { newScreen, requestsScreen } from '../../src/payee/states.tsx';
 import { NEW, REQUESTS } from '../../src/payee/stages.ts';
 import { htmlOf, type Html } from '../kit/html.ts';
@@ -56,6 +58,23 @@ test('that the contracts are not there is said once, and the button that is off 
     expect(attributes.get('aria-disabled'), name).toBe('true');
     expect(page.one('p', 'id', attributes.get('aria-describedby')), name).toBeDefined();
   }
+});
+
+test('that settling needs BNB is said before the link is sent, and on a request that waits for its money', async () => {
+  const words = async (name: string): Promise<string> => htmlOf(newScreen(await (NEW[name] ?? Promise.reject)())).words;
+  expect(await words('new-empty')).toContain('You settle it, for a little BNB');
+  expect(await words('new-created')).toContain('To settle it to your wallet, you or anybody else with this link needs a little BNB for the network fee.');
+  const open = htmlOf(requestsScreen(await (REQUESTS['requests-open'] ?? Promise.reject)()));
+  expect(open.words).toContain('Settling needs a little BNB for the network fee.');
+});
+
+test('what a simulated page shows beside the list waits for the list, which would push it away', async () => {
+  const shown = async (name: string): Promise<boolean> => {
+    const screen = requestsScreen(await (REQUESTS[name] ?? Promise.reject)());
+    return htmlOf(cloneElement(screen as ReactElement<PageProps>, { beside: 'the simulated wallet' })).words.includes('the simulated wallet');
+  };
+  expect(await shown('requests-static')).toBe(false);
+  for (const name of ['requests-reading', 'requests-list', 'requests-empty', 'requests-unreadable']) expect(await shown(name), name).toBe(true);
 });
 
 test('before the script runs both pages say what they are, and nothing that depends on the reader', async () => {

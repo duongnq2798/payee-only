@@ -2,7 +2,7 @@
 
 Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone can check without a wallet.
 
-**Status, 2026-12-24.** Contracts, library and a complete test page are built and tested. The web app is being built. The contracts are not deployed yet, no mainnet payment has been made yet, and nothing here is audited. This line changes when that changes.
+**Status, 2026-12-25.** Contracts, library and web app are built and tested, and the whole path can be tried in a labelled simulation without a wallet. The contracts are not deployed yet, no mainnet payment has been made yet, and nothing here is audited. This line changes when that changes.
 
 Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
@@ -52,19 +52,33 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 
 ## Try it
 
-Node 24 or newer, pnpm 10, and Foundry for the contracts.
+Node 24 or newer and pnpm 10.
 
 ```sh
 pnpm install
 pnpm --filter @zecpay/core build
-pnpm --filter @zecpay/core test
-
-cd contracts && npm ci && forge test && cd ..     # SKIP_FORK=1 forge test: without network
-
-pnpm --filter gate start                          # then open http://localhost:5174/?mock=1
+pnpm --filter @payeeonly/session build
+pnpm --filter @payeeonly/web build
+pnpm --filter @payeeonly/web start                # then open http://localhost:5175/demo/new
 ```
 
-The last line is the engineering page of the project with `?mock=1`: the whole path from request to receipt as a labelled simulation, without a wallet and without money. How the page is used with real money: [apps/gate/README.md](apps/gate/README.md).
+That is the app with a simulated wallet, route and chains: no wallet, no money, no network, and every page says so.
+
+1. **The payee asks.** The form holds an example. Press "Fix the terms" and "See what the payer sees".
+2. **The payer pays.** Connect the simulated wallet, accept the terms, pay. Press "Let time run faster" and the eight minutes pass in seconds.
+3. **Anyone checks.** Open the receipt, settle it, watch six checks pass. Then press "Try to cheat": change the amount and see which check refuses it.
+
+"Make something go wrong" beside each page lets the price move, the wallet decline, the answer get lost or the bridge stand still.
+
+The tests, with [Foundry](https://getfoundry.sh) for the contracts:
+
+```sh
+pnpm --filter @zecpay/core test
+pnpm --filter @payeeonly/session test
+cd contracts && npm ci && forge test              # SKIP_FORK=1 forge test: without network
+```
+
+The first real payments run on an engineering page of their own: [apps/gate/README.md](apps/gate/README.md).
 
 ## For developers
 
@@ -119,6 +133,7 @@ Before a payer pays, the app looks up whether their refund address already has a
 | `packages/session/` | Everything the web app decides, without its screens |
 | `packages/verify-cli/` | A command that checks a receipt link |
 | `examples/` | An NFT sale and a shop server that are paid from shielded ZEC |
+| `apps/web/` | The web app and its simulation ([what each state shows](docs/WEB.md)) |
 | `apps/gate/` | The engineering page for the first real payments |
 | `docs/` | [Specification](docs/SPEC.md), [positioning](docs/PRODUCT.md), [plan](docs/PLAN.md) |
 | `research/`, `spikes/` | What was looked at before building, with sources and dates, and small experiments with their results |

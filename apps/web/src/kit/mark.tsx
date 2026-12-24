@@ -2,21 +2,24 @@
 // so it stands on every ground.
 import type { ReactNode } from 'react';
 
-/** `now` turns, and only as long as this page waits for an answer. `partway` is the same ring standing still: something has
- *  begun and waits for a person, as money that has arrived waits to be settled. */
+/** `now` turns, and only as long as this page waits for an answer. `partway` is half full: something has begun and waits for a
+ *  person, as money that has arrived waits to be settled. A ring that stands still would look like one that hangs. */
 export type MarkState = 'waiting' | 'now' | 'partway' | 'done' | 'refused' | 'unknown';
-
-const quarter = (turns: boolean): ReactNode => (
-  <>
-    <circle cx="9" cy="9" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
-    <path d="M9 1a8 8 0 0 1 8 8" fill="none" stroke="currentColor" strokeWidth="2" className={turns ? 'mark-quarter' : undefined} />
-  </>
-);
 
 const SHAPES: Record<MarkState, ReactNode> = {
   waiting: <circle cx="9" cy="9" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.5" />,
-  now: quarter(true),
-  partway: quarter(false),
+  now: (
+    <>
+      <circle cx="9" cy="9" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.3" />
+      <path d="M9 1a8 8 0 0 1 8 8" fill="none" stroke="currentColor" strokeWidth="2" className="mark-quarter" />
+    </>
+  ),
+  partway: (
+    <>
+      <circle cx="9" cy="9" r="8.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path fill="currentColor" d="M9 3a6 6 0 0 1 0 12z" />
+    </>
+  ),
   done: <path fill="currentColor" fillRule="evenodd" d="M9 0a9 9 0 1 1 0 18A9 9 0 0 1 9 0zM5.6 8.7 4.4 9.9l3.53 3.54 5.7-6.37-1.26-1.14-4.5 5.03z" />,
   refused: <path fill="currentColor" fillRule="evenodd" d="M1 0h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V1a1 1 0 0 1 1-1zm3 8v2h10V8z" />,
   unknown: (

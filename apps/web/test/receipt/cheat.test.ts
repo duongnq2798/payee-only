@@ -1,4 +1,4 @@
-import type { ReceiptSnapshot } from '@payeeonly/session';
+import { createReceiptSession, whatIf, type ReceiptSnapshot } from '@payeeonly/session';
 import { describe, expect, test } from 'vitest';
 import { forge, tenTimes, untouched, type Original, type Wanted } from '../../src/receipt/cheat.ts';
 import { readPasted } from '../../src/receipt/pasted.ts';
@@ -47,12 +47,22 @@ describe('what somebody pastes', async () => {
   const read = (typed: string) => readPasted(typed, p.at);
   const hash = (link: string) => new URL(link).hash;
   test('a receipt link, also broken into lines or only its end', () => {
-    const expected = { at: 'receipt', href: `/demo/r${hash(p.receiptLink)}` };
+    const expected = { at: 'receipt', href: `/demo/r${hash(p.receiptLink)}`, simulated: true };
     for (const typed of [p.receiptLink, `  ${p.receiptLink}\n`, p.receiptLink.replace(/(.{40})/g, '$1\n '), hash(p.receiptLink)]) expect(read(typed)).toEqual(expected);
   });
-  test('a link leads to the page it was made for', () => {
-    expect(read(`https://payee.example/r${hash(p.receiptLink)}`)).toMatchObject({ at: 'receipt', href: expect.stringMatching(/^\/r#/) as string });
-    expect(readPasted(p.receiptLink, { ...p.at, ports: { ...p.at.ports, simulated: false } })).toMatchObject({ href: expect.stringMatching(/^\/demo\/r#/) as string });
+  test('what was made in the simulation leads there, from every page and whatever address stands before it', () => {
+    const real = { ...p.at, ports: { ...p.at.ports, simulated: false } };
+    for (const typed of [p.receiptLink, hash(p.receiptLink), `https://payee.example/r${hash(p.receiptLink)}`]) {
+      for (const world of [p.at, real]) expect(readPasted(typed, world)).toMatchObject({ href: expect.stringMatching(/^\/demo\/r#/) as string, simulated: true });
+    }
+    expect(readPasted(hash(p.facts.payLink), real)).toMatchObject({ at: 'pay', href: expect.stringMatching(/^\/demo\/pay#/) as string });
+  });
+  test('a real receipt leads to the page that asks the real services', () => {
+    const { deployment, ports } = p.at;
+    const receipt = createReceiptSession({ link: p.receiptLink, deployment, ports }).getSnapshot().link;
+    if (receipt.at !== 'ok') throw new Error('no receipt');
+    const { receiptLink } = whatIf(receipt, { reference: 'Server rent, January' }, { deployment, origin: ports.page.origin });
+    expect(read(receiptLink)).toEqual({ at: 'receipt', href: `/r${hash(receiptLink)}`, simulated: false });
   });
   test('a pay link is no receipt, and leads to its request', () => expect(read(p.facts.payLink)).toEqual({ at: 'pay', href: `/demo/pay${hash(p.facts.payLink)}` }));
   test.each<[string, string]>([

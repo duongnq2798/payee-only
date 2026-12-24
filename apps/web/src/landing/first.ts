@@ -31,4 +31,4 @@ const band = (title: string, when: readonly [string, string, string, string]): S
 });
 /** `bandOf`: nothing is known of the payment, and nothing of the receipt. */
 export const NOT_PAID = band('Everyone will see', ['once sent', 'once sent', 'once it arrived', 'once settled']);
-export const NOT_CHECKED = band('Everyone can see', ['Being checked', 'Being checked', 'Being checked', 'Being checked']);
+export const NOT_CHECKED = band('Everyone can see', ['Waiting', 'Waiting', 'Waiting', 'Waiting']);

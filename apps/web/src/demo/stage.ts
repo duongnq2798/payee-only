@@ -24,10 +24,14 @@ export interface StageSnapshot {
   receipt: string | null;
   /** On the page of the payer: its payment has come to its end, and this receipt is the one to look at. */
   ended: boolean;
+  /** There as well: it has arrived and waits for somebody who settles it. */
+  arrived: boolean;
   /** What goes wrong on purpose. */
   on: readonly TroubleId[];
   time: TimeState;
   wait: Wait;
+  /** The list was filled with examples, and this is the page that was loaded for it. */
+  filled: boolean;
   /** An example is being made. */
   making: boolean;
   /** The example could not be made: this browser keeps nothing for the site, for example. */
@@ -72,6 +76,8 @@ const BOOK = `${keyPrefix(true)}book`;
 interface Kept {
   on: TroubleId[];
   held: boolean;
+  /** Said to the next page: the list was filled for it. */
+  filled: boolean;
 }
 
 /** The payer has time to see the question that is declined. */
@@ -117,9 +123,9 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
   const kept = (): Kept => {
     try {
       const k = JSON.parse(store.get(KEPT) ?? '') as Partial<Kept>;
-      return { on: TROUBLES.map((t) => t.id).filter((id) => k.on?.includes(id)), held: k.held === true };
+      return { on: TROUBLES.map((t) => t.id).filter((id) => k.on?.includes(id)), held: k.held === true, filled: k.filled === true };
     } catch {
-      return { on: [], held: false };
+      return { on: [], held: false, filled: false };
     }
   };
   const keep = (change: Partial<Kept>): void => {
@@ -165,9 +171,10 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
     held: () => kept().held,
     changed: () => show(),
   });
-  const now = (): Omit<StageSnapshot, 'making' | 'failed'> => {
+  const now = (): Omit<StageSnapshot, 'making' | 'failed' | 'filled'> => {
     const requests = links();
     const paid = paymentsIn(at).find((p) => p.receipt !== null);
+    const mine = page === 'demo/pay' && paid !== undefined && paid.invoiceId === requestHere()?.invoiceId && time.state() === 'off' ? paid : null;
     return {
       page,
       site: around.site,
@@ -176,13 +183,16 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
       requests: requests.length,
       request: requests.at(-1) ?? null,
       receipt: paid?.receipt ?? null,
-      ended: page === 'demo/pay' && paid !== undefined && paid.invoiceId === requestHere()?.invoiceId && time.state() === 'off' && time.ended(paid),
+      ended: mine !== null && time.ended(mine),
+      arrived: mine !== null && time.arrived(mine),
       on,
       time: time.state(),
       wait: time.wait(),
     };
   };
-  const live = createLive<StageSnapshot>({ ...now(), making: false, failed: false });
+  const { filled } = kept();
+  if (filled) keep({ filled: false });
+  const live = createLive<StageSnapshot>({ ...now(), making: false, failed: false, filled });
   function show(): void {
     live.set(now());
   }
@@ -285,6 +295,7 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
           const { fillList, makeReceipt } = await import('../example/list.ts');
           if (page === 'demo/requests') {
             await fillList(around.fresh());
+            keep({ filled: true });
             return around.reload();
           }
           around.open(new URL(await makeReceipt(around.fresh())).hash);

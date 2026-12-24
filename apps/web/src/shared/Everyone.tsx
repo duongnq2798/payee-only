@@ -53,8 +53,10 @@ export function bandOf(seen: Seen): { title: string; cells: Cell[] } | null {
   const no: Four = ['once sent', 'once sent', 'once it arrived', 'once settled'];
   if ('payment' in seen) return seen.payment ? ofPayment(seen.payment) : { title: 'Everyone will see', cells: waiting(no) };
   if (seen.receipt?.link.at === 'refused') return null;
-  const check = seen.receipt?.check;
-  const cells = check?.at === 'done' ? cellsOf(check.publicFacts, no, same(CHECKING)) : waiting(same(check?.at === 'failed' ? 'Could not check' : CHECKING));
+  // Nothing runs before the script does, so nothing says that it is being checked.
+  if (seen.receipt === null) return { title: 'Everyone can see', cells: waiting(same('Waiting')) };
+  const check = seen.receipt.check;
+  const cells = check.at === 'done' ? cellsOf(check.publicFacts, no, same(CHECKING)) : waiting(same(check.at === 'failed' ? 'Could not check' : CHECKING));
   return { title: 'Everyone can see', cells };
 }
 

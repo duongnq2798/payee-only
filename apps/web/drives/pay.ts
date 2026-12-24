@@ -11,6 +11,8 @@
 //   declined, price, lost, unsynced, expires, bridge, refund    the ways that end or turn elsewhere
 //   reload    in every state after the press
 //   tabs      two of them, the back button, and another link in the same tab
+// Over a build:
+//   cut       /pay without a link and with half of one: nothing on the page moves when the script finds that out
 import { resolve } from 'node:path';
 import type { Page } from 'playwright-core';
 import { DESKTOP, PHONE, TABLET, shot, type Open, type View } from './harness.ts';
@@ -98,8 +100,20 @@ async function giveUp(page: Page, myself: boolean): Promise<void> {
     await page.getByRole('checkbox', { name: /I declined this payment/ }).check();
   }
   await stands(page, 'Give this payment up');
-  await mainButton(page).click();
+  if (myself) {
+    // A key that stays down, also while the button of this press becomes the one that pays.
+    await mainButton(page).focus();
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.down('Enter');
+      await page.waitForTimeout(33);
+    }
+    await page.keyboard.up('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    see('the wallet is not asked by the key that gave the payment up', await button(page, 'Approve').count(), 0);
+  } else await mainButton(page).click();
   await says(page, 'You gave up the first payment');
+  see('the focus is at the note', await page.evaluate(() => (document.activeElement as HTMLElement).innerText.split('\n')[0]), 'Given up');
   await ready(page);
 }
 /** The payee settles, on another page of the same simulated world. */
@@ -169,7 +183,10 @@ const PARTS: Parts = {
       await button(page, 'Approve').click();
       await stands(page, 'Pay from shielded ZEC');
       see('why the button is off', await page.locator('.action .reason').innerText(), 'Accept the terms of use first');
-      await page.getByRole('checkbox', { name: 'I accept the terms of use' }).check();
+      const terms = page.getByRole('checkbox', { name: 'I accept the terms of use' });
+      await button(page, 'Accept the terms of use first').click();
+      see('the reason leads to the tick', await terms.evaluate((e) => [e === document.activeElement, e.getBoundingClientRect().top > 100, e.getBoundingClientRect().bottom < window.innerHeight]), [true, true, true]);
+      await page.keyboard.press('Space');
       await ready(page);
       await says(page, 'No public history seen');
       const amount = await page.locator('.body-view:not([data-room]):not([data-leaving]) .amount').first().innerText();
@@ -278,6 +295,8 @@ const PARTS: Parts = {
     await mainButton(page).click();
     await button(page, 'Decline').click();
     await says(page, 'The wallet did not connect');
+    await page.waitForTimeout(300);
+    see('what a reader hears of a declined connection', await page.$$eval('[aria-live] p', (all) => all.at(-1)?.textContent), 'Not connected');
     await connect(page);
     await ready(page);
     await pay(page, 'Decline');
@@ -319,6 +338,11 @@ const PARTS: Parts = {
     await other.page.evaluate(() => window.simulation?.movePrice(4));
     await mainButton(other.page).click();
     await stands(other.page, `Pay ${now.replace(/\s/g, ' ')}`);
+    // A second press that was meant for the button before does not accept the new price, by hand or by key.
+    await mainButton(other.page).click({ force: true });
+    await other.page.keyboard.press('Enter');
+    await other.page.waitForTimeout(300);
+    see('a press too early leaves the question', await other.page.getByText('It costs 4.0% more than you saw.').count(), 1);
     await mainButton(other.page).click();
     await word(other.page, 'At the wallet');
     await says(other.page, now.replace(/\s/g, ' '));
@@ -458,6 +482,30 @@ const PARTS: Parts = {
     await page.context().close();
   },
 
+  async cut(open) {
+    for (const view of viewsOf([PHONE, TABLET, DESKTOP])) {
+      for (const path of ['/pay', '/pay#v1.rubbish']) {
+        const { page } = await open('/404', view);
+        // As slow as a phone: the static page is painted before the script runs, and at times before all of it is read.
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 90_000 });
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+        await page.addInitScript(() => {
+          const moved = { moved: 0 };
+          new PerformanceObserver((list) => list.getEntries().forEach((e) => (moved.moved += (e as unknown as { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+          Object.assign(window, { movedHere: moved });
+        });
+        await page.goto(new URL(path, page.url()).href);
+        await stands(page, 'There is nothing to pay');
+        await page.waitForTimeout(500);
+        const moved = await page.evaluate(() => (window as unknown as { movedHere: { moved: number } }).movedHere.moved);
+        if (moved > 0.01) see(`what moves on ${path} at ${view.width}`, moved, 0);
+        await page.context().close();
+      }
+    }
+  },
+
   async tabs(open) {
     const { page, problems } = await readyToPay(open);
     const link = page.url();
@@ -486,4 +534,4 @@ const PARTS: Parts = {
   },
 };
 
-await run(PARTS);
+await run(PARTS, ['cut']);

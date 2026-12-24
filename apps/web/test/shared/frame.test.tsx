@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { REPOSITORY, ROUTE_STATUS_PAGE, navigationOf } from '../../src/ground/links.ts';
 import { PAGES, pathOf } from '../../src/pages.ts';
 import { PageFrame, SIMULATION, Standing } from '../../src/shared/index.ts';
+import { WAYS_IN } from '../../src/shared/simulation.ts';
 import { htmlOf } from '../kit/html.ts';
 
 test.each(PAGES.map((p) => p.name))('the frame of %s', (name) => {
@@ -15,7 +16,8 @@ test.each(PAGES.map((p) => p.name))('the frame of %s', (name) => {
   expect(words).toContain('The band');
   expect(words).toContain('Two strokes across a cheque');
   // The way to the first request stands in the head of the landing page and of no other.
-  expect(words.includes('Request a payment')).toBe(name === 'index');
+  const head = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  expect(head.includes(`>${WAYS_IN[0].text}</a>`)).toBe(name === 'index');
   expect(html).not.toContain('style=');
 });
 

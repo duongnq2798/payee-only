@@ -13,8 +13,8 @@ export interface PasteSheetProps {
   typed: string;
   /** Why what was pasted, or what the page was opened with, is no receipt link. */
   problem: string | null;
-  /** What was pasted is a pay link, and this is where it leads. */
-  pay: string | null;
+  /** It is a link of another page, and this is where it leads: to a request, or to the receipt in the simulation. */
+  other: { is: 'pay' | 'simulated'; href: string } | null;
   onType: (typed: string) => void;
   onOpen: () => void;
   beside?: ReactNode;
@@ -22,7 +22,7 @@ export interface PasteSheetProps {
 }
 
 /** Without a receipt: a place to paste its link, and what will be looked at. */
-export function PasteSheet({ simulated, typed, problem, pay, onType, onOpen, beside, deployed = DEPLOYED }: PasteSheetProps) {
+export function PasteSheet({ simulated, typed, problem, other, onType, onOpen, beside, deployed = DEPLOYED }: PasteSheetProps) {
   const sources = simulated ? SIMULATED : REAL;
   return (
     <Beside
@@ -50,7 +50,7 @@ export function PasteSheet({ simulated, typed, problem, pay, onType, onOpen, bes
         </div>
       }
     >
-      <Sheet title="Receipt link" state={problem !== null && <Mark state="refused">Refused</Mark>}>
+      <Sheet title="Receipt link" state={(problem !== null || other?.is === 'simulated') && <Mark state="refused">Refused</Mark>}>
         <form
           noValidate
           onSubmit={(e) => {
@@ -63,10 +63,17 @@ export function PasteSheet({ simulated, typed, problem, pay, onType, onOpen, bes
               <Field kind="text" label="Paste the link here" hint="It has /r# in it" value={typed} onChange={onType} problem={problem} />
             </Fields>
           </Row>
-          {pay !== null && (
+          {other?.is === 'pay' && (
             <Row>
-              <Notice mark="waiting" word="This is a pay link" action={<Button kind="outline" href={pay}>Open the request</Button>}>
+              <Notice mark="waiting" word="This is a pay link" action={<Button kind="outline" href={other.href}>Open the request</Button>}>
                 It asks for a payment and does not say whether one was made. The payer has the receipt link.
+              </Notice>
+            </Row>
+          )}
+          {other?.is === 'simulated' && (
+            <Row>
+              <Notice mark="refused" word="This receipt was made in a simulation" action={<Button kind="outline" href={other.href}>Open it in the simulation</Button>}>
+                No money moved, and no real service knows of it. So none was asked.
               </Notice>
             </Row>
           )}

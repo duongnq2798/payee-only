@@ -63,6 +63,14 @@ const PARTS: Parts = {
     see('what a reader hears of it', await page.$$eval('[aria-live] p', (all) => all.map((p) => p.textContent)), ['Not settled', 'Answer in your wallet', 'Settled']);
     see('the console', problems, []);
     await page.context().close();
+
+    const both = (await open('/_states#shared/settle-live-all', DESKTOP)).page;
+    await both.click('.action > .button');
+    await both.waitForSelector('text=Your wallet shows a call');
+    await both.waitForTimeout(300);
+    see('the buttons that wait for the wallet', await both.locator('.action > .button[aria-busy]').count(), 2);
+    see('what a reader hears of two buttons', await both.$$eval('[aria-live] p', (all) => all.map((p) => p.textContent)), ['Answer in your wallet']);
+    await both.context().close();
   },
 
   async steady(open) {

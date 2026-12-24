@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { FIRST } from './first.ts';
-import { TYPED, sameTerms, type FieldName, type HeroSnapshot, type Played, type Press, type ViewId } from './hero.ts';
+import { TYPED, saidOf, sameTerms, type FieldName, type HeroSnapshot, type Played, type Press, type ViewId } from './hero.ts';
 import type { Play } from './play.ts';
 import { useLook } from './useLook.ts';
 
@@ -60,7 +60,7 @@ export function useHero(): { snapshot: HeroSnapshot; actions: HeroActions } {
     if (!kept.failed) run(view === 'anyone' ? (p) => p.check() : undefined);
   };
 
-  useAnnounce(kept.view === 'payee' && kept.crossed === 'drawing' ? 'Terms fixed' : null);
+  useAnnounce(saidOf(snapshot));
   return {
     snapshot,
     actions: {

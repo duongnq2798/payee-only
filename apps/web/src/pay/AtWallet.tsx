@@ -104,7 +104,8 @@ export function AtTheWallet({ pay, ownWindowOnly, now }: { pay: At<'wallet'>; ow
       )}
       {!ownWindowOnly && (
         <p className="border-t border-line-sheet pt-4">
-          {late ? 'Once you approve, this page shows every step until the USDT is there.' : 'Once you approve, the route turns the ZEC into USDT and sends the exact amount to the address of this request. This page then shows every step.'}
+          Once you approve, nobody can take it back.{' '}
+          {late ? 'This page then shows every step until the USDT is there.' : 'The route turns the ZEC into USDT and sends the exact amount to the address of this request. This page then shows every step.'}
         </p>
       )}
     </div>

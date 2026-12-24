@@ -277,6 +277,8 @@
     box-shadow: var(--shadow-float);
     /* Never as wide as the window. A percentage would mean the room beside the address. */
     max-inline-size: calc(100vw - var(--spacing-8));
+    /* In the middle of the window, where the browser cannot put it beside the address. */
+    margin: auto;
 
     &:popover-open {
       display: grid;
@@ -572,19 +574,14 @@
         margin-block-start: auto;
       }
     }
-    /* From here on the table of the checks has its full form in the second column. A verdict of two lines is as high as its
-       head and first row, and the buttons are as high as the last one: a line of the one column goes on in the other, or
-       stands well away from it. */
+    /* From here on the table of the checks has its full form in the second column. The buttons are as high as its last row:
+       the line over them goes on in the other column. */
     @container sheet (min-width: 66.0625rem) {
       display: grid;
       grid-template-columns: 26rem 1fr;
 
       > :last-child {
         border-inline-start: 1px solid var(--color-line-sheet);
-      }
-      > :first-child > :first-child {
-        min-block-size: 8.375rem;
-        padding-block-end: 0.8125rem;
       }
       > :first-child > :last-child:not(:first-child) {
         min-block-size: 5.5625rem;
@@ -790,6 +787,12 @@
     }
     .sheet & {
       margin-inline: calc(-1 * var(--reach));
+    }
+    /* Without a sheet it is as far from its box as on the sheet beside it, however narrow the field is. */
+    @media (min-width: 33rem) {
+      .field:not(.sheet *) > & {
+        --reach: var(--spacing-3);
+      }
     }
     /* The box is a layer of its own: it goes when the terms are fixed, and the text under it stays. */
     &::before {
@@ -1441,14 +1444,22 @@
     align-items: start;
     gap: var(--spacing-8);
 
-    > :last-child {
-      order: -1;
+    /* A slow computer paints the page before it has read all of it. Nothing is the last child until its parent has ended, so
+       the order hangs on the first. And the text, which the sheet would push down, is not seen until the foot of the page is
+       there. */
+    > :first-child {
+      order: 1;
+    }
+    @media (max-width: 59.99rem) {
+      .frame:not(:has(> .frame-foot)) & > :first-child {
+        visibility: hidden;
+      }
     }
     @media (min-width: 60rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--spacing-12);
 
-      > :last-child {
+      > :first-child {
         order: 0;
       }
     }
@@ -1510,7 +1521,7 @@
     min-block-size: 0;
   }
   .frame-main {
-    padding-block: var(--spacing-6);
+    padding-block: var(--spacing-3);
   }
   .sheet-ground,
   .frame-band {

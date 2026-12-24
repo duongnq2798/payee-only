@@ -8,7 +8,7 @@ const USUAL = 'The payment is being checked now';
 
 interface SaidProps {
   mark: MarkState;
-  headline: string;
+  headline: ReactNode;
   /** The step of the type scale. What is no result yet speaks more quietly. */
   size?: 'text-section' | 'text-title';
   /** No heading where it only keeps the place of the one that is read. */
@@ -29,7 +29,8 @@ export const Said = ({ mark, headline, size = 'text-section', heading: Heading, 
 
 const Reasons = ({ view: { verdict, next } }: { view: ReceiptView }) => (
   <>
-    {verdict.reasons.map((r) => (
+    {verdict?.tally && <p className="font-medium">{verdict.tally}</p>}
+    {verdict?.reasons.map((r) => (
       <p key={r} className="max-w-text text-balance">
         {r}
       </p>
@@ -41,31 +42,32 @@ const Reasons = ({ view: { verdict, next } }: { view: ReceiptView }) => (
 /** The headline with its mark and its reason, and beside it what BNB Chain says about the request, unless the headline says that. */
 export function VerdictRow({ view, before }: { view: ReceiptView; before: ReceiptView | null }) {
   const { verdict, head } = view;
+  const isOver = verdict !== null && head.word !== 'Checking';
   // While the page checks again, nothing comes that the last result did without.
   const chain = head.word === 'Checking' && before?.chain === 'said' ? 'said' : view.chain;
   const said = (
-    <Said mark={verdict.mark} headline={verdict.headline} heading="h2">
+    <Said mark={verdict?.mark ?? 'waiting'} headline={verdict?.headline ?? <Holding name="Not checked yet" like={USUAL} />} heading="h2">
       <Reasons view={view} />
     </Said>
   );
   return (
     <Row>
-      <div className="grid gap-x-12 gap-y-4 @min-[56rem]/sheet:grid-cols-[minmax(0,1fr)_16rem]">
-        {head.word === 'Checking' ? (
+      <div className={`grid gap-x-12 gap-y-4 @min-[56rem]/sheet:grid-cols-[minmax(0,1fr)_16rem] ${chain === 'said' ? 'print:grid-cols-1' : ''}`}>
+        {isOver ? (
+          said
+        ) : (
           <InPlace
             room={
-              <Said mark="done" headline={before?.verdict.headline ?? USUAL} heading="p">
+              <Said mark="done" headline={before?.verdict?.headline ?? USUAL} heading="p">
                 {before && <Reasons view={before} />}
               </Said>
             }
           >
             {said}
           </InPlace>
-        ) : (
-          said
         )}
         {chain !== 'said' && (
-          <div className="grid content-start gap-1 text-small @min-[56rem]/sheet:pt-3">
+          <div className="grid content-start gap-1 text-small print:gap-0 @min-[56rem]/sheet:pt-3">
             <p className="text-ink-2">This request on BNB Chain</p>
             {chain ? (
               <>

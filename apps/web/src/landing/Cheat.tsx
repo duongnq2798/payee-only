@@ -118,7 +118,7 @@ export function CheatScreen({ snapshot, actions }: { snapshot: CheatSnapshot; ac
             actions.check();
           }}
         >
-          <Field kind="amount" label="Amount in the receipt" value={snapshot.typed} onChange={actions.type} onLeave={actions.leave} problem={view.problem} unit="USDT" />
+          <Field kind="amount" label="Amount in the receipt" value={snapshot.typed} onChange={actions.type} onLeave={actions.leave} problem={view.problem} unit="USDT" on="on BNB Chain" />
           <Button submit wide busy={snapshot.at === 'checking'} busyWord="Checking">
             Check the changed receipt
           </Button>

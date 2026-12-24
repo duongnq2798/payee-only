@@ -13,12 +13,12 @@ beforeAll(async () => {
 /** One line for what stands there: where the tour leads, what the time says, what the wallet asks, and what is offered. */
 function lineOf(s: StageSnapshot): string[] {
   const { tour, time } = bandOf(s.page, s);
-  const { wallet, wait, offer, on } = sideOf(s.page, s);
+  const { wallet, wait, settle, offer, on } = sideOf(s.page, s);
   return [
     tour.map((t) => (t.href ? (t.current ? 'HERE' : t.next ? 'NEXT' : 'link') : t.none ? (t.current ? 'HERE, none' : 'none') : 'unknown')).join(' '),
     time?.press ?? '',
     wallet.at === 'asks' ? wallet.asks : '',
-    wait?.press ?? '',
+    wait?.press ?? settle?.press ?? '',
     offer?.press ?? '',
     on.join(', '),
   ];
@@ -39,7 +39,7 @@ test('what stands in the band and beside the sheet', () => {
     running: ['link HERE link', 'Stop', '', '', '', ''],
     stopped: ['link HERE link', 'Go on faster', '', '', '', ''],
     switched: ['link HERE link', 'Stop', '', '', '', 'the bridge stands still, one Zcash source is down'],
-    arrived: ['link HERE NEXT', '', '', '', '', ''],
+    arrived: ['link HERE NEXT', '', '', 'Settle it as the payee', '', ''],
     lost: ['link HERE none', '', '', 'Let time run faster', '', 'the answer of the wallet gets lost'],
     unmined: ['link HERE link', '', '', 'Move the time to 12:00\u00a0UTC', '', 'no block takes the payment'],
   });
@@ -52,6 +52,8 @@ describe('the way on after the payment', () => {
     for (const s of [pay.open, pay.asked, pay.running, pay.stopped, pay.lost, pay.unmined, ...Object.values(other)]) expect(next(s)).toEqual([]);
   });
 });
+
+test('a payment that has arrived leads to the list, where the payee settles it', () => expect(sideOf('demo/pay', pay.arrived).settle?.href).toBe('/demo/requests'));
 
 describe('two things at once', () => {
   test('a question of the wallet and time to wait for: the question alone', () => {

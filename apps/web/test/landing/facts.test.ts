@@ -1,5 +1,5 @@
 // The numbers of the landing page are written once more in the files of the repository. Both have to say the same.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { LIMITS } from '@payeeonly/session';
 import { expect, test } from 'vitest';
 import * as facts from '../../src/landing/facts.ts';
@@ -33,6 +33,8 @@ test('docs/TERMS.md says the same', () => {
 test('the code is the code of the examples and of the command', () => {
   expect(file('examples/README.md')).toContain(facts.SOLIDITY);
   const cli = file('packages/verify-cli/README.md');
-  expect(cli).toContain(facts.VERIFY);
+  for (const line of [...facts.BUILD, facts.VERIFY]) expect(cli).toContain(line);
   for (const [code, meaning] of facts.EXIT_CODES) expect(cli).toMatch(new RegExp(`\\| ${code} \\| ${meaning.split(/[:,]/)[0]}`));
 });
+
+test('the method of the survey is where the page says', () => expect(existsSync(new URL(`../../../../${facts.SURVEY.method}`, import.meta.url))).toBe(true));

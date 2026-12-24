@@ -2,6 +2,8 @@
 //   axe       no finding of axe-core, also with everything open; and the contrast of the labels that axe leaves out
 //   keyboard  every stop has a ring, stands in view and has a name; menu, address, tabs and a button that is off
 //   focus     it stays with the person when what had it goes away, and each change is said once
+//   once      the second press of a double click and a key that is held do nothing
+//   older     where a browser cannot put a slip beside its address, it stands in the middle of the window
 //   typing    the comma of a phone, and a press that ends the typing in a field
 //   targets   everything that is pressed is 44 pixels high and wide
 //   motion    what moves and for how long; with reduced motion every end state at once
@@ -217,6 +219,49 @@ async function focus(open: Open): Promise<void> {
   await page.locator('.frame-band').waitFor();
   see('and it lets the focus go', [next, await on()], ['Check again', 'Check again']);
   see('no problem on the page', problems, []);
+  await page.context().close();
+}
+
+// ---- One press ----
+
+async function once(open: Open): Promise<void> {
+  const { page } = await open(KIT);
+  const running = page.locator('.sheet', { has: page.getByRole('heading', { name: 'While they run' }) });
+  const next = running.getByRole('button');
+  const count = (): Promise<string> => running.locator('.sheet-head .mark-word').innerText();
+  see('before', await count(), '1 of 3');
+  await next.dblclick();
+  see('a double click is one press', await count(), '2 of 3');
+  await next.focus();
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  see('and so is a key that is held', await count(), '3 of 3');
+  await page.keyboard.press('Enter');
+  see('the next press counts', await count(), '0 of 3');
+  await page.context().close();
+}
+
+// ---- A browser without anchors ----
+
+async function older(open: Open, width: number): Promise<void> {
+  const { page } = await open(KIT, viewOf(width));
+  await page.evaluate(() => {
+    const strip = (within: { cssRules: CSSRuleList; deleteRule(index: number): void }): void => {
+      for (let i = within.cssRules.length - 1; i >= 0; i--) {
+        const rule = within.cssRules[i];
+        if (rule instanceof CSSSupportsRule && /position-area|anchor/.test(rule.conditionText)) within.deleteRule(i);
+        else if (rule instanceof CSSGroupingRule || rule instanceof CSSStyleRule) strip(rule);
+      }
+    };
+    for (const sheet of document.styleSheets) strip(sheet);
+  });
+  await page.locator('#pay .address').first().click();
+  const middle = await page.locator('.slip:popover-open').evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return [left - (document.documentElement.clientWidth - right), top - (window.innerHeight - bottom)].map((d) => Math.abs(d) < 2);
+  });
+  see(`${width}: the slip stands in the middle`, middle, [true, true]);
   await page.context().close();
 }
 
@@ -482,7 +527,7 @@ async function places(open: Open): Promise<void> {
   for (let width = 960; width <= 1440; width += 40) {
     await page.setViewportSize({ width, height: 900 });
     const [left, right] = [await upper('#receipt .split > :first-child > :not(:first-child)'), await upper('#receipt .check')];
-    if (left.length !== 3 || right.length !== 6) near.push(`${width}: ${left.length} and ${right.length} lines`);
+    if (left.length !== 2 || right.length !== 6) near.push(`${width}: ${left.length} and ${right.length} lines`);
     near.push(...left.flatMap((y) => right.map((r) => Math.abs(r - y)).filter((d) => d > 0 && d < 24)).map((d) => `${width}: ${d.toFixed(1)}`));
   }
   see('receipt: a line of the first column goes on in the second or stands well away from it', near, []);
@@ -736,6 +781,8 @@ const PARTS: Record<string, { widths?: number[]; run: (open: Open, width: number
   axe: { widths: ALL, run: axe },
   keyboard: { run: keyboard },
   focus: { run: focus },
+  once: { run: once },
+  older: { widths: ALL, run: older },
   typing: { run: typing },
   targets: { widths: [390, 1440], run: targets },
   motion: { run: motion },

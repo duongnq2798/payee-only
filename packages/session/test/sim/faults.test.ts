@@ -157,7 +157,7 @@ describe('the simulated route', () => {
     s.control.setSmallestAmount(parseUnits('30', 18));
     expect(await quoteError(s)).toMatchObject({ httpStatus: 400, message: expect.stringMatching(/Amount is too low for bridge.*try at least 30000000000000000000$/) });
     s.control.clear();
-    expect((await quoteFor(s.ports, s.terms(), s.me)).amountInZat).toBe(50_500_000n);
+    expect((await quoteFor(s.ports, s.terms(), s.me)).amountInZat).toBe(3_367_000n);
   });
   it('T3 its unsafe answers are refused by the library', async () => {
     for (const [fault, code] of [['quote-other-recipient', 'RECIPIENT'], ['quote-dry-deposit', 'DRY_DEPOSIT_ADDRESS']] as const) {
@@ -172,7 +172,7 @@ describe('the simulated route', () => {
     const shown = await quoteFor(s.ports, terms, s.me);
     s.control.movePrice(5);
     const now = await quoteFor(s.ports, terms, s.me, shown.amountInZat);
-    expect(now.amountInZat * 100n).toBe(shown.amountInZat * 105n);
+    expect([shown.amountInZat, now.amountInZat]).toEqual([3_367_000n, 3_535_000n]);
     s.control.movePrice(11);
     const e = await thrown(quoteFor(s.ports, terms, s.me, shown.amountInZat));
     expect((e as QuoteValidationError).problems.map((p) => p.code)).toEqual(['AMOUNT_IN_TOO_HIGH']);

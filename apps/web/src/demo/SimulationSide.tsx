@@ -1,6 +1,8 @@
-import type { FocusEvent } from 'react';
+import { useEffect } from 'react';
+import { useAnnounce } from '../ground/announce.tsx';
 import { Button } from '../kit/index.ts';
 import type { PageName } from '../pages.ts';
+import { passesOn, typeExample } from './hand.ts';
 import { useStaged } from './SimulationBand.tsx';
 import type { Stage } from './stage.ts';
 import { StartOver, Troubles } from './Troubles.tsx';
@@ -16,12 +18,9 @@ interface SideProps {
   actions: Actions | null;
 }
 
-/** While the question lies over the lower half of the window: room to scroll what stands here out from under it, and nothing moves for it. */
-const CLEAR = "relative after:pointer-events-none after:absolute after:top-full after:h-[28rem] after:w-px after:content-[''] [&_:is(button,input,summary)]:scroll-mb-[50dvh]";
-/** A browser takes what the question covers for visible, and leaves it there when the Tab key comes to it. A press must not scroll. */
-const comeOut = ({ target }: FocusEvent): void => void (target.matches(':focus-visible') && target.scrollIntoView({ block: 'nearest' }));
+const toPage = passesOn(() => document.getElementById('main'));
 
-export function SideScreen({ view: { wallet, wait, offer, troubles, on }, actions }: SideProps) {
+export function SideScreen({ view: { wallet, wait, settle, offer, troubles, on }, actions }: SideProps) {
   const does = (act: (a: Actions) => void) => () => void (actions && act(actions));
   return (
     <div className="grid gap-6">
@@ -37,7 +36,7 @@ export function SideScreen({ view: { wallet, wait, offer, troubles, on }, action
       )}
       <Wallet view={wallet} answer={(approved) => actions?.answer(approved)} />
       {wait && (
-        <div className="grid gap-3">
+        <div ref={toPage} className="grid gap-3">
           <p className="max-w-text">{wait.says}</p>
           <p>
             <Button kind="outline" onPress={does((a) => a.goOn())}>
@@ -46,7 +45,17 @@ export function SideScreen({ view: { wallet, wait, offer, troubles, on }, action
           </p>
         </div>
       )}
-      <div {...(wallet.at === 'asks' && { className: CLEAR, onFocus: comeOut })}>
+      {settle && (
+        <div className="grid gap-3">
+          <p className="max-w-text">{settle.says}</p>
+          <p>
+            <Button kind="outline" href={settle.href}>
+              {settle.press}
+            </Button>
+          </p>
+        </div>
+      )}
+      <div>
         <Troubles troubles={troubles} on={on} trouble={(id, to) => actions?.trouble(id, to)} />
         <StartOver startOver={does((a) => a.startOver())} />
       </div>
@@ -57,5 +66,18 @@ export function SideScreen({ view: { wallet, wait, offer, troubles, on }, action
 /** What a simulated page shows beside its sheet: the wallet, and the hand on the simulation. */
 export function SimulationSide({ page }: { page: PageName }) {
   const stage = useStage();
-  return <SideScreen view={sideOf(page, useStaged())} actions={stage && { ...stage, answer: stage.desk.answer }} />;
+  const staged = useStaged();
+  const filled = staged?.filled === true;
+  useAnnounce(filled ? 'Seven examples are in the list' : null);
+  useEffect(() => {
+    // The press that filled the list was on the page before.
+    if (!filled) return;
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }, [filled]);
+  const starts = page === 'demo/new' && stage !== null;
+  useEffect(() => {
+    if (starts) typeExample(stage.getSnapshot().requests > 0);
+  }, [starts, stage]);
+  return <SideScreen view={sideOf(page, staged)} actions={stage && { ...stage, answer: stage.desk.answer }} />;
 }

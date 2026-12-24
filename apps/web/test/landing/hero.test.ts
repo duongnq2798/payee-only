@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { EXAMPLE, makeRequest } from '../../src/example/example.ts';
 import { WRONG_CHARACTER } from '../../src/landing/first.ts';
-import { TYPED, heroView, type HeroSnapshot } from '../../src/landing/hero.ts';
+import { TYPED, heroView, saidOf, type HeroSnapshot } from '../../src/landing/hero.ts';
 import { SALT, START, draftOf, look } from '../../src/landing/look.ts';
 import { HEROES } from '../../src/landing/stages.ts';
 import { stagedWorld } from '../../src/shared/stages.ts';
@@ -40,6 +40,20 @@ describe('what stands on the sheet', () => {
     expect([view.title, view.state?.word ?? null, view.action.text, view.action.press, view.action.kind, view.action.busy]).toEqual([title, state, text, press, kind, busy]);
   });
 });
+
+// What a reader hears of each state. The busy word of the button is said by the button.
+const HEARD: Record<string, string | null> = {
+  'request-fixed': 'Terms fixed',
+  'payment-wallet': 'At the wallet',
+  'payment-sent': 'Sent',
+  'payment-seen': 'Seen on Zcash',
+  'payment-converting': 'Converting',
+  'payment-arrived': 'Arrived',
+  'payment-settled': 'Settled',
+  'receipt-done': '6 of 6 pass. Paid on time from shielded funds',
+  failed: 'Could not load',
+};
+test.each(TABLE.map(([name]) => name))('what is read out: %s', (name) => expect(saidOf(of(name))).toBe(HEARD[name] ?? null));
 
 describe('what is wrong with the fields', () => {
   const wrong = { ...TYPED, amount: '0', payee: WRONG_CHARACTER.address };

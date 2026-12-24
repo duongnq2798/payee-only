@@ -64,7 +64,7 @@ export const Split = ({ side, children }: { side: ReactNode; children: ReactNode
 );
 
 interface TermsProps {
-  /** Text of a link, or a Holding while it is being read. */
+  /** Text of a link, empty when the payee wrote none, or a Holding while it is being read. */
   reference: ReactNode;
   /** The number, or a Holding. */
   amount: ReactNode;
@@ -75,10 +75,14 @@ interface TermsProps {
   crossed: Crossed;
 }
 
-/** The terms of a request, the same block in every view: request, payment, receipt. */
+/** The terms of a request, the same block in every view: request, payment, receipt. The reference is the one text on it that
+ *  a stranger wrote, and it can sound like the app: so it says whose it is. */
 export const Terms = ({ reference, amount, unit, on, facts, crossed }: TermsProps) => (
   <Face crossed={crossed}>
-    <p className="font-medium">{typeof reference === 'string' ? <Machine>{reference}</Machine> : reference}</p>
+    <p className="text-mark font-medium text-ink-2">Reference, written by the payee</p>
+    <p className="font-medium">
+      {reference === '' ? <span className="text-ink-2">No reference</span> : typeof reference === 'string' ? <Machine>{reference}</Machine> : reference}
+    </p>
     <p>
       <Amount size="large" value={amount} unit={unit} on={on} />
     </p>

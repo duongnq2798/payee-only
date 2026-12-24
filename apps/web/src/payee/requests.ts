@@ -2,10 +2,9 @@
 // section 3). RequestsScreen.tsx draws it.
 import { LIMITS, type BookSnapshot, type InvoiceState } from '@payeeonly/session';
 import type { Hex } from 'viem';
-import { inUsdt, moment, usdt } from '../ground/format.ts';
+import { inUsdt, moment, shownReference, usdt } from '../ground/format.ts';
 import type { MarkState } from '../kit/index.ts';
 import { REQUEST } from '../shared/request.ts';
-import { referenceText } from './reference.ts';
 
 export type Entry = BookSnapshot['entries'][number];
 
@@ -29,7 +28,7 @@ interface RowView {
 export function rowOf(e: Entry, simulated: boolean, now: number | null): RowView {
   return {
     id: e.invoiceId,
-    reference: referenceText(e.terms.reference, simulated) || null,
+    reference: shownReference(e.terms.reference, simulated) || null,
     amount: usdt(e.terms.amount),
     state: wordOf(e),
     expired: now !== null && now > expiresAt(e),
@@ -66,7 +65,7 @@ function actionOf(e: Entry, expired: boolean): SheetView['action'] {
       ? "A part of the amount has moved to the payee's wallet. What comes next waits here until somebody settles it."
       : expired
         ? 'This request has expired. If a late payment arrives all the same, it can be settled here.'
-        : 'USDT that arrives waits at the address of this request until somebody settles it.';
+        : 'USDT that arrives waits here until somebody settles it. Settling needs a little BNB for the network fee.';
   return { at: 'text', text: 'Nothing waits to be settled', note };
 }
 

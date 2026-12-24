@@ -36,6 +36,7 @@ test('the newest request and the newest receipt are those of the sessions, and t
   const before = p.at.ports.clock.now();
   await soon(() => p.now().time === 'off');
   expect(track(p.pays())).toBe('delivered');
+  expect(p.now()).toMatchObject({ ended: true, arrived: true });
   // Eight minutes for the payment and a few steps for the page to hear of it.
   const minutes = (p.at.ports.clock.now() - before) / 60_000;
   expect(minutes).toBeGreaterThan(7.5);
@@ -168,6 +169,8 @@ describe('what goes wrong on purpose, and the rule that the session then shows',
     const p = await paying('refund');
     await send(p);
     await soon(() => track(p.pays()) === 'refunded');
+    await soon(() => p.now().ended);
+    expect(p.now().arrived).toBe(false);
   });
 
   test('somebody pays a part: of the request on the page, and the page is loaded again', async () => {
@@ -215,7 +218,8 @@ test('the examples: a list that ends with a new load, and a receipt that is open
   const list = page('demo/requests');
   await list.stage.example();
   expect(list.went).toEqual(['reload']);
-  expect(page('demo/requests', list.at).now().requests).toBe(7);
+  expect(page('demo/requests', list.at).now()).toMatchObject({ requests: 7, filled: true });
+  expect(page('demo/requests', list.at).now()).toMatchObject({ requests: 7, filled: false });
   const receipt = page('demo/r');
   await receipt.stage.example();
   expect(receipt.went).toEqual([new URL(receipt.now().receipt ?? '').hash]);

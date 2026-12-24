@@ -5,6 +5,7 @@ import { Facts } from '../kit/index.ts';
 /** What the payer has to do with this page now. */
 export function pageAdvice(s: PaySnapshot | null): string {
   if (s?.walletBusy || s?.pay.at === 'wallet') return 'Keep this page open until the wallet has answered.';
+  if (s?.storage?.code === 'STORAGE_COPY') return 'Keep this page open until you have copied the receipt link. This browser could not store it.';
   if (s?.pay.at === 'unclear') return 'You can close this page. This browser remembers the payment.';
   if (s?.pay.at === 'sent') {
     const over = ['settled', 'refunded', 'failed'].includes(s.pay.track.stage);

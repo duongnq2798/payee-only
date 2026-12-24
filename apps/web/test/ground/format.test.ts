@@ -38,6 +38,10 @@ test('an address is whole where it is compared, in pieces of four', () => {
 describe('the mark of a simulated reference', () => {
   test('is left out under the band that says the same', () => expect(shownReference(`${SIMULATION_PREFIX}Logo design`, true)).toBe('Logo design'));
   test('is shown on a real page: such a request is refused there, and the reader sees why', () => expect(shownReference(`${SIMULATION_PREFIX}Logo design`, false)).toBe(`${SIMULATION_PREFIX}Logo design`));
+  test('is all there is when nobody wrote a reference, and then nothing is shown', () => {
+    expect(shownReference(SIMULATION_PREFIX.trimEnd(), true)).toBe('');
+    expect(shownReference(SIMULATION_PREFIX.trimEnd(), false)).toBe(SIMULATION_PREFIX.trimEnd());
+  });
   test('is taken off once, and only at the start', () => {
     expect(shownReference(`${SIMULATION_PREFIX}${SIMULATION_PREFIX}x`, true)).toBe(`${SIMULATION_PREFIX}x`);
     expect(shownReference(`x ${SIMULATION_PREFIX}`, true)).toBe(`x ${SIMULATION_PREFIX}`);

@@ -1,11 +1,11 @@
 // The body before there is an exact amount, and where there will be none.
 import { type PaySnapshot, type RouteHealth } from '@payeeonly/session';
 import { inUsdt, moment, usdt, zec } from '../ground/format.ts';
-import { Button, Facts, Holding, Link } from '../kit/index.ts';
+import { Button, Facts, Folded, Holding, Link } from '../kit/index.ts';
 import { SIMULATION } from '../shared/index.ts';
 import { NoticeOf } from './Above.tsx';
 import { Exchange, Small } from './texts.tsx';
-import type { Browser, View } from './view.ts';
+import { unreadText, type Browser, type View } from './view.ts';
 
 type Ok = Extract<PaySnapshot['link'], { at: 'ok' }>;
 
@@ -77,7 +77,15 @@ export function Sentence({ snapshot: s, view }: { snapshot: PaySnapshot; view: V
   const { chain, link } = s;
   if (link.at === 'refused') return <p className="text-lead">{link.text}</p>;
   if (view.row === 'storage') return <p className="text-lead">{s.storage?.text}</p>;
-  if (view.row === 'unread') return <p className="text-lead">{chain.at === 'unread' && chain.text}</p>;
+  if (view.row === 'unread')
+    return (
+      <div className="grid gap-2">
+        <p className="text-lead">{unreadText(s)}</p>
+        <Folded title="What could not be read">
+          <p className="pb-3">{chain.at === 'unread' && chain.text}</p>
+        </Folded>
+      </div>
+    );
   // The moment itself stands above, in the head of the sheet.
   if (view.row === 'late') return <p className="text-lead">{s.blockers.find((b) => b.code === 'EXPIRED' || b.code === 'TIME_SHORT')?.text}</p>;
   if (chain.at !== 'blocked') return <p className="text-lead">{s.blockers.find((b) => b.code === 'WALLET_BUSY' || b.code === 'OTHER_TAB')?.text}</p>;

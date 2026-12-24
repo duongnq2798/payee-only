@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Folded, Tick } from '../kit/index.ts';
+import { passesOn } from './hand.ts';
 import type { TroubleId } from './troubles.ts';
 import type { SideView } from './view.ts';
 
@@ -45,23 +46,29 @@ export const Troubles = ({ troubles, on, trouble }: TroublesProps) => (
 /** Asked once: what the simulation has made is gone after it. */
 export function StartOver({ startOver }: { startOver: () => void }) {
   const [asked, setAsked] = useState(false);
-  if (!asked)
-    return (
-      <p>
-        <Button kind="text" onPress={() => setAsked(true)}>
-          Start over
-        </Button>
-      </p>
-    );
+  const place = useRef<HTMLDivElement>(null);
+  const passes = passesOn(() => place.current?.querySelector<HTMLElement>('p[tabindex], button'));
   return (
-    <div className="grid gap-3 pt-3">
-      <p className="max-w-text">Every request, payment and receipt of this simulation is removed from this browser. Nothing else is touched.</p>
-      <p className="flex flex-wrap gap-3">
-        <Button onPress={startOver}>Start over</Button>
-        <Button kind="outline" onPress={() => setAsked(false)}>
-          Keep everything
-        </Button>
-      </p>
+    <div ref={place}>
+      {asked ? (
+        <div key="asked" ref={passes} className="grid gap-3 pt-3">
+          <p tabIndex={-1} className="max-w-text">
+            Every request, payment and receipt of this simulation is removed from this browser. Nothing else is touched.
+          </p>
+          <p className="flex flex-wrap gap-3">
+            <Button onPress={startOver}>Start over</Button>
+            <Button kind="outline" onPress={() => setAsked(false)}>
+              Keep everything
+            </Button>
+          </p>
+        </div>
+      ) : (
+        <p key="first" ref={passes}>
+          <Button kind="text" onPress={() => setAsked(true)}>
+            Start over
+          </Button>
+        </p>
+      )}
     </div>
   );
 }

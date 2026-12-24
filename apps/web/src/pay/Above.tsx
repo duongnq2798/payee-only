@@ -1,6 +1,7 @@
 // What stands over the body, in this order: an earlier payment that went out after all, trouble with the storage next to a
 // payment, how the last press ended, and that a part of the money is there already.
 import type { EarlierSent, Note, PaySnapshot } from '@payeeonly/session';
+import { useEffect, useRef } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, usdt, zec } from '../ground/format.ts';
 import { zcashTx } from '../ground/links.ts';
@@ -12,6 +13,18 @@ import { noticeHead, type View } from './view.ts';
 export const NoticeOf = ({ note }: { note: Note }) => (
   <Notice {...noticeHead(note)}>{note.text}</Notice>
 );
+
+/** The button that gave a payment up is the one that pays the next moment. The focus goes to what has to be read first, so
+ *  that no key falls on Pay in haste. */
+function GivenUp({ note }: { note: Note }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => place.current?.focus(), []);
+  return (
+    <div ref={place} tabIndex={-1}>
+      <NoticeOf note={note} />
+    </div>
+  );
+}
 
 const Earlier = ({ earlier, simulated }: { earlier: EarlierSent; simulated: boolean }) => (
   <Row>
@@ -66,7 +79,7 @@ export const Above = ({ snapshot: s, view }: { snapshot: PaySnapshot; view: View
     )}
     {view.notice && (
       <Row>
-        <NoticeOf note={view.notice} />
+        {view.notice.code === 'GAVE_UP' ? <GivenUp note={view.notice} /> : <NoticeOf note={view.notice} />}
       </Row>
     )}
     <Part snapshot={s} />

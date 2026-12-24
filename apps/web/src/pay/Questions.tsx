@@ -9,7 +9,7 @@ import { pathOf } from '../pages.ts';
 import { StillBridge } from './StillBridge.tsx';
 import { Exchange, RouteStatus, Small } from './texts.tsx';
 
-export type Asked = Pick<PaySnapshot, 'terms' | 'refund' | 'quote' | 'bridge' | 'wallet'>;
+export type Asked = Pick<PaySnapshot, 'terms' | 'refund' | 'quote' | 'bridge' | 'wallet' | 'route'>;
 export type Answered = Pick<PaySession, 'acceptTerms' | 'acceptHistory' | 'useRefundAddress' | 'acceptStill'>;
 
 interface QuestionsProps {
@@ -38,12 +38,16 @@ export const Questions = ({ asked, actions, amount }: QuestionsProps) => (
 
 const HISTORY = {
   NO_HISTORY_SEEN: { state: 'done', word: 'No public history seen', accept: null },
-  HAS_HISTORY: { state: 'partway', word: 'Has a public history', accept: 'I accept that this payment is linked to its history' },
+  HAS_HISTORY: { state: null, word: 'Has a public history', accept: 'I accept that this payment is linked to its history' },
   COULD_NOT_CHECK: { state: 'unknown', word: 'Could not check', accept: 'I accept that it may have a public history' },
 } as const;
 
 function History({ history, accepted }: { history: RefundView['history']; accepted: boolean }) {
-  if (history.at === 'known') return <Mark state={HISTORY[history.outcome].state}>{HISTORY[history.outcome].word}</Mark>;
+  if (history.at === 'known') {
+    const { state, word } = HISTORY[history.outcome];
+    // What is known and asks for a decision is a word alone: a ring would say that something is still under way.
+    return state === null ? <span className="font-medium">{word}</span> : <Mark state={state}>{word}</Mark>;
+  }
   if (history.at === 'asking') return <Mark state="now">Looking up its history</Mark>;
   return <span className="text-ink-2">{accepted ? 'Not looked up yet' : 'After the terms of use'}</span>;
 }
@@ -128,17 +132,19 @@ const dollars = (text: string): string => `$${Number(text).toFixed(2)}`;
 
 const Costs = ({ quote }: { quote: QuoteView }) => (
   <Small>
-    {quote.at === 'shown' && `At most ${zec(quote.mostZec)}\u00a0ZEC without a second question. `}
+    {quote.at === 'shown' && `If the price moves, this page asks you again before you pay more than ${zec(quote.mostZec)}\u00a0ZEC. `}
     The amount you send holds the fees of the route and a margin of 1%: what is left over goes back to the refund address, less a fee. The wallet adds the network fee of Zcash.
   </Small>
 );
 
 function Price({ asked, amount, actions }: { asked: Asked; amount: bigint; actions: Answered }) {
-  const { quote, bridge, wallet, terms } = asked;
+  const { quote, bridge, wallet, terms, route } = asked;
   const still = bridge.at === 'still';
+  /** What stood there before the wallet was connected, until there can be an exact amount. */
+  const about = quote.at === 'none' && !terms.accepted ? route.estimate : null;
   return (
     <div className="grid gap-2 border-t border-line-sheet pt-3">
-      <Exchange {...sentOf(quote, terms.accepted)} usdt={usdt(amount)} />
+      <Exchange {...(about ? { name: 'You send, about', zec: zec(about.zec) } : sentOf(quote, terms.accepted))} usdt={usdt(amount)} />
       {quote.at === 'refused' && (
         <p>
           {quote.text} {quote.why === 'paused' && <RouteStatus />}
@@ -147,7 +153,9 @@ function Price({ asked, amount, actions }: { asked: Asked; amount: bigint; actio
       {quote.at === 'shown' && quote.clock && <p>{quote.clock.text}</p>}
       {wallet.at === 'connected' && wallet.enough === 'no' && <p>The wallet seems to hold less shielded ZEC than this.</p>}
       {still && <StillBridge bridge={bridge} accept={actions.acceptStill} />}
-      {!still && quote.at !== 'refused' && <Costs quote={quote} />}
+      {quote.at === 'shown' && <p>Once you approve it in the wallet, nobody can take it back.</p>}
+      {about && <Small>An estimate by the price list of the route, before its fees. The exact amount comes after the terms of use.</Small>}
+      {!about && !still && quote.at !== 'refused' && <Costs quote={quote} />}
       {bridge.at === 'unread' && <Small>{bridge.text}</Small>}
       {quote.at === 'shown' && (
         <Folded title="More about the amount">
@@ -175,5 +183,6 @@ const HIGHEST: Asked = {
   quote: { at: 'shown', zec: '0.06920417', zat: 0n, mostZec: '0.07058825', usd: null, estimateSeconds: null, askedAt: 0, clock: null },
   bridge: { at: 'none' },
   wallet: { at: 'looking' },
+  route: { state: 'answers', estimate: null },
 };
 export const Room = () => <Questions asked={HIGHEST} actions={NOTHING} amount={48_500_000_000_000_000_000n} />;

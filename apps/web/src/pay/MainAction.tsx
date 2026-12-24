@@ -1,4 +1,5 @@
 import type { PaySession, PaySnapshot } from '@payeeonly/session';
+import { useEffect, useId, useRef, useState } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { NOIR_INSTALL_PAGE } from '../ground/links.ts';
 import { Action, Button, Copy } from '../kit/index.ts';
@@ -19,8 +20,42 @@ interface MainActionProps {
 /** A phone hands the link on by itself. Who closes that sheet wanted nothing. */
 const share = (url: string): void => void navigator.share({ url }).catch(() => undefined);
 
+/** Why the button is off, where a tick is the answer. On a phone it is out of sight, so this leads there. It is no link:
+ *  behind the # of this page stands the request. */
+function ToTick({ id, children }: { id: string; children: string }) {
+  const place = useRef<HTMLParagraphElement>(null);
+  const go = (): void => {
+    const open = place.current?.closest('.sheet')?.querySelectorAll<HTMLElement>('.body-view:not([inert]) .tick > input:not(:checked)') ?? [];
+    const tick = [...open].find((e) => !e.closest('details'));
+    tick?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    tick?.focus({ preventScroll: true });
+  };
+  return (
+    <p ref={place} id={id} className="reason flex [&>.button]:-my-3">
+      <Button kind="text" onPress={go}>
+        {children}
+      </Button>
+    </p>
+  );
+}
+
+/** A question about money stands where the press before it stood. It takes about this long to see that. */
+const READ_MS = 1000;
+/** Whether `question` has only just come. Null: none is asked. */
+function useJustCome(question: string | null): boolean {
+  const [seen, setSeen] = useState(question);
+  useEffect(() => {
+    if (question === seen) return;
+    const timer = setTimeout(() => setSeen(question), question === null ? 0 : READ_MS);
+    return () => clearTimeout(timer);
+  }, [question, seen]);
+  return question !== null && question !== seen;
+}
+
 export function MainAction({ view, snapshot: s, session, slip, actions }: MainActionProps) {
   const { main } = view;
+  const reason = useId();
+  const early = useJustCome(main.is === 'press' && (main.press === 'pay-price' || main.press === 'pay-anyway') ? main.text : null);
   /** Who has not paid yet reads here how it stands with the contracts. */
   const standing = s.pay.at === 'idle' && !(s.chain.at === 'blocked' && s.chain.why.code === 'NO_FACTORY') && <Standing simulated={s.simulated} />;
   if (main.is === 'words') {
@@ -80,10 +115,13 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
         onPress={presses[main.press]}
         busy={main.busy || slip.atWork === main.press}
         {...(main.busyWord === undefined ? {} : { busyWord: main.busyWord })}
-        off={main.off ?? null}
+        off={main.tick ? null : (main.off ?? null)}
+        offBy={main.tick && reason}
+        early={early}
       >
         {main.text}
       </Button>
+      {main.off !== undefined && main.tick && <ToTick id={reason}>{main.off}</ToTick>}
       {main.off === undefined && standing}
     </Action>
   );

@@ -35,22 +35,26 @@ export function PayScreen({ name, band, beside, held, now }: PayScreenProps) {
   return (
     <PageFrame name={name} band={band}>
       <Beside text={<Introduction snapshot={held?.snapshot ?? null} beside={beside} />}>
-        <Sheet title="Request" state={view?.head && <Mark state={view.head.mark}>{view.head.word}</Mark>} band={<Everyone payment={held?.snapshot ?? null} />}>
-          <Face snapshot={held?.snapshot ?? null} />
-          {held && view && <Above snapshot={held.snapshot} view={view} />}
-          {/* A link that is no link gets no other view, so it needs no room for one. */}
-          {held && view?.row === 'link-refused' ? (
-            <Row>
-              <Sentence snapshot={held.snapshot} view={view} />
-            </Row>
-          ) : (
-            <Body view={view?.body ?? 'before'} room={<Place name={name} held={held} />} takesFocus={view?.row === 'wallet'}>
-              {held && view ? <Middle {...held} view={view} now={now} /> : <Before snapshot={null} view={null} />}
-            </Body>
-          )}
-          {view?.row !== 'link-refused' && <Stays />}
-          {held && view ? <Foot {...held} view={view} /> : <Action>Checking the request on BNB Chain</Action>}
-        </Sheet>
+        {/* A link that is no link leaves a sheet of three rows. What stands under it stays out of the first window, as it was
+            before the link was read. */}
+        <div className={view?.row === 'link-refused' ? 'min-h-[calc(100svh-7rem)]' : undefined}>
+          <Sheet title="Request" state={view?.head && <Mark state={view.head.mark}>{view.head.word}</Mark>} band={<Everyone payment={held?.snapshot ?? null} />}>
+            <Face snapshot={held?.snapshot ?? null} />
+            {held && view && <Above snapshot={held.snapshot} view={view} />}
+            {/* A link that is no link gets no other view, so it needs no room for one. */}
+            {held && view?.row === 'link-refused' ? (
+              <Row>
+                <Sentence snapshot={held.snapshot} view={view} />
+              </Row>
+            ) : (
+              <Body view={view?.body ?? 'before'} room={<Place name={name} held={held} />} takesFocus={view?.row === 'wallet'}>
+                {held && view ? <Middle {...held} view={view} now={now} /> : <Before snapshot={null} view={null} />}
+              </Body>
+            )}
+            {view?.row !== 'link-refused' && <Stays />}
+            {held && view ? <Foot {...held} view={view} /> : <Action>Checking the request on BNB Chain</Action>}
+          </Sheet>
+        </div>
       </Beside>
     </PageFrame>
   );

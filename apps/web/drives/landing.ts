@@ -107,7 +107,12 @@ const PARTS: Parts = {
 
   async keyboard(open) {
     const { page, problems } = await open('/', DESKTOP);
-    const heard = (): Promise<string[]> => page.$$eval('[aria-live] p', (all) => all.map((p) => p.textContent ?? ''));
+    // The live region keeps its last sentences only.
+    await page.evaluate(() => {
+      const heard: string[] = [];
+      new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => heard.push(n.textContent ?? '')))).observe(document.querySelector('[aria-live]') as Element, { childList: true });
+      Object.assign(window, { heard });
+    });
     const stops: string[] = [];
     for (let i = 0; i < 30 && !(await actionOf(page).evaluate((e) => e === document.activeElement)); i++) {
       await page.keyboard.press('Tab');
@@ -115,10 +120,13 @@ const PARTS: Parts = {
     }
     console.log(`the stops: ${stops.join(' > ')}`);
     see('the fields are on the way', ['Reference', 'Amount', "The payee's wallet", 'Expires', 'Fix the terms'].every((s) => stops.some((x) => x.startsWith(s))), true);
-    await path(page, () => page.keyboard.press('Enter'));
+    // Nobody presses before the sentence of a state is read out, a tenth of a second after it came.
+    await path(page, () => page.waitForTimeout(200).then(() => page.keyboard.press('Enter')));
     see('the focus stays on the button', await focused(page), 'Start again');
     await page.waitForTimeout(400);
-    console.log(`a reader hears: ${JSON.stringify(await heard())}`);
+    const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+    // The checks of the example can be over before their word is worth a sentence.
+    see('a reader hears', heard.filter((x) => x !== 'Checking'), ['Terms fixed', 'Paying', 'At the wallet', 'Seen on Zcash', 'Converting', 'Arrived', 'Settled', '6 of 6 pass. Paid on time from shielded funds']);
     // The tabs go by arrows.
     await page.getByRole('tab', { selected: true }).focus();
     await page.keyboard.press('ArrowUp');

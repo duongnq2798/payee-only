@@ -5,7 +5,10 @@ import { formatUnits } from 'viem';
 import { paymentsNow } from './bridge.js';
 import { namedAddress, patternedAccount, type Deposit, type Payment, type Sim, type World } from './world.js';
 
-const USD_PER_ZEC = 50n;
+/** Round, and near what the route asked on 2026-12-24. */
+const USD_PER_ZEC = 750n;
+/** Amounts of ZEC are rounded up to 0.00001. */
+const STEP_ZAT = 1000n;
 /** What the simulated route keeps: an answer costs 101 percent of the amount. */
 const COST_PERCENT = 101n;
 /** After the payment, at speed 1. */
@@ -46,8 +49,8 @@ export function fundingOf(w: World, d: Deposit): Payment | null {
 
 const amountInFor = (amount: bigint, priceMove: number): bigint => {
   const over = amount * COST_PERCENT * BigInt(100 + priceMove) * 10n ** BigInt(ZEC_DECIMALS);
-  const under = 100n * 100n * USD_PER_ZEC * 10n ** BigInt(USDT_DECIMALS);
-  return (over + under - 1n) / under;
+  const under = 100n * 100n * USD_PER_ZEC * 10n ** BigInt(USDT_DECIMALS) * STEP_ZAT;
+  return ((over + under - 1n) / under) * STEP_ZAT;
 };
 const usd = (amount: bigint): string => Number(formatUnits(amount, USDT_DECIMALS)).toFixed(2);
 

@@ -3,6 +3,7 @@
 import type { PaySnapshot } from '@payeeonly/session';
 import { TEXTS } from '@payeeonly/session';
 import { beforeAll, expect, test } from 'vitest';
+import { pageAdvice } from '../../src/pay/Introduction.tsx';
 import { SCENES } from '../../src/pay/stages.ts';
 import { NO_ANSWERS, mayGiveUp, viewOf, type Browser, type View } from '../../src/pay/view.ts';
 
@@ -140,9 +141,28 @@ test('the notice of the last press stands over whatever row applies, and never t
 
 test('a change is said in the word at the head, or in a few words of its own', () => {
   const said = (...names: Name[]): Array<string | null> => names.map((n) => viewOf(played[n], CHROME).said);
-  expect(said('checking', 'found', 'connected', 'ready', 'declined', 'given-up', 'ask-price', 'wallet', 'unclear', 'delivered')).toEqual([
-    null, null, null, 'Ready to pay', 'Not sent', 'Given up', 'The amount has changed', 'At the wallet', 'Not known yet', 'Arrived',
+  expect(said('checking', 'found', 'connect-declined', 'connected', 'ready', 'declined', 'given-up', 'ask-price', 'wallet', 'unclear', 'delivered')).toEqual([
+    null, null, 'Not connected', null, 'Ready to pay', 'Not sent', 'Given up', 'The amount has changed', 'At the wallet', 'Not known yet', 'Arrived',
   ]);
+});
+
+test('a connection that was declined is said, also while the end of an earlier press still stands there', () => {
+  expect(viewOf({ ...played['connect-declined'], pay: played['given-up'].pay }, CHROME)).toMatchObject({ notice: { code: 'GAVE_UP' }, said: 'Not connected' });
+});
+
+test('a chain that could not be read is said once, whoever found out', () => {
+  const [last] = played.unread.blockers;
+  if (!last) throw new Error('nothing stands against it');
+  expect(viewOf({ ...played.unread, pay: { at: 'idle', notice: last } }, CHROME)).toMatchObject({ row: 'unread', notice: null });
+});
+
+test('the page may be closed only when this browser remembers the payment', () => {
+  const copy = 'Keep this page open until you have copied the receipt link. This browser could not store it.';
+  expect(pageAdvice(played.converting)).toBe('You can close this page. The payment goes on, and this browser remembers it.');
+  expect(pageAdvice(played['storage-copy'])).toBe(copy);
+  const { storage } = played['storage-copy'];
+  for (const name of ['unclear', 'settled'] as const) expect(pageAdvice({ ...played[name], storage }), name).toBe(copy);
+  expect(pageAdvice({ ...played.wallet, storage })).toBe('Keep this page open until the wallet has answered.');
 });
 
 test('the body fades only where another thing stands in it', () => {

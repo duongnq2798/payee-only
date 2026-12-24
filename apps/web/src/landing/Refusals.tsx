@@ -69,7 +69,7 @@ function TryAnAddress() {
 }
 
 export const Refusals = () => (
-  <Section dark title="What is wrong is refused before anything is sent" lead="These are the sentences of the app.">
+  <Section dark title="What is wrong is refused before anything is sent" lead="Four examples, in the words that the app shows.">
     <ul className="border-b border-line">
       <Row title="One character of the address is wrong" when="Capital and small letters of an address check each other. Try it.">
         <TryAnAddress />

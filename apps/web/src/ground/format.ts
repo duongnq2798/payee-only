@@ -30,6 +30,11 @@ export const groups = (text: string): string[] => text.match(/^0x.{1,4}|.{1,4}/g
 
 /**
  * The reference as a person reads it. In a simulated world it starts with a mark that no real page accepts, and there the
- * band over the page says the same. A real page shows a reference exactly as it is.
+ * band over the page says the same. Without a reference only that mark is left, without its space, and this is empty. A real
+ * page shows a reference exactly as it is.
  */
-export const shownReference = (reference: string, simulated: boolean): string => (simulated && reference.startsWith(SIMULATION_PREFIX) ? reference.slice(SIMULATION_PREFIX.length) : reference);
+export function shownReference(reference: string, simulated: boolean): string {
+  if (!simulated) return reference;
+  if (reference === SIMULATION_PREFIX.trimEnd()) return '';
+  return reference.startsWith(SIMULATION_PREFIX) ? reference.slice(SIMULATION_PREFIX.length) : reference;
+}

@@ -19,6 +19,13 @@ export interface ReceiptSheetProps {
   onPrint: () => void;
 }
 
+const VERDICT = 'verdict';
+/** Brings a person to the one line that the page is for. */
+export function toVerdict(): void {
+  window.scrollTo(0, 0);
+  document.getElementById(VERDICT)?.focus({ preventScroll: true });
+}
+
 const held = (like: string, machine = false) => <Holding name="Being read" like={like} machine={machine} />;
 /** 64 characters that break where the line ends, as a transaction id does. */
 const AN_ID = '0'.repeat(64);
@@ -85,7 +92,9 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
       state={head.mark ? <Mark state={head.mark}>{head.word}</Mark> : <span className="max-w-[calc(100cqi-2rem)]">{head.word}</span>}
       band={<Everyone receipt={receipt} />}
     >
-      <VerdictRow view={view} before={before} />
+      <div id={VERDICT} tabIndex={-1}>
+        <VerdictRow view={view} before={before} />
+      </div>
       <SixChecks
         receipt={receipt}
         side={
@@ -98,9 +107,10 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
               </div>
               <Known link={link} simulated={simulated} />
             </div>
-            <div className="print:hidden">
+            {/* Before the page runs a press would do nothing: only the place of the buttons is there. */}
+            <div className={`print:hidden ${receipt ? '' : 'invisible'}`}>
               <Row>
-                <div className="flex flex-wrap gap-3">
+                <div className="grid grid-cols-2 gap-3 @min-[29rem]:flex @min-[29rem]:flex-wrap">
                   {action !== 'check' && again(false)}
                   {link ? (
                     <Copy text={link.receiptLink} copy={copyText}>

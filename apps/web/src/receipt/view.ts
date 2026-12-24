@@ -8,6 +8,8 @@ import { REQUEST } from '../shared/request.ts';
 export interface Verdict {
   mark: MarkState;
   headline: string;
+  /** "4 of 6 checks pass." Only beside the tick of a request that was paid, where not all of them do. */
+  tally: string | null;
   /** The check it rests on, in the words of the session, and what is true besides. */
   reasons: string[];
 }
@@ -22,7 +24,8 @@ export interface OnChain {
 export interface ReceiptView {
   /** At the head of the sheet. Without a mark once there is a verdict: the verdict has its own. */
   head: { mark: MarkState | null; word: string };
-  verdict: Verdict;
+  /** Null: nothing runs yet, and its place is kept. */
+  verdict: Verdict | null;
   /** Null: it is being read. `said`: the headline has said it already. */
   chain: OnChain | 'said' | null;
   /** When the page looks again, or that it has stopped. Null: nothing changes any more by itself. */
@@ -38,7 +41,7 @@ export const settlesOf = (at: Settling | null, stands: boolean): Settles =>
 
 type Done = Extract<ReceiptSnapshot['check'], { at: 'done' }>;
 
-const BEING_CHECKED: Verdict = { mark: 'now', headline: 'Being checked', reasons: [] };
+export const BEING_CHECKED: Verdict = { mark: 'now', headline: 'Being checked', tally: null, reasons: [] };
 
 function chainOf({ check, invoice }: ReceiptSnapshot): OnChain | null {
   if (invoice === null) return check.at === 'done' || check.at === 'failed' ? { mark: 'unknown', word: 'Could not check', text: 'BNB Chain gave no answer about this request.', limit: null } : null;
@@ -64,6 +67,11 @@ function markOf({ result, words }: Done, looks: boolean): MarkState {
   }
 }
 
+function tallyOf({ words: { checks } }: Done, mark: MarkState): string | null {
+  const passed = checks.filter((c) => c.status === 'pass').length;
+  return mark === 'done' && passed < checks.length ? `${passed} of ${checks.length} checks pass.` : null;
+}
+
 /** Whether the verdict can still change by itself: as long as it does, the page looks again. */
 const isOpen = ({ result }: Done): boolean => result.verdict.code === 'IN_PROGRESS' || result.verdict.code === 'AWAITING_SETTLEMENT';
 
@@ -80,12 +88,13 @@ const saysAll = ({ result }: Done, invoice: ReceiptSnapshot['invoice']): boolean
 
 /** Null as a snapshot: there is none yet, as in the static HTML. */
 export function receiptView(receipt: ReceiptSnapshot | null, { now, settles }: { now: number | null; settles: Settles }): ReceiptView {
-  const check = receipt?.check;
-  const chain = receipt && chainOf(receipt);
-  if (check?.at === 'failed') {
+  if (receipt === null) return { head: { mark: 'waiting', word: 'Waiting' }, verdict: null, chain: null, next: null, action: null };
+  const { check } = receipt;
+  const chain = chainOf(receipt);
+  if (check.at === 'failed') {
     return {
       head: { mark: 'unknown', word: 'Not checked' },
-      verdict: { mark: 'unknown', headline: 'Could not check', reasons: [check.text] },
+      verdict: { mark: 'unknown', headline: 'Could not check', tally: null, reasons: [check.text] },
       chain,
       next: null,
       // One press at a time: what the wallet was asked for comes to its end first.
@@ -93,13 +102,14 @@ export function receiptView(receipt: ReceiptSnapshot | null, { now, settles }: {
     };
   }
   const action = settles === 'no' ? null : 'settle';
-  if (check?.at === 'done') {
+  if (check.at === 'done') {
     const { headline, why, also } = check.words;
-    const next = receipt?.nextCheckAt ?? null;
-    const isSaid = saysAll(check, receipt?.invoice ?? null);
+    const next = receipt.nextCheckAt;
+    const mark = markOf(check, next !== null);
+    const isSaid = saysAll(check, receipt.invoice);
     return {
       head: { mark: null, word: `Checked ${moment(check.finishedAt)}` },
-      verdict: { mark: markOf(check, next !== null), headline, reasons: [...(why && !isSaid ? [why.text] : []), ...also.map((a) => a.text)] },
+      verdict: { mark, headline, tally: tallyOf(check, mark), reasons: [...(why && !isSaid ? [why.text] : []), ...also.map((a) => a.text)] },
       chain: isSaid ? 'said' : chain,
       next: nextOf(check, next, now),
       action,

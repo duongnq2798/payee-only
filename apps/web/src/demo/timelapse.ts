@@ -26,6 +26,8 @@ export interface Timelapse {
   wait(): Wait;
   /** The payment has come to its end: time has nothing left to do for it. */
   ended(p: Payment): boolean;
+  /** Its USDT is at the address of the request, and nobody has settled it as far as this browser knows. */
+  arrived(p: Payment): boolean;
   /** Looks again whether time has to run: after a change of the records, of a switch, or of the wallet. */
   look(): void;
   /** Counts the limits from now, also for a payment whose answer got lost. */
@@ -59,7 +61,8 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
   let ranFor: string | null = null;
   let tail = TAIL;
   let leapt = 0;
-  const over = new Set<string>();
+  /** By deposit address, what the route said at the end. */
+  const over = new Map<string, string>();
   let cancel: Stop = () => {};
   let release: (() => void) | null = null;
   let stopped = false;
@@ -93,7 +96,7 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
     const status = await route.status(p.depositAddress).then((r) => r.status, () => 'UNREAD');
     if (stopped) return;
     if (ENDS.includes(status) && (state !== 'running' || --tail < 0)) {
-      over.add(p.depositAddress);
+      over.set(p.depositAddress, status);
       tail = TAIL;
       changed();
       return look();
@@ -127,6 +130,7 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
     state: () => state,
     wait: () => wait,
     ended: (p) => !p.open || over.has(p.depositAddress),
+    arrived: (p) => p.open && over.get(p.depositAddress) === 'SUCCESS',
     look,
     run() {
       since = clock.now();

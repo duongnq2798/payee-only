@@ -3,6 +3,7 @@
 //   list      the list: another row on a phone, a request added from its link, a request removed, a list in two tabs
 //   keyboard  a request and its settle without a mouse: every stop, and where the focus is after each press
 //   steady    the main action stands still from the press on, and while nobody presses anything
+//   load      the list comes without pushing anything away, empty and with a request
 //   motion    with reduced motion nothing moves, and a check that is interrupted leaves nothing behind
 //   axe       no finding of axe-core in any state, at 390 and at 1440
 //   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
@@ -15,7 +16,7 @@ import { parseUnits } from 'viem';
 import type {} from '../src/demo/world.ts';
 import { EXAMPLE } from '../src/example/example.ts';
 import { DESKTOP, PHONE, TABLET, shot } from './harness.ts';
-import { NARROW, out, run, see, statesOf, type Parts } from './part.ts';
+import { NARROW, out, run, see, statesOf, viewsOf, type Parts } from './part.ts';
 
 const { each, parts } = statesOf('payee');
 
@@ -41,6 +42,11 @@ async function fill(page: Page, { amount, reference }: { amount: string; referen
   await field(page, 'Reference').fill(reference);
   await field(page, 'Amount').fill(amount);
   await field(page, 'Your wallet on BNB Chain').fill(EXAMPLE.payee);
+}
+/** The simulation starts with an example in the form: it goes, as if the payee emptied the fields. */
+async function clear(page: Page): Promise<void> {
+  await page.waitForFunction((amount) => [...document.querySelectorAll('main input')].some((i) => (i as HTMLInputElement).value === amount), EXAMPLE.amount);
+  for (const label of ['Reference', 'Amount', 'Your wallet on BNB Chain']) await field(page, label).fill('');
 }
 async function fix(page: Page): Promise<string> {
   await page.click(FIX);
@@ -85,6 +91,7 @@ const PARTS: Parts = {
   async person(open) {
     const { page, problems } = await open('/demo/new', DESKTOP);
     await page.waitForFunction(() => /where you are/.test(document.querySelector('main')?.textContent ?? ''));
+    await clear(page);
     // Too early: the first field with a problem has the focus, and says what it needs.
     await page.click(FIX);
     see('the focus after a press that came too early', await focused(page), 'Amount');
@@ -157,6 +164,8 @@ const PARTS: Parts = {
     const top = (reference: string): Promise<number> => row(page, reference).evaluate((e) => Math.round(e.getBoundingClientRect().top));
     // The sheet over the pressed row closes, and the row stays under the finger.
     await row(page, 'Second').evaluate((e) => e.scrollIntoView());
+    // Before this scroll is over the driver scrolls once more by itself to press the row.
+    await page.waitForTimeout(300);
     const before = await top('Second');
     await row(page, 'Second').click();
     see('the row stays where it was pressed', Math.abs((await top('Second')) - before) <= 1, true);
@@ -211,6 +220,7 @@ const PARTS: Parts = {
     const press = async (...keys: string[]): Promise<void> => {
       for (const key of keys) await page.keyboard.press(key);
     };
+    await clear(page);
     await field(page, 'Reference').focus();
     await page.keyboard.type(EXAMPLE.reference);
     await press('Tab');
@@ -267,7 +277,7 @@ const PARTS: Parts = {
       see('its beginning on the way up', (await ends(-700))[0], 64);
       await page.context().close();
     }
-    for (const view of [NARROW, PHONE, TABLET, DESKTOP]) {
+    for (const view of viewsOf([NARROW, PHONE, TABLET, DESKTOP])) {
       const { page } = await open('/_states', view);
       for (const name of ['list', 'two-wallets', 'no-wallet']) {
         await page.goto(new URL(`/_states#payee/requests-${name}`, page.url()).href);
@@ -278,7 +288,7 @@ const PARTS: Parts = {
       }
       await page.context().close();
     }
-    for (const view of [PHONE, DESKTOP]) {
+    for (const view of viewsOf([PHONE, DESKTOP])) {
       const { page, problems } = await open('/demo/new', view);
       await fill(page, { amount: '48.50', reference: EXAMPLE.reference });
       await field(page, 'Your wallet on BNB Chain').blur();
@@ -326,6 +336,37 @@ const PARTS: Parts = {
       await page.locator('main button:has-text("Settle 2 requests")').waitFor();
       await page.waitForTimeout(300);
       see(`the places of the first row while money comes at ${view.width}`, (await places(page)).length, 1);
+      see(`the console at ${view.width}`, problems, []);
+      await page.context().close();
+    }
+  },
+
+  async load(open) {
+    for (const view of viewsOf([PHONE, TABLET, DESKTOP])) {
+      const { page, problems } = await open('/demo/new', view);
+      const moved = async (what: string): Promise<void> => {
+        await page.goto(new URL('/demo/requests', page.url()).href);
+        await page.waitForSelector('main >> text="Start over"');
+        const pushed = await page.evaluate(
+          () =>
+            new Promise<string[]>((done) => {
+              const seen: string[] = [];
+              const note = (all: PerformanceEntryList): void => {
+                for (const e of all as Array<PerformanceEntry & { sources: Array<{ node: Node | null }> }>) {
+                  seen.push(...e.sources.map(({ node }) => node).filter((n) => document.querySelector('main')?.contains(n)).map((n) => n?.textContent?.slice(0, 40) ?? ''));
+                }
+              };
+              new PerformanceObserver((list) => note(list.getEntries())).observe({ type: 'layout-shift', buffered: true });
+              setTimeout(() => done(seen), 800);
+            }),
+        );
+        see(`what the list pushes away, ${what}, at ${view.width}`, pushed, []);
+      };
+      await moved('empty');
+      await page.goto(new URL('/demo/new', page.url()).href);
+      await fill(page, { amount: '48.50', reference: EXAMPLE.reference });
+      await fix(page);
+      await moved('with one request');
       see(`the console at ${view.width}`, problems, []);
       await page.context().close();
     }

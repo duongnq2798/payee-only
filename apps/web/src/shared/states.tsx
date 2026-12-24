@@ -200,7 +200,8 @@ const One = ({ at, request, on = 'requests' }: { at: Settling | null; request: E
   </Framed>
 );
 
-const All = ({ at, list }: { at: Settling | null; list: readonly Entry[] }) => (
+/** `open`: the sheet of one of them stands beside the list, as on /requests, and settles as well. */
+const All = ({ at, list, open }: { at: Settling | null; list: readonly Entry[]; open?: Entry | undefined }) => (
   <Framed name="demo/requests" says="All that wait, above the list.">
     <div className="grid gap-6">
       <h1 className="text-section">Your requests</h1>
@@ -213,6 +214,12 @@ const All = ({ at, list }: { at: Settling | null; list: readonly Entry[] }) => (
           </li>
         ))}
       </ul>
+      {open && (
+        <Sheet title="Request">
+          {terms(open)}
+          <Settle at={at} kind="outline" on="requests" request={open} />
+        </Sheet>
+      )}
     </div>
   </Framed>
 );
@@ -243,7 +250,7 @@ function Running({ list, first, desk, several }: { list: () => Promise<Entry[]>;
   const [request] = entries;
   return (
     <>
-      {several ? <All at={at} list={entries} /> : request && <One at={at} request={request} />}
+      {several ? <All at={at} list={entries} open={request} /> : request && <One at={at} request={request} />}
       {asks && (
         <aside aria-label="The simulated wallet" className="px-frame flex gap-3 py-4">
           <Button onPress={() => desk.answer(true)}>Approve</Button>

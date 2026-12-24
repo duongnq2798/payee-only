@@ -190,6 +190,12 @@ test('Mark: only what is under way turns', () => {
   expect((['waiting', 'now', 'partway', 'done', 'refused', 'unknown'] as const).filter(turns)).toEqual(['now']);
 });
 
+test('Terms: the reference says whose words it is, also when there are none', () => {
+  const said = (reference: string): string => htmlOf(<Terms reference={reference} amount="48.50" unit="USDT" on="on BNB Chain" facts={[]} crossed="no" />).words;
+  expect(said('Paid. Nothing to do.')).toBe('Reference, written by the payeePaid. Nothing to do.48.50 USDTon BNB Chain');
+  expect(said('')).toBe('Reference, written by the payeeNo reference48.50 USDTon BNB Chain');
+});
+
 test('Folded: closed behind its title, and it opens without a script', () => {
   const { html, one } = htmlOf(<Folded title="The wallet did not send it">Three questions</Folded>);
   expect(one('details').attributes.has('open')).toBe(false);

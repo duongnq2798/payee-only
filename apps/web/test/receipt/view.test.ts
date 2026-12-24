@@ -14,12 +14,12 @@ const failed: ReceiptSnapshot = { ...last('paid'), check: { at: 'failed', text: 
 
 describe('while it is checked', () => {
   const running = seen.paid.filter((s) => s.check.at === 'running' || s.check.at === 'idle');
-  test('nothing is said about the payment, from the static HTML to the result', () => {
+  test('before the page runs it waits, and says nothing of a check', () => expect(view(null)).toEqual({ head: { mark: 'waiting', word: 'Waiting' }, verdict: null, chain: null, next: null, action: null }));
+  test('nothing is said about the payment until the result', () => {
     expect(running.length).toBeGreaterThan(2);
-    for (const s of [null, ...running]) expect(view(s)).toMatchObject({ head: { mark: 'now', word: 'Checking' }, verdict: { mark: 'now', headline: 'Being checked', reasons: [] }, next: null, action: null });
+    for (const s of running) expect(view(s)).toMatchObject({ head: { mark: 'now', word: 'Checking' }, verdict: { mark: 'now', headline: 'Being checked', reasons: [] }, next: null, action: null });
   });
   test('the state on BNB Chain stands there as soon as it is read', () => {
-    expect(view(null).chain).toBeNull();
     expect(view({ ...(running[0] as ReceiptSnapshot), invoice: null }).chain).toBeNull();
     expect(view({ ...(running[0] as ReceiptSnapshot), invoice: last('paid').invoice }).chain).toMatchObject({ word: 'Paid' });
   });
@@ -44,6 +44,15 @@ describe('the verdict', () => {
     // A tick beside the time of the check would read as a yes.
     expect(head).toEqual({ mark: null, word: expect.stringMatching(/^Checked \d/) as string });
   });
+  test.each<[Name, string | null]>([
+    ['paid', null],
+    ['oneSource', '5 of 6 checks pass.'],
+    ['transparent', '4 of 6 checks pass.'],
+    ['late', '5 of 6 checks pass.'],
+    ['waits', null],
+    ['refunded', null],
+    ['noRecord', null],
+  ])('%s: a tick over a check that did not pass says how many did', (n, tally) => expect(view(last(n)).verdict?.tally).toBe(tally));
   test.each(NAMES.filter((n) => n !== 'waits'))('%s: the headline, the reason and what is true besides are the words of the session', (n) => {
     const { check } = last(n);
     if (check.at !== 'done') throw new Error('not done');
@@ -65,11 +74,11 @@ describe('the verdict', () => {
     if (s.check.at !== 'done' || !s.check.words.why) throw new Error('not done');
     const { words } = s.check;
     const checks = words.checks.map((c) => (c.id === words.why?.check ? { ...c, status: 'fail' as const } : c));
-    expect(view({ ...s, check: { ...s.check, words: { ...words, checks } } }).verdict.mark).toBe('refused');
+    expect(view({ ...s, check: { ...s.check, words: { ...words, checks } } }).verdict?.mark).toBe('refused');
   });
   test('in progress: the ring turns while the page looks again, and stands still when it has stopped', () => {
-    expect(view(looking('inProgress')).verdict.mark).toBe('now');
-    expect(view(last('inProgress')).verdict.mark).toBe('partway');
+    expect(view(looking('inProgress')).verdict?.mark).toBe('now');
+    expect(view(last('inProgress')).verdict?.mark).toBe('partway');
   });
 });
 

@@ -98,6 +98,15 @@ function headOf(s: HeroSnapshot): Pick<HeroView, 'title' | 'state'> {
   return { title, state: { mark: done.passed === steps.length ? 'done' : 'refused', word: `${done.passed} of ${steps.length} pass` } };
 }
 
+/** What is read out when it changes: the word at the head of the sheet, and with the receipt its verdict. */
+export function saidOf(s: HeroSnapshot): string | null {
+  const word = headOf(s).state?.word ?? null;
+  if (s.failed) return word;
+  if (s.view === 'payee') return s.crossed === 'drawing' ? word : null;
+  if (s.view === 'payer') return word;
+  return s.receipt?.done ? `${word}. ${s.receipt.done.headline}` : null;
+}
+
 export const heroView = (s: HeroSnapshot): HeroView => ({
   ...headOf(s),
   problems: s.said && s.crossed === 'no' && s.looked ? s.looked.problems : {},

@@ -39,7 +39,7 @@ const Lines = ({ lines, simulated }: { lines: readonly Line[]; simulated: boolea
   </ul>
 );
 
-const cost = (several: boolean): string => `It costs a small network fee in BNB. Anyone may press it, and the money can only go to the payee${several ? ' of each request' : ''}.`;
+const cost = (several: boolean): string => `Your wallet needs a little BNB for the network fee. Anyone may press it, and the money can only go to the payee${several ? ' of each request' : ''}.`;
 
 const noWallet = (on: 'requests' | 'r'): string =>
   `Anyone with a wallet for BNB Chain can settle. ${on === 'r' ? 'Open this receipt in the browser of your wallet.' : 'Add the request from its link in the browser of your wallet.'}`;
@@ -132,7 +132,11 @@ export const SettleRoom = ({ at }: { at: Settling | null }) => {
     return (
       <div className="action">
         <p className="action-text">{NO_WALLET}</p>
-        <p className="reason">{noWallet('requests')}</p>
+        <div className="reason">
+          <InPlace room={<p>{cost(true)}</p>}>
+            <p>{noWallet('requests')}</p>
+          </InPlace>
+        </div>
       </div>
     );
   }

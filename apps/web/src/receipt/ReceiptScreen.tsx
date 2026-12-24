@@ -7,11 +7,13 @@ import { PasteSheet, type PasteSheetProps } from './PasteSheet.tsx';
 import { ReceiptSheet } from './ReceiptSheet.tsx';
 import { receiptView, settlesOf } from './view.ts';
 
-/** One page A4, with every id whole: the rows stand closer, and what is only of use on a screen goes. */
+/** One page upright, with every id whole: the rows stand closer, and what is only of use on a screen goes. However wide the
+ *  paper is, the checks stand under the terms: these have their own two columns there. */
 const PAPER = [
-  'print:[&_.frame-head]:min-h-11 print:[&_.frame-main]:py-2 print:[&_.frame-foot]:hidden',
-  'print:[&_.checks-head]:grid-cols-[6rem_minmax(0,1fr)_8rem] print:[&_.check]:grid-cols-[6rem_minmax(0,1fr)_8rem] print:[&_.check-sources_small]:inline',
-  'print:[&_.row]:py-2 print:[&_.check]:py-1 print:[&_.facts>div]:py-1 print:[&_.max-w-text]:max-w-none print:[&_:has(>.folded)]:hidden',
+  'print:[&_.split]:block print:[&_.split>*]:border-s-0',
+  'print:[&_.frame-band]:px-2 print:[&_.frame-band]:py-1 print:[&_.frame-head]:min-h-8 print:[&_.logo]:min-h-0 print:[&_.frame-main]:py-1 print:[&_.frame-foot]:hidden print:[&_.sheet-head]:py-2',
+  'print:[&_.checks-head]:grid-cols-[6rem_minmax(0,1fr)_8rem] print:[&_.check]:grid-cols-[6rem_minmax(0,1fr)_8rem] print:[&_.check-sources_small]:hidden',
+  'print:[&_.row]:py-[0.375rem] print:[&_.checks-head]:py-1 print:[&_.check]:py-[0.125rem] print:[&_.facts>div]:py-1 print:[&_.band]:pt-3 print:[&_.max-w-text]:max-w-none print:[&_:has(>.folded)]:hidden',
 ].join(' ');
 
 export interface ReceiptScreenProps extends PageProps {
@@ -34,7 +36,7 @@ export function ReceiptScreen({ name, band, beside, receipt, paste, last, now, s
   const settles = settlesOf(settling, link !== null && settlesHere({ at: settling, on: 'r', request: { ...link, state: receipt?.invoice ?? null } }));
   const view = receiptView(receipt, { now, settles });
   const isRunning = receipt?.check.at === 'running';
-  useAnnounce(paste || !receipt || isRunning || receipt.check.at === 'idle' ? null : view.verdict.headline);
+  useAnnounce(paste || !receipt || isRunning || receipt.check.at === 'idle' ? null : (view.verdict?.headline ?? null));
   return (
     <div className={PAPER}>
       <PageFrame name={name} band={band}>

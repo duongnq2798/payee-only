@@ -73,7 +73,7 @@ describe('a payment', () => {
 describe('a receipt', () => {
   const being = Array(4).fill('Being checked');
   test.each<[string, ReceiptSnapshot | null, string[]]>([
-    ['the static HTML', null, being],
+    ['the static HTML', null, Array(4).fill('Waiting')],
     ['idle', { ...receipt, check: { at: 'idle' } }, being],
     ['running', { ...receipt, check: { at: 'running', asked: done.asked } }, being],
     ['failed', { ...receipt, check: { at: 'failed', text: '' } }, Array(4).fill('Could not check')],

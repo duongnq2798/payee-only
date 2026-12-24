@@ -34,7 +34,7 @@ const All = (requests: readonly Entry[] = list): SettleWhat => ({ on: 'requests'
 /** What stands at a place: the button or the sentence, and the words around it. */
 const row = (p: SettlePlace | null): string | null => p && ('text' in p.action ? `"${p.action.text}"` : [p.action.label, p.action.busy && `busy: ${p.action.busy}`, p.action.off && `off: ${p.action.off}`].filter(Boolean).join(', '));
 const words = (s: Settling, what: SettleWhat): string => htmlOf(<Settle at={s} {...what} />).words.replaceAll('\u00a0', ' ');
-const COST = 'It costs a small network fee in BNB. Anyone may press it, and the money can only go to the payee.';
+const COST = 'Your wallet needs a little BNB for the network fee. Anyone may press it, and the money can only go to the payee.';
 
 /** The table "Settling" of docs/WEB.md, for one request and for all that wait. */
 /** The same in the world that is not simulated, where a transaction has a link. */

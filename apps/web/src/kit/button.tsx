@@ -29,6 +29,8 @@ interface PressProps extends Look {
   off?: string | null;
   /** The id of what says that already, where it stands on the page. */
   offBy?: string | undefined;
+  /** Another press has only just stood here, and what this one means has to be read first. */
+  early?: boolean;
 }
 
 /** Two labels in one place, one of them shown. The place is as wide as the longer one, so a change moves nothing. */
@@ -53,8 +55,8 @@ export function Button(props: LinkProps | PressProps) {
       </a>
     );
   }
-  const { onPress, submit, busyWord, off, offBy } = props;
-  const still = busy || Boolean(off) || offBy !== undefined;
+  const { onPress, submit, busyWord, off, offBy, early } = props;
+  const still = busy || Boolean(off) || offBy !== undefined || early === true;
   return (
     <>
       <button
@@ -64,7 +66,10 @@ export function Button(props: LinkProps | PressProps) {
         aria-busy={busy || undefined}
         aria-describedby={off ? reason : offBy}
         // Not `disabled`: that would take the focus away, and with it the way to the reason.
-        onClick={(e) => (still ? e.preventDefault() : onPress?.())}
+        // A press counts once. The second of a double click and a key that is held could answer a question that has only
+        // just come in the place of this button.
+        onClick={(e) => (still || e.detail > 1 ? e.preventDefault() : onPress?.())}
+        onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
       >
         {busyWord === undefined ? children : <Labels first={children} second={<Mark state="now">{busyWord}</Mark>} showSecond={busy} />}
       </button>

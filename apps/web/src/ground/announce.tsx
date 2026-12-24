@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 interface Line {
   n: number;
   text: string;
+  at: number;
 }
 const NONE: readonly Line[] = [];
 let lines = NONE;
@@ -13,9 +14,14 @@ const subscribe = (changed: () => void): (() => void) => {
   return () => void listeners.delete(changed);
 };
 
-/** Every sentence is an element of its own: a reader hears what is added, so the same sentence twice is heard twice. */
+/** Two parts of a page that say the same within this time speak of one thing: it is heard once. */
+const AT_ONCE_MS = 200;
+
+/** Every sentence is an element of its own: a reader hears what is added, so the same sentence later on is heard again. */
 function say(text: string): void {
-  lines = [...lines.slice(-2), { n: (lines.at(-1)?.n ?? 0) + 1, text }];
+  const at = performance.now();
+  if (lines.some((l) => l.text === text && at - l.at < AT_ONCE_MS)) return;
+  lines = [...lines.slice(-2), { n: (lines.at(-1)?.n ?? 0) + 1, text, at }];
   for (const l of listeners) l();
 }
 

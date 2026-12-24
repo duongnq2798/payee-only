@@ -13,7 +13,7 @@ export const LIBRARY_TESTS = 1373;
 export const APP_TESTS = 1387;
 export const DEFECTS = 99;
 /** README.md, "Does the route take shielded ZEC?" (spikes/06-shielded-deposit-survey): payments of other people. */
-export const SURVEY = { credited: 472, of: 473, hours: 24 } as const;
+export const SURVEY = { credited: 472, of: 473, hours: 24, method: 'spikes/06-shielded-deposit-survey' } as const;
 /** README.md, "Contracts can wait for a payment". */
 export const SALE_TESTS = 38;
 export const SHOP_TESTS = 29;
@@ -28,7 +28,8 @@ export const REFUSED_PERCENT = 10;
 /** docs/TERMS.md section 4. An estimate: no payment of ours has been measured. */
 export const MINUTES = { from: 8, to: 15 } as const;
 
-/** packages/verify-cli/README.md: how the command is called, and what it answers with. */
+/** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
+export const BUILD = ['pnpm install', 'pnpm --filter @zecpay/core build && pnpm --filter @payeeonly/verify build'] as const;
 export const VERIFY = 'node packages/verify-cli/dist/main.js "<receipt link>"';
 export const EXIT_CODES: ReadonlyArray<[code: number, meaning: string]> = [
   [0, 'Paid on time from shielded funds'],

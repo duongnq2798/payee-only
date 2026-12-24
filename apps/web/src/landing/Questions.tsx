@@ -10,7 +10,7 @@ const ANSWERS: ReadonlyArray<[question: string, answer: ReactNode]> = [
   [
     'What does it cost, and who gets it?',
     <>
-      <p>We take no fee. The amount of ZEC on the screen of the payer is the most the payment takes, apart from the network fee of Zcash.</p>
+      <p>We take no fee. The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to {ASKED_AGAIN_PERCENT}% higher than the amount that the page showed before.</p>
       <p>
         The fees of the route are inside that amount. It charges {ROUTE_WITHOUT_KEY_PERCENT}% more because we use it without a key. A margin of {MARGIN_PERCENT}% is inside as well, in case the price moves. What is not needed goes back to the
         refund address, and the route can take a fee from it.

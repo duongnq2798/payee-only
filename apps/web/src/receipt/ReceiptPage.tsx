@@ -1,13 +1,15 @@
 import { createReceiptSession, type ReceiptSession, type ReceiptSnapshot } from '@payeeonly/session';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { shortHex, usdt } from '../ground/format.ts';
 import type { PageProps } from '../ground/page.ts';
 import { useHash, useNow, useSession } from '../ground/session.ts';
 import { useWorld, type WorldValue } from '../ground/world.tsx';
 import { useSettling } from '../shared/index.ts';
 import { forge, untouched, type Original, type Wanted } from './cheat.ts';
-import { readPasted } from './pasted.ts';
+import type { PasteSheetProps } from './PasteSheet.tsx';
+import { readPasted, type Pasted } from './pasted.ts';
 import { ReceiptScreen } from './ReceiptScreen.tsx';
+import { toVerdict } from './ReceiptSheet.tsx';
 import { TryToCheat } from './TryToCheat.tsx';
 
 /** The last result of the receipt on the screen: a check that somebody pressed starts from nothing, and its place is kept. */
@@ -18,19 +20,20 @@ function useLast(receipt: ReceiptSnapshot | null): ReceiptSnapshot | null {
   return linkOf(last) === linkOf(receipt) ? last : null;
 }
 
-type Tried = { typed: string; problem: string | null; pay: string | null };
-const EMPTY: Tried = { typed: '', problem: null, pay: null };
+type Tried = Pick<PasteSheetProps, 'typed' | 'problem' | 'other'>;
+const EMPTY: Tried = { typed: '', problem: null, other: null };
 
-/** What is said about a link that is none of a receipt. */
-function triedOf(typed: string, link: string, world: WorldValue): Tried {
-  const found = readPasted(link, world);
-  return { typed, problem: found.at === 'refused' ? found.text : null, pay: found.at === 'pay' ? found.href : null };
-}
+/** What is said about a link that this page does not check. */
+const triedOf = (typed: string, found: Pasted): Tried => ({
+  typed,
+  problem: found.at === 'refused' ? found.text : null,
+  other: found.at === 'refused' ? null : { is: found.at === 'pay' ? 'pay' : 'simulated', href: found.href },
+});
 
-/** The field for a link. `refused`: what stood behind the address of the page, and is no receipt. */
-function usePaste(world: WorldValue | null, refused: string | null) {
+/** The field for a link. `refused`: what stood behind the address of the page, and is not checked here. */
+function usePaste(world: WorldValue | null, refused: { hash: string; found: Pasted } | null) {
   const [own, setOwn] = useState<Tried | null>(null);
-  const opened = useMemo(() => (world && refused !== null ? triedOf(`${window.location.origin}${window.location.pathname}${refused}`, refused, world) : EMPTY), [world, refused]);
+  const opened = refused ? triedOf(`${window.location.origin}${window.location.pathname}${refused.hash}`, refused.found) : EMPTY;
   const shown = own ?? opened;
   return {
     ...shown,
@@ -38,14 +41,20 @@ function usePaste(world: WorldValue | null, refused: string | null) {
     onOpen() {
       if (!world) return;
       const found = readPasted(shown.typed, world);
-      if (found.at !== 'receipt') return setOwn(triedOf(shown.typed, shown.typed, world));
+      if (found.at !== 'receipt') return setOwn(triedOf(shown.typed, found));
       setOwn(null);
-      // The field goes, and the focus with it: it starts again where the receipt does.
-      document.getElementById('main')?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
       window.location.assign(found.href);
     },
   };
+}
+
+/** A receipt that opens in place of the field, by a link or by the example: the page starts with its verdict. */
+function useOpening(pasting: boolean): void {
+  const was = useRef(pasting);
+  useLayoutEffect(() => {
+    if (was.current && !pasting) toVerdict();
+    was.current = pasting;
+  }, [pasting]);
 }
 
 function Cheating({ original, world }: { original: Original; world: WorldValue }) {
@@ -84,22 +93,28 @@ function Cheating({ original, world }: { original: Original; world: WorldValue }
 export function ReceiptPage({ name, band, beside }: PageProps) {
   const world = useWorld();
   const hash = useHash();
-  const held = useSession<ReceiptSnapshot, ReceiptSession>(world && hash ? () => createReceiptSession({ link: hash, ...world }) : null, hash ?? '');
+  const refused = useMemo(() => {
+    if (!world || !hash) return null;
+    const found = readPasted(hash, world);
+    return found.at === 'receipt' && (world.ports.simulated || !found.simulated) ? null : { hash, found };
+  }, [world, hash]);
+  const held = useSession<ReceiptSnapshot, ReceiptSession>(world && hash && !refused ? () => createReceiptSession({ link: hash, ...world }) : null, hash ?? '');
   const receipt = held?.snapshot ?? null;
   const link = receipt?.link.at === 'ok' ? receipt.link : null;
   const check = (): void => void held?.session.check();
   const settling = useSettling(check);
   const now = useNow(1000);
   const last = useLast(receipt);
-  const refused = hash && receipt?.link.at === 'refused' ? hash : null;
   const paste = usePaste(world, refused);
+  const pasting = hash === '' || refused !== null;
+  useOpening(pasting);
   return (
     <ReceiptScreen
       name={name}
       band={band}
       beside={beside}
       receipt={receipt}
-      paste={hash === '' || refused !== null ? paste : null}
+      paste={pasting ? paste : null}
       last={last}
       now={now}
       settling={settling}

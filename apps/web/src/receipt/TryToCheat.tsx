@@ -5,7 +5,7 @@ import { inUsdt, moment, usdt } from '../ground/format.ts';
 import { Address, Button, Field, type MarkState } from '../kit/index.ts';
 import { tenTimes, type Forged, type Original, type Wanted } from './cheat.ts';
 import { Said } from './VerdictRow.tsx';
-import { receiptView } from './view.ts';
+import { BEING_CHECKED, receiptView } from './view.ts';
 
 export interface TryToCheatProps {
   original: Original;
@@ -28,7 +28,7 @@ function outcomeOf(forged: Forged, result: TryToCheatProps['result']): { mark: M
   if (forged.at !== 'changed') return { mark: 'waiting', word: 'Nothing is changed yet', check: <p>A changed receipt goes through the same six checks as the real one.</p> };
   if (result === null) return { mark: 'waiting', word: 'Not checked yet', check: <p>The changed terms already give another address. Check them to see what refuses the receipt.</p> };
   const { receipt } = result;
-  const { verdict } = receiptView(receipt, { now: null, settles: 'no' });
+  const verdict = receiptView(receipt, { now: null, settles: 'no' }).verdict ?? BEING_CHECKED;
   const words = receipt?.check.at === 'done' ? receipt.check.words : null;
   const by = words?.checks.find((c) => c.id === words.why?.check);
   if (!by) return { mark: verdict.mark, word: verdict.headline, check: <p>{verdict.reasons.join(' ')}</p> };
@@ -93,7 +93,7 @@ export function TryToCheat({ original, wanted, forged, problem, result, onType, 
             onCheck();
           }}
         >
-          <Field kind="amount" label="Amount in the receipt" value={wanted.change === 'amount' ? wanted.typed : usdt(terms.amount)} onChange={onType} onLeave={onLeave} problem={problem} unit="USDT" />
+          <Field kind="amount" label="Amount in the receipt" value={wanted.change === 'amount' ? wanted.typed : usdt(terms.amount)} onChange={onType} onLeave={onLeave} problem={problem} unit="USDT" on="on BNB Chain" />
           <div>
             <Button kind="outline" submit>
               Check the changed receipt

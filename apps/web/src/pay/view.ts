@@ -29,7 +29,7 @@ export type Press = 'retry' | 'connect' | 'pay' | 'pay-price' | 'pay-anyway' | '
 /** The place of the main action holds one button, or one sentence. */
 export type Main =
   | { is: 'words'; text: string }
-  | { is: 'press'; press: Press; text: string; public?: true; busyWord?: string; busy?: boolean; off?: string }
+  | { is: 'press'; press: Press; text: string; public?: true; busyWord?: string; busy?: boolean; off?: string; tick?: true }
   | { is: 'install' }
   | { is: 'hand-over'; share: boolean }
   | { is: 'receipt' };
@@ -57,7 +57,9 @@ const OPEN: Readonly<Record<string, string>> = {
   CLOCK: 'Set the clock of this computer first',
   BRIDGE_STILL: 'The bridge stands still: see above',
 };
-const offBy = ([first]: readonly Note[]): { off?: string } => (first ? { off: OPEN[first.code] ?? first.text } : {});
+/** A tick on this page is the answer to these. */
+const TICKED = ['TERMS', 'HISTORY_ACCEPT', 'BRIDGE_STILL'];
+const offBy = ([first]: readonly Note[]): { off?: string; tick?: true } => (first ? { off: OPEN[first.code] ?? first.text, ...(TICKED.includes(first.code) && { tick: true }) } : {});
 
 /** The three points are confirmed, and nothing stands against it but a wait that the payer's own decline takes the place of. */
 export const mayGiveUp = ({ giveUp }: Unclear, a: Answers): boolean =>
@@ -170,9 +172,12 @@ function headAt(row: Row, s: PaySnapshot): View['head'] {
   }
 }
 
+export const unreadText = ({ blockers }: PaySnapshot): string | null => blockers.find((b) => b.code === 'CHAIN_UNREAD')?.text ?? null;
+
 /** The text that the body of a row shows for a note, so that no note stands on the sheet twice. */
 function bodyText(row: Row, s: PaySnapshot): string | null {
   if (row === 'storage') return s.storage?.text ?? null;
+  if (row === 'unread') return unreadText(s);
   return row === 'blocked' && s.chain.at === 'blocked' ? s.chain.why.text : null;
 }
 
@@ -189,6 +194,8 @@ export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_A
   const last = s.pay.at === 'idle' ? s.pay.notice : null;
   const notice = last && last.text !== bodyText(row, s) ? last : null;
   const ready = row === 'connected' && s.blockers.length === 0 ? 'Ready to pay' : null;
+  // A connection that failed is later than what the last payment ended with.
+  const news = (row === 'found' && s.wallet.at === 'found' && s.wallet.notice) || notice;
   const settled = s.pay.at === 'sent' && s.pay.track.stage === 'settled';
   return {
     row,
@@ -196,6 +203,6 @@ export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_A
     head,
     main: mainOf(row, s, browser, answers),
     notice,
-    said: head?.word ?? (notice ? noticeHead(notice).word : (SAID[row] ?? ready)),
+    said: head?.word ?? (news ? noticeHead(news).word : (SAID[row] ?? ready)),
   };
 }

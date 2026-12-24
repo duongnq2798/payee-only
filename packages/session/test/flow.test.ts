@@ -177,15 +177,15 @@ describe('one request, from the form to the receipt', () => {
     const session = payer.open(facts.payLink.slice(facts.payLink.indexOf('#')));
     await settled();
     expect(codes(session)).toEqual(['TERMS', 'WALLET_CONNECT', 'QUOTE_NONE']);
-    expect(session.getSnapshot()).toMatchObject({ link: { at: 'ok', invoiceId: facts.invoiceId }, route: { state: 'answers', estimate: { zec: '0.5' } } });
+    expect(session.getSnapshot()).toMatchObject({ link: { at: 'ok', invoiceId: facts.invoiceId }, route: { state: 'answers', estimate: { zec: '0.03333334' } } });
     session.acceptTerms(true);
     await session.connect();
     await settled();
-    expect(session.getSnapshot()).toMatchObject({ wallet: { at: 'connected', enough: 'yes' }, refund: { history: { outcome: 'NO_HISTORY_SEEN' } }, quote: { at: 'shown', zec: '0.505' }, blockers: [] });
+    expect(session.getSnapshot()).toMatchObject({ wallet: { at: 'connected', enough: 'yes' }, refund: { history: { outcome: 'NO_HISTORY_SEEN' } }, quote: { at: 'shown', zec: '0.03367' }, blockers: [] });
 
     await session.pay();
     const sent = at(session, 'sent');
-    expect(sent).toMatchObject({ source: 'wallet', zec: '0.505' });
+    expect(sent).toMatchObject({ source: 'wallet', zec: '0.03367' });
     expect(b.payments()).toMatchObject([{ to: sent.depositAddress, txid: sent.txid }]);
     // The route finds the deposit by itself before Zcash has it in a block, so it is told of nothing.
     expect(payer.control.calls()).toMatchObject({ walletSend: 1, walletConnect: 1, routeQuoteReal: 1, routeSubmit: 0 });

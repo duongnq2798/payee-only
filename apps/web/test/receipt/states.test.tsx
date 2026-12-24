@@ -34,7 +34,11 @@ describe.each([...pages])('%s', (name, html) => {
 
 test('the static document says nothing about a payment', () => {
   const { words, html } = htmlOf(<ReceiptPage name="r" />);
-  expect(words).toContain('Being checked');
+  // Nothing is checked before the script runs, and without one nothing ever is.
+  expect(words).toContain('Waiting');
+  const [shown = '', buttons = ''] = html.split('<div class="print:hidden invisible">');
+  expect(shown).not.toMatch(/mark-quarter|<button[^>]*data-kind/);
+  expect(buttons).toContain('Copy the link');
   expect(words).not.toMatch(/Paid|Pass|Refused|\d\d:\d\d/);
   expect(html).not.toMatch(/ style=/);
 });

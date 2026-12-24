@@ -1,5 +1,7 @@
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
+import { DEPLOYED } from '../../src/ground/deployment.ts';
+import { REPOSITORY } from '../../src/ground/links.ts';
 import { LandingPage } from '../../src/landing/LandingPage.tsx';
 import { STATES } from '../../src/landing/states.tsx';
 import { PRIVACY } from '../../src/landing/Visible.tsx';
@@ -41,6 +43,20 @@ describe('the page before anything is pressed', () => {
   test('goes to every way on', () => {
     const links = tags.filter((t) => t.name === 'a').map((t) => t.attributes.get('href'));
     for (const to of ['/new', '/demo/new', '/demo/r', '/terms']) expect(links).toContain(to);
+  });
+  test('names the amount of the wallet as the most a payment takes, and what the page showed before as less', () => {
+    expect(words).toContain('The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to 2% higher than the amount that the page showed before.');
+  });
+  test('says what is missing before it says what is counted', () => {
+    const order = ['Contract on BNB Chain', 'Payments on mainnet', 'Shielded ZEC on this route', 'Tests of the code'].map((name) => words.indexOf(name));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+  test('says that the reviews were made by AI agents', () => expect(words).toContain('Eight hostile reviews by AI agents'));
+  test('names no folder of a repository that nobody can open', () => expect(words.includes('packages/')).toBe(REPOSITORY !== null));
+  test('the dark button of the hero leads to what works today', () => {
+    const hero = tags.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? '')).slice(-2);
+    expect(hero.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual(DEPLOYED === null ? [['/demo/new', 'ink'], ['/new', 'outline']] : [['/new', 'ink'], ['/demo/new', 'outline']]);
   });
   test('its headings go down by one level at a time', () => {
     const levels = [...html.matchAll(/<h([1-6])/g)].map((m) => Number(m[1]));

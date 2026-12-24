@@ -204,12 +204,12 @@ const HEADS = { word: 'Result', what: 'Check', seen: 'Expected and found', expec
 
 export const Receipt = () => (
   <Sheet title="Receipt" state={<Mark state="done">6 of 6 pass</Mark>} band={<Band title="Everyone can see" facts={everyone(4)} />}>
+    <Row>
+      <p className="text-section">Paid on time from shielded funds</p>
+    </Row>
     <Split
       side={
         <>
-          <Row>
-            <p className="text-section">Paid on time from shielded funds</p>
-          </Row>
           {terms}
           <Row>
             <Facts

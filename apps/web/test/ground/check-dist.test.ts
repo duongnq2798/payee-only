@@ -100,7 +100,7 @@ const BROKEN: Array<[what: string, rule: RuleName, files: Files, says: string]> 
   ['too much JavaScript', 'budget', { ...changed('assets/pay.js', (t) => `import "./big.js";${t}`), 'assets/big.js': noise(221_000) }, '/pay loads 22'],
   ['too much JavaScript in the simulation', 'budget', { ...changed('assets/demo-pay.js', (t) => `import "./big.js";${t}`), 'assets/big.js': noise(276_000) }, '/demo/pay loads 27'],
   ['too much on the landing page at once', 'budget', { ...changed('assets/index.js', (t) => `import "./big.js";${t}`), 'assets/big.js': noise(121_000) }, '/ loads 12'],
-  ['too much on the landing page later', 'budget', { ...changed('assets/index.js', (t) => `${t}import("./big.js");`), 'assets/big.js': noise(201_000) }, '/ can load 20'],
+  ['too much on the landing page later', 'budget', { ...changed('assets/index.js', (t) => `${t}import("./big.js");`), 'assets/big.js': noise(231_000) }, '/ can load 23'],
 
   ['React in two files', 'react', changed('assets/example.js', (t) => `${t}const mark = "__reactFiber$";`), 'React is in 2 files (/assets/example.js, /assets/shared.js).'],
   ['a React that this check does not know', 'react', changed('assets/shared.js', (t) => t.replace('__reactFiber$', '__react$')), 'React is in 0 files'],

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { LIMITS } from '@payeeonly/session';
 import { copyText } from '../ground/copy.ts';
 import { DEPLOYMENT } from '../ground/deployment.ts';
@@ -134,6 +134,7 @@ interface NewScreenProps extends PageProps {
 export function NewScreen({ name, band, beside, snapshot, actions, early, starts }: NewScreenProps) {
   const v = newView(snapshot);
   const { simulated } = snapshot;
+  const why = useId();
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
     if (early > 0) form.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus();
@@ -144,7 +145,7 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
   const field = (at: FieldName) => ({ ...v.fields[at], fixed: v.fixed, onChange: (value: string) => actions.type(at, value), onLeave: () => actions.leave(at) });
   const submit = (e: FormEvent): void => {
     e.preventDefault();
-    if (v.action.at === 'fix' && !v.action.busy && v.action.off === null) actions.fix();
+    if (v.action.at === 'fix' && !v.action.busy && !v.action.off) actions.fix();
   };
   return (
     <PageFrame name={name} band={band}>
@@ -157,7 +158,7 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
           <form ref={form} noValidate onSubmit={submit}>
             {v.standing === 'above' && (
               <Row>
-                <Standing simulated={simulated} deployed={null} />
+                <Standing id={why} simulated={simulated} deployed={null} />
               </Row>
             )}
             <Face crossed={v.fixed ? 'drawing' : 'no'}>
@@ -182,7 +183,7 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
             <RequestAddress address={v.address} />
             <Action note={v.note}>
               {v.action.at === 'fix' ? (
-                <Button submit wide busy={v.action.busy} busyWord={BUSY} off={v.action.off}>
+                <Button submit wide busy={v.action.busy} busyWord={BUSY} offBy={v.action.off ? why : undefined}>
                   {v.action.label}
                 </Button>
               ) : (

@@ -15,8 +15,9 @@ import {
   type ValidatedQuote,
 } from '@zecpay/core';
 import { LIMITS, type Deployment } from '../config.js';
+import { withoutStop } from '../format.js';
 import type { Clock, Route } from '../ports.js';
-import { clockSkewMs, errorText, withoutStop } from '../rules.js';
+import { clockSkewMs, errorText } from '../rules.js';
 import { REFUSALS, note } from '../texts.js';
 import type { Note, QuoteView, RefusalKind, RouteHealth } from '../types.js';
 

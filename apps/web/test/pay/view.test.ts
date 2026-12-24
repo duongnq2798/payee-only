@@ -70,7 +70,7 @@ const ROWS: Array<[Name, string, string, string]> = [
   ['other-tab', 'other-tab', 'At the wallet (now)', '"Another tab is at the wallet"'],
   ['wallet', 'wallet', 'At the wallet (now)', '"Compare both, then answer in Noir Wallet"'],
   ['wallet-overdue', 'wallet', 'At the wallet (now)', '"Compare both, then answer in Noir Wallet"'],
-  ['unclear', 'unclear', 'Not known yet (unknown)', '"Do not pay again yet"'],
+  ['unclear', 'unclear', 'Not known yet (unknown)', '"First find out what the wallet did"'],
   ['sent', 'sent', 'Sent (partway)', 'Copy the receipt link'],
   ['converting', 'sent', 'Converting (now)', 'Copy the receipt link'],
   ['stopped', 'sent', 'Converting (partway)', 'Copy the receipt link'],

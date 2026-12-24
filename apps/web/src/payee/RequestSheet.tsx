@@ -88,12 +88,14 @@ interface RequestSheetProps {
   simulated: boolean;
   now: number | null;
   at: Settling | null;
+  /** All that wait can be settled with one press over the list: that one is the main action. */
+  besideAll: boolean;
   check: () => Promise<void>;
   remove: () => boolean;
 }
 
 /** One request of the list: what was asked, what came, and what can be done. */
-export function RequestSheet({ id, entry, simulated, now, at, check, remove }: RequestSheetProps) {
+export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, remove }: RequestSheetProps) {
   const v = sheetOf(entry, simulated, now);
   const amount = (value: string | null): ReactNode => value ?? <Holding like={v.amount} name={READ} />;
   return (
@@ -119,7 +121,7 @@ export function RequestSheet({ id, entry, simulated, now, at, check, remove }: R
             ]}
           />
         </Row>
-        {settlesHere({ at, on: 'requests', request: entry }) ? <Settle at={at} on="requests" request={entry} /> : <Place action={v.action} check={check} />}
+        {settlesHere({ at, on: 'requests', request: entry }) ? <Settle at={at} kind={besideAll ? 'outline' : 'public'} on="requests" request={entry} /> : <Place action={v.action} check={check} />}
         {v.failed !== null && (
           <Row>
             <Notice mark="unknown" word="Could not check">

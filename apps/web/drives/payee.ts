@@ -15,7 +15,7 @@ import { parseUnits } from 'viem';
 import type {} from '../src/demo/world.ts';
 import { EXAMPLE } from '../src/example/example.ts';
 import { DESKTOP, PHONE, TABLET, shot } from './harness.ts';
-import { out, run, see, statesOf, type Parts } from './part.ts';
+import { NARROW, out, run, see, statesOf, type Parts } from './part.ts';
 
 const { each, parts } = statesOf('payee');
 
@@ -120,14 +120,18 @@ const PARTS: Parts = {
     see('the rows', await page.$$eval(ROWS, (all) => all.map((b) => (b as HTMLElement).innerText.replaceAll('\u00a0', ' ').split('\n').filter((l) => /^(Open|Arrived|Paid)/.test(l))[0])), ['Arrived', 'Arrived']);
     // One, declined at first.
     await row(page, 'Server rent').click();
-    await page.click(`${SHEET} button[data-kind="public"]`);
+    see('one button in orange while two wait: the one for both', await page.locator('main button[data-kind="public"]').allInnerTexts().then((all) => all.map((t) => t.split('\n')[0])), ['Settle 2 requests']);
+    const one = page.locator(SHEET).getByRole('button', { name: 'Settle to the payee' });
+    see('the one on the sheet', await one.getAttribute('data-kind'), 'outline');
+    await one.click();
     await answer(page, 'Decline');
     await has(page, 'Not settled');
-    await page.click(`${SHEET} button[data-kind="public"]`);
+    await one.click();
     await answer(page, 'Approve');
     await has(page, '48.50 USDT moved to the payee');
     await page.waitForFunction((rows) => [...document.querySelectorAll(rows)].some((b) => b.textContent?.includes('Paid')), ROWS);
     await has(page, '120.00 USDT waits in 1 request');
+    see('the one on the sheet of the request that is left', await row(page, 'Logo').click().then(() => page.locator(SHEET).getByRole('button', { name: 'Settle to the payee' }).getAttribute('data-kind')), 'public');
     see('the button for all is gone with the second request', await page.locator('main button:has-text("Settle 2")').count(), 0);
 
     const file = page.waitForEvent('download');
@@ -263,6 +267,17 @@ const PARTS: Parts = {
       see('its beginning on the way up', (await ends(-700))[0], 64);
       await page.context().close();
     }
+    for (const view of [NARROW, PHONE, TABLET, DESKTOP]) {
+      const { page } = await open('/_states', view);
+      for (const name of ['list', 'two-wallets', 'no-wallet']) {
+        await page.goto(new URL(`/_states#payee/requests-${name}`, page.url()).href);
+        await page.reload();
+        await page.waitForSelector(ROWS);
+        const [room = 0, used = 1] = await page.$$eval('h1 ~ .in-place > *', (all) => all.map((e) => Math.round((e.firstElementChild?.getBoundingClientRect().height ?? 0) * 10) / 10));
+        see(`the place for all that wait is there beforehand in ${name} at ${view.width}`, used > 0 && used <= room, true);
+      }
+      await page.context().close();
+    }
     for (const view of [PHONE, DESKTOP]) {
       const { page, problems } = await open('/demo/new', view);
       await fill(page, { amount: '48.50', reference: EXAMPLE.reference });
@@ -292,6 +307,25 @@ const PARTS: Parts = {
       await has(page, 'moved to the payee');
       await page.waitForTimeout(300);
       see(`the places of the settle on the sheet at ${view.width}`, (await places(page)).length, 1);
+
+      // Money for two of them: the button for both comes to its place, and no row moves for it.
+      await page.goto(new URL('/demo/new', page.url()).href);
+      const more: string[] = [];
+      for (const reference of ['Logo', 'Hosting']) {
+        if (more.length > 0) await page.click('text="Make another request"');
+        await fill(page, { amount: '20', reference });
+        more.push(await fix(page));
+      }
+      await page.click('main >> text="Your requests"');
+      await has(page, 'Nothing waits to be settled');
+      await page.waitForTimeout(300);
+      await watch(page, ROWS);
+      for (const address of more) await send(page, address, '20');
+      await read(page);
+      await has(page, '40.00 USDT wait in 2 requests');
+      await page.locator('main button:has-text("Settle 2 requests")').waitFor();
+      await page.waitForTimeout(300);
+      see(`the places of the first row while money comes at ${view.width}`, (await places(page)).length, 1);
       see(`the console at ${view.width}`, problems, []);
       await page.context().close();
     }

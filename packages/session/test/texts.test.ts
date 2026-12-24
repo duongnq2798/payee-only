@@ -121,6 +121,15 @@ describe('T4 every text', () => {
   test('the details of an error end the text with one full stop', () => {
     for (const t of [CREATE.chainUnread, SETTLE.chainUnread, SETTLE.notSent].map((f) => f('rpc down.').text).concat(RECEIPT.stopped('rpc down'))) expect(t).toMatch(/ Details: rpc down\.$/);
   });
+  test('an error text with a full stop of its own never makes two', () => {
+    // As viem words the refusal of a question by a node.
+    const why = 'Missing or invalid parameters.';
+    expect(chainUnread(why)).toBe('It is not known yet whether this request can be paid: Missing or invalid parameters. Try again.');
+    // BRIDGE_STILL is given a length of time by `forAtLeast`, and never an error text.
+    const all = [...make('TEXTS', TEXTS, why).filter(([k]) => k !== 'TEXTS.BRIDGE_STILL'), ...make('REFUSALS', REFUSALS, why), ...make('ROUTE_SAYS', ROUTE_SAYS, why), ...make('CREATE', CREATE, why), ...make('SETTLE', SETTLE, why), ['RECEIPT.stopped', RECEIPT.stopped(why)] as Made];
+    expect(all.filter(([, t]) => t.includes('invalid parameters')).length).toBeGreaterThan(8);
+    expect(broken(all, (t) => /\.\s*\./.test(t))).toEqual([]);
+  });
   test('whole sentences: the texts of the payee', () => expect(broken(PAYEE, (t) => !/^[A-Z\d].*\.$/s.test(t))).toEqual([]));
   test('whole sentences in plain words: why a link is refused', () => {
     expect(broken(LINKS, (t) => !/^[A-Z].*\.$/s.test(t) || /base64|JSON|UTF-8|EIP-55|chainId|canonical|fragment|uint/i.test(t))).toEqual([]);

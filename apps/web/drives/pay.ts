@@ -93,7 +93,8 @@ async function giveUp(page: Page, myself: boolean): Promise<void> {
   await page.locator('summary', { hasText: 'The wallet did not send it' }).click();
   for (const name of [/finished syncing/, /Activity shows no entry/, /balance is as high/]) await page.getByRole('checkbox', { name }).check();
   if (myself) {
-    await stands(page, 'Do not pay again yet');
+    await says(page, 'Do not pay again yet');
+    await stands(page, 'First find out what the wallet did');
     await page.getByRole('checkbox', { name: /I declined this payment/ }).check();
   }
   await stands(page, 'Give this payment up');
@@ -329,7 +330,12 @@ const PARTS: Parts = {
     await set(page, 'wallet-answer-lost');
     await pay(page);
     await word(page, 'Not known yet');
-    await stands(page, 'Do not pay again yet');
+    await stands(page, 'First find out what the wallet did');
+    await page.setViewportSize({ width: PHONE.width, height: PHONE.height });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const { y = Infinity, height = 0 } = (await page.getByText('Do not pay again yet', { exact: true }).boundingBox()) ?? {};
+    see('what not to do stands in the first screen of a phone', y + height <= PHONE.height, true);
+    await page.setViewportSize({ width: DESKTOP.width, height: DESKTOP.height });
     see('nothing orange can be pressed', await page.locator('[data-kind="public"]').count(), 0);
     await page.getByRole('textbox', { name: 'Transaction id' }).fill('not an id');
     await button(page, 'Follow this transaction').click();

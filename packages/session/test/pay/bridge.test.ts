@@ -493,7 +493,7 @@ describe('after the wallet was asked', () => {
     expect(w.snap().bridge).toEqual({ at: 'none' });
     await w.clock.advance(1000);
     expect(w.count('bridge')).toBe(1);
-    expect(text(w)).toMatch(/nothing for at least 20 minutes\. If this payment was sent, it may have to wait until the bridge moves again/);
+    expect(text(w)).toMatch(/nothing for at least 20 minutes\. If this payment was sent, it is not known when, or whether, the bridge will record it\./);
     w.bridge = MOVING;
     await w.clock.advance(LIMITS.bridgeAgainMs - 1000);
     expect(w.count('bridge')).toBe(1);
@@ -545,7 +545,7 @@ describe('after the wallet was asked', () => {
     await w.clock.advance(MINUTE);
     expect(w.pay('sent').track.stage).toBe('seen');
     expect(w.count('bridge')).toBe(2);
-    expect(text(w)).toMatch(/If it has not recorded this payment yet, the payment waits until the bridge moves again\. Do not pay again\./);
+    expect(text(w)).toMatch(/If it has not recorded this payment yet, it is not known when, or whether, it will\. Do not pay again\./);
     w.status = record('PROCESSING');
     await w.clock.advance(LIMITS.pollMs);
     expect(w.pay('sent').track.stage).toBe('converting');
@@ -610,7 +610,7 @@ describe('after the wallet was asked', () => {
     await w.session.pay();
     w.pay('sent');
     expect(w.count('bridge')).toBe(1);
-    expect(text(w)).toMatch(/the payment waits until the bridge moves again/);
+    expect(text(w)).toMatch(/it is not known when, or whether, it will\. Do not pay again\./);
     w.bridge = MOVING;
     await w.clock.advance(LIMITS.bridgeAgainMs);
     expect([w.count('bridge'), at(w)]).toEqual([2, 'moving']);

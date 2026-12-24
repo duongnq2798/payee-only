@@ -2,7 +2,7 @@
 export { Everyone } from './Everyone.tsx';
 export { PageFrame } from './PageFrame.tsx';
 export { REQUEST } from './request.ts';
-export { Settle, settlesHere } from './Settle.tsx';
+export { Settle, SettleRoom, settlesAll, settlesHere } from './Settle.tsx';
 export { useSettling, type SettleRequest, type Settling } from './settling.ts';
 export { SIMULATION } from './simulation.ts';
 export { SixChecks } from './SixChecks.tsx';

@@ -9,6 +9,8 @@ export interface Stop {
   /** Where it leads. Null: not known yet, as in the static HTML. */
   href: string | null;
   current: boolean;
+  /** The way on, once this page has nothing left to press for it. */
+  next: boolean;
   /** Why there is nothing to lead to, and the way to an example. */
   none: { why: string; way: string; href: string } | null;
 }
@@ -23,17 +25,19 @@ const local = (link: string): string => link.replace(/^https?:\/\/[^/]+/, '');
 
 export function bandOf(page: PageName, s: StageSnapshot | null): BandView {
   const tour: Stop[] = [
-    { text: 'The payee asks', href: pathOf('demo/new'), current: page === 'demo/new' || page === 'demo/requests', none: null },
+    { text: 'The payee asks', href: pathOf('demo/new'), current: page === 'demo/new' || page === 'demo/requests', next: false, none: null },
     {
       text: 'The payer pays',
       href: s?.request ? local(s.request) : null,
       current: page === 'demo/pay',
+      next: false,
       none: s && !s.request ? { why: 'Nobody has asked for money yet. Make a request, or take an example.', way: 'Open the example', href: pathOf('demo/pay') } : null,
     },
     {
       text: 'Anyone checks',
       href: s?.receipt ? local(s.receipt) : null,
       current: page === 'demo/r',
+      next: s?.ended ?? false,
       none: s && !s.receipt ? { why: 'Nobody has paid yet. The receipt exists once the wallet has sent the payment.', way: 'Take an example', href: pathOf('demo/r') } : null,
     },
   ];
@@ -49,8 +53,9 @@ export function bandOf(page: PageName, s: StageSnapshot | null): BandView {
 
 export type WalletView =
   | { at: 'idle'; says: string }
-  /** `facts`: what a person compares. `also`: what the wallet names besides. */
-  | { at: 'asks'; asks: string; facts: Array<{ name: string; value: string; address?: true }>; also: Array<{ name: string; value: string }>; note: string };
+  /** `facts`: what a person compares. `also`: what the wallet names besides. `slim`: beside the question stands what must stay
+   *  in sight, the checks of a receipt. */
+  | { at: 'asks'; says: string; slim: boolean; asks: string; facts: Array<{ name: string; value: string; address?: true }>; also: Array<{ name: string; value: string }>; note: string };
 
 const IDLE: Partial<Record<PageName, string>> = {
   'demo/new': 'A request needs no wallet.',
@@ -59,19 +64,21 @@ const IDLE: Partial<Record<PageName, string>> = {
 
 export function walletOf(page: PageName, s: StageSnapshot | null): WalletView {
   const q = s?.question;
-  if (!s || !q) return { at: 'idle', says: IDLE[page] ?? 'Nothing to approve. It asks here when you settle.' };
+  const says = IDLE[page] ?? 'Nothing to approve. It asks here when you settle.';
+  if (!s || !q) return { at: 'idle', says };
+  const asking = { at: 'asks', says, slim: page === 'demo/r' } as const;
   const site = { name: 'Site', value: s.site };
-  if (q.ask === 'connect') return { at: 'asks', asks: 'Connect to this site?', facts: [], also: [site], note: 'The site may then ask for a payment. The wallet asks again before it sends one.' };
+  if (q.ask === 'connect') return { ...asking, asks: 'Connect to this site?', facts: [], also: [site], note: 'The site may then ask for a payment. The wallet asks again before it sends one.' };
   if (q.ask === 'settle')
     return {
-      at: 'asks',
+      ...asking,
       asks: 'Send this call on BNB Chain?',
       facts: [{ name: 'Contract', value: q.tx.to, address: true }],
       also: [site, { name: 'Amount', value: '0 BNB' }],
       note: 'The call settles. The contract can send the money only to the payee.',
     };
   return {
-    at: 'asks',
+    ...asking,
     asks: 'Send this payment?',
     facts: [{ name: 'Amount', value: `${zec(q.amount)} ZEC` }, { name: 'To', value: q.to, address: true }],
     also: [site, { name: 'From', value: 'shielded funds' }, ...(q.fee === null ? [] : [{ name: 'Fee', value: `${zec(q.fee)} ZEC` }])],

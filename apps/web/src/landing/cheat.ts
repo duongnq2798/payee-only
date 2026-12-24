@@ -29,9 +29,8 @@ export function cheatView({ looked, said, at, receipt }: CheatSnapshot): CheatVi
   const say = (mark: MarkState, word: string, text: string | null): CheatView => ({ problem, mark, word, by: null, text });
   if (at === 'failed') return say('unknown', 'Could not load', 'The example did not load. Check your internet connection, then try again.');
   if (looked?.amount === FIRST.amount) return say('waiting', 'Nothing is changed yet', 'This is the amount of the real receipt. Type another one.');
-  if (at === 'checking') return say('now', 'Checking', null);
   const words = at === 'done' && receipt?.check.at === 'done' ? receipt.check.words : null;
-  if (!words) return say('waiting', 'Not checked yet', 'The changed receipt goes through the same six checks as the real one.');
+  if (!words) return say(at === 'checking' ? 'now' : 'waiting', at === 'checking' ? 'Checking' : 'Not checked yet', 'The changed receipt goes through the same six checks as the real one.');
   const by = words.checks.find((c) => c.id === words.why?.check);
   return { problem, mark: by ? 'refused' : 'done', word: words.headline, by: by ? { title: by.title, expected: by.expected, found: by.found } : null, text: null };
 }

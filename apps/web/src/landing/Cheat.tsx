@@ -5,7 +5,7 @@ import { Button, Facts, Field, Holding, InPlace } from '../kit/index.ts';
 import { Drawing } from '../kit/mark.tsx';
 import { pathOf } from '../pages.ts';
 import { cheatView, type CheatSnapshot, type CheatView } from './cheat.ts';
-import { FIRST, TENFOLD } from './first.ts';
+import { CHECKS, FIRST, TENFOLD } from './first.ts';
 import { TYPED } from './hero.ts';
 import type { Play } from './play.ts';
 import { Section } from './Section.tsx';
@@ -63,22 +63,27 @@ function useCheat(): { snapshot: CheatSnapshot; actions: CheatActions } {
   };
 }
 
+/** What stands there before an answer does: the check that every other amount fails, with what the example holds against it. */
+const COMPARED = [
+  ['The check that compares the amount', CHECKS[1]],
+  ['Recorded in the example', `${inUsdt(FIRST.amount)} to ${shortHex(FIRST.address)}`],
+] as const;
+
 const Answer = ({ mark, word, by, text }: Omit<CheatView, 'problem'>) => (
   <div className="flex gap-3 text-title [&>.mark]:my-[calc((1lh-1.125rem)/2)]">
     <Drawing state={mark} />
     <div className="min-w-0 flex-1">
       <p>{word}</p>
       {text && <p className="mt-1 text-body font-normal">{text}</p>}
-      {by && (
-        <dl className="mt-3 grid gap-3 text-body">
-          {[['Refused by this check', by.title], ['Expected', by.expected], ['Found', by.found]].map(([name, value]) => (
-            <div key={name}>
-              <dt className="text-small font-normal text-ink-2">{name}</dt>
-              <dd className="font-normal">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {/* An answer is another list, and not this one in another place. */}
+      <dl key={by ? 'answer' : 'compared'} className="mt-3 grid gap-3 text-body">
+        {(by ? [['Refused by this check', by.title], ['Expected', by.expected], ['Found', by.found]] : COMPARED).map(([name, value]) => (
+          <div key={name}>
+            <dt className="text-small font-normal text-ink-2">{name}</dt>
+            <dd className="font-normal">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   </div>
 );

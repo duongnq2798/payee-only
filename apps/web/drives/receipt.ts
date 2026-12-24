@@ -103,6 +103,12 @@ const PARTS: Parts = {
       const { page, problems } = await made.open(made.links.paid, view);
       await headline(page, 'Paid on time from shielded funds');
       see('the checks', await page.locator('.check > .check-word').allInnerTexts(), Array(6).fill('Pass'));
+      const press = page.getByRole('button', { name: 'Try to cheat' });
+      const { y = 0, height = 0 } = (await press.boundingBox()) ?? {};
+      if (view === PHONE) see('the way to "Try to cheat" stands within a screen and a half', y > 0 && y + height <= view.height * 1.5, true);
+      await press.click();
+      const heading = page.getByRole('heading', { name: 'Try to cheat' });
+      see('and it leads there', [((await heading.boundingBox())?.y ?? -1) >= 0, await heading.evaluate((e) => e === document.activeElement), page.url()], [true, true, made.links.paid]);
       see('sideways', await sideways(page), 0);
       await axe(page, `the receipt at ${view.width}`);
       const pdf = await page.pdf({ format: 'A4', margin: MARGIN });
@@ -282,6 +288,7 @@ const PARTS: Parts = {
       for (const name of ['answers', 'paid']) see(`the headline, the checks and the band of ${name} at ${view.width}`, await at(name, CHECKS), waits);
       see(`a check of the result that stands there at ${view.width}`, (await at('again', CHECKS)).slice(0, 2), (await at('one-source', CHECKS)).slice(0, 2));
       const button = await at('waits', '.action > .button');
+      see(`the main action of a receipt that waits stands in the first screen at ${view.width}`, (button[0] ?? Infinity) + 44 <= view.height, true);
       for (const name of ['settle-wallet', 'settle-confirming']) see(`the main action of ${name} at ${view.width}`, await at(name, '.action > .button'), button);
       await page.context().close();
     }

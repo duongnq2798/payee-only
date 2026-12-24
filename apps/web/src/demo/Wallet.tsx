@@ -28,10 +28,13 @@ const Title = () => <p className="text-small text-ink-2">{TITLE}</p>;
 
 /**
  * The place of the question: in the window, wherever the page stands, because a sheet can be longer than the window. In a
- * narrow one it takes at most the lower half. In a wide one it lies over the column that is not the sheet.
+ * narrow one it takes at most the lower half. In a wide one it lies over the column that is not the sheet, and on a receipt
+ * over the first column of the sheet, so that the six checks beside it stay in sight.
  */
 const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-1 min-[60rem]:px-frame';
-const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-3 min-[60rem]:max-h-[80dvh] min-[60rem]:max-w-[calc(50%-1.5rem)] min-[60rem]:rounded-t-sheet min-[60rem]:border-x min-[60rem]:px-4 min-[60rem]:shadow-float';
+const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-3 min-[60rem]:rounded-t-sheet min-[60rem]:border-x min-[60rem]:px-4 min-[60rem]:shadow-float';
+const HALF = 'min-[60rem]:max-h-[80dvh] min-[60rem]:max-w-[calc(50%-1.5rem)]';
+const SLIM = 'min-[60rem]:max-w-[27rem]';
 const RISES = 'transition-transform duration-240 starting:translate-y-full';
 
 export function Wallet({ view, answer }: { view: WalletView; answer: (approved: boolean) => void }) {
@@ -39,12 +42,15 @@ export function Wallet({ view, answer }: { view: WalletView; answer: (approved: 
   const place = useWindow(asks);
   useAnnounce(asks ? `${TITLE}. ${view.asks}` : null);
   return (
-    <section aria-label={TITLE} className="rounded-sheet border border-dashed border-ink p-4">
-      <Title />
-      <p>{asks ? 'It asks you now, at the lower edge of the window.' : view.says}</p>
+    <section aria-label={TITLE}>
+      {/* While it asks, the question is the wallet. The place of this card is kept, so that nothing moves. */}
+      <div className={`rounded-sheet border border-dashed border-ink p-4 ${asks ? 'invisible' : ''}`}>
+        <Title />
+        <p>{view.says}</p>
+      </div>
       {asks && (
         <div className={PLACE}>
-          <div ref={place} tabIndex={-1} className={`${CARD} ${RISES}`}>
+          <div ref={place} tabIndex={-1} className={`${CARD} ${view.slim ? SLIM : HALF} ${RISES}`}>
             <div>
               <Title />
               <h2 className="text-title">{view.asks}</h2>

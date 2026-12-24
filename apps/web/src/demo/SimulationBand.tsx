@@ -18,13 +18,16 @@ export function useStaged(): StageSnapshot | null {
 const PRESS = 'relative rounded-sheet before:absolute before:inset-x-0 before:-inset-y-3 focus-visible:outline-sheet focus-visible:shadow-none';
 const LINK = `${PRESS} underline decoration-1 underline-offset-4`;
 
+/** The next stop of the tour, once there is nothing left to do before it: the only light place in the band. */
+const NEXT = `${PRESS} -mx-2 bg-sheet px-2 py-1 text-ink`;
+
 function Way({ stop }: { stop: Stop }) {
   const id = useId();
-  const { text, href, current, none } = stop;
+  const { text, href, current, next, none } = stop;
   const look = current ? 'text-sheet decoration-2' : 'text-line';
   if (href !== null)
     return (
-      <a href={href} aria-current={current ? 'step' : undefined} className={`${LINK} ${look}`}>
+      <a href={href} aria-current={current ? 'step' : undefined} className={next ? NEXT : `${LINK} ${look}`}>
         {text}
       </a>
     );

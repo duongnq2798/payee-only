@@ -36,13 +36,26 @@ test.each(Object.keys(REQUESTS))('%s', async (name) => {
   if (!make) throw new Error(name);
   const shown = await make();
   const page = htmlOf(requestsScreen(shown));
-  holds(name, page, shown.book?.unreadable ? 0 : 1);
+  // A sheet is a request, or the place of one: an empty list has none.
+  holds(name, page, shown.book && (shown.book.unreadable || shown.book.entries.length === 0) ? 0 : 1);
   const [list = '', sheet = ''] = page.html.split('class="sheet-ground');
+  // One orange button on the whole page: the one for all that wait, and otherwise the one on the sheet.
+  expect(matches(page.html, /data-kind="public"/g), name).toBeLessThanOrEqual(1);
   // On a sheet at most one main action. Over the list the one other orange button, and only for two or more.
   expect(matches(sheet, WIDE), name).toBeLessThanOrEqual(1);
   expect(matches(list, WIDE), name).toBeLessThanOrEqual(1);
   const waiting = shown.book?.entries.filter((e) => (e.state?.pending ?? 0n) > 0n).length ?? 0;
   if (matches(list, WIDE) > 0 && shown.settling?.snapshot.settle.at === 'idle') expect(waiting, name).toBeGreaterThan(1);
+});
+
+test('that the contracts are not there is said once, and the button that is off refers to it', async () => {
+  for (const name of ['new-not-deployed', 'new-not-deployed-filled']) {
+    const page = htmlOf(newScreen(await (NEW[name] ?? Promise.reject)()));
+    expect(page.words.match(/not on BNB Chain/g), name).toHaveLength(1);
+    const { attributes } = page.one('button', 'data-wide');
+    expect(attributes.get('aria-disabled'), name).toBe('true');
+    expect(page.one('p', 'id', attributes.get('aria-describedby')), name).toBeDefined();
+  }
 });
 
 test('before the script runs both pages say what they are, and nothing that depends on the reader', async () => {

@@ -70,7 +70,7 @@ export async function payer(at: SimulatedWorld, troubles: readonly TroubleId[] =
   };
 }
 
-type Name = 'open' | 'connect' | 'asked' | 'declining' | 'running' | 'stopped' | 'lost' | 'unmined' | 'switched';
+type Name = 'open' | 'connect' | 'asked' | 'declining' | 'running' | 'stopped' | 'arrived' | 'lost' | 'unmined' | 'switched';
 
 /** The payer's page from the open request on. Each snapshot is the first of its kind. */
 export async function payments(): Promise<Record<Name, StageSnapshot>> {
@@ -95,6 +95,14 @@ export async function payments(): Promise<Record<Name, StageSnapshot>> {
   await until(() => p.now().time === 'running');
   seen.switched = p.now();
   p.end();
+
+  const good = await payer(stagedWorld());
+  await good.connect();
+  await good.press();
+  good.stage.desk.answer(true);
+  await until(() => good.now().ended);
+  seen.arrived = good.now();
+  good.end();
 
   for (const [trouble, name] of [['declines', 'declining'], ['lost', 'lost'], ['unmined', 'unmined']] as const) {
     const q = await payer(stagedWorld(), [trouble]);

@@ -35,5 +35,5 @@ export const STATES: State[] = [
   state('requests-failed', async () => ({ ...(await otherPages()).requests, failed: true })),
   state('requests-settle', async () => (await otherPages()).settle),
   state('r-empty', async () => (await otherPages()).r),
-  ...(['open', 'connect', 'asked', 'declining', 'running', 'stopped', 'switched', 'lost', 'unmined'] as const).map((name) => state(`pay-${name}`, async () => (await paying())[name])),
+  ...(['open', 'connect', 'asked', 'declining', 'running', 'stopped', 'switched', 'arrived', 'lost', 'unmined'] as const).map((name) => state(`pay-${name}`, async () => (await paying())[name])),
 ];

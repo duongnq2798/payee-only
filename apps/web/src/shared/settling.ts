@@ -7,7 +7,7 @@ import { useSession } from '../ground/session.ts';
 import { useWorld } from '../ground/world.tsx';
 import type { MarkState } from '../kit/mark.tsx';
 
-type Entry = BookSnapshot['entries'][number];
+export type Entry = BookSnapshot['entries'][number];
 /** A request, and what BNB Chain says about it: an entry of the list as it is, or the link of a receipt with its `invoice`. */
 export type SettleRequest = RequestFacts & { state: InvoiceState | null };
 /** `on`: the page, because without a wallet the way on differs. `requests`: the whole list, for the button that settles all that wait. */
@@ -49,6 +49,7 @@ export interface SettlePlace {
   press: readonly SettleRequest[];
 }
 
+export const NO_WALLET = 'No wallet for BNB Chain in this browser';
 const BUSY: Partial<Record<SettleView['at'], string>> = { preparing: 'Getting ready', wallet: 'Answer in your wallet', confirming: 'Waiting for BNB Chain' };
 const pendingOf = ({ state }: SettleRequest): bigint => state?.pending ?? 0n;
 
@@ -95,7 +96,7 @@ export function settlePlace(at: Settling | null, what: SettleWhat): SettlePlace 
     : { at: 'cost', several: !one, oldestOf: waiting.length > press.length ? waiting.length : null };
   const action =
     !canSettle ? { text: view.at === 'done' ? 'Settled' : 'Nothing is left to settle' }
-    : wallets.length === 0 ? { text: 'No wallet for BNB Chain in this browser' }
+    : wallets.length === 0 ? { text: NO_WALLET }
     : { label: label(press.length), busy: null, off: busy !== null ? 'Another request is being settled' : picked === null ? 'Choose a wallet' : null };
   return { action, notice, says, choice, press };
 }

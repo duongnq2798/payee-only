@@ -38,9 +38,11 @@ const Reasons = ({ view: { verdict, next } }: { view: ReceiptView }) => (
   </>
 );
 
-/** The headline with its mark and its reason, and beside it what BNB Chain says about the request. */
+/** The headline with its mark and its reason, and beside it what BNB Chain says about the request, unless the headline says that. */
 export function VerdictRow({ view, before }: { view: ReceiptView; before: ReceiptView | null }) {
-  const { verdict, chain, head } = view;
+  const { verdict, head } = view;
+  // While the page checks again, nothing comes that the last result did without.
+  const chain = head.word === 'Checking' && before?.chain === 'said' ? 'said' : view.chain;
   const said = (
     <Said mark={verdict.mark} headline={verdict.headline} heading="h2">
       <Reasons view={view} />
@@ -62,27 +64,29 @@ export function VerdictRow({ view, before }: { view: ReceiptView; before: Receip
         ) : (
           said
         )}
-        <div className="grid content-start gap-1 text-small @min-[56rem]/sheet:pt-3">
-          <p className="text-ink-2">This request on BNB Chain</p>
-          {chain ? (
-            <>
-              <p>
-                <Mark state={chain.mark}>{chain.word}</Mark>
-              </p>
-              <p>{chain.text}</p>
-              {chain.limit && <p className="text-ink-2">{chain.limit}</p>}
-            </>
-          ) : (
-            <>
-              <p>
-                <Holding name="Being read" like="Being read" />
-              </p>
-              <p>
-                <Holding name="Being read" like="The state of it is being read" />
-              </p>
-            </>
-          )}
-        </div>
+        {chain !== 'said' && (
+          <div className="grid content-start gap-1 text-small @min-[56rem]/sheet:pt-3">
+            <p className="text-ink-2">This request on BNB Chain</p>
+            {chain ? (
+              <>
+                <p>
+                  <Mark state={chain.mark}>{chain.word}</Mark>
+                </p>
+                <p>{chain.text}</p>
+                {chain.limit && <p className="text-ink-2">{chain.limit}</p>}
+              </>
+            ) : (
+              <>
+                <p>
+                  <Holding name="Being read" like="Being read" />
+                </p>
+                <p>
+                  <Holding name="Being read" like="The state of it is being read" />
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Row>
   );

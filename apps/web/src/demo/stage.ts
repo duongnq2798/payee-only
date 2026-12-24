@@ -22,6 +22,8 @@ export interface StageSnapshot {
   /** The newest of them, and the newest receipt. Null: there is none yet. */
   request: string | null;
   receipt: string | null;
+  /** On the page of the payer: its payment has come to its end, and this receipt is the one to look at. */
+  ended: boolean;
   /** What goes wrong on purpose. */
   on: readonly TroubleId[];
   time: TimeState;
@@ -165,6 +167,7 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
   });
   const now = (): Omit<StageSnapshot, 'making' | 'failed'> => {
     const requests = links();
+    const paid = paymentsIn(at).find((p) => p.receipt !== null);
     return {
       page,
       site: around.site,
@@ -172,7 +175,8 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
       question: desk.question(),
       requests: requests.length,
       request: requests.at(-1) ?? null,
-      receipt: paymentsIn(at).find((p) => p.receipt !== null)?.receipt ?? null,
+      receipt: paid?.receipt ?? null,
+      ended: page === 'demo/pay' && paid !== undefined && paid.invoiceId === requestHere()?.invoiceId && time.state() === 'off' && time.ended(paid),
       on,
       time: time.state(),
       wait: time.wait(),

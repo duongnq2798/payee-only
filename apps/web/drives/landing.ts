@@ -13,6 +13,8 @@
 //   weight    kilobytes before and after the presses, and what a slow connection shifts
 import { resolve } from 'node:path';
 import type { Locator, Page } from 'playwright-core';
+import { budgetOf } from '../scripts/check-dist.ts';
+import { pageOf } from '../src/pages.ts';
 import { DESKTOP, PHONE, TABLET, shot } from './harness.ts';
 import { NARROW, namesAsked, out, run, see, statesOf, viewsOf, type Parts } from './part.ts';
 
@@ -177,40 +179,43 @@ const PARTS: Parts = {
   },
 
   async wrong(open) {
-    const { page, problems } = await open('/', DESKTOP);
-    await field(page, 'Amount').fill('0');
-    see('nothing is said while somebody types', await page.locator('#example').getByText('The smallest request').count(), 0);
-    await page.getByRole('tab', { name: 'The payer pays' }).click();
-    see('there is nothing to pay', await headOf(page), 'New request');
-    await page.locator('#example').getByText('The smallest request').waitFor();
-    await actionOf(page).click();
-    see('the button does not fix it', await headOf(page), 'New request');
-    await field(page, 'Amount').fill('12');
-    await actionOf(page).click();
-    await comesTo(page, 'Request, Terms fixed');
+    for (const view of viewsOf([PHONE, DESKTOP])) {
+      const { page, problems } = await open('/', view);
+      await field(page, 'Amount').fill('0');
+      see('nothing is said while somebody types', await page.locator('#example').getByText('The smallest request').count(), 0);
+      await page.getByRole('tab', { name: 'The payer pays' }).click();
+      see('there is nothing to pay', await headOf(page), 'New request');
+      await page.locator('#example').getByText('The smallest request').waitFor();
+      await actionOf(page).click();
+      see('the button does not fix it', await headOf(page), 'New request');
+      await field(page, 'Amount').fill('12');
+      await actionOf(page).click();
+      await comesTo(page, 'Request, Terms fixed');
 
-    const refused = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What is wrong is refused' }) });
-    const high = (e: Locator): Promise<number> => e.evaluate((x) => x.getBoundingClientRect().height);
-    const before = await high(refused);
-    await refused.getByRole('button', { name: 'Change one character' }).click();
-    await refused.getByText('do not fit together').last().waitFor();
-    see('the refusal needs no more room', await high(refused), before);
-    await refused.getByRole('button', { name: 'Put it back' }).click();
-    await refused.getByText('Capital and small letters fit together.').waitFor();
+      const refused = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What is wrong is refused' }) });
+      const high = (e: Locator): Promise<number> => e.evaluate((x) => x.getBoundingClientRect().height);
+      const before = await high(refused);
+      await refused.getByRole('button', { name: 'Change one character' }).click();
+      await refused.getByText('do not fit together').last().waitFor();
+      see('the refusal needs no more room', await high(refused), before);
+      await refused.getByRole('button', { name: 'Put it back' }).click();
+      await refused.getByText('Capital and small letters fit together.').waitFor();
 
-    const cheat = cheatOf(page);
-    const room = await high(cheat);
-    await cheat.getByLabel('Amount in the receipt').fill('99');
-    await cheat.getByLabel('Amount in the receipt').press('Enter');
-    await cheat.getByText('99.00 USDT to').waitFor();
-    see('the changed receipt is refused', await cheat.getByText('Not verifiable', { exact: true }).last().isVisible(), true);
-    const short = (await cheat.innerText()).match(/0x\w{4}(?:…|\.\.\.)\w{4}/gu) ?? [];
-    see('it names the real address and the new one, and no other', new Set(short).size, 2);
-    see('the answer needs no more room', await high(cheat), room);
-    await cheat.getByLabel('Amount in the receipt').fill('48.5');
-    await cheat.getByText('Nothing is changed yet').waitFor();
-    see('the console', problems, []);
-    await page.context().close();
+      const cheat = cheatOf(page);
+      const room = await high(cheat);
+      await cheat.getByLabel('Amount in the receipt').fill('99');
+      await cheat.getByLabel('Amount in the receipt').press('Enter');
+      await cheat.getByText('99.00 USDT to').waitFor();
+      see('the changed receipt is refused', await cheat.getByText('Not verifiable', { exact: true }).last().isVisible(), true);
+      const short = (await cheat.innerText()).match(/0x\w{4}(?:…|\.\.\.)\w{4}/gu) ?? [];
+      see('it names the real address and the new one, and no other', new Set(short).size, 2);
+      see('the answer needs no more room', await high(cheat), room);
+      await cheat.getByLabel('Amount in the receipt').fill('48.5');
+      await cheat.getByText('Nothing is changed yet').waitFor();
+      see('nor does what stands there before it', await high(cheat), room);
+      see('the console', problems, []);
+      await page.context().close();
+    }
   },
 
   async motion(open) {
@@ -325,7 +330,8 @@ const PARTS: Parts = {
     await cheatOf(page).getByText('485.00 USDT to').waitFor();
     see('nothing shifts after that', await shiftsOf(page), coming);
     console.log(`JavaScript over the wire: ${first} kB before the first press, ${loaded()} kB after all of them`);
-    see('within 120 kB and 200 kB', first <= 120 && loaded() <= 200, true);
+    const most = budgetOf(pageOf('index'));
+    see(`within ${most.first} kB and ${most.all} kB`, first <= most.first && loaded() <= most.all, true);
     see('the console', problems, []);
     await page.context().close();
   },

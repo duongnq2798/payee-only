@@ -21,7 +21,7 @@ describe('while it is checked', () => {
   test('the state on BNB Chain stands there as soon as it is read', () => {
     expect(view(null).chain).toBeNull();
     expect(view({ ...(running[0] as ReceiptSnapshot), invoice: null }).chain).toBeNull();
-    expect(view({ ...(running[0] as ReceiptSnapshot), invoice: last('paid').invoice }).chain?.word).toBe('Paid');
+    expect(view({ ...(running[0] as ReceiptSnapshot), invoice: last('paid').invoice }).chain).toMatchObject({ word: 'Paid' });
   });
 });
 
@@ -44,11 +44,21 @@ describe('the verdict', () => {
     // A tick beside the time of the check would read as a yes.
     expect(head).toEqual({ mark: null, word: expect.stringMatching(/^Checked \d/) as string });
   });
-  test.each(NAMES)('%s: the headline, the reason and what is true besides are the words of the session', (n) => {
+  test.each(NAMES.filter((n) => n !== 'waits'))('%s: the headline, the reason and what is true besides are the words of the session', (n) => {
     const { check } = last(n);
     if (check.at !== 'done') throw new Error('not done');
     const { headline, why, also } = check.words;
     expect(view(last(n)).verdict).toMatchObject({ headline, reasons: [...(why ? [why.text] : []), ...also.map((a) => a.text)] });
+  });
+  test('all of the money waits: the headline says it, and nothing beside it says it again', () => {
+    const s = last('waits');
+    if (s.check.at !== 'done' || !s.invoice) throw new Error('not done');
+    expect(view(s, 'offered')).toMatchObject({ verdict: { headline: s.check.words.headline, reasons: [] }, chain: 'said', action: 'settle' });
+    // What the headline does not say stands there: an earlier payment, or that the state could not be read.
+    const why = s.check.words.why?.text;
+    const more = view({ ...s, invoice: { ...s.invoice, status: 'paid', totalPaid: s.invoice.pending } });
+    expect(more).toMatchObject({ verdict: { reasons: [why] }, chain: { word: 'Paid' } });
+    expect(view({ ...s, invoice: null })).toMatchObject({ verdict: { reasons: [why] }, chain: { word: 'Could not check' } });
   });
   test('not verifiable, because a check failed: refused', () => {
     const s = last('noRecord');
@@ -91,8 +101,8 @@ describe('the request on BNB Chain', () => {
   ])('%# is the state', (state, mark, word, text) => expect(view({ ...last('paid'), invoice: state }).chain).toEqual({ mark, word, text: text.replace(/(\d) USDT/g, '$1\u00a0USDT'), limit: null }));
   test('it stands there without a record of the route, called what it is', () => {
     expect(view(last('noRecord')).chain).toMatchObject({ mark: 'done', word: 'Paid', limit: 'This is about the request. It does not confirm this payment.' });
-    expect(view(failed).chain?.limit).not.toBeNull();
-    expect(view({ ...last('noRecord'), invoice: invoice('open', 0n, 0n) }).chain?.limit).toBeNull();
+    expect(view(failed).chain).toMatchObject({ limit: expect.any(String) });
+    expect(view({ ...last('noRecord'), invoice: invoice('open', 0n, 0n) }).chain).toMatchObject({ limit: null });
   });
   test('no answer is neither good nor bad news', () => {
     for (const s of [last('paid'), failed]) expect(view({ ...s, invoice: null }).chain).toMatchObject({ mark: 'unknown', word: 'Could not check' });

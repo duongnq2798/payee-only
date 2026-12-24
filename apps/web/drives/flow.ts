@@ -138,6 +138,24 @@ const stored = (page: Page): Promise<string[]> => page.evaluate(() => Object.key
 const offset = (page: Page): Promise<number> => page.evaluate(() => (JSON.parse(localStorage.getItem('payeeonly.simulated-world.v1') ?? '{}') as { offsetMs: number }).offsetMs);
 
 /** From an empty browser to a cheat that is refused, in one tab. */
+/** How many of these no scrolling brings out from under what lies over the page. */
+const hidden = (page: Page, selector: string): Promise<number> =>
+  page.evaluate((s) => {
+    const before = window.scrollY;
+    const covered = [...document.querySelectorAll(s)].filter((e) => {
+      e.scrollIntoView({ block: 'nearest' });
+      const reached = (at: number): boolean => {
+        window.scrollTo(0, at);
+        const { left, top, width, height } = e.getBoundingClientRect();
+        return [left + 4, left + width / 2, left + width - 4].every((x) => [top + 4, top + height - 4].every((y) => e.contains(document.elementFromPoint(x, y))));
+      };
+      const { top } = e.getBoundingClientRect();
+      return !reached(window.scrollY) && !reached(window.scrollY + top - 120);
+    });
+    window.scrollTo(0, before);
+    return covered.length;
+  }, selector);
+
 async function tour(open: Open, name: string, way: Way, view: View): Promise<void> {
   const { page, problems } = await open('/', view);
   see('the browser is empty', await stored(page), []);
@@ -188,6 +206,11 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await way.press(page, 'Settle to the payee');
   await question(page, 'Send this call on BNB Chain?');
   await at('the wallet asks about the settle');
+  see('checks that the question hides, once each of them was scrolled to', await hidden(page, '.check'), 0);
+  if (view.width >= DESKTOP.width) {
+    const right = await page.locator('section[aria-label="Simulated wallet"] h2').evaluate((e) => e.closest('[tabindex]')?.getBoundingClientRect().right ?? Infinity);
+    see('the question stands beside the checks and not over them', right <= ((await page.locator('.checks').boundingBox())?.x ?? 0), true);
+  }
   await way.press(page, 'Approve');
   await says(page, 'Paid on time from shielded funds');
   see('the checks', await page.locator('.check > .check-word').allInnerTexts(), Array(6).fill('Pass'));

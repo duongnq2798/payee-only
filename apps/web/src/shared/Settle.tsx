@@ -12,7 +12,7 @@ import { Link } from '../kit/link.tsx';
 import { Machine } from '../kit/machine.tsx';
 import { Notice } from '../kit/notice.tsx';
 import { Action } from '../kit/sheet.tsx';
-import { UNCLEAR, noticeHead, settlePlace, type Line, type Says, type SettleWhat, type Settling } from './settling.ts';
+import { NO_WALLET, UNCLEAR, noticeHead, settlePlace, type Entry, type Line, type Says, type SettleWhat, type Settling } from './settling.ts';
 
 /** From here on the results of one transaction are folded: fifty lines would push the list away. */
 const MANY = 6;
@@ -41,6 +41,9 @@ const Lines = ({ lines, simulated }: { lines: readonly Line[]; simulated: boolea
 
 const cost = (several: boolean): string => `It costs a small network fee in BNB. Anyone may press it, and the money can only go to the payee${several ? ' of each request' : ''}.`;
 
+const noWallet = (on: 'requests' | 'r'): string =>
+  `Anyone with a wallet for BNB Chain can settle. ${on === 'r' ? 'Open this receipt in the browser of your wallet.' : 'Add the request from its link in the browser of your wallet.'}`;
+
 function Said({ says, simulated, onLeave }: { says: Says; simulated: boolean; onLeave: () => void }): ReactNode {
   switch (says.at) {
     case 'cost':
@@ -51,7 +54,7 @@ function Said({ says, simulated, onLeave }: { says: Says; simulated: boolean; on
         </p>
       );
     case 'no-wallet':
-      return <p>Anyone with a wallet for BNB Chain can settle. {says.on === 'r' ? 'Open this receipt in the browser of your wallet.' : 'Add the request from its link in the browser of your wallet.'}</p>;
+      return <p>{noWallet(says.on)}</p>;
     case 'preparing':
       return (
         <p>
@@ -117,15 +120,52 @@ function Said({ says, simulated, onLeave }: { says: Says; simulated: boolean; on
 }
 
 type SettleProps = { at: Settling | null } & SettleWhat;
+type Kind = 'public' | 'outline';
 
 /** Whether `Settle` has anything to show there: money waits, or has just been settled. If not, the place is free for another action. */
 export const settlesHere = ({ at, ...what }: SettleProps): boolean => settlePlace(at, what) !== null;
 
+/** As high as the place for all that wait before anybody pressed. */
+export const SettleRoom = ({ at }: { at: Settling | null }) => {
+  const wallets = at?.snapshot.wallets ?? [];
+  if (at && wallets.length === 0) {
+    return (
+      <div className="action">
+        <p className="action-text">{NO_WALLET}</p>
+        <p className="reason">{noWallet('requests')}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="action">
+      {wallets.length > 1 && (
+        <div>
+          <p>Your wallet</p>
+          {wallets.map((w) => (
+            <p key={w.id} className="min-h-11" />
+          ))}
+        </div>
+      )}
+      <Button kind="outline" off={wallets.length > 1 && at?.snapshot.picked === null ? 'Choose a wallet' : null}>
+        Settle
+      </Button>
+      <p className="reason">{cost(true)}</p>
+    </div>
+  );
+};
+
+/** Whether all that wait can be settled with one press now. */
+export const settlesAll = ({ at, requests }: { at: Settling | null; requests: readonly Entry[] }): boolean => {
+  const place = settlePlace(at, { on: 'requests', requests });
+  return place !== null && 'label' in place.action;
+};
+
 /**
  * The place of the main action where money waits: a row of a sheet for one request, and for all that wait a block over the
  * list. Everything that changes stands under the button, so the button stays where it is from the press to the end.
+ * `kind`: beside the button for all that wait, the one for a single request steps back.
  */
-export function Settle({ at, ...what }: SettleProps) {
+export function Settle({ at, kind = 'public', ...what }: SettleProps & { kind?: Kind }) {
   const group = useId();
   const place = settlePlace(at, what);
   if (at === null || place === null) return null;
@@ -150,7 +190,7 @@ export function Settle({ at, ...what }: SettleProps) {
           {action.text}
         </p>
       ) : (
-        <Button kind="public" wide busy={action.busy !== null} busyWord={action.busy ?? 'Getting ready'} off={action.off} onPress={() => at.settle(press)}>
+        <Button kind={kind} wide busy={action.busy !== null} busyWord={action.busy ?? 'Getting ready'} off={action.off} onPress={() => at.settle(press)}>
           {action.label}
         </Button>
       )}

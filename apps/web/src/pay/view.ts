@@ -137,7 +137,7 @@ function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): M
     case 'wallet':
       return words('Compare both, then answer in Noir Wallet');
     case 'unclear':
-      return pay.at === 'unclear' && mayGiveUp(pay, answers) ? { is: 'press', press: 'give-up', text: 'Give this payment up', busyWord: 'Looking once more' } : words('Do not pay again yet');
+      return pay.at === 'unclear' && mayGiveUp(pay, answers) ? { is: 'press', press: 'give-up', text: 'Give this payment up', busyWord: 'Looking once more' } : words('First find out what the wallet did');
     case 'sent': {
       const stage = pay.at === 'sent' ? pay.track.stage : null;
       if (stage !== 'refunded' && stage !== 'failed') return { is: 'receipt' };

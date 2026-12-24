@@ -62,9 +62,6 @@ export function walletWords(e: unknown): string {
   return /[A-Za-z]/.test(words) ? words : 'no reason that can be shown';
 }
 
-/** An error text as a part of a sentence that has its own end. */
-export const withoutStop = (t: string): string => t.replace(/\.$/, '');
-
 // ---- Amounts ----
 
 /** A plain decimal ZEC string with at most 8 places to zatoshi; null for anything else. */

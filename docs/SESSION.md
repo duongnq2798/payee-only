@@ -305,7 +305,7 @@ With `simulated: true` the session takes the links out of the checks and puts "(
 
 The real ports come in three parts, so that a page brings only the code of what it asks (`BasePorts`, `SourcePorts`, `PayerPorts` in `src/ports.ts`). Each takes the window of the page.
 
-- `browserPorts()` (`@payeeonly/session/browser`), for every page: a public client of viem over the RPC list of the library without ranking, EIP-6963 discovery with the one injected provider as fallback, `localStorage`, `navigator.locks`, `crypto.getRandomValues`. `wallet_sendTransaction` is refused inside the EVM port, as in the gate page: one wallet window for one press.
+- `browserPorts()` (`@payeeonly/session/browser`), for every page: a client of viem with the used actions only over the RPC list of the library without ranking, EIP-6963 discovery with the one injected provider as fallback, `localStorage`, `navigator.locks`, `crypto.getRandomValues`. `wallet_sendTransaction` is refused inside the EVM port, as in the gate page: one wallet window for one press.
 - `sourcePorts()` (`@payeeonly/session/browser/sources`), for the page of the payer and for a receipt: `RouteClient` and `browserZcashSources()`.
 - `payerPorts()` (`@payeeonly/session/browser/payer`), for the page of the payer only: `NoirZcashWalletAdapter` 0.2.13 (`account()` uses `connect({ silent: true })`, which opens no window; `onChange` covers `accountChanged`, `chainChanged`, `disconnect`; what the adapter asks by itself after such an event waits while a payment request is open, M12), `assessRefundAddress` (for the refund address and, with the height of 5.5, for a deposit address), the public NEAR endpoint of `BRIDGE` in `src/config.ts` (5.7).
 

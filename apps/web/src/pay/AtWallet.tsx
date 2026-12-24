@@ -79,6 +79,7 @@ export function AtTheWallet({ pay, ownWindowOnly, now }: { pay: At<'wallet'>; ow
     place.current?.scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
   }, []);
   const left = now === null ? null : pay.askedAt + LIMITS.walletWindowMs - now;
+  const late = pay.overdue || (left !== null && left <= 0);
   return (
     <div ref={place} className="grid gap-4">
       <dl className="grid gap-4">
@@ -96,10 +97,15 @@ export function AtTheWallet({ pay, ownWindowOnly, now }: { pay: At<'wallet'>; ow
         </div>
       </dl>
       {ownWindowOnly && <p>{OWN_WINDOW.stuck}</p>}
-      {pay.overdue || (left !== null && left <= 0) ? (
+      {late ? (
         <p>The window should have closed by now. If the wallet still asks, answer there. If not, look at its Activity.</p>
       ) : (
         <Small>{left === null ? 'The window of the wallet closes by itself.' : `The window of the wallet closes by itself in ${span(left)}.`}</Small>
+      )}
+      {!ownWindowOnly && (
+        <p className="border-t border-line-sheet pt-4">
+          {late ? 'Once you approve, this page shows every step until the USDT is there.' : 'Once you approve, the route turns the ZEC into USDT and sends the exact amount to the address of this request. This page then shows every step.'}
+        </p>
       )}
     </div>
   );

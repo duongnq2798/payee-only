@@ -6,6 +6,7 @@ import { Action, Address, Button, Copy, Facts, Holding, Link, Machine, Mark, Row
 import { Everyone, Settle, SixChecks, type Settling } from '../shared/index.ts';
 import type { Original } from './cheat.ts';
 import type { ReceiptView } from './view.ts';
+import { toCheat } from './TryToCheat.tsx';
 import { VerdictRow } from './VerdictRow.tsx';
 
 export interface ReceiptSheetProps {
@@ -42,7 +43,8 @@ function Asked({ link, simulated }: { link: Original | null; simulated: boolean 
 function Known({ link, simulated }: { link: Original | null; simulated: boolean }) {
   const id = link && <Machine>{link.zcashTxid}</Machine>;
   return (
-    <div className="text-small [&_dt]:basis-full">
+    // On a phone the two short addresses stand beside their names.
+    <div className="text-small [&_dt]:basis-full @max-[29rem]/sheet:[&_div:not(:last-child)>dt]:basis-[min(11rem,100%)]">
       <Row>
         <Facts
           facts={[
@@ -75,23 +77,6 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
       Check again
     </Button>
   );
-  const tools = (
-    <Row>
-      <div className="flex flex-wrap gap-3">
-        {action !== 'check' && again(false)}
-        {link ? (
-          <Copy text={link.receiptLink} copy={copyText}>
-            Copy the link
-          </Copy>
-        ) : (
-          <Button kind="outline">Copy the link</Button>
-        )}
-        <Button kind="outline" onPress={onPrint}>
-          Print or save as PDF
-        </Button>
-      </div>
-    </Row>
-  );
   return (
     <Sheet
       level={1}
@@ -107,18 +92,36 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
           <>
             <div className="print:grid print:grid-cols-[5fr_6fr]">
               <Asked link={link} simulated={simulated} />
+              <div className="print:hidden">
+                {action === 'settle' && link && <Settle at={settling} on="r" request={{ ...link, state: receipt?.invoice ?? null }} />}
+                {action === 'check' && <Action>{again(true)}</Action>}
+              </div>
               <Known link={link} simulated={simulated} />
             </div>
             <div className="print:hidden">
-              {action === 'settle' && link && <Settle at={settling} on="r" request={{ ...link, state: receipt?.invoice ?? null }} />}
-              {action === 'check' && <Action>{again(true)}</Action>}
-              <div className="@max-[66.0625rem]/sheet:hidden">{tools}</div>
+              <Row>
+                <div className="flex flex-wrap gap-3">
+                  {action !== 'check' && again(false)}
+                  {link ? (
+                    <Copy text={link.receiptLink} copy={copyText}>
+                      Copy the link
+                    </Copy>
+                  ) : (
+                    <Button kind="outline">Copy the link</Button>
+                  )}
+                  <Button kind="outline" onPress={onPrint}>
+                    Print or save as PDF
+                  </Button>
+                  {/* It stands under the sheet. A link to a place would take the receipt out of the address. */}
+                  <Button kind="outline" onPress={toCheat}>
+                    Try to cheat
+                  </Button>
+                </div>
+              </Row>
             </div>
           </>
         }
       />
-      {/* On a narrow sheet the checks follow the terms, and the presses come after them. */}
-      <div className="@min-[66.0625rem]/sheet:hidden print:hidden">{tools}</div>
       {link && (
         <div className="hidden print:block">
           <Row>

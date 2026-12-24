@@ -24,6 +24,8 @@ export type Wait = { run: true } | { until: number } | null;
 export interface Timelapse {
   state(): TimeState;
   wait(): Wait;
+  /** The payment has come to its end: time has nothing left to do for it. */
+  ended(p: Payment): boolean;
   /** Looks again whether time has to run: after a change of the records, of a switch, or of the wallet. */
   look(): void;
   /** Counts the limits from now, also for a payment whose answer got lost. */
@@ -93,6 +95,7 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
     if (ENDS.includes(status) && (state !== 'running' || --tail < 0)) {
       over.add(p.depositAddress);
       tail = TAIL;
+      changed();
       return look();
     }
     const unseen = status === 'PENDING_DEPOSIT' && !p.mined;
@@ -123,6 +126,7 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
   return {
     state: () => state,
     wait: () => wait,
+    ended: (p) => !p.open || over.has(p.depositAddress),
     look,
     run() {
       since = clock.now();

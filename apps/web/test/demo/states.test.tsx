@@ -53,6 +53,12 @@ describe('in every state', () => {
       expect(tags.filter((t) => t.name === 'h2').length, name).toBe(s?.question ? 1 : 0);
     }
   });
+  test('one card of the wallet: while it asks, the resting one only keeps its place', () => {
+    for (const [name, page, s] of all) {
+      const cards = side(page, s).tags.filter((t) => t.attributes.get('class')?.includes('border-dashed'));
+      expect(cards.filter((t) => !t.attributes.get('class')?.includes('invisible')).length, name).toBe(1);
+    }
+  });
   test('what is switched on is said outside the folded part', () => {
     for (const [name, page, s] of all) {
       const { html } = side(page, s);

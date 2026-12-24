@@ -15,7 +15,7 @@ function lineOf(s: StageSnapshot): string[] {
   const { tour, time } = bandOf(s.page, s);
   const { wallet, wait, offer, on } = sideOf(s.page, s);
   return [
-    tour.map((t) => (t.href ? (t.current ? 'HERE' : 'link') : t.none ? (t.current ? 'HERE, none' : 'none') : 'unknown')).join(' '),
+    tour.map((t) => (t.href ? (t.current ? 'HERE' : t.next ? 'NEXT' : 'link') : t.none ? (t.current ? 'HERE, none' : 'none') : 'unknown')).join(' '),
     time?.press ?? '',
     wallet.at === 'asks' ? wallet.asks : '',
     wait?.press ?? '',
@@ -39,8 +39,17 @@ test('what stands in the band and beside the sheet', () => {
     running: ['link HERE link', 'Stop', '', '', '', ''],
     stopped: ['link HERE link', 'Go on faster', '', '', '', ''],
     switched: ['link HERE link', 'Stop', '', '', '', 'the bridge stands still, one Zcash source is down'],
+    arrived: ['link HERE NEXT', '', '', '', '', ''],
     lost: ['link HERE none', '', '', 'Let time run faster', '', 'the answer of the wallet gets lost'],
     unmined: ['link HERE link', '', '', 'Move the time to 12:00\u00a0UTC', '', 'no block takes the payment'],
+  });
+});
+
+describe('the way on after the payment', () => {
+  const next = (s: StageSnapshot): Array<string | null> => bandOf(s.page, s).tour.filter((t) => t.next).map((t) => t.href);
+  test('the receipt of the payment on the page, and only once it has come to its end', () => {
+    expect(next(pay.arrived)).toEqual([expect.stringMatching(/^\/demo\/r#v1\./)]);
+    for (const s of [pay.open, pay.asked, pay.running, pay.stopped, pay.lost, pay.unmined, ...Object.values(other)]) expect(next(s)).toEqual([]);
   });
 });
 
@@ -72,6 +81,13 @@ test('the wallet names what the page tells the person to compare, and the fee as
   const { question } = pay.asked;
   if (question?.ask !== 'pay') throw new Error('no payment');
   expect(walletOf('demo/pay', { ...pay.asked, question: { ...question, fee: null } })).toMatchObject({ also: [{ name: 'Site' }, { name: 'From' }] });
+});
+
+test('the question leaves the checks of a receipt in sight, and says what the resting wallet says for its place', () => {
+  const on = (page: 'demo/r' | 'demo/requests') => walletOf(page, { ...other.settle, page });
+  expect(on('demo/r')).toMatchObject({ at: 'asks', slim: true });
+  expect(on('demo/requests')).toMatchObject({ at: 'asks', slim: false });
+  expect(on('demo/r').says).toBe(walletOf('demo/r', other.r).says);
 });
 
 test('before the simulation is there nothing leads anywhere, and nothing is offered', () => {

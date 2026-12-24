@@ -2,7 +2,7 @@
 // what to do. "Nothing was sent" stands only where it is certain. A remote value reaches a text cut and written out.
 import type { TermsErrorCode } from '@zecpay/core';
 import { LIMITS } from './config.js';
-import { inUsdt } from './format.js';
+import { inUsdt, withoutStop } from './format.js';
 import type { Note, PayView, RefusalKind } from './types.js';
 
 const min = (ms: number): string => (ms === 60_000 ? '1 minute' : `${ms / 60_000} minutes`);
@@ -171,7 +171,7 @@ export const REFUSALS: Record<RefusalKind, (detail: string | null) => string> = 
   other: (detail) => `The route gave no amount (${detail}). Try again later.`,
 };
 
-export const chainUnread = (detail: string): string => `It is not known yet whether this request can be paid: ${detail}. Try again.`;
+export const chainUnread = (detail: string): string => `It is not known yet whether this request can be paid: ${withoutStop(detail)}. Try again.`;
 
 type Seen = Pick<Extract<PayView, { at: 'unclear' }>['seen'], 'at' | 'readable'>;
 /** What public data has shown for the payment (`pay.seen`), and whether a transaction id is known for one that was given up before it. */
@@ -259,6 +259,6 @@ export const BRIDGE_SAYS = {
   unreadBefore: () => 'It could not be checked whether the bridge that credits ZEC is working. This does not stop a payment. The bridge is checked again when you press Pay.',
   /** After the wallet was asked. The bridge may have recorded this payment before it stopped: that is not known here. */
   held: (since: string, sent: boolean) =>
-    `The bridge that credits ZEC has recorded nothing ${since}. ${sent ? 'If it has not recorded this payment yet, the payment waits until the bridge moves again. Do not pay again.' : 'If this payment was sent, it may have to wait until the bridge moves again.'}`,
+    `The bridge that credits ZEC has recorded nothing ${since}. ${sent ? 'If it has not recorded this payment yet, it is not known when, or whether, it will. Do not pay again.' : 'If this payment was sent, it is not known when, or whether, the bridge will record it.'}`,
   unreadAfter: () => 'It could not be checked whether the bridge that credits ZEC is working. Nothing is known from this about your payment.',
 };

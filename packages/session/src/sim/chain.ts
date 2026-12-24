@@ -2,11 +2,12 @@
 // viem and the library talk to it as to a real node. One block per second; the number of a block is its unix time.
 import { BNB_CHAIN_ID, MULTICALL3, SANCTIONS_ORACLE, USDT_BNB, USDT_DECIMALS, eip1167InitCode, invoiceFactoryAbi, invoiceSettledEvent } from '@zecpay/core';
 import {
-  createPublicClient, custom, decodeFunctionData, encodeAbiParameters, encodeErrorResult, encodeEventTopics, encodeFunctionResult, getContractAddress, isAddressEqual, keccak256,
+  createClient, custom, decodeFunctionData, encodeAbiParameters, encodeErrorResult, encodeEventTopics, encodeFunctionResult, getContractAddress, isAddressEqual, keccak256,
   multicall3Abi, numberToHex, parseAbi, type Address, type Hex,
 } from 'viem';
 import { bsc } from 'viem/chains';
 import type { Bnb } from '../ports.js';
+import { readerOf } from '../reader.js';
 import { fundingOf } from './route.js';
 import { bnbHash, patternedAccount, type Settled, type SettleTx, type Sim, type Transfer, type World } from './world.js';
 
@@ -226,6 +227,6 @@ export function simulatedChain(sim: Sim): Bnb {
     return answerRpc(sim, method, (params ?? []) as readonly unknown[]);
   };
   // No retry and no waiting inside viem: both would run on a timer of the system instead of the given clock.
-  const client = createPublicClient({ chain: bsc, transport: custom({ request }, { retryCount: 0 }) });
-  return { ...client, waitForTransactionReceipt: ({ hash }: { hash: Hex }) => client.getTransactionReceipt({ hash }) } as unknown as Bnb;
+  const reader = readerOf(createClient({ chain: bsc, transport: custom({ request }, { retryCount: 0 }) }));
+  return { ...reader, waitForTransactionReceipt: ({ hash }) => reader.getTransactionReceipt({ hash }) };
 }

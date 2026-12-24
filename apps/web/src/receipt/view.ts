@@ -23,8 +23,8 @@ export interface ReceiptView {
   /** At the head of the sheet. Without a mark once there is a verdict: the verdict has its own. */
   head: { mark: MarkState | null; word: string };
   verdict: Verdict;
-  /** Null: it is being read. */
-  chain: OnChain | null;
+  /** Null: it is being read. `said`: the headline has said it already. */
+  chain: OnChain | 'said' | null;
   /** When the page looks again, or that it has stopped. Null: nothing changes any more by itself. */
   next: string | null;
   /** What stands in the place of the main action. */
@@ -73,6 +73,11 @@ function nextOf(check: Done, at: number | null, now: number | null): string | nu
   return now >= at ? 'Looking now' : `The page looks again by itself in ${span(Math.max(at - now, 1000))}.`;
 }
 
+/** All of the money waits and none was settled: that is the headline, and the button is there for it. A sentence and a state would
+ *  say it twice more. What an earlier payment has moved is news, and stands there. */
+const saysAll = ({ result }: Done, invoice: ReceiptSnapshot['invoice']): boolean =>
+  result.verdict.code === 'AWAITING_SETTLEMENT' && invoice?.status === 'arrived' && invoice.totalPaid === 0n;
+
 /** Null as a snapshot: there is none yet, as in the static HTML. */
 export function receiptView(receipt: ReceiptSnapshot | null, { now, settles }: { now: number | null; settles: Settles }): ReceiptView {
   const check = receipt?.check;
@@ -91,10 +96,11 @@ export function receiptView(receipt: ReceiptSnapshot | null, { now, settles }: {
   if (check?.at === 'done') {
     const { headline, why, also } = check.words;
     const next = receipt?.nextCheckAt ?? null;
+    const isSaid = saysAll(check, receipt?.invoice ?? null);
     return {
       head: { mark: null, word: `Checked ${moment(check.finishedAt)}` },
-      verdict: { mark: markOf(check, next !== null), headline, reasons: [...(why ? [why.text] : []), ...also.map((a) => a.text)] },
-      chain,
+      verdict: { mark: markOf(check, next !== null), headline, reasons: [...(why && !isSaid ? [why.text] : []), ...also.map((a) => a.text)] },
+      chain: isSaid ? 'said' : chain,
       next: nextOf(check, next, now),
       action,
     };

@@ -13,11 +13,11 @@ const viewOf = async (name: string): Promise<NewView> => {
   return newView(await make());
 };
 /** What stands in the place of the main action. */
-const action = ({ action: a }: NewView): string => (a.at === 'copy' ? 'Copy the link' : [a.label, a.busy && 'busy', a.off].filter(Boolean).join(', '));
+const action = ({ action: a }: NewView): string => (a.at === 'copy' ? 'Copy the link' : [a.label, a.busy && 'busy', a.off && 'off'].filter(Boolean).join(', '));
 const address = ({ address: a }: NewView): string => (a.at === 'missing' ? a.text : a.at);
 const problems = ({ fields }: NewView): string[] => FIELDS.filter((f) => fields[f].problem !== null);
 
-const ABSENT = 'Fix the terms, The contracts are not on BNB Chain yet';
+const ABSENT = 'Fix the terms, off';
 const BOTH = 'It appears here as soon as the amount and your wallet are right.';
 const ROWS: Array<[name: string, action: string, address: string, notice: string | null, standing: NewView['standing']]> = [
   ['new-static', 'Fix the terms', BOTH, null, null],
@@ -131,7 +131,7 @@ describe('several at once', () => {
     expect(newView({ ...s, step: { at: 'form', refused: null } }).notice).toBeNull();
   });
 
-  test('without the contracts the button says why, whatever stands in the fields', async () => {
-    expect(newView(form({ typed: { amount: '1,200' }, said: FIELDS, real: { deployed: false } })).action).toMatchObject({ off: 'The contracts are not on BNB Chain yet' });
+  test('without the contracts the button is off, whatever stands in the fields, and why stands above them', async () => {
+    expect(newView(form({ typed: { amount: '1,200' }, said: FIELDS, real: { deployed: false } }))).toMatchObject({ standing: 'above', action: { off: true } });
   });
 });

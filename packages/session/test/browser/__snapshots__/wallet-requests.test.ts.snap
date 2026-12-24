@@ -1,0 +1,1473 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`connecting > a wallet that does not know BNB Chain is told all about it 1`] = `
+{
+  "answer": "0x5151515151515151515151515151515151515151",
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+    "{"method":"wallet_addEthereumChain","params":[{"chainId":"0x38","chainName":"BNB Smart Chain","nativeCurrency":{"decimals":18,"name":"BNB","symbol":"BNB"},"rpcUrls":["https://56.rpc.thirdweb.com"],"blockExplorerUrls":["https://bscscan.com"]}]}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+    "{"method":"eth_chainId"}",
+  ],
+}
+`;
+
+exports[`connecting > and refuses it 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+    "{"method":"wallet_addEthereumChain","params":[{"chainId":"0x38","chainName":"BNB Smart Chain","nativeCurrency":{"decimals":18,"name":"BNB","symbol":"BNB"},"rpcUrls":["https://56.rpc.thirdweb.com"],"blockExplorerUrls":["https://bscscan.com"]}]}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet could not add BNB Chain: User rejected the request. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "lines": [
+    "AppError: the wallet could not add BNB Chain: User rejected the request. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+}
+`;
+
+exports[`connecting > on BNB Chain 1`] = `
+{
+  "answer": "0x5151515151515151515151515151515151515151",
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+    "{"method":"eth_chainId"}",
+  ],
+}
+`;
+
+exports[`connecting > still on another chain after the switch 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+    "{"method":"eth_chainId"}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet is on chain id 1, not 56 (BNB Chain); nothing was sent",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "lines": [
+    "AppError: the wallet is on chain id 1, not 56 (BNB Chain); nothing was sent",
+  ],
+}
+`;
+
+exports[`connecting > the chain id cannot be read 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+    "{"method":"eth_chainId"}",
+  ],
+  "error": {
+    "cause": {
+      "code": -32603,
+      "data": undefined,
+      "details": undefined,
+      "message": "simulated words",
+      "name": "Error",
+      "short": undefined,
+      "status": undefined,
+      "viem": false,
+    },
+    "code": -32603,
+    "data": undefined,
+    "details": "simulated words",
+    "message": "An internal error was received.
+
+Details: simulated words
+Version: viem",
+    "name": "InternalRpcError",
+    "short": "An internal error was received.",
+    "status": undefined,
+    "viem": true,
+  },
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "Error -32603: simulated words",
+  ],
+}
+`;
+
+exports[`connecting > the question for the account fails: -32000 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "Error -32000: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32001 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "ResourceNotFoundRpcError -32001: Requested resource not found.",
+    "Error -32001: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32002 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "ResourceUnavailableRpcError -32002: Requested resource not available.",
+    "Error -32002: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32003 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "TransactionRejectedRpcError -32003: Transaction creation failed.",
+    "Error -32003: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32004 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "MethodNotSupportedRpcError -32004: Method "eth_requestAccounts" is not supported.",
+    "Error -32004: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32005 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "Error -32005: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32006 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "JsonRpcVersionUnsupportedError -32006: Version of JSON-RPC protocol is not supported.",
+    "Error -32006: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32600 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "InvalidRequestRpcError -32600: JSON is not a valid request object.",
+    "Error -32600: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32601 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_requestAccounts" does not exist / is not available.",
+    "Error -32601: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32602 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "Error -32602: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32603 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "Error -32603: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: -32700 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "ParseRpcError -32700: Invalid JSON was received by the server. An error occurred on the server while parsing the JSON text.",
+    "Error -32700: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 4001 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UserRejectedRequestError 4001: User rejected the request.",
+    "Error 4001: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 4100 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UnauthorizedProviderError 4100: The requested method and/or account has not been authorized by the user.",
+    "Error 4100: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 4200 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UnsupportedProviderMethodError 4200: The Provider does not support the requested method.",
+    "Error 4200: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 4900 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "ProviderDisconnectedError 4900: The Provider is disconnected from all chains.",
+    "Error 4900: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 4901 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "ChainDisconnectedError 4901: The Provider is not connected to the requested chain.",
+    "Error 4901: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 5000 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UserRejectedRequestError 4001: User rejected the request.",
+    "Error 5000: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: 12345 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UnknownRpcError -1: An unknown RPC error occurred.",
+    "Error 12345: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: a text 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UnknownRpcError -1: An unknown RPC error occurred.",
+    "thrown: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the question for the account fails: no code 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": undefined,
+  "lines": [
+    "UnknownRpcError -1: An unknown RPC error occurred.",
+    "Error: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32000 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32001 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32002 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32003 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32004 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32005 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32006 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32600 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32601 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32602 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32603 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: -32700 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 4001 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 4100 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 4200 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 4900 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 4901 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 5000 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: 12345 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: a text 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > the switch fails: no code 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+    "{"method":"wallet_switchEthereumChain","params":[{"chainId":"0x38"}]}",
+  ],
+  "error": undefined,
+  "lines": [
+    "AppError: the wallet did not switch to BNB Chain: simulated words. Add BNB Smart Chain in your wallet by hand (chain id 56, currency BNB, RPC https://bsc-dataseed.bnbchain.org, explorer https://bscscan.com), select it, then try again.",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`connecting > with an account that is no address 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "Address "me" is invalid.
+
+- Address must be a hex value of 20 bytes (40 hex characters).
+- Address must match its checksum counterpart.
+
+Version: viem",
+    "name": "InvalidAddressError",
+    "short": "Address "me" is invalid.",
+    "status": undefined,
+    "viem": true,
+  },
+  "lines": [
+    "InvalidAddressError: Address "me" is invalid.",
+  ],
+}
+`;
+
+exports[`connecting > without an account 1`] = `
+{
+  "asked": [
+    "{"method":"eth_requestAccounts"}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet returned no account; nothing was sent",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "lines": [
+    "AppError: the wallet returned no account; nothing was sent",
+  ],
+}
+`;
+
+exports[`the transaction that settles > an answer that is no hash 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet answered with something that is not a transaction hash",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "handedOver": 1,
+  "lines": [
+    "AppError: the wallet answered with something that is not a transaction hash",
+  ],
+  "sent": [
+    [
+      {
+        "data": "0x1234",
+        "from": "0x5151515151515151515151515151515151515151",
+        "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "value": "0x0",
+      },
+    ],
+  ],
+}
+`;
+
+exports[`the transaction that settles > every word and field of an error 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": {
+    "cause": {
+      "cause": {
+        "cause": {
+          "code": -32000,
+          "data": undefined,
+          "details": undefined,
+          "message": "insufficient funds for gas",
+          "name": "Error",
+          "short": undefined,
+          "status": undefined,
+          "viem": false,
+        },
+        "code": -32000,
+        "data": undefined,
+        "details": "insufficient funds for gas",
+        "message": "Missing or invalid parameters.
+Double check you have provided the correct parameters.
+
+Details: insufficient funds for gas
+Version: viem",
+        "name": "InvalidInputRpcError",
+        "short": "Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+        "status": undefined,
+        "viem": true,
+      },
+      "code": undefined,
+      "data": undefined,
+      "details": "insufficient funds for gas",
+      "message": "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.
+
+This error could arise when the account does not have enough funds to:
+ - pay for the total gas fee,
+ - pay for the value to send.
+ 
+The cost of the transaction is calculated as \`gas * gas fee + value\`, where:
+ - \`gas\` is the amount of gas needed for transaction to execute,
+ - \`gas fee\` is the gas fee,
+ - \`value\` is the amount of ether to send to the recipient.
+
+Details: insufficient funds for gas
+Version: viem",
+      "name": "InsufficientFundsError",
+      "short": "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.",
+      "status": undefined,
+      "viem": true,
+    },
+    "code": undefined,
+    "data": undefined,
+    "details": "insufficient funds for gas",
+    "message": "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.
+
+This error could arise when the account does not have enough funds to:
+ - pay for the total gas fee,
+ - pay for the value to send.
+ 
+The cost of the transaction is calculated as \`gas * gas fee + value\`, where:
+ - \`gas\` is the amount of gas needed for transaction to execute,
+ - \`gas fee\` is the gas fee,
+ - \`value\` is the amount of ether to send to the recipient.
+ 
+Request Arguments:
+  chain:  BNB Smart Chain (id: 56)
+  from:   0x5151515151515151515151515151515151515151
+  to:     0xfafafafafafafafafafafafafafafafafafafafa
+  value:  0 BNB
+  data:   0x1234
+
+Details: insufficient funds for gas
+Version: viem",
+    "name": "TransactionExecutionError",
+    "short": "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.",
+    "status": undefined,
+    "viem": true,
+  },
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.",
+    "InsufficientFundsError: The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "Error -32000: insufficient funds for gas",
+  ],
+  "sent": [
+    [
+      {
+        "data": "0x1234",
+        "from": "0x5151515151515151515151515151515151515151",
+        "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "value": "0x0",
+      },
+    ],
+  ],
+}
+`;
+
+exports[`the transaction that settles > for another account now 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet is on another account now; nothing was sent",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "handedOver": 0,
+  "lines": [
+    "AppError: the wallet is on another account now; nothing was sent",
+  ],
+  "sent": [],
+}
+`;
+
+exports[`the transaction that settles > its fields, and what is asked around it 1`] = `
+{
+  "answer": "0xabababababababababababababababababababababababababababababababab",
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "handedOver": 1,
+  "sent": [
+    [
+      {
+        "data": "0x1234",
+        "from": "0x5151515151515151515151515151515151515151",
+        "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "value": "0x0",
+      },
+    ],
+  ],
+}
+`;
+
+exports[`the transaction that settles > on another chain 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet is on chain id 1, not 56 (BNB Chain); nothing was sent",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "handedOver": 0,
+  "lines": [
+    "AppError: the wallet is on chain id 1, not 56 (BNB Chain); nothing was sent",
+  ],
+  "sent": [],
+}
+`;
+
+exports[`the transaction that settles > the accounts cannot be read 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+  ],
+  "error": {
+    "cause": {
+      "code": 4100,
+      "data": undefined,
+      "details": undefined,
+      "message": "simulated words",
+      "name": "Error",
+      "short": undefined,
+      "status": undefined,
+      "viem": false,
+    },
+    "code": 4100,
+    "data": undefined,
+    "details": "simulated words",
+    "message": "The requested method and/or account has not been authorized by the user.
+
+Details: simulated words
+Version: viem",
+    "name": "UnauthorizedProviderError",
+    "short": "The requested method and/or account has not been authorized by the user.",
+    "status": undefined,
+    "viem": true,
+  },
+  "handedOver": 0,
+  "lines": [
+    "UnauthorizedProviderError 4100: The requested method and/or account has not been authorized by the user.",
+    "Error 4100: simulated words",
+  ],
+  "sent": [],
+}
+`;
+
+exports[`the transaction that settles > the wallet changes its chain between the two looks at it 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+  ],
+  "error": {
+    "cause": {
+      "code": undefined,
+      "data": undefined,
+      "details": undefined,
+      "message": "The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 56 – BNB Smart Chain).
+
+Current Chain ID:  1
+Expected Chain ID: 56 – BNB Smart Chain
+
+Version: viem",
+      "name": "ChainMismatchError",
+      "short": "The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 56 – BNB Smart Chain).",
+      "status": undefined,
+      "viem": true,
+    },
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 56 – BNB Smart Chain).
+
+Current Chain ID:  1
+Expected Chain ID: 56 – BNB Smart Chain
+ 
+Request Arguments:
+  chain:  BNB Smart Chain (id: 56)
+  from:   0x5151515151515151515151515151515151515151
+  to:     0xfafafafafafafafafafafafafafafafafafafafa
+  value:  0 BNB
+  data:   0x1234
+
+Version: viem",
+    "name": "TransactionExecutionError",
+    "short": "The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 56 – BNB Smart Chain).",
+    "status": undefined,
+    "viem": true,
+  },
+  "handedOver": 0,
+  "lines": [
+    "TransactionExecutionError: The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 56 – BNB Smart Chain).",
+    "ChainMismatchError: The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 56 – BNB Smart Chain).",
+  ],
+  "sent": [],
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32000 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "Error -32000: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32001 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Requested resource not found.",
+    "ResourceNotFoundRpcError -32001: Requested resource not found.",
+    "Error -32001: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32002 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Requested resource not available.",
+    "ResourceUnavailableRpcError -32002: Requested resource not available.",
+    "Error -32002: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32003 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Transaction creation failed.",
+    "TransactionRejectedRpcError -32003: Transaction creation failed.",
+    "Error -32003: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32004 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Method "eth_sendTransaction" is not supported.",
+    "MethodNotSupportedRpcError -32004: Method "eth_sendTransaction" is not supported.",
+    "Error -32004: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32005 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "Error -32005: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32006 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Version of JSON-RPC protocol is not supported.",
+    "JsonRpcVersionUnsupportedError -32006: Version of JSON-RPC protocol is not supported.",
+    "Error -32006: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32600 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: JSON is not a valid request object.",
+    "InvalidRequestRpcError -32600: JSON is not a valid request object.",
+    "Error -32600: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32601 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: The method "eth_sendTransaction" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_sendTransaction" does not exist / is not available.",
+    "Error -32601: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32602 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "Error -32602: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32603 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "Error -32603: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: -32700 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: Invalid JSON was received by the server. An error occurred on the server while parsing the JSON text.",
+    "ParseRpcError -32700: Invalid JSON was received by the server. An error occurred on the server while parsing the JSON text.",
+    "Error -32700: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 4001 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: User rejected the request.",
+    "UserRejectedRequestError 4001: User rejected the request.",
+    "Error 4001: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 4100 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: The requested method and/or account has not been authorized by the user.",
+    "UnauthorizedProviderError 4100: The requested method and/or account has not been authorized by the user.",
+    "Error 4100: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 4200 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: The Provider does not support the requested method.",
+    "UnsupportedProviderMethodError 4200: The Provider does not support the requested method.",
+    "Error 4200: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 4900 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: The Provider is disconnected from all chains.",
+    "ProviderDisconnectedError 4900: The Provider is disconnected from all chains.",
+    "Error 4900: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 4901 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: The Provider is not connected to the requested chain.",
+    "ChainDisconnectedError 4901: The Provider is not connected to the requested chain.",
+    "Error 4901: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 5000 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: User rejected the request.",
+    "UserRejectedRequestError 4001: User rejected the request.",
+    "Error 5000: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: 12345 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: An unknown RPC error occurred.",
+    "UnknownRpcError -1: An unknown RPC error occurred.",
+    "Error 12345: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: a text 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: An unknown RPC error occurred.",
+    "UnknownRpcError -1: An unknown RPC error occurred.",
+    "thrown: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > the wallet fails: no code 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_sendTransaction","params":[{"data":"0x1234","from":"0x5151515151515151515151515151515151515151","to":"0xfafafafafafafafafafafafafafafafafafafafa","value":"0x0"}]}",
+  ],
+  "error": undefined,
+  "handedOver": 1,
+  "lines": [
+    "TransactionExecutionError: An unknown RPC error occurred.",
+    "UnknownRpcError -1: An unknown RPC error occurred.",
+    "Error: simulated words",
+  ],
+  "sent": undefined,
+}
+`;
+
+exports[`the transaction that settles > without an account now 1`] = `
+{
+  "asked": [
+    "{"method":"eth_chainId"}",
+    "{"method":"eth_accounts"}",
+  ],
+  "error": {
+    "code": undefined,
+    "data": undefined,
+    "details": undefined,
+    "message": "the wallet is on another account now; nothing was sent",
+    "name": "AppError",
+    "short": undefined,
+    "status": undefined,
+    "viem": false,
+  },
+  "handedOver": 0,
+  "lines": [
+    "AppError: the wallet is on another account now; nothing was sent",
+  ],
+  "sent": [],
+}
+`;

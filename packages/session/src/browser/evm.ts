@@ -1,6 +1,7 @@
 // The wallet that signs `settle` on BNB Chain: discovery by EIP-6963, and one checked transaction per press.
 import { BNB_CHAIN_ID, remoteText } from '@zecpay/core';
-import { createWalletClient, custom, isAddressEqual } from 'viem';
+import { createClient, custom, isAddressEqual } from 'viem';
+import { addChain, getAddresses, getChainId, requestAddresses, sendTransaction, switchChain } from 'viem/actions';
 import { bsc } from 'viem/chains';
 import type { EvmWalletInfo, EvmWallets, Stop } from '../ports.js';
 import { AppError, ensureChain, evmHashFromAnswer } from '../rules.js';
@@ -67,9 +68,9 @@ export function evmWallets(providers: EvmProviders): EvmWallets {
     return p;
   };
   // No retry of anything a wallet is asked: viem repeats failed requests by default.
-  const clientOf = (provider: Eip1193) => createWalletClient({ chain: bsc, transport: custom(provider, { retryCount: 0 }) });
+  const clientOf = (provider: Eip1193) => createClient({ chain: bsc, transport: custom(provider, { retryCount: 0 }) });
   const assertChain = async (provider: Eip1193): Promise<void> => {
-    const id = await clientOf(provider).getChainId();
+    const id = await getChainId(clientOf(provider));
     if (id !== BNB_CHAIN_ID) throw new AppError(`the wallet is on chain id ${remoteText(id)}, not ${BNB_CHAIN_ID} (BNB Chain); nothing was sent`);
   };
   return {
@@ -78,16 +79,16 @@ export function evmWallets(providers: EvmProviders): EvmWallets {
     async prepare(id) {
       const provider = providerOf(id);
       const c = clientOf(provider);
-      const [account] = await c.requestAddresses();
+      const [account] = await requestAddresses(c);
       if (!account) throw new AppError('the wallet returned no account; nothing was sent');
-      await ensureChain({ switchChain: () => c.switchChain({ id: BNB_CHAIN_ID }), addChain: () => c.addChain({ chain: bsc }) });
+      await ensureChain({ switchChain: () => switchChain(c, { id: BNB_CHAIN_ID }), addChain: () => addChain(c, { chain: bsc }) });
       await assertChain(provider);
       return account;
     },
     async send({ id, account, tx, asked }) {
       const provider = providerOf(id);
       await assertChain(provider);
-      const [now] = await clientOf(provider).getAddresses();
+      const [now] = await getAddresses(clientOf(provider));
       if (!now || !isAddressEqual(now, account)) throw new AppError('the wallet is on another account now; nothing was sent');
       // viem asks for the chain id once more by itself, so the hand-over is seen at the provider. After some errors of
       // eth_sendTransaction viem asks again with wallet_sendTransaction: a second window for one press, whose answer
@@ -99,7 +100,7 @@ export function evmWallets(providers: EvmProviders): EvmWallets {
           return provider.request(a);
         },
       };
-      return evmHashFromAnswer(await clientOf(watched).sendTransaction({ account, chain: bsc, to: tx.to, data: tx.data, value: 0n }));
+      return evmHashFromAnswer(await sendTransaction(clientOf(watched), { account, chain: bsc, to: tx.to, data: tx.data, value: 0n }));
     },
   };
 }

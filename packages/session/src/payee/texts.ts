@@ -3,8 +3,7 @@
 import { MAX_REFERENCE_BYTES } from '@zecpay/core';
 import type { Hex } from 'viem';
 import { LIMITS } from '../config.js';
-import { inUsdt } from '../format.js';
-import { withoutStop } from '../rules.js';
+import { inUsdt, withoutStop } from '../format.js';
 import type { DraftProblem, Note } from '../types.js';
 
 const note = (code: string, text: string): Note => ({ code, text });

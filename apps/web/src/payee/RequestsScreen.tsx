@@ -3,9 +3,9 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Hex } from 'viem';
 import { copyText } from '../ground/copy.ts';
 import type { PageProps } from '../ground/page.ts';
-import { Button, Copy, Folded, Holding, Machine, Mark, Notice, Row, Sheet } from '../kit/index.ts';
+import { Button, Copy, Folded, Holding, InPlace, Machine, Mark, Notice, Row, Sheet } from '../kit/index.ts';
 import { pageOf, pathOf } from '../pages.ts';
-import { PageFrame, Settle, settlesHere, type Settling } from '../shared/index.ts';
+import { PageFrame, Settle, SettleRoom, settlesAll, settlesHere, type Settling } from '../shared/index.ts';
 import { ADD, AddLink } from './AddLink.tsx';
 import { CheckAgain } from './CheckAgain.tsx';
 import { HeldSheet, RequestSheet } from './RequestSheet.tsx';
@@ -21,8 +21,10 @@ interface RequestsActions {
 }
 
 /** Two columns from here on, and the open sheet stands in the second. One track takes what the sheet is higher than the list. */
-const GRID = 'min-h-dvh min-[60rem]:grid min-[60rem]:grid-cols-2 min-[60rem]:grid-rows-[repeat(399,auto)_1fr] min-[60rem]:gap-x-12';
+const GRID = 'min-[60rem]:grid min-[60rem]:grid-cols-2 min-[60rem]:grid-rows-[repeat(399,auto)_1fr] min-[60rem]:gap-x-12';
 const LEFT = 'min-[60rem]:col-start-1';
+/** A list is as high as the window, whichever sheet is open: the foot does not come up and go again. An empty one has none. */
+const HIGH = 'min-h-dvh';
 /** The rule of a tab: thicker over the one that is chosen. */
 const ROW =
   'relative block min-h-11 w-full cursor-pointer py-3 text-start before:absolute before:inset-x-0 before:top-0 before:origin-top before:scale-y-[0.3333] before:border-t-[3px] before:border-line before:transition-transform before:content-[""] aria-[current]:before:scale-y-100 aria-[current]:before:border-ink';
@@ -73,22 +75,13 @@ export function RequestsScreen({ name, band, beside, book, now, chosen, settling
   const view = listOf(book, chosen);
   const { simulated } = pageOf(name);
   const low = band !== undefined;
-  const page = (inside: ReactNode): ReactNode => (
+  const page = (inside: ReactNode, high = true): ReactNode => (
     <PageFrame name={name} band={band}>
-      <div className={GRID}>
+      <div className={`${GRID} ${high ? HIGH : ''}`}>
         {inside}
         {beside && <div className={`pt-6 min-[60rem]:pt-10 ${LEFT}`}>{beside}</div>}
       </div>
     </PageFrame>
-  );
-  const addSheet = (
-    <Right low={low}>
-      <Sheet title={ADD}>
-        <Row>
-          <AddLink add={actions.add} />
-        </Row>
-      </Sheet>
-    </Right>
   );
   switch (view.at) {
     case 'held':
@@ -131,8 +124,15 @@ export function RequestsScreen({ name, band, beside, book, now, chosen, settling
               <Button href={pathOf(simulated ? 'demo/new' : 'new')}>Request a payment</Button>
             </p>
           </Title>
-          {addSheet}
+          {/* Beside the list that is to come, and quieter than it: no sheet, because it is no request yet. */}
+          <Right low={low}>
+            <section className="grid gap-3 border-t border-line pt-4">
+              <h2 className="text-title">{ADD}</h2>
+              <AddLink add={actions.add} />
+            </section>
+          </Right>
         </>,
+        false,
       );
     case 'list':
       return page(<List view={view} low={low} simulated={simulated} now={now} settling={settling} actions={actions} />);
@@ -183,7 +183,12 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
     <>
       <Title>
         <p className="text-title">{view.waits ?? <Holding like="Nothing waits to be settled" name="Being read" />}</p>
-        {settlesHere(all) && <Settle {...all} />}
+        {/* One request is settled on its sheet. From two on the place is there before the money: no row moves when it comes. */}
+        {(entries.length > 1 || settlesHere(all)) && (
+          <InPlace room={<SettleRoom at={settling} />}>
+            {settlesHere(all) ? <Settle {...all} /> : <p className="max-w-text">USDT that arrives waits at the address of its request until somebody settles it. When two or more requests have some, one press here settles all of them.</p>}
+          </InPlace>
+        )}
         {view.error !== null && (
           <Notice mark="unknown" word="Not in the list">
             {view.error}
@@ -223,6 +228,7 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
                     simulated={simulated}
                     now={now}
                     at={settling}
+                    besideAll={settlesAll(all)}
                     check={actions.check}
                     remove={() => {
                       const removed = actions.remove(e.invoiceId);

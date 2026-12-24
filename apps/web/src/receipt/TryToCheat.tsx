@@ -1,5 +1,5 @@
 import type { ReceiptSnapshot } from '@payeeonly/session';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { inUsdt, moment, usdt } from '../ground/format.ts';
 import { Address, Button, Field, type MarkState } from '../kit/index.ts';
@@ -51,9 +51,16 @@ function outcomeOf(forged: Forged, result: TryToCheatProps['result']): { mark: M
 const CELL = 'px-4 min-[30rem]:px-6 pb-3 @max-[16rem]:block';
 const Side = ({ name }: { name: string }) => <span className="hidden text-small font-normal text-ink-2 @max-[16rem]:block">{name}</span>;
 
+const ID = 'try-to-cheat';
+/** Brings a person here. Whoever goes by keyboard goes on from the heading. */
+export function toCheat(): void {
+  const heading = document.getElementById(ID);
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: 'start' });
+}
+
 /** The same receipt with one of its terms changed, beside the one above. */
 export function TryToCheat({ original, wanted, forged, problem, result, onType, onLeave, onCheck, onPress }: TryToCheatProps) {
-  const id = useId();
   const { terms, invoiceAddress } = original;
   const outcome = outcomeOf(forged, result);
   useAnnounce(result && forged.at === 'changed' && outcome.mark !== 'now' ? `The changed receipt: ${outcome.word}` : null);
@@ -70,10 +77,10 @@ export function TryToCheat({ original, wanted, forged, problem, result, onType, 
     ['A later expiry', { change: 'expiry' }],
   ];
   return (
-    <section aria-labelledby={id} className="mt-16 grid items-start gap-x-12 gap-y-8 min-[60rem]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] print:hidden">
+    <section aria-labelledby={ID} className="mt-16 grid items-start gap-x-12 gap-y-8 min-[60rem]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] print:hidden">
       <div className="grid gap-6">
         <div className="grid gap-3">
-          <h2 id={id} className="text-section">
+          <h2 id={ID} tabIndex={-1} className="scroll-mt-24 text-section">
             Try to cheat
           </h2>
           <p className="max-w-text text-lead">Change the amount in this receipt. The checks run again on the changed one.</p>

@@ -55,7 +55,7 @@ function TryAnAddress() {
             <p className="font-medium">
               <Mark state="done">Fits</Mark>
             </p>
-            <p className="mt-1">Capital and small letters fit together.</p>
+            <p className="mt-1 max-w-text">Capital and small letters fit together. They follow from the address itself, so one wrong character almost always breaks them.</p>
           </>
         )}
       </InPlace>

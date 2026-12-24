@@ -39,3 +39,6 @@ export const moment = (ms: number): string => `${day(ms)}, ${clock(ms)}`;
 
 /** "0xb0Ea…829d", for an address, an id or a hash that is named and not compared. */
 export const shortHex = (text: string): string => (text.length > 12 ? `${text.slice(0, 6)}…${text.slice(-4)}` : text);
+
+/** An error text as a part of a sentence that has its own end. */
+export const withoutStop = (t: string): string => t.replace(/\.$/, '');

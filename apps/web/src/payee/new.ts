@@ -82,9 +82,9 @@ export interface NewView {
   /** The expiry where the reader is. */
   local: string | null;
   address: { at: 'missing'; text: string } | { at: 'computed' | 'in-use'; address: Address };
-  /** How it stands with the contracts: once, above the fields or at the main action. */
+  /** How it stands with the contracts: once, above the fields or at the main action. Above, it is also why the button is off. */
   standing: 'above' | 'action' | null;
-  action: { at: 'fix'; label: string; busy: boolean; off: string | null } | { at: 'copy' };
+  action: { at: 'fix'; label: string; busy: boolean; off: boolean } | { at: 'copy' };
   note: string;
   /** Under the main action, so that this one stays where it is. */
   notice: { mark: MarkState; word: string; text: string } | null;
@@ -171,7 +171,7 @@ export function newView(s: NewSnapshot): NewView {
       at: 'fix',
       label: refused !== null && AGAIN.includes(refused.code) ? 'Try again' : 'Fix the terms',
       busy: step.at === 'checking',
-      off: absent ? 'The contracts are not on BNB Chain yet' : null,
+      off: absent,
     },
     note: 'Then nobody can change them, not even you.',
     notice: refused && { ...(REFUSED[refused.code] ?? { mark: 'refused', word: 'Refused' }), text: refused.text },

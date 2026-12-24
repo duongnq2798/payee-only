@@ -13,10 +13,13 @@ interface UnclearProps {
   now: number | null;
 }
 
-/** The wallet was asked, and nobody knows whether it sent. The calmest screen: what is known, where to look, and no haste. */
+/** The wallet was asked, and nobody knows whether it sent. The calmest screen: what not to do, what is known, where to look, and no haste. */
 export const Unclear = ({ pay, bridge, slip, actions, now }: UnclearProps) => (
   <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-    <p>{pay.text}</p>
+    <div className="grid gap-2">
+      <p className="text-section">Do not pay again yet</p>
+      <p>{pay.text}</p>
+    </div>
     <Facts
       facts={[
         { name: 'Amount', value: <Amount value={zec(pay.zec)} unit="ZEC" /> },

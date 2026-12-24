@@ -27,6 +27,8 @@ interface PressProps extends Look {
   busyWord?: string;
   /** Why it cannot be pressed. It can still be reached by keyboard, and then says so. */
   off?: string | null;
+  /** The id of what says that already, where it stands on the page. */
+  offBy?: string | undefined;
 }
 
 /** Two labels in one place, one of them shown. The place is as wide as the longer one, so a change moves nothing. */
@@ -51,8 +53,8 @@ export function Button(props: LinkProps | PressProps) {
       </a>
     );
   }
-  const { onPress, submit, busyWord, off } = props;
-  const still = busy || Boolean(off);
+  const { onPress, submit, busyWord, off, offBy } = props;
+  const still = busy || Boolean(off) || offBy !== undefined;
   return (
     <>
       <button
@@ -60,7 +62,7 @@ export function Button(props: LinkProps | PressProps) {
         type={submit ? 'submit' : 'button'}
         aria-disabled={still || undefined}
         aria-busy={busy || undefined}
-        aria-describedby={off ? reason : undefined}
+        aria-describedby={off ? reason : offBy}
         // Not `disabled`: that would take the focus away, and with it the way to the reason.
         onClick={(e) => (still ? e.preventDefault() : onPress?.())}
       >

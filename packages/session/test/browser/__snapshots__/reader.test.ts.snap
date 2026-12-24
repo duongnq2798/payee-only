@@ -1,0 +1,2113 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a node that answers > getBlock 1`] = `
+{
+  "answer": {
+    "baseFeePerGas": 0n,
+    "blobGasUsed": undefined,
+    "difficulty": 2n,
+    "excessBlobGas": undefined,
+    "gasLimit": 5n,
+    "gasUsed": 5n,
+    "hash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+    "logsBloom": null,
+    "nonce": null,
+    "number": 1000n,
+    "size": 5n,
+    "timestamp": 1694498816n,
+    "totalDifficulty": null,
+    "transactions": [
+      "0xabababababababababababababababababababababababababababababababab",
+    ],
+  },
+  "asked": [
+    "     0 ms  rpc 0  POST eth_getBlockByNumber ["0x3e8",false]",
+  ],
+}
+`;
+
+exports[`a node that answers > getBlockReceipts 1`] = `
+{
+  "answer": [
+    {
+      "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+      "blockNumber": 1000n,
+      "contractAddress": null,
+      "cumulativeGasUsed": 21000n,
+      "effectiveGasPrice": 5n,
+      "from": "0x5151515151515151515151515151515151515151",
+      "gasUsed": 21000n,
+      "logs": [
+        {
+          "address": "0xfafafafafafafafafafafafafafafafafafafafa",
+          "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+          "blockNumber": 1000n,
+          "blockTimestamp": undefined,
+          "data": "0x000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000050000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000091d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d0000000000000000000000005b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b0000000000000000000000000000000000000000000000000000000000000000",
+          "logIndex": 7,
+          "removed": false,
+          "topics": [
+            "0x84c480be83d724da2e522ce878e9d8522f2ef15ef46579bf24c4a863d7df7cd0",
+            "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+            "0x0000000000000000000000005151515151515151515151515151515151515151",
+            "0x0000000000000000000000005b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+          ],
+          "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+          "transactionIndex": 3,
+        },
+      ],
+      "logsBloom": "0x",
+      "status": "success",
+      "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+      "transactionIndex": 3,
+      "type": "eip1559",
+    },
+    {
+      "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+      "blockNumber": 1000n,
+      "contractAddress": null,
+      "cumulativeGasUsed": 21000n,
+      "effectiveGasPrice": 5n,
+      "from": "0x5151515151515151515151515151515151515151",
+      "gasUsed": 21000n,
+      "logs": [],
+      "logsBloom": "0x",
+      "status": "reverted",
+      "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "transactionIndex": 3,
+      "type": "eip1559",
+    },
+  ],
+  "asked": [
+    "     0 ms  rpc 0  POST eth_getBlockReceipts ["0x3e8"]",
+  ],
+}
+`;
+
+exports[`a node that answers > getChainId 1`] = `
+{
+  "answer": 56,
+  "asked": [
+    "     0 ms  rpc 0  POST eth_chainId []",
+  ],
+}
+`;
+
+exports[`a node that answers > getCode 1`] = `
+{
+  "answer": "0x5151",
+  "asked": [
+    "     0 ms  rpc 0  POST eth_getCode ["0xfafafafafafafafafafafafafafafafafafafafa","latest"]",
+  ],
+}
+`;
+
+exports[`a node that answers > getLogs 1`] = `
+{
+  "answer": [
+    {
+      "address": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "args": {
+        "amountDue": 5n,
+        "amountSwept": 5n,
+        "expiry": 9n,
+        "invoiceId": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+        "payee": "0x5151515151515151515151515151515151515151",
+        "previousSettledBlock": 0n,
+        "refHash": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+        "status": 2,
+        "token": "0x5B5B5b5B5b5B5B5b5B5B5b5b5B5B5B5b5B5B5b5b",
+        "totalPaid": 5n,
+        "vault": "0x5B5B5b5B5b5B5B5b5B5B5b5b5B5B5B5b5B5B5b5b",
+      },
+      "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+      "blockNumber": 1000n,
+      "blockTimestamp": undefined,
+      "data": "0x000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000050000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000091d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d0000000000000000000000005b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b0000000000000000000000000000000000000000000000000000000000000000",
+      "eventName": "InvoiceSettled",
+      "logIndex": 7,
+      "removed": false,
+      "topics": [
+        "0x84c480be83d724da2e522ce878e9d8522f2ef15ef46579bf24c4a863d7df7cd0",
+        "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+        "0x0000000000000000000000005151515151515151515151515151515151515151",
+        "0x0000000000000000000000005b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+      ],
+      "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+      "transactionIndex": 3,
+    },
+  ],
+  "asked": [
+    "     0 ms  rpc 0  POST eth_getLogs [{"address":"0xfafafafafafafafafafafafafafafafafafafafa","topics":["0x84c480be83d724da2e522ce878e9d8522f2ef15ef46579bf24c4a863d7df7cd0","0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",null,null],"fromBlock":"0x3e8","toBlock":"0x3e8"}]",
+  ],
+}
+`;
+
+exports[`a node that answers > getTransaction 1`] = `
+{
+  "answer": {
+    "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+    "blockNumber": 1000n,
+    "chainId": 56,
+    "from": "0x5151515151515151515151515151515151515151",
+    "gas": 21000n,
+    "gasPrice": 5n,
+    "hash": "0xabababababababababababababababababababababababababababababababab",
+    "input": "0x1234",
+    "maxFeePerGas": 5n,
+    "maxPriorityFeePerGas": 5n,
+    "nonce": 9,
+    "r": "0x1",
+    "s": "0x1",
+    "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+    "transactionIndex": 3,
+    "type": "eip1559",
+    "typeHex": "0x2",
+    "v": 0n,
+    "value": 0n,
+    "yParity": 0,
+  },
+  "asked": [
+    "     0 ms  rpc 0  POST eth_getTransactionByHash ["0xabababababababababababababababababababababababababababababababab"]",
+  ],
+}
+`;
+
+exports[`a node that answers > getTransactionReceipt 1`] = `
+{
+  "answer": {
+    "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+    "blockNumber": 1000n,
+    "contractAddress": null,
+    "cumulativeGasUsed": 21000n,
+    "effectiveGasPrice": 5n,
+    "from": "0x5151515151515151515151515151515151515151",
+    "gasUsed": 21000n,
+    "logs": [
+      {
+        "address": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "blockHash": "0x00000000000000000000000000000000000000000000000000000000000003e8",
+        "blockNumber": 1000n,
+        "blockTimestamp": undefined,
+        "data": "0x000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000000050000000000000000000000000000000000000000000000000000000000000005000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000091d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d0000000000000000000000005b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b0000000000000000000000000000000000000000000000000000000000000000",
+        "logIndex": 7,
+        "removed": false,
+        "topics": [
+          "0x84c480be83d724da2e522ce878e9d8522f2ef15ef46579bf24c4a863d7df7cd0",
+          "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+          "0x0000000000000000000000005151515151515151515151515151515151515151",
+          "0x0000000000000000000000005b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+        ],
+        "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+        "transactionIndex": 3,
+      },
+    ],
+    "logsBloom": "0x",
+    "status": "success",
+    "to": "0xfafafafafafafafafafafafafafafafafafafafa",
+    "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+    "transactionIndex": 3,
+    "type": "eip1559",
+  },
+  "asked": [
+    "     0 ms  rpc 0  POST eth_getTransactionReceipt ["0xabababababababababababababababababababababababababababababababab"]",
+  ],
+}
+`;
+
+exports[`a node that answers > readContract 1`] = `
+{
+  "answer": [
+    5n,
+    1000n,
+    1000n,
+    1n,
+  ],
+  "asked": [
+    "     0 ms  rpc 0  POST eth_call [{"data":"0xf8a8a0761d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d","to":"0xfafafafafafafafafafafafafafafafafafafafa"},"latest"]",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getBlock 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0",
+  ],
+  "lines": [
+    "TypeError: receipts.map is not a function",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0",
+  ],
+  "lines": [
+    "SyntaxError: Cannot convert 0x to a BigInt",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getCode 1`] = `
+{
+  "answered": false,
+  "asked": [
+    "0 ms eth_getCode of 0",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0",
+  ],
+  "lines": [
+    "TypeError: logs.map is not a function",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getTransaction 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > getTransactionReceipt 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+}
+`;
+
+exports[`a node that answers with nonsense > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: The contract function "invoices" returned no data ("0x").",
+    "ContractFunctionZeroDataError: The contract function "invoices" returned no data ("0x").",
+    "AbiDecodingZeroDataError: Cannot decode zero data ("0x") with ABI parameters.",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+  "lines": [
+    "BlockNotFoundError: Block at number "1000" could not be found.",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0",
+  ],
+  "lines": [
+    "BlockNotFoundError: Block at number "1000" could not be found.",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0",
+  ],
+  "lines": [
+    "TypeError: Cannot convert null to a BigInt",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getCode 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getCode of 0",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0",
+  ],
+  "lines": [
+    "TypeError: Cannot read properties of null (reading 'map')",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0",
+  ],
+  "lines": [
+    "TransactionNotFoundError: Transaction with hash "0xabababababababababababababababababababababababababababababababab" could not be found.",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+  "lines": [
+    "TransactionReceiptNotFoundError: Transaction receipt with hash "0xabababababababababababababababababababababababababababababababab" could not be found. The Transaction may not be processed on a block yet.",
+  ],
+}
+`;
+
+exports[`a node that answers with nothing > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: The contract function "invoices" returned no data ("0x").",
+    "ContractFunctionZeroDataError: The contract function "invoices" returned no data ("0x").",
+    "AbiDecodingZeroDataError: Cannot decode zero data ("0x") with ABI parameters.",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getBlock 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0",
+    "10000 ms eth_getBlockByNumber of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getBlockReceipts 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0",
+    "10000 ms eth_getBlockReceipts of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getChainId 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_chainId of 0",
+    "10000 ms eth_chainId of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getCode 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getCode of 0",
+    "10000 ms eth_getCode of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getLogs 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getLogs of 0",
+    "10000 ms eth_getLogs of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getTransaction 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0",
+    "10000 ms eth_getTransactionByHash of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > getTransactionReceipt 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+    "10000 ms eth_getTransactionReceipt of 1",
+  ],
+}
+`;
+
+exports[`a node that does not answer in time > readContract 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_call of 0",
+    "10000 ms eth_call of 1",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_getBlockByNumber" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_getBlockByNumber" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_getBlockReceipts" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_getBlockReceipts" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_chainId" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_chainId" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_getCode" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_getCode" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_getLogs" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_getLogs" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_getTransactionByHash" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_getTransactionByHash" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "MethodNotFoundRpcError -32601: The method "eth_getTransactionReceipt" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_getTransactionReceipt" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that does not know the question > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: The method "eth_call" does not exist / is not available.",
+    "CallExecutionError: The method "eth_call" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_call" does not exist / is not available.",
+    "MethodNotFoundRpcError -32601: The method "eth_call" does not exist / is not available.",
+    "RpcRequestError -32601: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+    "150 ms eth_getBlockByNumber of 0 1 2 3",
+    "450 ms eth_getBlockByNumber of 0 1 2 3",
+    "1050 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+    "150 ms eth_getBlockReceipts of 0 1 2 3",
+    "450 ms eth_getBlockReceipts of 0 1 2 3",
+    "1050 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+    "150 ms eth_chainId of 0 1 2 3",
+    "450 ms eth_chainId of 0 1 2 3",
+    "1050 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+    "150 ms eth_getCode of 0 1 2 3",
+    "450 ms eth_getCode of 0 1 2 3",
+    "1050 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+    "150 ms eth_getLogs of 0 1 2 3",
+    "450 ms eth_getLogs of 0 1 2 3",
+    "1050 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+    "150 ms eth_getTransactionByHash of 0 1 2 3",
+    "450 ms eth_getTransactionByHash of 0 1 2 3",
+    "1050 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that fails inside > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+    "150 ms eth_call of 0 1 2 3",
+    "450 ms eth_call of 0 1 2 3",
+    "1050 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: The contract function "invoices" reverted with the following reason:
+internal error",
+    "ContractFunctionRevertedError: The contract function "invoices" reverted with the following reason:
+internal error",
+    "CallExecutionError: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that finds the question wrong > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "CallExecutionError: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "InvalidParamsRpcError -32602: Invalid parameters were provided to the RPC method.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32602: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+    "150 ms eth_getBlockByNumber of 0 1 2 3",
+    "450 ms eth_getBlockByNumber of 0 1 2 3",
+    "1050 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+    "150 ms eth_getBlockReceipts of 0 1 2 3",
+    "450 ms eth_getBlockReceipts of 0 1 2 3",
+    "1050 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+    "150 ms eth_chainId of 0 1 2 3",
+    "450 ms eth_chainId of 0 1 2 3",
+    "1050 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+    "150 ms eth_getCode of 0 1 2 3",
+    "450 ms eth_getCode of 0 1 2 3",
+    "1050 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+    "150 ms eth_getLogs of 0 1 2 3",
+    "450 ms eth_getLogs of 0 1 2 3",
+    "1050 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+    "150 ms eth_getTransactionByHash of 0 1 2 3",
+    "450 ms eth_getTransactionByHash of 0 1 2 3",
+    "1050 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that has too much to do > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+    "150 ms eth_call of 0 1 2 3",
+    "450 ms eth_call of 0 1 2 3",
+    "1050 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: HTTP request failed.",
+    "CallExecutionError: HTTP request failed.",
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getBlock 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getBlockReceipts 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getChainId 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_chainId of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getCode 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getCode of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getLogs 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getLogs of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getTransaction 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > getTransactionReceipt 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+}
+`;
+
+exports[`a node that is another chain > readContract 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_call of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getBlock 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+    "150 ms eth_getBlockByNumber of 0 1 2 3",
+    "450 ms eth_getBlockByNumber of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getBlockReceipts 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+    "150 ms eth_getBlockReceipts of 0 1 2 3",
+    "450 ms eth_getBlockReceipts of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getChainId 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+    "150 ms eth_chainId of 0 1 2 3",
+    "450 ms eth_chainId of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getCode 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+    "150 ms eth_getCode of 0 1 2 3",
+    "450 ms eth_getCode of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getLogs 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+    "150 ms eth_getLogs of 0 1 2 3",
+    "450 ms eth_getLogs of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getTransaction 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+    "150 ms eth_getTransactionByHash of 0 1 2 3",
+    "450 ms eth_getTransactionByHash of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > getTransactionReceipt 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and all come back for the third try > readContract 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+    "150 ms eth_call of 0 1 2 3",
+    "450 ms eth_call of 0",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+    "150 ms eth_getBlockByNumber of 0 1 2 3",
+    "450 ms eth_getBlockByNumber of 0 1 2 3",
+    "1050 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+    "150 ms eth_getBlockReceipts of 0 1 2 3",
+    "450 ms eth_getBlockReceipts of 0 1 2 3",
+    "1050 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+    "150 ms eth_chainId of 0 1 2 3",
+    "450 ms eth_chainId of 0 1 2 3",
+    "1050 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+    "150 ms eth_getCode of 0 1 2 3",
+    "450 ms eth_getCode of 0 1 2 3",
+    "1050 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+    "150 ms eth_getLogs of 0 1 2 3",
+    "450 ms eth_getLogs of 0 1 2 3",
+    "1050 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+    "150 ms eth_getTransactionByHash of 0 1 2 3",
+    "450 ms eth_getTransactionByHash of 0 1 2 3",
+    "1050 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and so are all others > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+    "150 ms eth_call of 0 1 2 3",
+    "450 ms eth_call of 0 1 2 3",
+    "1050 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: HTTP request failed.",
+    "CallExecutionError: HTTP request failed.",
+    "HttpRequestError: HTTP request failed.",
+    "TypeError: fetch failed",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getBlock 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getBlockReceipts 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getChainId 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_chainId of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getCode 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getCode of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getLogs 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getLogs of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getTransaction 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > getTransactionReceipt 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1",
+  ],
+}
+`;
+
+exports[`a node that is down, and the second one answers > readContract 1`] = `
+{
+  "answered": true,
+  "asked": [
+    "0 ms eth_call of 0 1",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+    "150 ms eth_getBlockByNumber of 0 1 2 3",
+    "450 ms eth_getBlockByNumber of 0 1 2 3",
+    "1050 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+    "150 ms eth_getBlockReceipts of 0 1 2 3",
+    "450 ms eth_getBlockReceipts of 0 1 2 3",
+    "1050 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+    "150 ms eth_chainId of 0 1 2 3",
+    "450 ms eth_chainId of 0 1 2 3",
+    "1050 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+    "150 ms eth_getCode of 0 1 2 3",
+    "450 ms eth_getCode of 0 1 2 3",
+    "1050 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+    "150 ms eth_getLogs of 0 1 2 3",
+    "450 ms eth_getLogs of 0 1 2 3",
+    "1050 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+    "150 ms eth_getTransactionByHash of 0 1 2 3",
+    "450 ms eth_getTransactionByHash of 0 1 2 3",
+    "1050 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that refuses the question > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+    "150 ms eth_call of 0 1 2 3",
+    "450 ms eth_call of 0 1 2 3",
+    "1050 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: Request exceeds defined limit.",
+    "CallExecutionError: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "LimitExceededRpcError -32005: Request exceeds defined limit.",
+    "RpcRequestError -32005: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+  "lines": [
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: The contract function "invoices" reverted.",
+    "ContractFunctionRevertedError: The contract function "invoices" reverted.",
+    "CallExecutionError: Execution reverted for an unknown reason.",
+    "ExecutionRevertedError: Execution reverted for an unknown reason.",
+    "RpcRequestError 3: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+  "lines": [
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that says that the call reverted, with a reason > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: Execution reverted with reason: paused.",
+    "CallExecutionError: Execution reverted with reason: paused.",
+    "ExecutionRevertedError: Execution reverted with reason: paused.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "InvalidInputRpcError -32000: Missing or invalid parameters.
+Double check you have provided the correct parameters.",
+    "RpcRequestError -32000: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getBlock 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockByNumber of 0 1 2 3",
+    "150 ms eth_getBlockByNumber of 0 1 2 3",
+    "450 ms eth_getBlockByNumber of 0 1 2 3",
+    "1050 ms eth_getBlockByNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getBlockReceipts 1`] = `
+{
+  "asked": [
+    "0 ms eth_getBlockReceipts of 0 1 2 3",
+    "150 ms eth_getBlockReceipts of 0 1 2 3",
+    "450 ms eth_getBlockReceipts of 0 1 2 3",
+    "1050 ms eth_getBlockReceipts of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getChainId 1`] = `
+{
+  "asked": [
+    "0 ms eth_chainId of 0 1 2 3",
+    "150 ms eth_chainId of 0 1 2 3",
+    "450 ms eth_chainId of 0 1 2 3",
+    "1050 ms eth_chainId of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getCode 1`] = `
+{
+  "asked": [
+    "0 ms eth_getCode of 0 1 2 3",
+    "150 ms eth_getCode of 0 1 2 3",
+    "450 ms eth_getCode of 0 1 2 3",
+    "1050 ms eth_getCode of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getLogs 1`] = `
+{
+  "asked": [
+    "0 ms eth_getLogs of 0 1 2 3",
+    "150 ms eth_getLogs of 0 1 2 3",
+    "450 ms eth_getLogs of 0 1 2 3",
+    "1050 ms eth_getLogs of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getTransaction 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionByHash of 0 1 2 3",
+    "150 ms eth_getTransactionByHash of 0 1 2 3",
+    "450 ms eth_getTransactionByHash of 0 1 2 3",
+    "1050 ms eth_getTransactionByHash of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > getTransactionReceipt 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`a node that shows a page of its host > readContract 1`] = `
+{
+  "asked": [
+    "0 ms eth_call of 0 1 2 3",
+    "150 ms eth_call of 0 1 2 3",
+    "450 ms eth_call of 0 1 2 3",
+    "1050 ms eth_call of 0 1 2 3",
+  ],
+  "lines": [
+    "ContractFunctionExecutionError: HTTP request failed.",
+    "CallExecutionError: HTTP request failed.",
+    "HttpRequestError: HTTP request failed.",
+  ],
+}
+`;
+
+exports[`many requests in one call of Multicall3 1`] = `
+{
+  "answer": [
+    {
+      "returnData": "0x000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000003e800000000000000000000000000000000000000000000000000000000000003e80000000000000000000000000000000000000000000000000000000000000001",
+      "success": true,
+    },
+    {
+      "returnData": "0x",
+      "success": false,
+    },
+  ],
+  "asked": [
+    "     0 ms  rpc 0  POST eth_call [{"data":"0x82ad56cb00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000e0000000000000000000000000fafafafafafafafafafafafafafafafafafafafa0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000021234000000000000000000000000000000000000000000000000000000000000000000000000000000000000fafafafafafafafafafafafafafafafafafafafa0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000021234000000000000000000000000000000000000000000000000000000000000","to":"0xcA11bde05977b3631167028862bE2a173976CA11"},"latest"]",
+  ],
+}
+`;
+
+exports[`several reads at once are not put together 1`] = `
+[
+  "     0 ms  rpc 0  POST eth_call [{"data":"0xf8a8a0761d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d","to":"0xfafafafafafafafafafafafafafafafafafafafa"},"latest"]",
+  "     0 ms  rpc 0  POST eth_getCode ["0xfafafafafafafafafafafafafafafafafafafafa","latest"]",
+  "     0 ms  rpc 0  POST eth_call [{"data":"0xf8a8a0761d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d","to":"0xfafafafafafafafafafafafafafafafafafafafa"},"latest"]",
+]
+`;
+
+exports[`the same question twice at once: each action asks as often as it did 1`] = `
+{
+  "getBlock": 1,
+  "getBlockReceipts": 1,
+  "getChainId": 1,
+  "getCode": 2,
+  "getLogs": 2,
+  "getTransaction": 1,
+  "getTransactionReceipt": 1,
+  "readContract": 2,
+  "waitForTransactionReceipt": 1,
+}
+`;
+
+exports[`waiting for the receipt of a transaction > cancelled 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 0 0",
+    "0 ms eth_blockNumber of 0",
+    "0 ms eth_getTransactionByHash of 0",
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+  "blockNumber": 1000n,
+  "logs": 1,
+  "replaced": [
+    "cancelled by 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  ],
+  "status": "success",
+  "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+}
+`;
+
+exports[`waiting for the receipt of a transaction > every node down 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_blockNumber of 0 1 2 3",
+    "1200 ms eth_blockNumber of 0 1 2 3",
+    "1500 ms eth_blockNumber of 0 1 2 3",
+    "2100 ms eth_blockNumber of 0 1 2 3",
+    "2600 ms eth_blockNumber of 0 1 2 3",
+    "2750 ms eth_blockNumber of 0 1 2 3",
+    "3050 ms eth_blockNumber of 0 1 2 3",
+    "3650 ms eth_blockNumber of 0 1 2 3",
+    "4150 ms eth_blockNumber of 0 1 2 3",
+    "4300 ms eth_blockNumber of 0 1 2 3",
+    "4600 ms eth_blockNumber of 0 1 2 3",
+    "5200 ms eth_blockNumber of 0 1 2 3",
+    "… 1868 questions in all",
+    "179300 ms eth_blockNumber of 0 1 2 3",
+    "179450 ms eth_blockNumber of 0 1 2 3",
+    "179750 ms eth_blockNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xabababababababababababababababababababababababababababababababab" to be confirmed.",
+  ],
+  "replaced": [],
+}
+`;
+
+exports[`waiting for the receipt of a transaction > every node refuses 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_blockNumber of 0 1 2 3",
+    "1200 ms eth_blockNumber of 0 1 2 3",
+    "1500 ms eth_blockNumber of 0 1 2 3",
+    "2100 ms eth_blockNumber of 0 1 2 3",
+    "2600 ms eth_blockNumber of 0 1 2 3",
+    "2750 ms eth_blockNumber of 0 1 2 3",
+    "3050 ms eth_blockNumber of 0 1 2 3",
+    "3650 ms eth_blockNumber of 0 1 2 3",
+    "4150 ms eth_blockNumber of 0 1 2 3",
+    "4300 ms eth_blockNumber of 0 1 2 3",
+    "4600 ms eth_blockNumber of 0 1 2 3",
+    "5200 ms eth_blockNumber of 0 1 2 3",
+    "… 1868 questions in all",
+    "179300 ms eth_blockNumber of 0 1 2 3",
+    "179450 ms eth_blockNumber of 0 1 2 3",
+    "179750 ms eth_blockNumber of 0 1 2 3",
+  ],
+  "lines": [
+    "WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xabababababababababababababababababababababababababababababababab" to be confirmed.",
+  ],
+  "replaced": [],
+}
+`;
+
+exports[`waiting for the receipt of a transaction > known to nobody 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+    "0 ms eth_blockNumber of 0",
+    "0 ms eth_getTransactionByHash of 0",
+    "200 ms eth_getTransactionByHash of 0",
+    "500 ms eth_blockNumber of 0",
+    "600 ms eth_getTransactionByHash of 0",
+    "1000 ms eth_blockNumber of 0",
+    "1400 ms eth_getTransactionByHash of 0",
+    "1500 ms eth_blockNumber of 0",
+    "2000 ms eth_blockNumber of 0",
+    "2500 ms eth_blockNumber of 0",
+    "3000 ms eth_getTransactionByHash of 0",
+    "3000 ms eth_blockNumber of 0",
+    "3500 ms eth_blockNumber of 0",
+    "4000 ms eth_blockNumber of 0",
+    "4500 ms eth_blockNumber of 0",
+    "… 368 questions in all",
+    "178500 ms eth_blockNumber of 0",
+    "179000 ms eth_blockNumber of 0",
+    "179500 ms eth_blockNumber of 0",
+  ],
+  "lines": [
+    "WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xabababababababababababababababababababababababababababababababab" to be confirmed.",
+  ],
+  "replaced": [],
+}
+`;
+
+exports[`waiting for the receipt of a transaction > mined after three blocks 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 0",
+    "0 ms eth_blockNumber of 0",
+    "0 ms eth_getTransactionByHash of 0",
+    "0 ms eth_getBlockByNumber of 0",
+    "500 ms eth_blockNumber of 0",
+    "500 ms eth_getTransactionReceipt of 0",
+    "500 ms eth_getBlockByNumber of 0",
+    "1000 ms eth_blockNumber of 0",
+    "1000 ms eth_getTransactionReceipt of 0",
+    "1000 ms eth_getBlockByNumber of 0",
+    "1500 ms eth_blockNumber of 0",
+    "1500 ms eth_getTransactionReceipt of 0",
+  ],
+  "blockNumber": 1000n,
+  "logs": 1,
+  "replaced": [],
+  "status": "success",
+  "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+}
+`;
+
+exports[`waiting for the receipt of a transaction > mined already 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+  "blockNumber": 1000n,
+  "logs": 1,
+  "replaced": [],
+  "status": "success",
+  "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+}
+`;
+
+exports[`waiting for the receipt of a transaction > mined and reverted 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0",
+  ],
+  "blockNumber": 1000n,
+  "logs": 0,
+  "replaced": [],
+  "status": "reverted",
+  "transactionHash": "0xabababababababababababababababababababababababababababababababab",
+}
+`;
+
+exports[`waiting for the receipt of a transaction > never mined 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 0",
+    "0 ms eth_blockNumber of 0",
+    "0 ms eth_getTransactionByHash of 0",
+    "0 ms eth_getBlockByNumber of 0",
+    "500 ms eth_blockNumber of 0",
+    "1000 ms eth_blockNumber of 0",
+    "1500 ms eth_blockNumber of 0",
+    "2000 ms eth_blockNumber of 0",
+    "2500 ms eth_blockNumber of 0",
+    "3000 ms eth_blockNumber of 0",
+    "3500 ms eth_blockNumber of 0",
+    "4000 ms eth_blockNumber of 0",
+    "4500 ms eth_blockNumber of 0",
+    "5000 ms eth_blockNumber of 0",
+    "5500 ms eth_blockNumber of 0",
+    "6000 ms eth_blockNumber of 0",
+    "… 364 questions in all",
+    "178500 ms eth_blockNumber of 0",
+    "179000 ms eth_blockNumber of 0",
+    "179500 ms eth_blockNumber of 0",
+  ],
+  "lines": [
+    "WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xabababababababababababababababababababababababababababababababab" to be confirmed.",
+  ],
+  "replaced": [],
+}
+`;
+
+exports[`waiting for the receipt of a transaction > paid at a higher price 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 0 0",
+    "0 ms eth_blockNumber of 0",
+    "0 ms eth_getTransactionByHash of 0",
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+  "blockNumber": 1000n,
+  "logs": 1,
+  "replaced": [
+    "repriced by 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  ],
+  "status": "success",
+  "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+}
+`;
+
+exports[`waiting for the receipt of a transaction > replaced by another one 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 0 0",
+    "0 ms eth_blockNumber of 0",
+    "0 ms eth_getTransactionByHash of 0",
+    "0 ms eth_getBlockByNumber of 0",
+  ],
+  "blockNumber": 1000n,
+  "logs": 1,
+  "replaced": [
+    "replaced by 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  ],
+  "status": "success",
+  "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+}
+`;
+
+exports[`waiting for the receipt of a transaction > the receipt cannot be read, the rest can 1`] = `
+{
+  "asked": [
+    "0 ms eth_getTransactionReceipt of 0 1 2 3",
+    "150 ms eth_getTransactionReceipt of 0 1 2 3",
+    "450 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1050 ms eth_getTransactionReceipt of 0 1 2 3 0 1 2 3",
+    "1050 ms eth_blockNumber of 0",
+    "1050 ms eth_getTransactionByHash of 0",
+    "1200 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1500 ms eth_getTransactionReceipt of 0 1 2 3",
+    "1550 ms eth_blockNumber of 0",
+    "2050 ms eth_blockNumber of 0",
+    "2100 ms eth_getTransactionReceipt of 0 1 2 3",
+  ],
+  "lines": [
+    "InternalRpcError -32603: An internal error was received.",
+    "InternalRpcError -32603: An internal error was received.",
+    "RpcRequestError -32603: RPC Request failed.",
+    "thrown: [object Object]",
+  ],
+  "replaced": [],
+}
+`;

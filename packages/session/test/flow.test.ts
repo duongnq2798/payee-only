@@ -277,7 +277,7 @@ describe('a payment that does not go straight', () => {
     // Only Zcash knows of the deposit: the route hears of it from the bridge.
     await b.clock.advance(LIMITS.unclearWaitOtherMs);
     expect(at(session, 'unclear')).toMatchObject({ seen: { at: 'something', text: expect.stringMatching(/^Public Zcash data shows/) }, giveUp: { possible: false } });
-    expect(session.getSnapshot().bridge).toMatchObject({ at: 'still', text: expect.stringMatching(/may have to wait until the bridge moves again/) });
+    expect(session.getSnapshot().bridge).toMatchObject({ at: 'still', text: expect.stringMatching(/If this payment was sent, it is not known when, or whether, the bridge will record it/) });
     expect(await session.giveUp(ALL_THREE)).toMatchObject({ code: 'GIVE_UP_ROUTE_SEEN' });
     // A page that cannot ask Zcash has only the word of the route, and a bridge that stands still behind it.
     const other = b.tab();

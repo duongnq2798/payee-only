@@ -8,9 +8,9 @@ Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
 ## What it does
 
-A seller asks for an exact amount in USDT and sends a link. The payer opens it with Noir Wallet and approves once; the money comes out of shielded ZEC. A public cross-chain route changes the ZEC and delivers exact USDT to an address on BNB Chain that was computed from the terms of the request. From that address the money can go to one place: the payee named in the terms.
+A seller asks for an exact amount in USDT and sends a link. The payer opens it with Noir Wallet and approves one payment; the money comes out of shielded ZEC. A public cross-chain route changes the ZEC and delivers exact USDT to an address on BNB Chain that was computed from the terms of the request. From that address the money can go to one place: the payee named in the terms.
 
-![The payee asks for 48.50 USDT and sends a pay link. The payer approves once in Noir Wallet and pays from shielded ZEC. From there on everyone can see the payment: sent on Zcash, converted by NEAR Intents, delivered on BNB Chain to the address of this request, settled to the payee. Anyone with the receipt link can check it on public data.](docs/architecture.svg)
+![The payee asks for 48.50 USDT and sends a pay link. The payer approves one payment in Noir Wallet and pays from shielded ZEC. From there on everyone can see the payment: sent on Zcash, converted by NEAR Intents, delivered on BNB Chain to the address of this request, settled to the payee. Anyone with the receipt link can check it on public data.](docs/architecture.svg)
 
 White is what the three people have on their screens, orange is what everyone can see. The line of the money changes colour where the payment becomes public. Ours are the app in the three browsers and the two contracts behind the address of the request; Noir Wallet, the route (NEAR Intents) and the two chains are used as they are.
 
@@ -42,7 +42,7 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 910 tests pass: create a request, pay it, settle it, check it. Six hostile reviews found 72 defects, all fixed | [packages/session/](packages/session/README.md) |
+| App without its screens | 1,095 tests pass: create a request, pay it, settle it, check it. Six hostile reviews found 72 defects, all fixed | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 36 tests, 4 of them on a fork of BNB Chain mainnet with the real USDT contract. An example shop server without a key: 29 tests, and a whole order on a local fork | [examples/](examples/README.md) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |

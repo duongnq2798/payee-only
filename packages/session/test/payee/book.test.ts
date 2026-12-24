@@ -1,12 +1,14 @@
-import { invoiceFactoryAbi, toContractTerms } from '@zecpay/core';
+import { encodeReceiptLink, invoiceFactoryAbi, toContractTerms } from '@zecpay/core';
 import { encodeFunctionData } from 'viem';
 import { describe, expect, it } from 'vitest';
+import { SIMULATION_PREFIX } from '../../src/config.js';
 import { factsOf } from '../../src/links.js';
 import { createBook } from '../../src/payee/book.js';
 import { bookCsv } from '../../src/payee/csv.js';
+import { LINK_REFUSED } from '../../src/texts.js';
 import type { BookSnapshot } from '../../src/types.js';
 import { settled, testClock } from '../clock.js';
-import { DEPLOYMENT, EXPIRY, ORIGIN, PAYEE, fakeChain, fakePage, fakeStore, hashOf, terms, usdt } from './world.js';
+import { DEPLOYMENT, EXPIRY, ORIGIN, PAYEE, fakeChain, fakePage, fakeStore, hashOf, syntheticAddress, terms, usdt } from './world.js';
 
 const KEY = 'payeeonly.v1.book';
 const facts = (n: number, over: Parameters<typeof terms>[0] = {}) => factsOf(terms({ salt: hashOf(n), ...over }), DEPLOYMENT, ORIGIN);
@@ -44,6 +46,29 @@ describe('the stored list', () => {
     book.add(facts(2));
     expect(book.remove(facts(1).invoiceId)).toBe(true);
     expect(w.open().getSnapshot().entries.map((e) => e.invoiceId)).toEqual([facts(2).invoiceId]);
+  });
+  it('takes in a request from its link: one made in another browser, or before the data of this one was cleared', () => {
+    const w = setup();
+    const book = w.open();
+    expect(book.addLink(` ${facts(1).payLink}\n`)).toBeNull();
+    expect(book.addLink(facts(1).payLink)).toBeNull();
+    expect(book.getSnapshot().entries).toEqual([{ ...facts(1), createdAt: w.clock.now(), state: null, error: null }]);
+  });
+  it('says why a link is not taken in, and changes nothing', () => {
+    const w = setup();
+    const book = w.open();
+    const receipt = encodeReceiptLink(ORIGIN, { terms: facts(1).terms, depositAddress: syntheticAddress('book: deposit'), zcashTxid: 'a'.repeat(64) }, DEPLOYMENT);
+    expect(book.addLink('')).toEqual({ code: 'BAD_LINK', text: LINK_REFUSED.BAD_LINK });
+    expect(book.addLink(receipt)).toEqual({ code: 'BAD_LINK', text: LINK_REFUSED.BAD_LINK });
+    expect(book.addLink(facts(1).payLink.slice(0, -4))?.text).toMatch(/^This link is not (complete|written)/);
+    expect(w.s.data.size).toBe(0);
+    w.s.fault.lost = true;
+    expect(book.addLink(facts(1).payLink)).toEqual({ code: 'NOT_ADDED', text: expect.stringContaining('was not added') });
+  });
+  it('T5: a request of the simulation comes into no real list', () => {
+    const made = facts(1, { reference: `${SIMULATION_PREFIX}Server rent` }).payLink;
+    expect(setup().open().addLink(made)).toEqual({ code: 'SIMULATED_REQUEST', text: expect.stringContaining('made in a simulation') });
+    expect(setup({ simulated: true }).open().addLink(made)).toBeNull();
   });
   it('says false when the browser does not store it', () => {
     for (const fault of ['set', 'lost', 'get'] as const) {
@@ -193,7 +218,7 @@ describe('csv', () => {
     const f = facts(1);
     const state = { invoiceId: f.invoiceId, amount: usdt('25'), totalPaid: usdt('20.000001'), pending: 0n, status: 'part' as const, covered: false, readAt: Date.UTC(2027, 0, 5, 10) };
     const lines = bookCsv([entry({ state })]).split('\r\n');
-    expect(lines[0]).toBe('created,reference,amount,token,payee,expires,state,settled amount,waiting amount,read at,read problem,request id,request address,pay link');
+    expect(lines[0]).toBe('in this list since,reference,amount,token,payee,expires,state,settled amount,waiting amount,read at,read problem,request id,request address,pay link');
     expect(lines[1]).toBe(`2027-01-05T09:00:00.250Z,Invoice 7,25,USDT,${PAYEE},2027-01-06T09:00:00Z,part,20.000001,0,2027-01-05T10:00:00Z,,${f.invoiceId},${f.invoiceAddress},${f.payLink}`);
     expect(lines.slice(2)).toEqual(['']);
   });

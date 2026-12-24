@@ -1,6 +1,6 @@
 # Text of the page `/terms`
 
-Draft 1, 2026-12-23. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and `research/notes/compliance-1click-tos.md`. This is an engineer's text, not reviewed by a lawyer.
+Draft 2, 2026-12-24. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and `research/notes/compliance-1click-tos.md`. This is an engineer's text, not reviewed by a lawyer.
 
 Open for the owner: the contact in section 10.
 
@@ -8,7 +8,7 @@ Open for the owner: the contact in section 10.
 
 # Terms of use
 
-Version 2026-12-23
+Version 2026-12-24
 
 You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, and reads public data.
 
@@ -72,7 +72,7 @@ The site asks these services from your browser. Each of them sees your IP addres
 | ZecBlock and Blockchair | Before you pay, while a payment is on its way, somebody checks a receipt | The refund address, the deposit address, the id of the transaction |
 | A Zcash node of ChainSafe | A payment is on its way, somebody checks a receipt | The id of the transaction |
 | Public nodes of BNB Chain: bnbchain.org, defibit.io, ninicoin.io, publicnode.com | Every page with a request | The address of the request and the payee |
-| A public node of NEAR: pocket.network | Before you pay | That somebody asked whether the ZEC bridge moves. Nothing about your payment |
+| A public node of NEAR: pocket.network | Before you pay, while a payment is on its way | That somebody asked whether the ZEC bridge moves. Nothing about your payment |
 | The host of this site | Always | Which page you open, not which request |
 
 Your wallet asks services of its own. Its maker says which.

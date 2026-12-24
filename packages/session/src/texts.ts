@@ -55,11 +55,15 @@ export const TEXTS = {
   CLOCK_WARN: () => `The clock of this computer is off by more than ${min(LIMITS.clockWarnMs)}. Set it before you pay.`,
   BRIDGE_STILL: (since: string) =>
     `The bridge that credits ZEC has recorded nothing ${since}. It is not known when, or whether, a payment made now would arrive. Wait until the bridge moves again, or confirm that you want to pay all the same.`,
-  OTHER_TAB: () => 'Another tab of this browser is at the wallet for this request. Finish the payment there.',
-  NOT_NOW: (endedUnpaid: boolean) =>
-    endedUnpaid
-      ? 'This payment came to its end without reaching the payee. Remove it here, then you can pay again.'
-      : 'Your wallet was already asked to pay this request. Follow that payment first.',
+  /** `earlier`: a transaction id is known for a payment that was given up. */
+  OTHER_TAB: (earlier: boolean) =>
+    earlier
+      ? 'Another tab of this browser is at the wallet for this request, although a payment you gave up before has a transaction id. Decline the new payment there.'
+      : 'Another tab of this browser is at the wallet for this request. Finish the payment there.',
+  NOT_NOW: (endedUnpaid: boolean, earlier: boolean) =>
+    !endedUnpaid ? 'Your wallet was already asked to pay this request. Follow that payment first.'
+    : earlier ? 'This payment came to its end without reaching the payee. Remove it here: the payment you gave up before is followed after that.'
+    : 'This payment came to its end without reaching the payee. Remove it here, then you can pay again.',
   WALLET_BUSY: () => 'Your wallet still has an earlier request of this page to pay. Decline it there, then try again.',
 
   // ---- How a press ended without a payment ----
@@ -85,8 +89,10 @@ export const TEXTS = {
 
   // ---- After an unclear outcome ----
   TXID_FORM: () => 'This is not a transaction id. It has 64 characters, digits and the letters a to f. Copy it from the Activity of your wallet.',
-  TXID_OTHER: () => 'This transaction does not pay the deposit address of this request. Look for the entry with this address in the Activity of your wallet.',
-  TXID_UNSEEN: () => 'This transaction id is already known for this payment, but public Zcash data does not show the transaction. Look in the Activity of your wallet for a newer one.',
+  TXID_OTHER: () => 'This transaction does not pay the deposit address shown here. Look for the entry with this address in the Activity of your wallet.',
+  TXID_EARLIER: () => 'This transaction belongs to a payment of this request that you gave up before. That payment now stands next to this one. What became of this one is still not known.',
+  TXID_UNSEEN: () => 'This transaction id is already known for this request, but public Zcash data does not show the transaction. Look in the Activity of your wallet for a newer one.',
+  TXID_UNREAD: () => 'This transaction id is already known for this request, and public Zcash data could not be read now. Try again in a minute, or look in the Activity of your wallet for a newer one.',
   TXID_KNOWN: () => 'A transaction id is already known for this payment. It was not changed.',
   TXID_NOT_NOW: () => 'No payment is waiting for a transaction id.',
   LOCK_BUSY: () => 'Another tab of this browser is working on this payment. Try again in a moment.',
@@ -102,7 +108,7 @@ export const TEXTS = {
   GIVE_UP_ROUTE_UNREAD: () => 'It could not be checked whether this payment went out, so it cannot be given up now. Try again in a minute.',
 
   // ---- After the payment was sent ----
-  TRACK_LIMIT: () => `The payment was followed for at least ${min(LIMITS.trackLimitMs)}. Press Check now to look again.`,
+  TRACK_LIMIT: () => `The payment was followed for at least ${min(LIMITS.trackLimitMs)}. Press Check again for what is known now.`,
   TRACK_DONE: () => 'This payment has reached its end. Nothing more is read for it.',
 } as const;
 
@@ -168,10 +174,17 @@ export const REFUSALS: Record<RefusalKind, (detail: string | null) => string> = 
 export const chainUnread = (detail: string): string => `It is not known yet whether this request can be paid: ${detail}. Try again.`;
 
 type Seen = Pick<Extract<PayView, { at: 'unclear' }>['seen'], 'at' | 'readable'>;
-/** Words about an open outcome. Those that lead to a second payment, or say that there was none, change with what public data has shown (`pay.seen`). */
-export type Words = string | ((seen: Seen) => string);
+/** What public data has shown for the payment (`pay.seen`), and whether a transaction id is known for one that was given up before it. */
+export interface Known {
+  seen: Seen;
+  earlier: boolean;
+}
+/** Words about an open outcome. Those that lead to a second payment, or say that there was none, change with what is known. */
+export type Words = string | ((known: Known) => string);
 
 const butSeen = (s: Seen): string => (s.readable ? 'but something was seen for it' : 'but the route has a record for it that this page cannot read');
+/** The payer can pay again as soon as this payment is given up. Not when one given up before went out: that one is the payment then. */
+const leadsToPay = ({ seen, earlier }: Known): boolean => seen.at === 'nothing-yet' && !earlier;
 
 /** What is known when the wallet was asked and the outcome is open. */
 export const UNCLEAR = {
@@ -184,38 +197,38 @@ export const UNCLEAR = {
   /** The wallet says so itself (`saysNotSent`). */
   notSent:
     (words: string): Words =>
-    (seen) =>
-      seen.at === 'something'
-        ? `The wallet says that this payment did not go through (${words}), ${butSeen(seen)}. Do not pay again. Look at the Activity of your wallet.`
-        : `The wallet says that this payment did not go through (${words}). Look at its Activity to make sure, before you pay again.`,
+    (known) =>
+      known.seen.at === 'something'
+        ? `The wallet says that this payment did not go through (${words}), ${butSeen(known.seen)}. Do not pay again. Look at the Activity of your wallet.`
+        : `The wallet says that this payment did not go through (${words}). Look at its Activity to make sure${leadsToPay(known) ? ', before you pay again' : ''}.`,
   /** An id is known, no source knows a transaction with it, and the time in which it could be mined is over. */
   neverMined:
     (txid: string): Words =>
-    (seen) =>
-      seen.at === 'something'
-        ? `Public Zcash data does not know the transaction ${txid} that was named for this payment, ${butSeen(seen)}. Do not pay again. Look at the Activity of your wallet: it may have sent another transaction.`
-        : `Public Zcash data does not know the transaction ${txid} of this payment, and its time to be mined should be over. Look at the Activity of your wallet. If it says Cancelled there, do not press Speed Up, because the offer of the route may have ended: give the payment up here, then pay again.`,
+    (known) =>
+      known.seen.at === 'something'
+        ? `Public Zcash data does not know the transaction ${txid} that was named for this payment, ${butSeen(known.seen)}. Do not pay again. Look at the Activity of your wallet: it may have sent another transaction.`
+        : `Public Zcash data does not know the transaction ${txid} of this payment, and its time to be mined should be over. Look at the Activity of your wallet. If it says Cancelled there, do not press Speed Up, because the offer of the route may have ended${leadsToPay(known) ? ': give the payment up here, then pay again' : ''}.`,
   /** An id was named, and its transaction pays somebody else. */
   otherPayee: (txid: string) =>
     `The transaction ${txid} that was named for this payment pays another address, so it is not this payment. Look in the Activity of your wallet for the entry with the deposit address shown here.`,
   error: (words: string, txid: string | null) =>
     `The wallet reported an error (${words}). The payment may have been sent. ${txid ? `The wallet named the transaction id ${txid}: compare it with its Activity.` : 'Look at the Activity of your wallet.'}`,
   /** Something was seen for a payment that was given up, so it is open again. */
-  earlier: (): Words => (seen) =>
+  earlier: (): Words => ({ seen }) =>
     seen.at !== 'something' ? 'You gave this payment up before. It is open again because the route had a record for it that this page could not read. Nothing is seen for it now.'
     : seen.readable ? 'Something was seen for a payment you gave up before. That payment counts, so the wallet was not asked again.'
     : 'The route has a record for a payment you gave up before, and this page cannot read it. That payment may have been sent, so the wallet was not asked again.',
-  /** The wallet says that it was declined, and something was seen for it. */
-  declined: (): Words => (seen) =>
-    seen.at === 'something'
-      ? `The wallet says that this payment was declined, ${butSeen(seen)}. Do not pay again. Look at the Activity of your wallet.`
-      : 'The wallet says that this payment was declined, and nothing is seen for it now. If you declined it yourself, give it up here, then you can pay again.',
+  /** The wallet says that it was declined, and something was seen for it, or the payer has named a transaction that nobody could show. */
+  declined: (): Words => (known) =>
+    known.seen.at === 'something' ? `The wallet says that this payment was declined, ${butSeen(known.seen)}. Do not pay again. Look at the Activity of your wallet.`
+    : known.seen.at !== 'nothing-yet' ? 'The wallet says that this payment was declined, but that is not certain. Look at the Activity of your wallet.'
+    : `The wallet says that this payment was declined, and nothing is seen for it now. If you declined it yourself, give it up here${leadsToPay(known) ? ', then you can pay again' : ''}.`,
 };
 
 /** Shown next to the payment that decides, when a transaction id is known for one the payer gave up. */
 export const EARLIER_SENT = {
   sent: () => 'A transaction id is also known for a payment of this request that you gave up before. If both payments arrive, the payee is paid twice: show the payee both receipts and ask for one payment back.',
-  open: () => 'A transaction id became known for a payment of this request that you gave up before. If your wallet still asks you about another one, decline it.',
+  open: () => 'A transaction id became known for a payment of this request that you gave up before. If your wallet still asks you about another one, decline it: if both are sent, the payee is paid twice.',
 };
 
 /** What public data knows about the deposit address of an unclear payment, and who says so. */
@@ -237,6 +250,7 @@ export const ROUTE_SAYS = {
   'bridge-unread': () => 'The route has seen no deposit, but neither the bridge it hears from nor public Zcash data could be checked. It is not known whether this payment was sent. Do not pay again now.',
   /** For the id the wallet named: it is kept, and the difference is said. */
   otherId: () => 'The route lists another transaction for this payment than the one shown here. Compare the transaction id with the Activity of your wallet.',
+  unreadPart: (detail: string) => `The route's record of this payment has a part that this page cannot read (${detail}).`,
   unread: (detail: string) => `The route could not be read (${detail}). Nothing is known from this.`,
 };
 

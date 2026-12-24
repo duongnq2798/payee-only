@@ -43,7 +43,8 @@ export interface PayRecord {
   attempts: Attempt[];
   final: null | Final;
 }
-export type RecordRead = { at: 'none' } | { at: 'ok'; record: PayRecord } | { at: 'unreadable' };
+/** `lost`: the store does not hold all of it any more (`RecordBox.read`). */
+export type RecordRead = { at: 'none' } | { at: 'ok'; record: PayRecord; lost: boolean } | { at: 'unreadable' };
 
 export const recordKey = (simulated: boolean, invoiceId: Hex): string => `${keyPrefix(simulated)}pay.${invoiceId}`;
 /** Before the deposit address: where a late transaction id waits for the tab lock (M10). */
@@ -103,10 +104,17 @@ export const isUsed = (r: PayRecord | null, depositAddress: string): boolean => 
 
 // ---- Changes. Each gives null when the record, as it is now, does not allow it ----
 
-const latestFor = (r: PayRecord, depositAddress: string): Attempt | null => r.attempts.findLast((a) => a.depositAddress === depositAddress) ?? null;
+export const latestFor = (r: PayRecord, depositAddress: string): Attempt | null => r.attempts.findLast((a) => a.depositAddress === depositAddress) ?? null;
+/** The same deposit address can be asked for again after a decline. */
+export const isSame = (a: Attempt, b: Attempt): boolean => a.depositAddress === b.depositAddress && a.askedAt === b.askedAt;
 const swap = (r: PayRecord, old: Attempt, next: Attempt): PayRecord => ({ ...r, attempts: r.attempts.map((a) => (a === old ? next : a)) });
 
 export type Change = (now: PayRecord | null) => PayRecord | 'remove' | null;
+/** The record after a change that adds something, or as it is when it cannot take that. */
+function added(change: Change, now: PayRecord | null): PayRecord | null {
+  const next = change(now);
+  return next === null || next === 'remove' ? now : next;
+}
 
 export const addAttempt =
   (fresh: PayRecord, a: Attempt): Change =>
@@ -131,9 +139,11 @@ export const countingId = (a: Attempt): KnownTxid | null => a.ids.find((x) => x.
 /**
  * An attempt with one more id, or with more knowledge about one it has. Which one counts: an id takes the place of the one
  * that counted when Zcash has it in a block and it pays the deposit address, or when the wallet names it and the payer
- * typed the other one. What the route listed, and what is in a block itself, stays. `openUntil`: for the id that counts.
+ * typed the other one. What the route listed, and what is in a block itself, stays, and so does the one with which the end
+ * of the payment was stored (`isOver`). A typed one is looked for next to the one that counts. `openUntil`: from then on it
+ * cannot be mined any more. That moves the end of the attempt for the id that counts, and for one that is new.
  */
-export function withId(a: Attempt, id: KnownTxid, openUntil: number): Attempt {
+export function withId(a: Attempt, id: KnownTxid, openUntil: number, isOver = false): Attempt {
   const old = a.ids.find((x) => x.txid === id.txid);
   const one: KnownTxid = {
     ...(old ?? id),
@@ -142,29 +152,27 @@ export function withId(a: Attempt, id: KnownTxid, openUntil: number): Attempt {
     zcash: old?.zcash === 'paid' ? 'paid' : (id.zcash ?? old?.zcash ?? null),
   };
   const before = countingId(a);
-  const gives = before !== null && before.zcash !== 'paid' && before.source !== 'route' && (one.zcash === 'paid' || (before.source === 'typed' && one.source === 'wallet'));
+  const gives = before !== null && !isOver && before.zcash !== 'paid' && before.source !== 'route' && (one.zcash === 'paid' || (before.source === 'typed' && one.source === 'wallet'));
   const counts = one.zcash !== 'other' && (before === null || before.txid === one.txid || gives);
   const ids = old ? a.ids.map((x) => (x === old ? one : x)) : [...a.ids, one];
-  if (counts) return { ...a, ids, txid: one.txid, openUntil: Math.max(a.openUntil, openUntil) };
-  return { ...a, ids, txid: before?.txid === one.txid ? null : a.txid };
+  const txid = counts ? one.txid : before?.txid === one.txid ? null : a.txid;
+  return { ...a, ids, txid, openUntil: counts || (!old && one.zcash !== 'other') ? Math.max(a.openUntil, openUntil) : a.openUntil };
 }
 
 /**
- * An id was named for this payment, or Zcash has shown the transaction of one that is known (`withId`). An attempt the payer
- * had given up becomes the payment again: it did not end without a transaction after all. While another attempt decides, it
- * keeps its end and gets the id, so that `current` finds it once the other one is gone. When the attempt or the whole
- * record is gone (the browser's data was cleared) it is written anew, so that the request is not paid a second time.
+ * An id was named for this payment, or Zcash has shown the transaction of one that is known (`withId`). An attempt that had
+ * ended becomes the payment again: it did not end without a transaction after all, whether the payer gave it up or the
+ * wallet called it declined. While another attempt decides, this one counts as given up and gets the id, so that `current`
+ * finds it once the other one is gone. When the attempt or the whole record is gone (the browser's data was cleared) it is
+ * written anew, so that the request is not paid a second time.
  */
 export const nameTxid =
   (fresh: PayRecord, a: Attempt, id: KnownTxid, openUntil: number): Change =>
   (now) => {
     const mine = now ? latestFor(now, a.depositAddress) : null;
-    if (mine?.ended?.why === 'declined') return null;
-    // The payer types an id for a payment that has none. One that Zcash has in a block is more than a word of the payer.
-    if (mine?.txid && id.source === 'typed' && id.zcash !== 'paid' && !mine.ids.some((x) => x.txid === id.txid)) return null;
     const going = current(now);
-    const ended = going && going !== mine ? (mine?.ended ?? { at: a.askedAt, why: 'gave-up' as const }) : null;
-    const next = { ...withId(mine ?? a, id, openUntil), ended };
+    const ended = going && going !== mine ? { at: mine?.ended?.at ?? a.askedAt, why: 'gave-up' as const } : null;
+    const next = { ...withId(mine ?? a, id, openUntil, mine !== null && going === mine && now?.final !== null), ended };
     if (!now || !mine) return { ...(now ?? fresh), attempts: [...(now?.attempts ?? []), next] };
     return JSON.stringify(next) === JSON.stringify(mine) ? null : swap(now, mine, next);
   };
@@ -223,17 +231,29 @@ export const reopen =
     return swap(now, mine, { ...mine, ended: null });
   };
 
-/** The wallet was asked and the record is gone: the lock is put back. */
-export const keepOpen =
+/**
+ * The wallet was asked for this attempt, and the record does not have it any more: it is put back. One attempt at most is
+ * open: while another one is, this one counts as given up, so that it is looked for (M7).
+ */
+export const restore =
   (fresh: PayRecord, a: Attempt): Change =>
-  (now) =>
-    now === null ? { ...fresh, attempts: [a] } : null;
+  (now) => {
+    const others = now?.attempts ?? [];
+    if (others.some((x) => isSame(x, a))) return null;
+    const isTaken = a.ended === null && others.some((x) => x.ended === null);
+    const back: Attempt = isTaken ? { ...a, ended: { at: a.askedAt, why: 'gave-up' } } : a;
+    return { ...(now ?? fresh), attempts: [...others, back].sort((x, y) => x.askedAt - y.askedAt) };
+  };
+/** Changes nothing of what is known. What the store has lost of it is written back (`RecordBox.update`). */
+export const asKnown: Change = () => null;
 
+/** The end of this payment. The same id can stand with two of them, as long as nobody has shown which one it pays. */
 export const setFinal =
-  (txid: string, final: Final): Change =>
+  (a: Pick<Attempt, 'depositAddress' | 'txid'>, final: Final): Change =>
   (now) => {
     const mine = current(now);
-    return now && now.final === null && mine?.txid === txid ? { ...swap(now, mine, { ...mine, ended: null }), final } : null;
+    if (!now || now.final !== null || !mine?.txid || mine.txid !== a.txid || mine.depositAddress !== a.depositAddress) return null;
+    return { ...swap(now, mine, { ...mine, ended: null }), final };
   };
 
 /** Removes the finished attempt and the declined ones. What the payer gave up stays (M7). */
@@ -249,11 +269,14 @@ export const forgetPayment =
 // ---- Storage ----
 
 export interface RecordBox {
-  /** The record, and in it the late transaction ids that wait next to it. */
+  /**
+   * The record, and in it the late transaction ids that wait next to it. The payer can clear the data of the browser under
+   * an open page: what is open and what was given up is then still in here, as this page last saw it (M2, M7).
+   */
   read(): RecordRead;
   /**
    * Read, change, write, read back. Only while the tab lock of the request is held (M10). `left`: the change does not
-   * apply to what is stored now. `failed`: unreadable (never overwritten, M11), or the store did not keep the value.
+   * apply to what is known now. `failed`: unreadable (never overwritten, M11), or the store did not keep the value.
    */
   update(change: Change): 'stored' | 'left' | 'failed';
   /**
@@ -263,13 +286,16 @@ export interface RecordBox {
   keepLate(a: Attempt): void;
   /** Whether a stored key belongs to this payment. */
   holds(key: string): boolean;
+  /** Whether the store itself still has this attempt. True also when it cannot be read. */
+  has(a: Attempt): boolean;
+  /** What this page knew is no longer written back: of this attempt, or of all. The payer removed it, or time has passed without a look. */
+  drop(a?: Attempt): void;
 }
 
 /** The record with a late id in it, when it can still take one. */
 function withLate(r: PayRecord | null, fresh: PayRecord, a: Attempt): PayRecord | null {
   const id = countingId(a);
-  const next = id && nameTxid(fresh, { ...a, ids: [], txid: null }, id, a.openUntil)(r);
-  return next === null || next === 'remove' ? r : next;
+  return id ? added(nameTxid(fresh, { ...a, ids: [], txid: null }, id, a.openUntil), r) : r;
 }
 
 export function recordBox(a: { store: Store; key: string; late: string; fresh: PayRecord; facts: RequestFacts; deployment: Deployment; origin: string }): RecordBox {
@@ -281,6 +307,15 @@ export function recordBox(a: { store: Store; key: string; late: string; fresh: P
     if (!isAttempt(v) || v.txid === null || v.ids.length !== 1 || key !== keyOf(v)) throw new Error('a late transaction id cannot be read');
     return [v];
   }
+  /**
+   * What must not be paid a second time, as this page last saw it. Without the stored attempt that has a transaction id and
+   * decides: its record can also be gone because the payment is over, and that is for public data to say (follow.ts).
+   */
+  let kept: Attempt[] = [];
+  function keep(known: PayRecord | null, stored: PayRecord | null): void {
+    const sent = current(stored);
+    kept = known?.attempts.filter((x) => x.ended?.why !== 'declined' && !(sent?.txid && isSame(x, sent))) ?? [];
+  }
   /** `late`: the keys of the ids that are in what was read, and no others. */
   const readAll = (): { read: RecordRead; late: string[] } => {
     try {
@@ -289,8 +324,10 @@ export function recordBox(a: { store: Store; key: string; late: string; fresh: P
       const raw: unknown = a.store.get(a.key);
       const stored = typeof raw === 'string' ? parseRecord(raw, a.facts, a.deployment, a.origin) : null;
       if (raw !== null && !stored) return { read: { at: 'unreadable' }, late: [] };
-      const record = late.reduce((r, x) => withLate(r, a.fresh, x), stored);
-      return { read: record ? { at: 'ok', record } : { at: 'none' }, late: late.map(keyOf) };
+      const known = kept.reduce((r, x) => added(restore(a.fresh, x), r), stored);
+      const record = late.reduce((r, x) => withLate(r, a.fresh, x), known);
+      keep(record, stored);
+      return { read: record ? { at: 'ok', record, lost: known !== stored } : { at: 'none' }, late: late.map(keyOf) };
     } catch {
       return { read: { at: 'unreadable' }, late: [] };
     }
@@ -315,9 +352,14 @@ export function recordBox(a: { store: Store; key: string; late: string; fresh: P
       if (read.at === 'unreadable') return 'failed';
       const record = read.at === 'ok' ? read.record : null;
       const next = change(record);
-      if (next !== null) return write(next, late) ? 'stored' : 'failed';
-      if (record && late.length > 0) write(record, late);
-      return 'left';
+      if (next === null) {
+        if (read.at === 'ok' && (late.length > 0 || read.lost)) write(read.record, late);
+        return 'left';
+      }
+      if (!write(next, late)) return 'failed';
+      const stored = next === 'remove' ? null : next;
+      keep(stored, stored);
+      return 'stored';
     },
     keepLate(x) {
       const key = keyOf(x);
@@ -330,5 +372,16 @@ export function recordBox(a: { store: Store; key: string; late: string; fresh: P
       }
     },
     holds: (key) => key === a.key || key.startsWith(a.late),
+    has(x) {
+      try {
+        const raw = a.store.get(a.key);
+        return raw !== null && (parseRecord(raw, a.facts, a.deployment, a.origin)?.attempts.some((y) => isSame(x, y)) ?? true);
+      } catch {
+        return true;
+      }
+    },
+    drop(x) {
+      kept = x ? kept.filter((y) => !isSame(x, y)) : [];
+    },
   };
 }

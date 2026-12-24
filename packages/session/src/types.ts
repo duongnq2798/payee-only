@@ -349,6 +349,7 @@ export type CreateRequestResult = { facts: RequestFacts; kept: boolean } | { pro
 
 /** One request this browser remembers for the payee. The link holds everything; the rest is recomputed from it. */
 export interface BookEntry extends RequestFacts {
+  /** When it came into this list: when it was made, or when it was added from its link. */
   createdAt: number;
 }
 export interface BookSnapshot {
@@ -364,6 +365,11 @@ export interface BookSnapshot {
 export interface Book extends Session<BookSnapshot> {
   /** False when the browser could not store it. Adding a request twice keeps one entry. */
   add(facts: RequestFacts): boolean;
+  /**
+   * Takes in a request from its pay link: one made in another browser, or before the data of this one was cleared. Without
+   * the terms in the link nobody can settle it. Returns a note when it was not added.
+   */
+  addLink(text: string): Note | null;
   remove(invoiceId: Hex): boolean;
   /** Reads the state of every request now. */
   refresh(): Promise<void>;
@@ -456,7 +462,10 @@ export interface ReceiptSnapshot {
     | { at: 'failed'; text: string };
   /** The invoice on BNB Chain, read next to the check: it stays readable when the route no longer keeps its record. */
   invoice: InvoiceState | null;
-  /** While the verdict can still change by itself the check repeats; null otherwise. */
+  /**
+   * While the verdict can still change by itself the check repeats: when the next one is due, or was, while it runs. Null:
+   * nothing more is looked for unless somebody asks.
+   */
   nextCheckAt: number | null;
 }
 

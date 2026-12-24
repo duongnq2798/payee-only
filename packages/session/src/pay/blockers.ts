@@ -49,10 +49,11 @@ export function openPoints(s: PaySnapshot): Note[] {
 }
 
 export function blockersOf(s: PaySnapshot): Note[] {
+  const earlier = s.earlier !== null;
   // The steps before a press have no meaning while a payment is there, and not all of them are read then.
-  if (s.pay.at === 'other-tab') return [...storageBlocker(s), note('OTHER_TAB')];
-  if (s.pay.at === 'unclear') return [...storageBlocker(s), note('NOT_NOW', false)];
-  if (s.pay.at === 'sent') return [...storageBlocker(s), note('NOT_NOW', s.pay.track.stage === 'refunded' || s.pay.track.stage === 'failed')];
+  if (s.pay.at === 'other-tab') return [...storageBlocker(s), note('OTHER_TAB', earlier)];
+  if (s.pay.at === 'unclear') return [...storageBlocker(s), note('NOT_NOW', false, earlier)];
+  if (s.pay.at === 'sent') return [...storageBlocker(s), note('NOT_NOW', s.pay.track.stage === 'refunded' || s.pay.track.stage === 'failed', earlier)];
   const out = openPoints(s);
   // M12: another tab gave up a payment that the wallet of this page still has before it.
   if (s.pay.at === 'idle' && s.walletBusy) out.push(note('WALLET_BUSY'));

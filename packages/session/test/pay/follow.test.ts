@@ -295,8 +295,11 @@ describe('a typed transaction id', () => {
     expect(w.pay('sent')).toMatchObject({ txid: TXID, source: 'typed', sentAt: null });
     expect(w.attempts()).toMatchObject([{ txid: TXID, source: 'typed', sentAt: null }]);
     expect(await w.session.useTxid(TXID)).toMatchObject({ code: 'TXID_NOT_NOW' });
-    // The route is told as soon as the regular reading has seen the transaction on Zcash.
+    // The route is told as soon as the regular reading has seen the transaction in a block.
     await settled();
+    expect(w.count('route.submit')).toBe(0);
+    w.zcashTx = tx({ height: 3_800_000 });
+    await w.clock.advance(2 * LIMITS.pollMs);
     expect(w.count(`route.submit ${TXID} ${deposit(1)}`)).toBe(1);
   });
 
@@ -567,9 +570,9 @@ describe('T2 the stage of a sent payment', () => {
     ['BNB Chain alone', 'PROCESSING', [], full, 0n, null, 'converting'],
     ['delivered', 'SUCCESS', [], 0n, full, null, 'delivered'],
     ['settled, but more waits', 'SUCCESS', [], full, 1n, null, 'delivered'],
-    ['settled', 'SUCCESS', [], full, 0n, null, 'settled'],
-    ['refunded, whatever BNB Chain shows', 'REFUNDED', [], full, 0n, null, 'refunded'],
-    ['failed', 'FAILED', [], 0n, 0n, null, 'failed'],
+    ['settled', 'SUCCESS', seenAs(TXID), full, 0n, null, 'settled'],
+    ['refunded, whatever BNB Chain shows', 'REFUNDED', seenAs(TXID), full, 0n, null, 'refunded'],
+    ['failed', 'FAILED', seenAs(TXID), 0n, 0n, null, 'failed'],
     ['too little deposited', 'INCOMPLETE_DEPOSIT', [], 0n, 0n, null, 'short'],
   ])('T2 %s', async (_name, status, list, settledAmount, waiting, height, stage) => {
     const w = await paid((x) => {
@@ -730,7 +733,7 @@ describe('following a sent payment', () => {
   test('the end is stored when the tab lock is free again', async () => {
     const w = world();
     w.seed([{ txid: TXID, source: 'wallet', sentAt: 5 }]);
-    w.status = record('REFUNDED');
+    w.status = record('REFUNDED', seenAs(TXID));
     w.browser.held.add(w.key);
     w.session.start();
     await w.clock.advance(LIMITS.pollMs);
@@ -739,6 +742,31 @@ describe('following a sent payment', () => {
     w.browser.held.delete(w.key);
     await w.clock.advance(LIMITS.pollMs);
     expect(w.record()?.final).toBe('refunded');
+  });
+
+  test('the end is stored when the store works again, and the note about the storage goes away', async () => {
+    const w = await paid();
+    w.status = record('REFUNDED', seenAs(TXID));
+    w.storeSet = () => {
+      throw new Error('synthetic: quota');
+    };
+    await w.clock.advance(2 * LIMITS.pollMs);
+    expect(w.pay('sent').track).toMatchObject({ stage: 'refunded', polling: true });
+    expect([w.record()?.final, w.snap().storage?.code]).toEqual([null, 'STORAGE_CHANGE']);
+    w.storeSet = null;
+    await w.clock.advance(LIMITS.pollMs);
+    expect([w.record()?.final, w.snap().storage]).toEqual(['refunded', null]);
+    expect(w.pay('sent').track).toMatchObject({ polling: false, stopped: { code: 'TRACK_DONE' } });
+  });
+
+  test('an end that another tab has stored already ends the reading here as well', async () => {
+    const w = await paid();
+    const stored = w.record();
+    // Without an event of the store.
+    w.browser.data.set(w.key, JSON.stringify({ ...stored, final: 'refunded' }));
+    w.status = record('REFUNDED', seenAs(TXID));
+    await w.clock.advance(LIMITS.pollMs);
+    expect(w.pay('sent').track).toMatchObject({ stage: 'refunded', polling: false, stopped: { code: 'TRACK_DONE' } });
   });
 });
 

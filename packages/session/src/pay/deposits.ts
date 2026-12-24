@@ -7,6 +7,8 @@ export type Shown = Extract<DepositSeen, { at: 'hash' | 'something' }>;
 
 export interface Deposits {
   of(depositAddress: string): Shown | null;
+  /** Until when the transaction that was last seen waiting for a block there can still be mined. Null when none was seen waiting. */
+  waitsUntil(depositAddress: string): number | null;
   /** Takes what a question found, and gives what is known about the address after it. */
   take(depositAddress: string, seen: DepositSeen): DepositSeen;
   /** The route has nothing for the address. Ends only what it had said itself and nobody could read. */
@@ -27,6 +29,7 @@ export function createDeposits(a: { now: () => number; canBeMinedUntil: () => nu
   };
   return {
     of,
+    waitsUntil: (depositAddress) => waiting.get(depositAddress)?.until ?? null,
     take(depositAddress, seen) {
       const old = known.get(depositAddress);
       if (seen.at === 'hash' && seen.by === 'waiting') waiting.set(depositAddress, { seen, until: a.canBeMinedUntil() });

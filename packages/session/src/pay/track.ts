@@ -7,7 +7,7 @@ import { errorText } from '../rules.js';
 import { ROUTE_SAYS } from '../texts.js';
 import type { InvoiceState, Note, TrackView } from '../types.js';
 import type { Looked } from './bridge.js';
-import type { Final } from './record.js';
+import type { Final, KnownTxid } from './record.js';
 
 export type RouteRead =
   | { at: 'record'; state: RouteState; /** Lowercase, without 0x, in list order. */ hashes: string[]; problems: string[]; refundTo: string | null }
@@ -67,7 +67,9 @@ export interface TxSeen {
    * unseen: who answers does not know it. unread: nobody answers.
    */
   at: (typeof TX_SEEN)[number];
-  /** The same for the screen; null when nothing was read. */
+  /** Every transparent address that the transaction pays. */
+  pays: string[];
+  /** What was read, for the screen; null when nothing was. */
   zcash: TrackView['zcash'];
   /** Why nothing was read. */
   error: string | null;
@@ -77,16 +79,16 @@ async function askSource(source: ZcashSource, txid: string, depositAddress: stri
   const name = source.label ?? source.name;
   try {
     const answer: unknown = await source.getTx(txid);
-    if (answer === null) return { at: 'unseen', zcash: { at: 'unseen', height: null, transparentInputs: null, source: name, zat: null, time: null }, error: null };
+    if (answer === null) return { at: 'unseen', pays: [], zcash: { at: 'unseen', height: null, transparentInputs: null, source: name, zat: null, time: null }, error: null };
     const problem = txInfoProblem(answer, txid);
     if (problem) throw new Error(problem);
     const { height, blockTime, transparentInputs, outputs } = answer as ZcashTxInfo;
     const at = height === null ? 'waiting' : 'mined';
-    const paying = outputs.filter((o) => o.address === depositAddress);
-    const zat = paying.reduce((sum, o) => sum + o.valueZat, 0n);
-    return { at: paying.length > 0 ? at : 'other', zcash: { at, height, transparentInputs, source: name, zat, time: blockTime === null ? null : blockTime * 1000 }, error: null };
+    const pays = outputs.flatMap((o) => (o.address === null ? [] : [o.address]));
+    const zat = outputs.reduce((sum, o) => (o.address === depositAddress ? sum + o.valueZat : sum), 0n);
+    return { at: pays.includes(depositAddress) ? at : 'other', pays, zcash: { at, height, transparentInputs, source: name, zat, time: blockTime === null ? null : blockTime * 1000 }, error: null };
   } catch (e) {
-    return { at: 'unread', zcash: null, error: `${name} could not be read (${errorText(e)})` };
+    return { at: 'unread', pays: [], zcash: null, error: `${name} could not be read (${errorText(e)})` };
   }
 }
 
@@ -95,7 +97,7 @@ function best(answers: readonly TxSeen[]): TxSeen {
     const found = answers.find((x) => x.at === at);
     if (found) return found;
   }
-  return { at: 'unread', zcash: null, error: null };
+  return { at: 'unread', pays: [], zcash: null, error: null };
 }
 
 /** For what is decided by it: `unseen` means that nobody who answers knows the transaction. */
@@ -113,35 +115,43 @@ export async function askFirstSource(sources: readonly ZcashSource[], txid: stri
   return best(answers);
 }
 
-/** What is known about the deposit address when a source has shown a transaction that pays it. Null when none has. */
-export const seenById = (txid: string, tx: TxSeen): Extract<DepositSeen, { at: 'hash' }> | null =>
-  tx.at === 'mined' || tx.at === 'waiting' ? { at: 'hash', txid, by: tx.at, text: ROUTE_SAYS['something-on-zcash']() } : null;
+/** What is known about a deposit address of this request when a source has shown a transaction that pays it. Null when none has. */
+export function seenById(txid: string, tx: TxSeen, depositAddress: string): Extract<DepositSeen, { at: 'hash' }> | null {
+  const by = tx.zcash?.at;
+  return (by === 'mined' || by === 'waiting') && tx.pays.includes(depositAddress) ? { at: 'hash', txid, by, text: ROUTE_SAYS['something-on-zcash']() } : null;
+}
 
-/** The last good answer of every source, and what failed since. */
+/** The last good answer of every source, and what failed since. What follows from it for the id on the screen is not in here: that can change. */
 export interface TrackFacts {
-  route: TrackView['route'];
-  /** Readable hashes in the route's origin list. */
-  hashes: number;
+  route: Omit<TrackView['route'], 'problem'>;
+  /** The transactions that the route lists for this payment. */
+  listed: string[];
+  /** Why the last answer of the route, or a part of its list, could not be read. */
+  unread: string | null;
   zcash: TrackView['zcash'];
   invoice: InvoiceState | null;
   since: TrackView['since'];
   errors: { route: string | null; invoice: string | null; zcash: string | null };
   /** Stored as the end of this payment. */
   final: Final | null;
-  /** The route lists another transaction than the one on the screen, and it is not known yet which of them is the payment. */
-  undecided: boolean;
 }
 
 export const noFacts = (final: Final | null): TrackFacts => ({
-  route: { state: null, readAt: null, problem: null, refundTo: null },
-  hashes: 0,
+  route: { state: null, readAt: null, refundTo: null },
+  listed: [],
+  unread: null,
   zcash: null,
   invoice: null,
   since: {},
   errors: { route: null, invoice: null, zcash: null },
   final,
-  undecided: false,
 });
+
+/**
+ * Whether another transaction than this one may be the payment: the route does not list it, and Zcash has not shown it in a
+ * block. No end is stored then, because the receipt would name it for good.
+ */
+export const isDoubtful = (f: TrackFacts, id: KnownTxid): boolean => id.zcash !== 'paid' && !f.listed.includes(id.txid);
 
 /** T2: "delivered" and "settled" need the route AND BNB Chain. First match wins. */
 export function stageOf(f: TrackFacts): TrackView['stage'] {
@@ -153,20 +163,21 @@ export function stageOf(f: TrackFacts): TrackView['stage'] {
   if (state === 'SUCCESS' && f.invoice && f.invoice.totalPaid >= f.invoice.amount && f.invoice.pending === 0n) return 'settled';
   if (state === 'SUCCESS' && f.invoice?.covered) return 'delivered';
   if (state === 'PROCESSING' || state === 'SUCCESS') return 'converting';
-  if (state === 'KNOWN_DEPOSIT_TX' || f.hashes > 0 || (f.zcash && f.zcash.at !== 'unseen')) return 'seen';
+  if (state === 'KNOWN_DEPOSIT_TX' || f.listed.length > 0 || (f.zcash && f.zcash.at !== 'unseen')) return 'seen';
   return 'sent';
 }
 
 export const finalOf = (stage: TrackView['stage']): Final | null => (stage === 'settled' || stage === 'refunded' || stage === 'failed' ? stage : null);
 
-export function trackView(f: TrackFacts, polling: boolean, stopped: Note | null): TrackView {
+export function trackView(f: TrackFacts, txid: string, polling: boolean, stopped: Note | null): TrackView {
+  const problem = f.unread !== null ? ROUTE_SAYS.unreadPart(f.unread) : f.listed.length > 0 && !f.listed.includes(txid) ? ROUTE_SAYS.otherId() : null;
   return {
     stage: stageOf(f),
-    route: f.route,
+    route: { ...f.route, problem },
     zcash: f.zcash,
     invoice: f.invoice,
     since: f.since,
-    otherDeposits: Math.max(0, f.hashes - 1),
+    otherDeposits: Math.max(0, f.listed.length - 1),
     polling,
     stopped,
     error: f.errors.route ?? f.errors.invoice ?? f.errors.zcash,

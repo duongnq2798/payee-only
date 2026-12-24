@@ -1,9 +1,63 @@
 // One random run: 26 steps of everything that can happen to a payment, and what must be true at its end. A run is named
 // by its kind and its seed; `tell` hears the story of it while it happens.
+import type { PayRecord } from '../../src/pay/record.js';
 import type { PaySnapshot } from '../../src/types.js';
-import { MINE, MINUTE, OTHER, addressOf, arena, flush, onChain, random, strangers, txidOf, type Arena, type Random, type Tab } from './arena.js';
+import { MINE, MINUTE, OTHER, addressOf, arena, flush, onChain, random, strangers, txidOf, type Arena, type Ask, type Random, type Tab } from './arena.js';
 
-export type Kind = 'plain' | 'store-fails' | 'clock-jumps' | 'data-cleared' | 'late-answers' | 'expired';
+/** What has happened before the random steps begin. */
+const OPENINGS = {
+  /** The wallet was silent for too long, and the payer gave the first payment up. Its answer can still come. */
+  async silent(w: Arena, t: Tab, r: Random) {
+    press(w, t, r);
+    await flush();
+    await w.clock.skip(6 * MINUTE + 1000);
+    giveUp(w, t, r, true);
+  },
+  /** The wallet named a transaction, and nobody knew it by the time it could no longer be mined. */
+  async expired(w: Arena, t: Tab, r: Random) {
+    press(w, t, r);
+    await flush();
+    w.asks[0]?.answer('txid');
+    await flush();
+    for (const ms of [31 * MINUTE, 16_000, 16_000]) await w.clock.skip(ms);
+  },
+  /** The payer gave the first payment up, and it went out all the same. The wallet leaves the outcome of the second one open. */
+  async 'second-open'(w: Arena, t: Tab, r: Random) {
+    press(w, t, r);
+    await flush();
+    const first = w.asks[0];
+    first?.answer('open');
+    await flush();
+    await w.clock.skip(91 * MINUTE);
+    giveUp(w, t, r, false);
+    await flush();
+    press(w, t, r);
+    await flush();
+    if (first) first.txid ??= txidOf(first.n);
+    w.asks[1]?.answer('open');
+  },
+  /** The wallet is silent. The payer sends by hand and types the id, and the wallet declines while Zcash is being asked. */
+  async 'by-hand'(w: Arena, t: Tab, r: Random) {
+    press(w, t, r);
+    await flush();
+    await w.clock.skip(6 * MINUTE + 1000);
+    const first = w.asks[0];
+    if (!first) return;
+    first.txid = txidOf(first.n);
+    byHand.add(first);
+    const { hold } = w;
+    Object.assign(w, { hold: 1, onZcash: r.pick(['known', 'unknown', 'unreadable']) });
+    typeThis(w, t, first, first.txid);
+    await flush();
+    first.answer('decline');
+    await flush();
+    w.hold = hold;
+  },
+} satisfies Record<string, (w: Arena, t: Tab, r: Random) => Promise<void>>;
+type Opening = keyof typeof OPENINGS;
+
+/** The kinds with an opening of their own go on like a plain run. The others have any of them, or none. */
+export type Kind = 'plain' | 'store-fails' | 'clock-jumps' | 'data-cleared' | Opening;
 const STEPS = 26;
 /** Minutes by which the clock of the computer is off after a jump. */
 const JUMPS = [0, 2, -2, 40, -40, 100, -100];
@@ -52,26 +106,45 @@ function giveUp(w: Arena, t: Tab, r: Random, myself = r.chance(0.6)): void {
   });
 }
 
-/** The payer types an id from the Activity of the wallet: mostly the right one, or one that nobody knows, or one of another payment. */
-function typeId(w: Arena, t: Tab, r: Random): void {
+/**
+ * The payer types an id: mostly the right one, or one that nobody knows, one of a payment that was given up before, or one
+ * that pays somebody else. It can be of a transaction that the payer has sent by hand while the wallet has the question.
+ */
+function typeId(w: Arena, t: Tab, r: Random, likesEarlier = 0.3): void {
   const p = t.session.getSnapshot().pay;
-  const mine = p.at === 'unclear' ? w.asks.findLast((a) => a.to === p.depositAddress && a.told !== 'declined') : undefined;
+  const mine = p.at === 'unclear' ? w.asks.findLast((a) => a.to === p.depositAddress && wasSent(a)) : undefined;
+  if (mine && mine.told === null && !mine.txid && r.chance(0.5)) {
+    mine.txid = txidOf(mine.n);
+    byHand.add(mine);
+  }
   const right = mine && r.pick([mine.txid, onChain(mine)]);
-  const id = right && r.chance(0.7) ? right : r.chance(0.3) ? r.pick(strangers) : txidOf(900_000 + r.int(1000));
+  const before = mine ? w.asks.filter((a) => a.to !== mine.to && a.over === 'gave-up' && a.txid) : [];
+  const earlier = before.length > 0 && r.chance(likesEarlier) ? r.pick(before) : null;
+  const id = earlier ? ((onChain(earlier) ?? earlier.txid) as string) : right && r.chance(0.7) ? right : r.chance(0.3) ? r.pick(strangers) : txidOf(900_000 + r.int(1000));
+  typeThis(w, t, mine, id, earlier);
+}
+function typeThis(w: Arena, t: Tab, mine: Ask | undefined, id: string, earlier: Ask | null = null): void {
   void t.session.useTxid(id).then((refused) => {
+    if (earlier && refused?.code === 'TXID_EARLIER' && earlier.over !== 'forgotten') {
+      earlier.typed.push(id);
+      done.typedEarlier++;
+    }
     if (refused !== null || !mine || mine.over === 'forgotten') return;
     mine.typed.push(id);
-    // One that pays somebody else ends nothing and starts nothing.
-    if (strangers.includes(id)) return;
+    // One that pays somebody else, or another payment, ends nothing and starts nothing.
+    if (earlier || strangers.includes(id)) return;
     mine.openUntil = Math.max(mine.openUntil, w.clock.now() + 30 * MINUTE);
     mine.waited = false;
   });
 }
+/** What the payer sent by hand to the address on the screen, whatever the wallet says. */
+const byHand = new Set<Ask>();
+const wasSent = (a: Ask): boolean => a.told !== 'declined' || byHand.has(a);
 
 function forget(w: Arena, t: Tab): void {
   const p = t.session.getSnapshot().pay;
   if (p.at !== 'sent') return;
-  const these = w.asks.filter((a) => a.to === p.depositAddress && a.told !== 'declined');
+  const these = w.asks.filter((a) => a.to === p.depositAddress && wasSent(a));
   for (const a of these) a.forgetting++;
   void t.session.forget().then((yes) => {
     for (const a of these) {
@@ -84,7 +157,7 @@ function forget(w: Arena, t: Tab): void {
 }
 
 /** One thing that happens. The name is only for the story of a broken run. */
-function step(w: Arena, r: Random, kind: Kind): string {
+async function step(w: Arena, r: Random, kind: Kind): Promise<string> {
   const living = w.tabs.filter((t) => t.alive);
   const t = r.pick(living);
   const waiting = w.asks.filter((a) => a.told === null);
@@ -98,7 +171,7 @@ function step(w: Arena, r: Random, kind: Kind): string {
     a.answer(how);
     return `ask ${a.n}: ${how}`;
   }
-  if (n < 58) return w.letGo(r.chance(0.5)), 'let go';
+  if (n < 58) return await w.letGo(r.chance(0.5)), 'let go';
   if (n < 63) return giveUp(w, t, r), `give up ${t.id}`;
   if (n < 66) return typeId(w, t, r), `type an id ${t.id}`;
   if (n < 69) return forget(w, t), `forget ${t.id}`;
@@ -115,7 +188,7 @@ function step(w: Arena, r: Random, kind: Kind): string {
     w.quote = { dry: r.pick([5_000_000n, 5_000_000n, 4_700_000n, 5_200_000n]), real: r.pick([5_000_000n, 5_060_000n, 5_150_000n, 5_400_000n]), lie: r.pick([null, null, null, 'recipient', 'amount', 'memo', 'refund', 'high', 'old-address', 'short', 'fails']) };
     return `quotes ${w.quote.lie ?? ''}`;
   }
-  if (n < 93) return (w.route = r.pick(['pending', 'pending', 'seen', 'unread', 'garbage', 'refunded', 'success'])), `route ${w.route}`;
+  if (n < 93) return (w.route = r.pick(['pending', 'pending', 'seen', 'unread', 'garbage', 'partly', 'refunded', 'success'])), `route ${w.route}`;
   if (n < 95) {
     if (r.chance(0.5)) w.chain.fails = !w.chain.fails;
     else w.chain.paid = r.pick([0n, w.facts.terms.amount / 2n, w.facts.terms.amount]);
@@ -141,10 +214,11 @@ function outside(w: Arena, r: Random): string {
   if (r.chance(0.12)) return (w.onZcash = r.pick(['known', 'unknown', 'unknown', 'unreadable'])), `Zcash ${w.onZcash}`;
   if (r.chance(0.05)) return w.mine();
   if (r.chance(0.05)) return w.speedUp();
+  if (r.chance(0.05)) return w.expire();
   return '';
 }
 
-async function extra(w: Arena, r: Random, kind: Kind): Promise<string> {
+async function extra(w: Arena, r: Random, kind: Kind, opening: Opening | null): Promise<string> {
   if (kind === 'store-fails' && r.chance(0.25)) {
     w.faulted = true;
     w.storeFault = r.pick([null, null, 'get-throws', 'get-garbage', 'set-throws', 'set-drops', 'set-garbles']);
@@ -158,13 +232,24 @@ async function extra(w: Arena, r: Random, kind: Kind): Promise<string> {
     w.clear();
     return 'data cleared';
   }
-  if (kind === 'late-answers' && r.chance(0.12)) {
+  if (opening === 'silent' && r.chance(0.12)) {
     const late = w.asks.filter((a) => a.told === null && a.over === 'gave-up' && a.tab.alive);
     if (late.length > 0) {
       const a = r.pick(late);
       a.answer(r.pick(['txid', 'txid', 'decline', 'open'] as const));
       return `late answer to ask ${a.n}: ${a.told}`;
     }
+  }
+  if (opening === 'second-open' && r.chance(0.12)) {
+    const t = r.pick(w.tabs.filter((x) => x.alive));
+    typeId(w, t, r, 0.8);
+    return `type an id ${t.id}`;
+  }
+  // The transaction of a Speed Up arrives, and the route knows it.
+  if (opening === 'expired' && r.chance(0.12)) {
+    const said = w.speedUp();
+    w.route = r.pick(['seen', 'partly', 'partly', 'refunded', 'success']);
+    return `${said || 'nothing is sent again'}, route ${w.route}`;
   }
   if (r.chance(0.45)) {
     const ms = r.pick([1000, 2500, 5000, 16_000, 16_000, 61_000, 2 * MINUTE + 1000, 6 * MINUTE + 1000, 6 * MINUTE + 1000, 11 * MINUTE, 31 * MINUTE]);
@@ -178,7 +263,7 @@ async function extra(w: Arena, r: Random, kind: Kind): Promise<string> {
 function idsAreKept(w: Arena): void {
   if (w.cleared || w.faulted) return;
   for (const a of w.asks) {
-    if (a.over === 'forgotten' || a.told === 'declined') continue;
+    if (a.over === 'forgotten' || (a.told === 'declined' && a.typed.length === 0)) continue;
     for (const id of [...(a.told === 'id' ? [a.txid as string] : []), ...a.typed]) {
       if (!w.stored().includes(id)) w.breaks('an id that was named is not lost', `ask ${a.n} (${a.told}, ${a.over ?? 'not ended'}): ${id.slice(0, 8)}`);
     }
@@ -201,58 +286,43 @@ async function truthAtLast(w: Arena, kind: Kind): Promise<void> {
   // The regular reading asks Zcash in every second round, and in every fourth one while the outcome is unclear.
   for (let i = 0; i < 9; i++) {
     await flush();
-    w.letGo(true);
-    await flush();
+    await w.letGo(true);
     await w.clock.skip(16_000);
   }
+  const attempts = (JSON.parse(w.data.get(w.key) ?? 'null') as PayRecord | null)?.attempts ?? [];
   for (const t of pages) {
-    const { pay: p } = t.session.getSnapshot();
+    const { pay: p, earlier } = t.session.getSnapshot();
     if (p.at !== 'sent' && p.at !== 'unclear') continue;
     const real = w.asks.filter((a) => a.to === p.depositAddress).flatMap((a) => onChain(a) ?? []);
-    const says = p.at === 'sent' ? `sent ${p.txid.slice(0, 8)} (${p.source}, ${p.track.stage})` : `unclear, ${p.seen.at}, ${p.giveUp.possible ? 'can be given up' : (p.giveUp.why?.code ?? '')}`;
-    if (real.length > 0 && !(p.at === 'sent' && real.includes(p.txid))) w.breaks('in the end the screen names the transaction that went out', `tab ${t.id}: ${says}, but ${real.map((x) => x.slice(0, 8)).join()} went out`);
+    const says = p.at === 'sent' ? `sent ${p.txid.slice(0, 8)} (${p.source}, ${p.track.stage}, ${p.track.route.problem})` : `unclear, ${p.seen.at}, ${p.giveUp.possible ? 'can be given up' : (p.giveUp.why?.code ?? '')}`;
+    if (real.length > 0 && !(p.at === 'sent' && real.includes(p.txid) && !p.track.route.problem)) w.breaks('in the end the screen names the transaction that went out', `tab ${t.id}: ${says}, but ${real.map((x) => x.slice(0, 8)).join()} went out`);
+    const before = attempts.filter((a) => a.txid !== null && a.depositAddress !== p.depositAddress).map((a) => a.txid);
+    if (before.some((id) => !earlier?.payments.some((x) => x.txid === id))) w.breaks('in the end the screen names every earlier payment that has an id', `tab ${t.id}: ${says}`);
     if (real.length === 0 && !(p.at === 'unclear' && p.giveUp.possible)) w.breaks('in the end the payer can give up what never went out', `tab ${t.id}: ${says}`);
   }
 }
 
 export const found: Array<{ kind: Kind; seed: number; rule: string; what: string; story: string }> = [];
-export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0, paidWhileStill: 0, gaveUpByBridge: 0, paidAfterExpired: 0, typed: 0, again: 0, mined: 0 };
+export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0, paidWhileStill: 0, gaveUpByBridge: 0, paidAfterExpired: 0, typed: 0, typedEarlier: 0, again: 0, mined: 0, expired: 0, declinedByHand: 0, showedEarlier: 0 };
 
 export async function run(kind: Kind, seed: number, tell: (line: string, w: Arena) => void = () => {}): Promise<void> {
   const r = random(seed);
-  const w = arena(r, { hold: r.pick([0, 0, 0.15, 0.4]) });
+  const w = arena(r, r.pick([0, 0, 0.15, 0.4]));
+  const opening = kind in OPENINGS ? (kind as Opening) : kind === 'plain' || r.chance(0.4) ? null : r.pick(Object.keys(OPENINGS) as Opening[]);
   w.openTab();
   await flush();
   if (r.chance(0.4)) w.openTab();
-  w.letGo(true);
+  await w.letGo(true);
   await flush();
-  const story: string[] = [];
-  if (kind === 'late-answers') {
-    // The wallet was silent for too long, and the payer gave the first payment up. Its answer can still come.
-    const t = w.tabs[0] as Tab;
-    press(w, t, r);
-    await flush();
-    await w.clock.skip(6 * MINUTE + 1000);
-    giveUp(w, t, r, true);
-    await flush();
-    story.push('press 0 | 361 s pass | give up 0');
-  }
-  if (kind === 'expired') {
-    // The wallet named a transaction, and nobody knew it by the time it could no longer be mined.
-    const t = w.tabs[0] as Tab;
-    press(w, t, r);
-    await flush();
-    w.asks[0]?.answer('txid');
-    await flush();
-    for (const ms of [31 * MINUTE, 16_000, 16_000]) await w.clock.skip(ms);
-    story.push('press 0 | ask 0: txid | 1892 s pass');
-  }
+  const story: string[] = [`opening: ${opening}`];
+  if (opening) await OPENINGS[opening](w, w.tabs[0] as Tab, r);
+  await flush();
   for (let i = 0; i < STEPS; i++) {
     const before = w.broken.length;
     const change = outside(w, r);
-    story.push(`${change ? `${change}, ` : ''}${step(w, r, kind)}`);
+    story.push(`${change ? `${change}, ` : ''}${await step(w, r, kind)}`);
     await flush();
-    const more = await extra(w, r, kind);
+    const more = await extra(w, r, kind, opening);
     if (more) story.push(more);
     await flush();
     for (const t of w.tabs) {
@@ -266,8 +336,7 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   w.storeFault = null;
   const rest = async (): Promise<void> => {
     for (let i = 0; i < 4; i++) {
-      w.letGo(true);
-      await flush();
+      await w.letGo(true);
       await w.clock.skip(2500);
       await flush();
     }
@@ -296,5 +365,8 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   done.typed += w.asks.reduce((n, a) => n + a.typed.length, 0);
   done.again += w.asks.filter((a) => a.again).length;
   done.mined += w.asks.filter((a) => a.mined).length;
+  done.expired += w.asks.filter((a) => a.expired && !a.again).length;
+  done.declinedByHand += w.asks.filter((a) => a.told === 'declined' && byHand.has(a)).length;
+  done.showedEarlier += w.showedEarlier;
   for (const t of w.tabs) w.kill(t);
 }

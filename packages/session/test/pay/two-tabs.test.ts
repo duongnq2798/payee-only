@@ -1,6 +1,7 @@
 // Two tabs, random acts and random delays of every service. Every snapshot is frozen, so a mutation throws.
 import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../../src/config.js';
+import { TEXTS } from '../../src/texts.js';
 import type { PaySnapshot } from '../../src/types.js';
 import { settled } from '../clock.js';
 import { DECLINE, MINE, MINUTE, OTHER, TXID, TXID_2, browser, deposit, later, world, type World } from './world.js';
@@ -192,6 +193,23 @@ describe('M7 M10 a transaction id that comes late, while another tab has the loc
     expect(next.pay('sent')).toMatchObject({ txid: TXID, depositAddress: deposit(1) });
   });
 
+  test('M7 both tabs name the payment that went out while the wallet still has the next one', async () => {
+    const { a, b, first, history, second } = await secondPress();
+    b.send = () => later<unknown>().promise;
+    history.resolve(NOTHING);
+    await settled();
+    expect(b.pay('wallet').depositAddress).toBe(deposit(2));
+    await a.clock.advance(LIMITS.otherTabMs);
+    a.pay('other-tab');
+    first.resolve(TXID);
+    await a.clock.advance(LIMITS.otherTabMs);
+    b.pay('wallet');
+    for (const w of [a, b]) expect(w.snap().earlier).toMatchObject({ text: expect.stringContaining('decline it'), payments: [{ txid: TXID, depositAddress: deposit(1) }] });
+    expect(a.snap().blockers.map((x) => x.text)).toEqual([TEXTS.OTHER_TAB(true)]);
+    b.session.stop();
+    void second;
+  });
+
   test('M11 a late id that cannot be read locks the payment, and is never overwritten', async () => {
     const w = world();
     const key = `payeeonly.v1.late.${w.facts.invoiceId}.${deposit(1)}`;
@@ -204,6 +222,21 @@ describe('M7 M10 a transaction id that comes late, while another tab has the loc
       expect(x.browser.data.get(key)).toBe(raw);
       x.session.stop();
     }
+  });
+
+  test('M10 a page that the browser had put to sleep reads the record again when the payer looks at it', async () => {
+    const a = world();
+    const b = world({ browser: a.browser, clock: a.clock });
+    await a.ready();
+    await b.ready();
+    // No event of the store reaches the second page.
+    a.browser.tabs.length = 0;
+    await a.session.pay();
+    await settled();
+    b.pay('idle');
+    for (const l of b.visibleListeners) l();
+    await settled();
+    expect(b.pay('sent').txid).toBe(TXID);
   });
 
   test('M12 an id of another request says nothing about this one', async () => {

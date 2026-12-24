@@ -21,7 +21,7 @@ describe('a payment', () => {
     expect(w.codes()).toEqual(['NOT_NOW']);
   });
 
-  test('T2 the route is told of the transaction once, and only when public Zcash data knows it; a failure of that is no failure of the payment', async () => {
+  test('T2 the route is told of the transaction once, and only when Zcash has it in a block; a failure of that is no failure of the payment', async () => {
     const w = world();
     w.submit = async () => {
       throw new Error('synthetic');
@@ -31,10 +31,13 @@ describe('a payment', () => {
     await w.clock.advance(4 * LIMITS.pollMs);
     // An answer of the route is never the echo of an id that nobody else knows.
     expect(w.count('route.submit')).toBe(0);
-    w.zcashTx = async () => { throw new Error('synthetic'); };
-    await w.clock.advance(4 * LIMITS.pollMs);
-    expect(w.count('route.submit')).toBe(0);
-    w.zcashTx = async (txid) => ({ txid, version: 6, height: null, blockTime: null, transparentInputs: 0, outputs: [{ address: deposit(1), valueZat: 5_000_000n }] });
+    const shows = (height: number | null) => async (txid: string): Promise<unknown> => ({ txid, version: 6, height, blockTime: null, transparentInputs: 0, outputs: [{ address: deposit(1), valueZat: 5_000_000n }] });
+    for (const answer of [async () => { throw new Error('synthetic'); }, shows(null)]) {
+      w.zcashTx = answer;
+      await w.clock.advance(4 * LIMITS.pollMs);
+      expect(w.count('route.submit')).toBe(0);
+    }
+    w.zcashTx = shows(3_800_000);
     await w.clock.advance(10 * LIMITS.pollMs);
     expect([w.count('route.submit'), w.count(`route.submit ${TXID} ${deposit(1)}`)]).toEqual([1, 1]);
     expect(w.pay('sent').txid).toBe(TXID);
@@ -111,6 +114,38 @@ describe('M1 one request per deposit address, stored first', () => {
       expect(w.notice()).toBe('STORAGE_WRITE');
       expect(w.record()?.attempts.map((a) => a.depositAddress) ?? null).toEqual(earlier ? [tAddress(60)] : null);
     }
+  });
+
+  test('M1 and it is taken back later when the store cannot be read for a while: no page says that the wallet was asked', async () => {
+    const w = world();
+    const next = world({ browser: w.browser, clock: w.clock });
+    await w.ready();
+    w.storeSet = (k, v) => {
+      w.browser.data.set(k, v);
+      w.storeGet = () => {
+        throw new Error('busy');
+      };
+    };
+    await w.session.pay();
+    expect(w.record()?.attempts).toHaveLength(1);
+    // What the payer is told stays true meanwhile, also after a retry.
+    for (const act of [() => {}, () => w.session.retry()]) {
+      act();
+      await w.clock.advance(3 * LIMITS.otherTabMs);
+      expect([w.notice(), w.snap().storage?.code, w.count('wallet.send')]).toEqual(['STORAGE_WRITE', 'STORAGE_WRITE', 0]);
+    }
+    [w.storeSet, w.storeGet] = [null, null];
+    await w.clock.advance(LIMITS.otherTabMs);
+    expect(w.record()).toBeNull();
+    next.session.start();
+    await settled();
+    next.pay('idle');
+    // Then the request can be paid, with the same quote or another one.
+    w.session.retry();
+    await settled();
+    await w.session.pay();
+    expect(w.count('wallet.send')).toBe(1);
+    w.pay('sent');
   });
 
   test('M1 after a refund was forgotten, the old deposit address is not used again', async () => {
@@ -587,7 +622,7 @@ describe('M10 one tab at a time', () => {
     await w.session.pay();
     await w.session.pay();
     w.chain.paid = w.terms.amount;
-    w.status = async () => ({ status: 'SUCCESS', swapDetails: {} });
+    w.status = async () => ({ status: 'SUCCESS', swapDetails: { originChainTxHashes: [{ hash: TXID }] } });
     await w.clock.advance(LIMITS.pollMs);
     expect(w.record()?.final).toBe('settled');
     await w.session.forget();
@@ -838,6 +873,29 @@ describe('the answers a press can end with', () => {
     await paying;
     expect(w.count('wallet.send')).toBe(0);
     expect(w.record()).toBeNull();
+  });
+
+  test.each([
+    ['for the tab lock', 0],
+    ['for BNB Chain', 1],
+  ])('a session that was stopped while the last check waits %s asks nobody after that', async (_, answers) => {
+    const w = world();
+    await w.ready();
+    const wait = later<void>();
+    const { run } = w.ports.tabs;
+    const read = w.ports.bnb.readContract;
+    if (answers === 0) w.ports.tabs.run = async (name, work) => (await wait.promise, run(name, work));
+    const paying = w.session.pay();
+    if (answers === 1) Object.assign(w.ports.bnb, { readContract: async (a: never) => (await wait.promise, read(a)) });
+    await settled();
+    expect(w.pay('preparing').doing).toBe('last-check');
+    w.session.stop();
+    const asked = w.calls.length;
+    wait.resolve();
+    await paying;
+    expect(w.calls.slice(asked).filter((c) => !c.startsWith('bnb.'))).toEqual([]);
+    expect(w.calls.length - asked).toBe(answers);
+    expect(w.pay('idle').notice).toBeNull();
   });
 
   test('terms that are taken back during the press stop it', async () => {

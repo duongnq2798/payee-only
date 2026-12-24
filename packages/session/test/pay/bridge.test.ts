@@ -504,6 +504,27 @@ describe('after the wallet was asked', () => {
     expect(w.codes()).toEqual(['NOT_NOW']);
   });
 
+  test('M13 a question about a payment that is over asks the bridge nothing, so no look runs next to the one of the next press', async () => {
+    const w = await ready();
+    const answer = later<unknown>();
+    w.send = () => answer.promise;
+    void w.session.pay();
+    await w.clock.advance(LIMITS.walletOverdueMs);
+    w.pay('unclear');
+    w.history = async () => ({ outcome: 'COULD_NOT_CHECK' });
+    const route = later<unknown>();
+    w.status = () => route.promise;
+    const givingUp = w.session.giveUp({ walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: true });
+    await settled();
+    answer.reject(DECLINE());
+    await settled();
+    expect(w.notice()).toBe('DECLINED');
+    const looks = w.count('bridge');
+    route.resolve({ status: 'PENDING_DEPOSIT', swapDetails: {} });
+    expect(await givingUp).toMatchObject({ code: 'GIVE_UP_NOT_NOW' });
+    expect(w.count('bridge')).toBe(looks);
+  });
+
   test('P2 no look after the acceptance of the terms was taken back', async () => {
     const w = await unclear(LIMITS.bridgeTrackAfterMs, STILL);
     await w.clock.advance(1000);

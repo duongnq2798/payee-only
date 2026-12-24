@@ -15,7 +15,7 @@ const UNREADABLE = { outcome: 'COULD_NOT_CHECK', txCount: null };
 const STILL = { moving: false, quietMs: 20 * MINUTE };
 const FAILS = async (): Promise<unknown> => { throw new Error('synthetic'); };
 /** The words about a payment for which something was seen. */
-const say = (words: Words): string => (typeof words === 'string' ? words : words({ at: 'something', readable: true }));
+const say = (words: Words): string => (typeof words === 'string' ? words : words({ seen: { at: 'something', readable: true }, earlier: false }));
 const record = (status: string, hashes: unknown = []) => async (): Promise<unknown> => ({ status, swapDetails: { originChainTxHashes: hashes } });
 
 /** Zcash answers this for the deposit addresses, and nothing for the address of the wallet. */
@@ -272,6 +272,27 @@ describe('the regular reading', () => {
     route.resolve({ status: 'PENDING_DEPOSIT', swapDetails: {} });
     await settled();
     expect(w.calls.slice(asked)).toEqual([]);
+  });
+
+  /** A payment whose id nobody knew in time. In the round that finds this out the first question to this service gets its answer after `stop()`. */
+  test.each(['route', 'zcash'] as const)('stop() while a service is asked for an id whose time is over: nobody else is asked and nothing is stored (%s)', async (service) => {
+    const w = accepted();
+    w.seed([{ txid: TXID, source: 'wallet', sentAt: w.clock.now(), openUntil: w.clock.now() + 1000 }]);
+    w.session.start();
+    await w.clock.advance(LIMITS.pollMs + 1000);
+    w.pay('sent');
+    const answer = later<unknown>();
+    if (service === 'route') w.status = () => answer.promise;
+    else w.zcashTx = () => answer.promise;
+    await w.clock.advance(LIMITS.pollMs);
+    w.session.stop();
+    const asked = w.calls.length;
+    const before = JSON.stringify(w.record());
+    answer.resolve(service === 'route' ? { status: 'PENDING_DEPOSIT', swapDetails: {} } : null);
+    await w.clock.advance(MINUTE);
+    expect(w.calls.slice(asked)).toEqual([]);
+    expect(JSON.stringify(w.record())).toBe(before);
+    w.pay('sent');
   });
 
   test('an older lookup that answers late does not take the place of a newer one', async () => {

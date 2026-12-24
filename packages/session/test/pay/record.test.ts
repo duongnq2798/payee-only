@@ -1,6 +1,6 @@
 // The stored record: read strictly, never overwritten when it cannot be read (docs/SESSION.md section 4).
 import { describe, expect, test } from 'vitest';
-import { isUsed } from '../../src/pay/record.js';
+import { isUsed, setFinal, withId, type Attempt, type KnownTxid } from '../../src/pay/record.js';
 import { settled } from '../clock.js';
 import { DECLINE, MINUTE, TXID, TXID_2, deposit, tAddress, world } from './world.js';
 
@@ -150,6 +150,26 @@ test('M10 a browser that cannot keep two tabs apart is told before anything is q
   await settled();
   expect(w.snap().storage?.code).toBe('TABS_OFF');
   expect([w.count('route.quote'), w.count('wallet.send')]).toEqual([0, 0]);
+});
+
+test('the end of a payment is not the end of another one that has the same transaction id', () => {
+  // The payer typed the id of the first one for the second one, while no Zcash source could say which of them it pays.
+  const w = world();
+  w.seed([{ ended: { at: 5, why: 'gave-up' } }, { depositAddress: deposit(2), txid: TXID }]);
+  const end = (depositAddress: string) => setFinal({ depositAddress, txid: TXID }, 'refunded')(w.record());
+  expect(end(deposit(1))).toBeNull();
+  expect(end(deposit(2))).toMatchObject({ final: 'refunded' });
+});
+
+test('M2 a second id moves the time until which the payment is open, whether it counts or not', () => {
+  const one: KnownTxid = { txid: TXID, source: 'wallet', sentAt: 1, zcash: null };
+  const a: Attempt = { depositAddress: deposit(1), zat: '1', askedAt: 1, openUntil: 100, ended: null, ids: [one], txid: TXID };
+  const typed = { ...one, txid: TXID_2, source: 'typed' as const, sentAt: null };
+  const both = withId(a, typed, 200);
+  expect(both).toMatchObject({ txid: TXID, openUntil: 200, ids: [one, typed] });
+  // One that is known already, and one that pays somebody else, say nothing about how long this payment is open.
+  expect(withId(both, typed, 300).openUntil).toBe(200);
+  expect(withId(a, { ...typed, zcash: 'other' }, 300).openUntil).toBe(100);
 });
 
 test('a deposit address is used unless every attempt with it was declined', () => {

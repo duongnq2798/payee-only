@@ -44,6 +44,8 @@ export const CREATE = {
 export const BOOK = {
   damaged: 'The list of requests stored in this browser cannot be read. It was left as it is, and you can copy it.',
   blocked: 'This browser does not let the app read its storage. Allow site data for this page, then load it again.',
+  simulated: note('SIMULATED_REQUEST', 'This request was made in a simulation, so it was not added to the list.'),
+  notAdded: note('NOT_ADDED', 'The request was not added, because the list in this browser could not be changed.'),
   leftOut: (n: number) => `${count(n, 'stored request')} cannot be used with this version of the app. ${n === 1 ? 'It stays' : 'They stay'} stored and ${n === 1 ? 'is' : 'are'} not in the list.`,
 };
 

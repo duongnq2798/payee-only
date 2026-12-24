@@ -1,7 +1,7 @@
 // Nobody pays a request twice by accident: late ids, cleared data, addresses of other requests, clocks that are set back.
 import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../../src/config.js';
-import { EARLIER_SENT } from '../../src/texts.js';
+import { EARLIER_SENT, TEXTS } from '../../src/texts.js';
 import { settled, testClock, type TestClock } from '../clock.js';
 import { DECLINE, MINUTE, TXID, TXID_2, browser, deposit, later, walletError, world, type World } from './world.js';
 
@@ -98,6 +98,75 @@ describe('the data of the browser is cleared under a page that made a payment', 
     await clear(w);
     await w.session.pay();
     expect(w.count('wallet.send')).toBe(1);
+  });
+
+  describe('M7 and gave one up before', () => {
+    /** The route has the first payment now, and nothing for any other address. */
+    const firstArrived = async (a: string): Promise<unknown> =>
+      a === deposit(1) ? { status: 'KNOWN_DEPOSIT_TX', swapDetails: { originChainTxHashes: [{ hash: TXID }] } } : { status: 'PENDING_DEPOSIT', swapDetails: {} };
+
+    test('that one is looked for before the next payment, also when another one is on the screen', async () => {
+      const { w, second } = await secondAtTheWallet();
+      second.reject(walletError('Worker crashed', -32603));
+      await settled();
+      expect(w.pay('unclear').depositAddress).toBe(deposit(2));
+      await clear(w);
+      await w.clock.advance(2 * LIMITS.otherTabMs);
+      expect(w.attempts()).toMatchObject([{ depositAddress: deposit(1), ended: { why: 'gave-up' } }, { depositAddress: deposit(2), ended: null }]);
+      expect(w.unlockedWrites).toBe(0);
+      w.status = firstArrived;
+      expect(await w.session.giveUp(GIVE_UP)).toBeNull();
+      await settled();
+      w.send = async () => TXID_2;
+      await w.session.pay();
+      expect(w.count('wallet.send')).toBe(2);
+      expect(w.pay('sent').txid).toBe(TXID);
+    });
+
+    test('and when no payment is on the screen', async () => {
+      const w = world();
+      w.send = () => later<unknown>().promise;
+      await w.ready();
+      void w.session.pay();
+      await w.clock.advance(LIMITS.walletOverdueMs);
+      expect(await w.session.giveUp(GIVE_UP)).toBeNull();
+      await settled();
+      await clear(w);
+      expect(w.attempts()).toMatchObject([{ depositAddress: deposit(1), ended: { why: 'gave-up' } }]);
+      w.status = firstArrived;
+      await w.session.pay();
+      expect(w.count('wallet.send')).toBe(1);
+    });
+
+    test('its transaction id and receipt link stay on the screen', async () => {
+      const { w, first, second } = await secondAtTheWallet();
+      second.reject(walletError('Worker crashed', -32603));
+      first.resolve(TXID);
+      await w.clock.advance(3000);
+      const before = w.snap().earlier;
+      expect(before?.payments).toMatchObject([{ txid: TXID, depositAddress: deposit(1) }]);
+      await clear(w);
+      expect(w.snap().earlier).toEqual(before);
+      expect(w.attempts()).toMatchObject([{ txid: TXID }, { txid: null, ended: null }]);
+    });
+
+    test('a page that waits for another tab writes the payment of that tab back when it is closed', async () => {
+      const w = world();
+      const next = world({ browser: w.browser, clock: w.clock });
+      w.send = () => later<unknown>().promise;
+      await w.ready();
+      void w.session.pay();
+      await settled();
+      next.session.start();
+      await settled();
+      next.pay('other-tab');
+      // The tab at the wallet is closed.
+      w.session.stop();
+      w.browser.held.clear();
+      await clear(next);
+      await w.clock.advance(2 * LIMITS.otherTabMs);
+      expect(next.attempts()).toMatchObject([{ depositAddress: deposit(1), ended: null }]);
+    });
   });
 });
 
@@ -206,6 +275,38 @@ describe('M7 a payment given up went out after all', () => {
     expect(await w.session.forget()).toBe(true);
     expect(w.pay('sent').txid).toBe(TXID);
     expect(w.record()).toMatchObject({ final: null, attempts: [{ depositAddress: deposit(1), txid: TXID }] });
+  });
+
+  test('nothing on the screen promises another payment when the second one comes back, or calls it harmless to finish both', async () => {
+    const { w, first, second } = await secondAtTheWallet();
+    w.status = async (a) => (a === deposit(2) ? { status: 'REFUNDED', swapDetails: { originChainTxHashes: [{ hash: TXID_2 }] } } : { status: 'PENDING_DEPOSIT', swapDetails: {} });
+    first.resolve(TXID);
+    await settled();
+    expect(w.snap().earlier?.text).toMatch(/the payee is paid twice/);
+    second.resolve(TXID_2);
+    await settled();
+    expect(w.pay('sent').track.stage).toBe('refunded');
+    expect(w.snap().blockers.map((b) => b.text)).toEqual([TEXTS.NOT_NOW(true, true)]);
+  });
+
+  test('a store that fails now and then does not take it from the screen', async () => {
+    const { w, first, second } = await secondAtTheWallet();
+    first.resolve(TXID);
+    second.reject(walletError('Worker crashed', -32603));
+    await settled();
+    const before = w.snap().earlier;
+    expect(before?.payments).toMatchObject([{ txid: TXID }]);
+    let n = 0;
+    w.storeGet = (_key, value) => {
+      if (n++ % 2 === 1) throw new Error('synthetic');
+      return value;
+    };
+    for (let i = 0; i < 4; i++) {
+      w.browser.tabs.forEach((tell) => tell(w.key));
+      await settled();
+      expect(w.snap().earlier).toEqual(before);
+    }
+    expect(n).toBeGreaterThan(4);
   });
 
   test('a reload finds it, and nothing can be paid again', async () => {
@@ -340,6 +441,167 @@ describe('the record of the payment on the screen is gone', () => {
     await a.clock.advance(LIMITS.otherTabMs);
     a.pay('idle');
     expect(a.record()).toBeNull();
+  });
+
+  /** The wallet of the first tab has not answered in time, and its session was stopped: the payer went to another page of the app. */
+  async function left() {
+    const a = world();
+    const b = world({ browser: a.browser, clock: a.clock });
+    const answer = later<unknown>();
+    a.send = () => answer.promise;
+    await a.ready();
+    void a.session.pay();
+    await a.clock.advance(LIMITS.walletOverdueMs);
+    a.pay('unclear');
+    b.session.start();
+    await settled();
+    a.session.stop();
+    return { a, b, answer };
+  }
+  /** The second tab hears that the money came back, and the payer removes the payment there. */
+  async function removedIn(a: World, b: World): Promise<void> {
+    a.status = b.status = refunded;
+    await b.clock.advance(MINUTE);
+    expect(b.pay('sent').track.stage).toBe('refunded');
+    expect(await b.session.forget()).toBe(true);
+    b.pay('idle');
+  }
+
+  test.each<[string, (answer: ReturnType<typeof later<unknown>>) => void]>([
+    ['a transaction id', (answer) => answer.resolve(TXID)],
+    ['an error', (answer) => answer.reject(new Error('synthetic'))],
+    ['a decline', (answer) => answer.reject(DECLINE())],
+  ])('nor does one that reaches a session which was stopped before the removal: %s', async (_, comes) => {
+    const { a, b, answer } = await left();
+    await removedIn(a, b);
+    comes(answer);
+    await b.clock.advance(MINUTE);
+    expect([b.pay('idle').at, b.record(), b.snap().earlier]).toEqual(['idle', null, null]);
+  });
+
+  test('M2 such an answer is stored when the route knows no end: then the data of the browser was cleared', async () => {
+    for (const status of [undefined, async () => Promise.reject(new Error('synthetic'))]) {
+      const { a, b, answer } = await left();
+      if (status) a.status = status;
+      b.session.stop();
+      a.browser.data.clear();
+      answer.resolve(TXID);
+      await a.clock.advance(MINUTE);
+      expect(a.attempts()).toMatchObject([{ depositAddress: deposit(1), txid: TXID, ended: null }]);
+    }
+  });
+
+  test('a session that starts again after the removal does not bring the payment back', async () => {
+    const { a, b } = await left();
+    await removedIn(a, b);
+    a.zcashTx = async (txid) => ({ txid, version: 5, height: 3_800_000, blockTime: null, transparentInputs: 0, outputs: [{ address: deposit(1), valueZat: 5_000_000n }] });
+    a.session.start();
+    await a.clock.advance(5 * MINUTE);
+    for (const w of [a, b]) w.pay('idle');
+    expect(a.record()).toBeNull();
+  });
+
+  test('a tab that has not heard of the end waits for the route, however long that takes', async () => {
+    const a = world();
+    const b = world({ browser: a.browser, clock: a.clock });
+    await a.ready();
+    await a.session.pay();
+    b.session.start();
+    await settled();
+    for (const w of [a, b]) {
+      w.chain.pending = w.terms.amount;
+      w.status = async () => {
+        if (w === b) await new Promise<void>((r) => void w.clock.after(3 * LIMITS.otherTabMs, r));
+        return { status: 'SUCCESS', swapDetails: { originChainTxHashes: [{ hash: TXID }] } };
+      };
+    }
+    await a.session.checkNow();
+    expect(a.pay('sent').track.stage).toBe('delivered');
+    expect(await a.session.forget()).toBe(true);
+    await a.clock.advance(MINUTE);
+    for (const w of [a, b]) w.pay('idle');
+    expect(a.record()).toBeNull();
+  });
+
+  test('nor does a press in another tab that takes so long that the payment is sent, over and removed meanwhile', async () => {
+    const a = world();
+    const b = world({ browser: a.browser, clock: a.clock });
+    b.realQuotes = 50;
+    await a.ready();
+    await b.ready();
+    const answer = later<unknown>();
+    a.send = () => answer.promise;
+    // The second tab reads that the payment is at the wallet, and its payer presses before the browser has said who holds the lock.
+    b.ports.tabs.isHeld = () => new Promise(() => {});
+    void a.session.pay();
+    await settled();
+    const maximum = later<unknown>();
+    b.maximum = () => maximum.promise;
+    b.pay('idle');
+    const press = b.session.pay();
+    await settled();
+    expect(b.pay('preparing').doing).toBe('maximum');
+    answer.resolve(TXID);
+    a.status = b.status = refunded;
+    await a.clock.advance(1000);
+    await a.session.checkNow();
+    expect(await a.session.forget()).toBe(true);
+    maximum.resolve({ maxAmount: '1.4' });
+    await press;
+    // It is a new payment, to its own address.
+    expect(b.pay('sent').depositAddress).toBe(deposit(51));
+    expect(b.attempts()).toHaveLength(1);
+  });
+
+  test('a payment that the browser loses twice in the same second is asked for each time', async () => {
+    const a = world();
+    const b = world({ browser: a.browser, clock: a.clock });
+    await a.ready();
+    await a.session.pay();
+    b.session.start();
+    await settled();
+    // It is lost, and the second tab writes it back while the route has seen nothing.
+    a.browser.data.delete(a.key);
+    for (const l of [...a.browser.tabs].reverse()) l(null);
+    await settled();
+    expect(a.record()).not.toBeNull();
+    // It arrives, the first tab hears of it, and the payer removes the payment there.
+    for (const w of [a, b]) {
+      w.chain.pending = w.terms.amount;
+      w.status = async () => ({ status: 'SUCCESS', swapDetails: { originChainTxHashes: [{ hash: TXID }] } });
+    }
+    await a.session.checkNow();
+    expect(a.pay('sent').track.stage).toBe('delivered');
+    expect(await a.session.forget()).toBe(true);
+    await a.clock.advance(MINUTE);
+    for (const w of [a, b]) w.pay('idle');
+    expect(a.record()).toBeNull();
+  });
+
+  test('an id that the payer typed for it, and that Zcash shows after the removal, says nothing about the next payment', async () => {
+    const w = world();
+    await w.ready();
+    w.send = async () => {
+      throw walletError('synthetic', -32603);
+    };
+    await w.session.pay();
+    w.pay('unclear');
+    w.status = async (d) => (d === deposit(1) ? refunded() : { status: 'PENDING_DEPOSIT', swapDetails: {} });
+    const zcash = later<unknown>();
+    w.zcashTx = () => zcash.promise;
+    const typed = w.session.useTxid(TXID);
+    await w.session.checkNow();
+    expect(w.pay('sent').track.stage).toBe('refunded');
+    expect(await w.session.forget()).toBe(true);
+    w.send = async () => TXID_2;
+    await w.clock.advance(1000);
+    await w.session.pay();
+    expect(w.pay('sent').txid).toBe(TXID_2);
+    zcash.resolve({ txid: TXID, version: 5, height: 3_800_000, blockTime: null, transparentInputs: 0, outputs: [{ address: deposit(1), valueZat: 5_000_000n }] });
+    expect(await typed).toMatchObject({ code: 'TXID_NOT_NOW' });
+    await w.clock.advance(MINUTE);
+    expect(w.snap().earlier).toBeNull();
+    expect(w.attempts()).toMatchObject([{ depositAddress: deposit(2), txid: TXID_2 }]);
   });
 });
 

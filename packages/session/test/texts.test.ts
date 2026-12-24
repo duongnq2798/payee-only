@@ -16,10 +16,12 @@ const make = (group: string, o: Record<string, unknown>, ...args: unknown[]): Ma
     return [`${group}.${k}`, typeof v === 'string' ? v : (v as { text: string }).text];
   });
 
-/** Words about an open outcome, for everything that public data can have shown. */
+/** Words about an open outcome, for everything that public data can have shown, with and without a transaction id of an earlier payment. */
 const SEEN = { asking: ['asking', true], 'nothing yet': ['nothing-yet', true], unread: ['unread', true], something: ['something', true], 'something unreadable': ['something', false] } as const;
 const says = (name: string, words: Words): Made[] =>
-  typeof words === 'string' ? [[name, words]] : Object.entries(SEEN).map(([k, [at, readable]]): Made => [`${name}, ${k}`, words({ at, readable })]);
+  typeof words === 'string'
+    ? [[name, words]]
+    : Object.entries(SEEN).flatMap(([k, [at, readable]]) => [false, true].map((earlier): Made => [`${name}, ${k}${earlier ? ', earlier' : ''}`, words({ seen: { at, readable }, earlier })]));
 const OPEN: Made[] = [
   ...Object.entries(UNCLEAR).flatMap(([k, make]) => says(`UNCLEAR.${k}`, (make as (words: string, txid: string | null) => Words)('a detail', null))),
   ...says('UNCLEAR.error(id)', UNCLEAR.error('a detail', TXID)),
@@ -44,7 +46,10 @@ const BAD_LINKS: Array<[string, string]> = [
 const PAYER: Made[] = [
   ...make('TEXTS', TEXTS, 'a detail').filter(([k]) => k !== 'TEXTS.QUOTE_REFUSED'),
   ['TEXTS.HISTORY_ACCEPT(false)', TEXTS.HISTORY_ACCEPT(false)],
-  ['TEXTS.NOT_NOW(false)', TEXTS.NOT_NOW(false)],
+  ['TEXTS.NOT_NOW(open)', TEXTS.NOT_NOW(false, false)],
+  ['TEXTS.NOT_NOW(ended, nothing earlier)', TEXTS.NOT_NOW(true, false)],
+  ['TEXTS.NOT_NOW(ended, earlier)', TEXTS.NOT_NOW(true, true)],
+  ['TEXTS.OTHER_TAB(nothing earlier)', TEXTS.OTHER_TAB(false)],
   ['TEXTS.GIVE_UP_ROUTE_SEEN(false)', TEXTS.GIVE_UP_ROUTE_SEEN(false)],
   ...make('REFUSALS', REFUSALS, '1.03'),
   ['REFUSALS.too-small(null)', REFUSALS['too-small'](null)],
@@ -96,6 +101,16 @@ describe('T4 every text', () => {
     const seen = OPEN.filter(([k]) => /something/.test(k));
     expect(seen.length).toBeGreaterThan(6);
     expect(broken(seen, (t) => /pay again/i.test(t.replace(/do not pay again/gi, '')) || /not asked again.*nothing is seen/is.test(t))).toEqual([]);
+  });
+  test('M7 nor do they, or the reason why Pay is off, when a payment given up before has a transaction id: that one is the payment after this', () => {
+    const earlier = [...OPEN.filter(([k]) => /, earlier$/.test(k)), ...PAYER.filter(([k]) => /^TEXTS\.(NOT_NOW|OTHER_TAB)\(.*(?<!nothing )earlier\)$/.test(k))];
+    expect(earlier.length).toBeGreaterThan(20);
+    expect(broken(earlier, (t) => /pay again|finish the payment/i.test(t.replace(/do not pay again/gi, '')))).toEqual([]);
+  });
+  test('"then pay again" stands only where the payment can be given up: not while it cannot be found out whether it went out', () => {
+    const cannot = OPEN.filter(([k]) => /, (asking|unread)/.test(k));
+    expect(cannot.length).toBeGreaterThan(10);
+    expect(broken(cannot, (t) => /pay again/i.test(t))).toEqual([]);
   });
   test('the wait before giving up is told without a number: the screen shows until when', () => expect(TEXTS.GIVE_UP_WAIT()).not.toMatch(/\d/));
   test('no placeholder left', () => expect(broken(ALL, (t) => /undefined|null|NaN|\$\{|\[object/.test(t))).toEqual([]));

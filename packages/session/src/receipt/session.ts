@@ -190,7 +190,7 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
       return running.done;
     }
     cancelTimer();
-    live.set({ nextCheckAt: null });
+    if (!quiet) live.set({ nextCheckAt: null });
     const me = { quiet, done: Promise.resolve(), show: () => {} };
     const questions = createQuestions(clock, () => me.show());
     me.show = () => {
@@ -216,7 +216,7 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
     } catch (e) {
       if (!current()) return;
       running = null;
-      live.set({ check: { at: 'failed', text: RECEIPT.stopped(errorText(e)) } });
+      live.set({ check: { at: 'failed', text: RECEIPT.stopped(errorText(e)) }, nextCheckAt: null });
     }
   }
 
@@ -231,9 +231,9 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
   }
 
   function repeatLater(ms: number | null): void {
-    if (ms === null || stops === null || clock.now() + ms > repeatUntil) return;
-    live.set({ nextCheckAt: clock.now() + ms });
-    cancelTimer = clock.after(ms, repeatIfDue);
+    const repeats = ms !== null && stops !== null && clock.now() + ms <= repeatUntil;
+    live.set({ nextCheckAt: repeats ? clock.now() + ms : null });
+    if (repeats) cancelTimer = clock.after(ms, repeatIfDue);
   }
 
   /** Runs when the time has come and when the page becomes visible again, whichever is later. */

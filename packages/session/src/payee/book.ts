@@ -2,7 +2,7 @@
 import type { Hex } from 'viem';
 import { LIMITS, keyPrefix, type Deployment } from '../config.js';
 import { readInvoices } from '../invoices.js';
-import { readPayLink } from '../links.js';
+import { isSimulatedRequest, readPayLink } from '../links.js';
 import { createLive } from '../live.js';
 import type { Ports, Stop } from '../ports.js';
 import { isRecent } from '../rules.js';
@@ -104,6 +104,11 @@ export function createBook({ deployment, ports }: { deployment: Deployment; port
     return done;
   }
 
+  const add = (facts: RequestFacts): boolean =>
+    change((stored) =>
+      stored.some((s) => factsIn(s)?.invoiceId === facts.invoiceId) ? stored : [...stored, { payLink: facts.payLink, createdAt: ports.clock.now(), factory: deployment.factory }],
+    );
+
   function write(text: string): boolean {
     try {
       ports.store.set(key, text);
@@ -189,12 +194,14 @@ export function createBook({ deployment, ports }: { deployment: Deployment; port
       running = null;
       live.set({ reading: false });
     },
-    add: (facts) =>
-      change((stored) =>
-        stored.some((s) => factsIn(s)?.invoiceId === facts.invoiceId)
-          ? stored
-          : [...stored, { payLink: facts.payLink, createdAt: ports.clock.now(), factory: deployment.factory }],
-      ),
+    add,
+    addLink(text) {
+      const link = readPayLink(text.trim(), deployment, ports.page.origin);
+      if (link.at === 'refused') return { code: link.code, text: link.text };
+      if (!ports.simulated && isSimulatedRequest(link.terms.reference)) return BOOK.simulated;
+      const { at: _at, ...facts } = link;
+      return add(facts) ? null : BOOK.notAdded;
+    },
     remove: (invoiceId) =>
       change((stored) => {
         const rest = stored.filter((s) => factsIn(s)?.invoiceId !== invoiceId);

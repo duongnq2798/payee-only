@@ -13,7 +13,7 @@ import { orElse, sameRun, setWalletAsked, type PayContext } from './context.js';
 import type { Follow } from './follow.js';
 import type { Prepare } from './prepare.js';
 import { clockIsOff, mostFor, priceMoved, realQuote, refusalOf, type RealQuote } from './quote.js';
-import { addAttempt, current, gaveUp, isUsed, withdraw, type Attempt } from './record.js';
+import { addAttempt, current, gaveUp, isUsed, type Attempt } from './record.js';
 import { askToSend, minedFor, readAccount } from './wallet-answers.js';
 
 export interface PayOptions {
@@ -137,6 +137,7 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
       idle(notice);
       return false;
     };
+    if (!goesOn()) return stop(null);
     // a. Another tab may have paid since this page looked.
     const read = box.read();
     if (read.at === 'unreadable') {
@@ -157,8 +158,10 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
       }
       if (seen.at === 'unread') return stop(goesOn() ? note('ROUTE_UNREAD') : null);
     }
+    if (!goesOn()) return stop(null);
     // c. M6
     const invoice = (await readInvoice(ports, c.deployment, facts.terms)).state;
+    if (!goesOn()) return stop(null);
     if (!invoice) return stop({ code: 'CHAIN_UNREAD', text: notSent(note('CHAIN_UNREAD').text) });
     prepare.takeInvoice(invoice);
     if (invoice.covered) return stop(note('ALREADY_PAID'));
@@ -200,7 +203,7 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
     if (stored === 'left') return idle(note('DEPOSIT_USED'));
     if (stored === 'failed') {
       // The store may hold the attempt all the same, and would say later that the wallet was asked.
-      box.update(withdraw(a.depositAddress));
+      follow.takeBack(a);
       live.set({ storage: note('STORAGE_WRITE') });
       return idle(note('STORAGE_WRITE'));
     }

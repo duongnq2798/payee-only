@@ -132,8 +132,13 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, li
           if (changed === null || c.box.holds(changed)) void follow.sync();
         }),
         ports.wallet.onChange(prepare.walletChanged),
-        ports.page.onVisible(prepare.pageVisible),
+        ports.page.onVisible(() => {
+          prepare.pageVisible();
+          // A page that the browser had put to sleep heard of no change by another tab.
+          void follow.sync();
+        }),
       ];
+      follow.anew();
       prepare.readTerms();
       readAll();
       look();

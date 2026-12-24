@@ -220,6 +220,21 @@ describe('the repeats', () => {
     expect(await next({ ...good, status: 'FAILED' })).toBeNull();
     expect(await next({ ...good, status: 'REFUNDED' })).toBeNull();
   });
+  it('a repeat keeps the time at which it was due, so that no time always means that nothing more is looked for', async () => {
+    const w = setup({ settle: false, ms: { route: 500 } });
+    const session = w.open();
+    session.start();
+    await w.clock.advance(500);
+    const due = session.getSnapshot().nextCheckAt;
+    expect(due).toBe(w.clock.now() + 30_000);
+    await w.clock.advance(30_000);
+    expect(session.getSnapshot()).toMatchObject({ check: { at: 'done' }, nextCheckAt: due });
+    await w.clock.advance(500);
+    expect(session.getSnapshot().nextCheckAt).toBe(w.clock.now() + 30_000);
+    void session.check();
+    expect(session.getSnapshot()).toMatchObject({ check: { at: 'running' }, nextCheckAt: null });
+    session.stop();
+  });
   it('not while hidden, at once when visible again, and for at most the track limit after the last press', async () => {
     const w = setup({ settle: false });
     const session = w.open();

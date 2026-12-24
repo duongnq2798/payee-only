@@ -187,7 +187,8 @@ describe('one request, from the form to the receipt', () => {
     const sent = at(session, 'sent');
     expect(sent).toMatchObject({ source: 'wallet', zec: '0.505' });
     expect(b.payments()).toMatchObject([{ to: sent.depositAddress, txid: sent.txid }]);
-    expect(payer.control.calls()).toMatchObject({ walletSend: 1, walletConnect: 1, routeQuoteReal: 1, routeSubmit: 1 });
+    // The route finds the deposit by itself before Zcash has it in a block, so it is told of nothing.
+    expect(payer.control.calls()).toMatchObject({ walletSend: 1, walletConnect: 1, routeQuoteReal: 1, routeSubmit: 0 });
 
     const stages = new Set<string>();
     session.subscribe(() => stages.add(at(session, 'sent').track.stage));

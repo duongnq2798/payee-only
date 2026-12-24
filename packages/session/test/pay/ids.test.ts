@@ -7,7 +7,7 @@ import { LIMITS } from '../../src/config.js';
 import type { Ports } from '../../src/ports.js';
 import { ROUTE_SAYS } from '../../src/texts.js';
 import { settled, testClock, type TestClock } from '../clock.js';
-import { DECLINE, MINUTE, TXID, TXID_2, deposit, later, tAddress, walletError, world, type World } from './world.js';
+import { DECLINE, MINUTE, TXID, TXID_2, browser, deposit, later, tAddress, walletError, world, type World } from './world.js';
 
 const ANSWERS = { walletSynced: true, noActivity: true, balanceUnchanged: true };
 /** How long a transaction of the other wallets can be mined, and with it the wait before giving up. */
@@ -15,7 +15,8 @@ const WAIT = LIMITS.unclearWaitOtherMs;
 /** The same for Noir Wallet 2.3.0. */
 const NOIR_WAIT = LIMITS.unclearWaitMs;
 
-const says = (status: string, ...listed: string[]) => async (): Promise<unknown> => ({ status, swapDetails: { originChainTxHashes: listed.map((hash) => ({ hash })) } });
+/** The route's record with these transactions in its list. What is no text is an entry that cannot be read. */
+const says = (status: string, ...listed: unknown[]) => async (): Promise<unknown> => ({ status, swapDetails: { originChainTxHashes: listed.map((x) => (typeof x === 'string' ? { hash: x } : x)) } });
 const history = (outcome: string) => async (): Promise<unknown> => ({ outcome, hasHistory: null, txCount: 0, source: 'fake', answers: [] });
 const BLOCK = 3_800_000;
 /** A transaction that pays the first deposit address. Without a height it waits for a block. */
@@ -27,6 +28,10 @@ const fails = async (): Promise<never> => {
   throw new Error('synthetic: HTTP 503');
 };
 const notSynced = (): Error => walletError('Wait for Zcash sync to finish and try again.', -32603);
+/** The wallet leaves the outcome open. */
+const crashes = async (): Promise<never> => {
+  throw walletError('Worker crashed', -32603);
+};
 
 /** The same browser and request, loaded anew. Made at once: later the clock would give the request other terms. */
 const anew = (w: World): World => world({ browser: w.browser, clock: w.clock });
@@ -62,6 +67,21 @@ async function asked(): Promise<{ w: World; next: World; answer: ReturnType<type
   void w.session.pay();
   await settled();
   return { w, next, answer };
+}
+/** The first payment was given up. The wallet leaves the outcome of the second one open, and it is on the screen. */
+async function second(first: (w: World) => void = (w) => (w.send = crashes)): Promise<World> {
+  const w = world();
+  w.version = () => '2.3.0';
+  first(w);
+  await w.ready();
+  await w.session.pay();
+  await w.clock.advance(NOIR_WAIT + MINUTE);
+  expect(await w.session.giveUp(ANSWERS)).toBeNull();
+  await settled();
+  w.send = crashes;
+  await w.session.pay();
+  expect(w.pay('unclear').depositAddress).toBe(deposit(2));
+  return w;
 }
 /** How often the wallet is asked when the payer does everything the screen lets them do to pay once more. */
 async function payAgain(w: World): Promise<number> {
@@ -148,6 +168,97 @@ describe('an id that the payer typed', () => {
     expect(w.pay('sent').txid).toBe(TXID_2);
     expect(w.attempts()).toMatchObject([{ txid: TXID_2, others: [TXID] }]);
   });
+  test.each([['in a block', BLOCK], ['waiting for a block', null]] as const)('M2 is the payment although the wallet declines while Zcash is asked for it (%s)', async (_name, height) => {
+    const { w, answer } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + 1000);
+    const looked = later<unknown>();
+    w.zcashTx = () => looked.promise;
+    const typed = w.session.useTxid(TXID_2);
+    await settled();
+    answer.reject(DECLINE());
+    await settled();
+    // Nothing is decided before the answer of Zcash, and nothing on the screen leads to a second payment meanwhile.
+    expect(w.pay('unclear').text).toMatch(/declined, but that is not certain|give it up here, then you can pay again/);
+    looked.resolve(pays(TXID_2, height));
+    expect(await typed).toBeNull();
+    expect(w.pay('sent').txid).toBe(TXID_2);
+    expect(await payAgain(w)).toBe(0);
+  });
+  test('and that nobody knows leaves the payment open when the wallet declined meanwhile', async () => {
+    const { w, answer } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + 1000);
+    const looked = later<unknown>();
+    w.zcashTx = () => looked.promise;
+    const typed = w.session.useTxid(TXID_2);
+    answer.reject(DECLINE());
+    await settled();
+    looked.resolve(pays(TXID_2, BLOCK, tAddress(3)));
+    expect(await typed).toMatchObject({ code: 'TXID_OTHER' });
+    expect(w.pay('unclear').text).toContain('The wallet says that this payment was declined');
+    expect(w.attempts()).toMatchObject([{ ended: null, txid: null }]);
+    // The payer knows whether they declined it.
+    expect(await w.session.giveUp({ ...ANSWERS, declinedMyself: true })).toBeNull();
+  });
+  test('M2 and that nobody could show in time still speaks against a decline that comes later: only the payer can end the payment', async () => {
+    const { w, answer } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + 1000);
+    expect(await w.session.useTxid(TXID_2)).toBeNull();
+    await w.clock.advance(NOIR_WAIT + 5 * MINUTE);
+    expect(w.pay('unclear').text).toContain('does not know the transaction');
+    answer.reject(DECLINE());
+    await settled();
+    expect(w.pay('unclear').text).toContain('The wallet says that this payment was declined, and nothing is seen for it now');
+    expect(w.attempts()).toMatchObject([{ ended: null, others: [TXID_2] }]);
+    // Given up, it is looked for before the next payment. Declined, it would not be.
+    expect(await giveUp(w)).toBe('given up');
+    await settled();
+    w.status = says('KNOWN_DEPOSIT_TX', TXID_2);
+    await w.session.pay();
+    expect(w.count('wallet.send')).toBe(1);
+    expect(w.pay('sent').txid).toBe(TXID_2);
+  });
+  test('M7 of the payment that was given up belongs to that one: it stands next to this one, and nothing more is paid', async () => {
+    const w = await second();
+    w.zcashTx = only(TXID, BLOCK, deposit(1));
+    expect(await w.session.useTxid(TXID)).toMatchObject({ code: 'TXID_EARLIER' });
+    expect(w.pay('unclear').depositAddress).toBe(deposit(2));
+    expect(w.snap().earlier?.payments).toMatchObject([{ txid: TXID, depositAddress: deposit(1) }]);
+    expect(w.attempts()).toMatchObject([{ txid: TXID, source: 'typed', ended: { why: 'gave-up' } }, { txid: null, ended: null }]);
+    await w.clock.advance(NOIR_WAIT);
+    expect(await payAgain(w)).toBe(0);
+    expect(w.pay('sent').txid).toBe(TXID);
+  });
+  test('M7 the same when nobody could tell at first whom it pays', async () => {
+    const w = await second();
+    w.zcashTx = fails;
+    expect(await w.session.useTxid(TXID)).toBeNull();
+    expect(w.pay('sent')).toMatchObject({ txid: TXID, depositAddress: deposit(2) });
+    w.zcashTx = only(TXID, BLOCK, deposit(1));
+    await w.clock.advance(MINUTE);
+    expect(w.pay('unclear').depositAddress).toBe(deposit(2));
+    expect(w.snap().earlier?.payments).toMatchObject([{ txid: TXID, depositAddress: deposit(1) }]);
+  });
+  test('M7 next to another id of that payment is looked for as well', async () => {
+    const w = await second();
+    w.zcashTx = only(TXID, null, deposit(1));
+    expect(await w.session.useTxid(TXID)).toMatchObject({ code: 'TXID_EARLIER' });
+    // No block took that one, and a Speed Up sent another.
+    w.zcashTx = only(TXID_2, null, deposit(1));
+    expect(await w.session.useTxid(TXID_2)).toMatchObject({ code: 'TXID_EARLIER' });
+    expect(w.attempts()[0]).toMatchObject({ txid: TXID, others: [TXID_2] });
+    await w.clock.advance(NOIR_WAIT + MINUTE);
+    expect(await giveUp(w)).toBe('given up');
+    await w.clock.advance(MINUTE);
+    expect(w.pay('sent')).toMatchObject({ txid: TXID_2, depositAddress: deposit(1) });
+  });
+  test('is not taken for this payment when the wallet named it for the one that was given up', async () => {
+    const w = await second((x) => (x.send = async () => TXID));
+    expect(await w.session.useTxid(TXID)).toMatchObject({ code: 'TXID_UNSEEN' });
+    w.zcashTx = fails;
+    // Then nobody has said that Zcash does not know it.
+    expect(await w.session.useTxid(TXID)).toMatchObject({ code: 'TXID_UNREAD' });
+    expect(w.pay('unclear').depositAddress).toBe(deposit(2));
+  });
 });
 
 describe('what public data has shown stays known', () => {
@@ -212,6 +323,19 @@ describe('what public data has shown stays known', () => {
     await w.clock.advance(5 * MINUTE);
     expect([w.count('route.submit'), next.count('route.submit')]).toEqual([0, 1]);
   });
+  test('5.4 the route is not told of one that waits for a block: it could repeat it, and when no block takes it nothing was paid', async () => {
+    const { w } = await sent((x) => {
+      x.zcashTx = only(TXID);
+      x.submit = async () => (x.status = says('KNOWN_DEPOSIT_TX'))();
+    });
+    await w.clock.advance(5 * MINUTE);
+    expect(w.pay('sent').track.zcash?.at).toBe('waiting');
+    expect(w.count('route.submit')).toBe(0);
+    // It expired. From now on every Zcash source says truthfully that there is no such transaction.
+    w.zcashTx = nobody;
+    await w.clock.advance(WAIT + 5 * MINUTE);
+    expect(w.pay('unclear').giveUp.possible).toBe(true);
+  });
   test('a source that knows the transaction only every other minute does not make the steps go back and forth', async () => {
     const { w } = await sent((x) => (x.zcashTx = async (id) => (Math.floor(x.clock.now() / MINUTE) % 2 === 0 ? pays(id) : null)));
     const stages: string[] = [];
@@ -247,6 +371,49 @@ describe('the time in which a transaction can be mined', () => {
     expect(w.pay('unclear').giveUp).toMatchObject({ possible: false, why: { code: 'GIVE_UP_WAIT' } });
     await w.clock.advance(LIMITS.notSentWaitMs);
     expect(w.pay('unclear').giveUp.possible).toBe(true);
+  });
+  test.each([
+    ['nobody acts', false],
+    ['the payer gives the payment up as soon as the screen lets them', true],
+  ])('ends once for two tabs of which only the first one saw it wait for a block: %s', async (_, givesUp) => {
+    const { w, next, answer } = await asked();
+    next.version = w.version;
+    let shownAt = 0;
+    w.zcashTx = async (id) => ((shownAt = w.clock.now()), pays(id));
+    answer.resolve(TXID);
+    await w.clock.advance(100_000);
+    // It expired. The second tab is opened later and never saw it.
+    w.zcashTx = nobody;
+    await w.clock.advance(3 * MINUTE);
+    next.session.start();
+    await settled();
+    next.pay('sent');
+    while (next.snap().pay.at !== 'unclear') await w.clock.advance(1000);
+    expect(w.clock.now() - shownAt).toBeGreaterThanOrEqual(NOIR_WAIT);
+    if (givesUp) expect(await next.session.giveUp(ANSWERS)).toBeNull();
+    await w.clock.advance(5 * MINUTE);
+    for (const x of [w, next]) {
+      const p = x.snap().pay;
+      expect(p.at === 'unclear' ? p.giveUp.possible : p.at).toBe(givesUp ? 'idle' : true);
+    }
+  });
+  test('ends once also when the store could not keep the last time at which a source showed it', async () => {
+    const { w, next, answer } = await asked();
+    next.version = w.version;
+    w.zcashTx = only(TXID);
+    answer.resolve(TXID);
+    await settled();
+    w.storeSet = () => {
+      throw new Error('synthetic: quota');
+    };
+    await w.clock.advance(5 * MINUTE);
+    w.storeSet = null;
+    const shownAt = w.clock.now();
+    w.zcashTx = nobody;
+    next.session.start();
+    await w.clock.advance(NOIR_WAIT + 3 * MINUTE);
+    expect(w.clock.now() - shownAt).toBeLessThan(NOIR_WAIT + 4 * MINUTE);
+    for (const x of [w, next]) expect(x.pay('unclear').giveUp.possible).toBe(true);
   });
 });
 
@@ -405,6 +572,122 @@ describe('the receipt names the transaction that paid', () => {
     expect(await names(w, next)).toEqual([TXID_2, TXID_2, TXID_2]);
     expect(next.record()?.final).toBe('settled');
   });
+  test('when a part of the list of the route could not be read at the end', async () => {
+    const { w, next } = await sent((x) => {
+      x.zcashTx = only(TXID_2, BLOCK);
+      x.status = says('SUCCESS', TXID_2, 7);
+      x.chain.paid = x.terms.amount;
+    });
+    await w.clock.advance(3 * LIMITS.pollMs);
+    expect(w.pay('sent').track).toMatchObject({ stage: 'settled', route: { problem: expect.stringMatching(/has a part that this page cannot read \(.+\)\.$/) } });
+    expect(await names(w, next)).toEqual([TXID_2, TXID_2, TXID_2]);
+  });
+  test.each<[string, () => Promise<unknown>]>([
+    ['an empty list', says('SUCCESS')],
+    ['no list', async () => ({ status: 'SUCCESS', swapDetails: {} })],
+  ])('when the route named none at the end: %s', async (_, end) => {
+    const { w, next } = await sent((x) => {
+      x.status = end;
+      x.chain.paid = x.terms.amount;
+    });
+    await w.clock.advance(3 * LIMITS.pollMs);
+    expect(w.pay('sent').track).toMatchObject({ stage: 'settled', polling: true });
+    expect(w.record()?.final).toBeNull();
+    w.zcashTx = only(TXID_2, BLOCK);
+    arrived(w);
+    await w.clock.advance(MINUTE);
+    expect(await names(w, next)).toEqual([TXID_2, TXID_2, TXID_2]);
+  });
+  test('and the end is stored without the word of the route once Zcash has it in a block', async () => {
+    const { w } = await sent((x) => {
+      x.status = says('SUCCESS');
+      x.chain.paid = x.terms.amount;
+    });
+    expect(w.record()?.final).toBeNull();
+    w.zcashTx = only(TXID, BLOCK);
+    await w.clock.advance(MINUTE);
+    expect(w.record()?.final).toBe('settled');
+    expect(w.pay('sent')).toMatchObject({ txid: TXID, track: { polling: false } });
+  });
+  test('also a typed one, which may stand in the part of the list that cannot be read', async () => {
+    const { w } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + 1000);
+    w.zcashTx = fails;
+    expect(await w.session.useTxid(TXID)).toBeNull();
+    w.status = says('PROCESSING', TXID_2, 7);
+    await w.clock.advance(MINUTE);
+    expect(w.pay('sent').txid).toBe(TXID);
+    // Zcash can be read again, and has the one that the route lists.
+    w.zcashTx = only(TXID_2, BLOCK);
+    await w.clock.advance(MINUTE);
+    expect(w.pay('sent').txid).toBe(TXID_2);
+  });
+  describe('also when the payer typed it, and the wallet names the one that expired after that', () => {
+    /** Noir Wallet does not answer in time. The payer has pressed Speed Up there and types the id of the new transaction. */
+    async function typed(zcash: World['zcashTx']): Promise<{ w: World; next: World; answer: ReturnType<typeof later<unknown>> }> {
+      const all = await asked();
+      all.w.zcashTx = zcash;
+      await all.w.clock.advance(LIMITS.walletOverdueMs + MINUTE);
+      expect(await all.w.session.useTxid(TXID_2)).toBeNull();
+      return all;
+    }
+    test('when the end was stored before: a late answer of the wallet does not change the receipt', async () => {
+      const { w, next, answer } = await typed(fails);
+      w.status = says('REFUNDED', TXID_2);
+      await w.clock.advance(MINUTE);
+      expect(w.record()?.final).toBe('refunded');
+      answer.resolve(TXID);
+      await settled();
+      expect(w.pay('sent').txid).toBe(TXID_2);
+      // What was named is kept all the same.
+      expect(w.attempts()).toMatchObject([{ txid: TXID_2, others: [TXID] }]);
+      w.session.stop();
+      next.session.start();
+      await settled();
+      expect(next.pay('sent')).toMatchObject({ txid: TXID_2, track: { stage: 'refunded' } });
+    });
+    test('when that cannot be stored either', async () => {
+      const { w, answer } = await typed(fails);
+      w.status = says('REFUNDED', TXID_2);
+      await w.clock.advance(MINUTE);
+      w.storeSet = () => {
+        throw new Error('synthetic: quota');
+      };
+      answer.resolve(TXID);
+      await settled();
+      expect([w.pay('sent').txid, w.snap().storage?.code]).toEqual([TXID_2, 'STORAGE_COPY']);
+    });
+    test('as soon as Zcash has it in a block, although the route has seen nothing', async () => {
+      const { w, answer } = await typed(only(TXID_2));
+      answer.resolve(TXID);
+      await settled();
+      expect(w.pay('sent').txid).toBe(TXID);
+      w.zcashTx = only(TXID_2, BLOCK);
+      await w.clock.advance(2 * MINUTE);
+      expect(w.pay('sent').txid).toBe(TXID_2);
+      expect(w.attempts()).toMatchObject([{ txid: TXID_2, others: [TXID] }]);
+    });
+    test('when the route comes to its end before that and names none', async () => {
+      const { w, answer } = await typed(only(TXID_2));
+      answer.resolve(TXID);
+      await settled();
+      w.status = says('REFUNDED');
+      await w.clock.advance(3 * MINUTE);
+      expect([w.pay('sent').txid, w.record()?.final]).toEqual([TXID, null]);
+      w.zcashTx = only(TXID_2, BLOCK);
+      await w.clock.advance(2 * MINUTE);
+      expect([w.pay('sent').txid, w.record()?.final]).toEqual([TXID_2, 'refunded']);
+    });
+    test('and nobody is asked for the other one once the route lists the one on the screen', async () => {
+      const { w, answer } = await typed(nobody);
+      answer.resolve(TXID);
+      w.status = says('PROCESSING', TXID);
+      await w.clock.advance(MINUTE);
+      const asked = w.count(`zcash.tx ${TXID_2}`);
+      await w.clock.advance(5 * MINUTE);
+      expect(w.count(`zcash.tx ${TXID_2}`)).toBe(asked);
+    });
+  });
   test('and the page does not tell the payer to compare it with the one that the route lists, when both are the same', async () => {
     const { w } = await sent();
     // Zcash answers after 18 seconds, so that one round begins before the last one has ended.
@@ -478,6 +761,35 @@ describe('one screen tells one story', () => {
     expect(p.seen.text).toContain('Do not pay again');
     expect(p.text).toContain('Do not pay again');
     expect(p.text).not.toContain('before you pay again');
+  });
+  test('"then pay again" and "Do not pay again now" do not stand next to each other when nobody can say whether it went out', async () => {
+    const { w } = await expired();
+    expect(w.pay('unclear').text).toMatch(/give the payment up here, then pay again\.$/);
+    w.history = history('COULD_NOT_CHECK');
+    w.bridge = async () => ({ moving: false, quietMs: LIMITS.bridgeQuietMs });
+    await w.session.checkNow();
+    await settled();
+    const p = w.pay('unclear');
+    expect(p.seen.text).toContain('Do not pay again now');
+    expect(p.giveUp.why?.text).toContain('cannot be given up now');
+    expect(p.text).toMatch(/because the offer of the route may have ended\.$/);
+  });
+  test('a tab whose reading has ended names the transaction of another tab, and says nothing against it', async () => {
+    const shared = browser();
+    const [a, b] = [world({ browser: shared }), world({ browser: shared })];
+    const second = world({ browser: shared, clock: a.clock });
+    b.session.stop();
+    a.status = second.status = says('KNOWN_DEPOSIT_TX', TXID_2);
+    a.zcashTx = second.zcashTx = fails;
+    await a.ready();
+    await a.session.pay();
+    await a.clock.advance(LIMITS.trackLimitMs / 2);
+    second.session.start();
+    await a.clock.advance(LIMITS.trackLimitMs / 2 + MINUTE);
+    expect(a.pay('sent').track).toMatchObject({ polling: false, route: { problem: ROUTE_SAYS.otherId() } });
+    a.zcashTx = second.zcashTx = only(TXID_2, BLOCK);
+    await a.clock.advance(2 * MINUTE);
+    for (const w of [a, second]) expect(w.pay('sent')).toMatchObject({ txid: TXID_2, track: { route: { problem: null } } });
   });
   test('the limit of the reading is one of its own waits, not of the time that a computer slept', async () => {
     const { base, clock, sleep } = sleeper();

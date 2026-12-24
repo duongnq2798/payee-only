@@ -302,6 +302,20 @@ async function truthAtLast(w: Arena, kind: Kind): Promise<void> {
   }
 }
 
+/** The payer looks at the pages again and again, and nothing new happens. A transaction that waits for a block is a write now and then, not each time. */
+async function quietAtLast(w: Arena): Promise<void> {
+  if (w.isSpoiled()) return;
+  const before = w.writes;
+  for (let i = 0; i < 10; i++) {
+    for (const t of w.tabs) if (t.alive) for (const l of [...t.visibleListeners]) l();
+    await flush();
+    await w.letGo(true);
+    await w.clock.skip(1000);
+  }
+  const writes = w.writes - before;
+  if (writes > new Set(w.asks.map((a) => a.to)).size + 1) w.breaks('nothing is written again and again', `${writes} writes in 10 seconds`);
+}
+
 export const found: Array<{ kind: Kind; seed: number; rule: string; what: string; story: string }> = [];
 export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0, paidWhileStill: 0, gaveUpByBridge: 0, paidAfterExpired: 0, typed: 0, typedEarlier: 0, again: 0, mined: 0, expired: 0, declinedByHand: 0, showedEarlier: 0 };
 
@@ -349,6 +363,7 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   }
   idsAreKept(w);
   await truthAtLast(w, kind);
+  await quietAtLast(w);
   idsAreKept(w);
   tell('the end', w);
   for (const b of w.broken.slice(before)) found.push({ kind, seed, ...b, story: story.slice(-14).join(' | ') });

@@ -817,6 +817,132 @@ describe('one screen tells one story', () => {
     await settled();
     expect(w.pay('unclear').giveUp.why).toMatchObject({ code: 'GIVE_UP_WAIT', text: expect.not.stringMatching(/\d/) });
   });
+  test('a slow answer of the route names the transaction of a payment that was given up, while the wallet has the next one', async () => {
+    const { w } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + NOIR_WAIT);
+    const slow = later<unknown>();
+    let isListed = false;
+    let isFirst = true;
+    w.status = async (to) => {
+      if (to !== deposit(1)) return says('PENDING_DEPOSIT')();
+      if (!isFirst) return says(isListed ? 'KNOWN_DEPOSIT_TX' : 'PENDING_DEPOSIT', ...(isListed ? [TXID] : []))();
+      isFirst = false;
+      return slow.promise;
+    };
+    void w.session.checkNow();
+    await settled();
+    expect(await w.session.giveUp(ANSWERS)).toBeNull();
+    await settled();
+    const second = later<unknown>();
+    w.send = () => second.promise;
+    void w.session.pay();
+    await settled();
+    expect(w.pay('wallet').depositAddress).toBe(deposit(2));
+    isListed = true;
+    slow.resolve(await says('KNOWN_DEPOSIT_TX', TXID)());
+    await settled();
+    // The payer reads of it before approving the second one, and the record has it.
+    expect(w.pay('wallet').depositAddress).toBe(deposit(2));
+    const first = { txid: TXID, depositAddress: deposit(1) };
+    expect(w.snap().earlier).toMatchObject({ text: expect.stringContaining('decline it'), payments: [first] });
+    expect(w.record()?.attempts[0]).toMatchObject({ ...first, ended: { why: 'gave-up' }, ids: [{ source: 'route' }] });
+    second.resolve(TXID_2);
+    await w.clock.advance(MINUTE);
+    expect(w.pay('sent').txid).toBe(TXID_2);
+    expect(w.snap().earlier?.payments).toMatchObject([first]);
+  });
+  test('the same with a store that keeps nothing: the payment at the wallet stays on the screen, and the earlier one next to it', async () => {
+    const { w, answer } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + NOIR_WAIT);
+    expect(await w.session.giveUp(ANSWERS)).toBeNull();
+    await settled();
+    const second = later<unknown>();
+    w.send = () => second.promise;
+    void w.session.pay();
+    await settled();
+    w.storeSet = () => {
+      throw new Error('synthetic: quota');
+    };
+    answer.resolve(TXID);
+    await settled();
+    expect(w.pay('wallet').depositAddress).toBe(deposit(2));
+    expect(w.snap()).toMatchObject({ earlier: { payments: [{ txid: TXID }] }, storage: { code: 'STORAGE_COPY' } });
+    second.resolve(TXID_2);
+    await settled();
+    expect(w.pay('sent').txid).toBe(TXID_2);
+    w.storeSet = null;
+    await w.clock.advance(MINUTE);
+    expect(w.snap()).toMatchObject({ pay: { txid: TXID_2 }, earlier: { payments: [{ txid: TXID }] }, storage: null });
+    expect(w.record()?.attempts.map((x) => x.txid)).toEqual([TXID, TXID_2]);
+  });
+  test('an earlier payment is found also when the next address was declined once before', async () => {
+    const { w } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + NOIR_WAIT);
+    const slow = later<unknown>();
+    let isFirst = true;
+    w.status = async (to) => {
+      if (to !== deposit(1)) return says('KNOWN_DEPOSIT_TX', TXID_2)();
+      if (!isFirst) return says('PENDING_DEPOSIT')();
+      isFirst = false;
+      return slow.promise;
+    };
+    void w.session.checkNow();
+    await settled();
+    expect(await w.session.giveUp(ANSWERS)).toBeNull();
+    await settled();
+    w.send = async () => {
+      throw DECLINE();
+    };
+    await w.session.pay();
+    w.send = async () => TXID_2;
+    await w.session.pay();
+    expect(w.pay('sent').depositAddress).toBe(deposit(2));
+    slow.resolve(await says('KNOWN_DEPOSIT_TX', TXID)());
+    await w.clock.advance(MINUTE);
+    expect(w.snap().earlier?.payments).toMatchObject([{ txid: TXID, depositAddress: deposit(1) }]);
+  });
+  test('a record that could not be read for a while is read again, and the screen says what it holds', async () => {
+    const { w, next, answer } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + NOIR_WAIT);
+    expect(await w.session.giveUp(ANSWERS)).toBeNull();
+    await settled();
+    w.send = crashes;
+    await w.session.pay();
+    next.session.start();
+    await settled();
+    const { get } = next.ports.store;
+    next.ports.store.get = () => {
+      throw new Error('synthetic: storage is refused');
+    };
+    answer.resolve(TXID);
+    await w.clock.advance(MINUTE);
+    expect(next.snap()).toMatchObject({ pay: { at: 'unclear', depositAddress: deposit(2) }, storage: { code: 'STORAGE_UNREADABLE' }, earlier: null });
+    next.ports.store.get = get;
+    await w.clock.advance(LIMITS.otherTabMs);
+    expect(next.snap()).toMatchObject({ pay: { at: 'unclear', depositAddress: deposit(2) }, storage: null, earlier: { payments: [{ txid: TXID }] } });
+  });
+  test.each([1, 2, 3, 4, 5, 6])('the store fails once, at reading %i of the record: the earlier payment is on the screen all the same', async (which) => {
+    const { w, next, answer } = await asked();
+    await w.clock.advance(LIMITS.walletOverdueMs + NOIR_WAIT);
+    expect(await w.session.giveUp(ANSWERS)).toBeNull();
+    await settled();
+    w.send = crashes;
+    await w.session.pay();
+    answer.resolve(TXID);
+    await settled();
+    expect(w.record()?.attempts).toMatchObject([{ txid: TXID, ended: { why: 'gave-up' } }, { txid: null, ended: null }]);
+    const { get } = next.ports.store;
+    let readings = 0;
+    next.ports.store.get = (key) => {
+      const value = get(key);
+      if (value?.includes('"attempts"') && ++readings === which) throw new Error('synthetic: storage is refused');
+      return value;
+    };
+    next.session.start();
+    await w.clock.advance(MINUTE);
+    expect(readings).toBeGreaterThanOrEqual(which);
+    expect(next.snap()).toMatchObject({ pay: { at: 'unclear', depositAddress: deposit(2) }, storage: null, earlier: { payments: [{ txid: TXID }] } });
+  });
   test('an id of a payment that was given up is not called one that arrived', async () => {
     const { w, answer } = await asked();
     await w.clock.advance(LIMITS.walletOverdueMs + 1000);
@@ -829,5 +955,117 @@ describe('one screen tells one story', () => {
     w.zcashTx = only(TXID_2, BLOCK, deposit(2));
     await w.clock.advance(24 * 60 * MINUTE);
     expect(w.snap().earlier).toMatchObject({ text: expect.stringContaining('If both payments arrive'), payments: [{ txid: TXID }] });
+  });
+});
+
+describe('the route lists a transaction, and later lists nothing', () => {
+  /** Both tabs know what the wallet named. The first one heard it from the route as well, until this minute. */
+  async function twoTabs(until: number, status = 'KNOWN_DEPOSIT_TX'): Promise<{ a: World; b: World; views: string[] }> {
+    const { w: a, next: b } = await sent((w) => (w.version = () => '2.3.0'));
+    b.version = a.version;
+    const begun = a.clock.now();
+    a.zcashTx = b.zcashTx = async (id) => (id === TXID && a.clock.now() < begun + 2 * MINUTE ? pays(id) : null);
+    a.status = b.status = async () => (a.clock.now() < begun + until * MINUTE ? says(status, TXID) : says('PENDING_DEPOSIT'))();
+    await a.clock.advance((until + 1) * MINUTE);
+    const views: string[] = [];
+    b.session.subscribe(() => {
+      const { at } = b.snap().pay;
+      if (views.at(-1) !== at) views.push(at);
+    });
+    b.session.start();
+    return { a, b, views };
+  }
+  test.each([2, 20])('5.6 two tabs come to the same end once, and the reading ends (listed for %i minutes)', async (until) => {
+    const { a, b, views } = await twoTabs(until);
+    await a.clock.advance(4 * 60 * MINUTE);
+    expect(views.filter((x) => x === 'unclear')).toHaveLength(1);
+    const asked = a.count('route.status') + b.count('route.status');
+    await a.clock.advance(60 * MINUTE);
+    expect(a.count('route.status') + b.count('route.status')).toBe(asked);
+    for (const w of [a, b]) expect(w.pay('unclear').giveUp.possible).toBe(true);
+  });
+  test('M2 the tab that heard of it does not let it be given up before that time is over', async () => {
+    const { a, b } = await twoTabs(20);
+    await a.clock.advance(20 * MINUTE);
+    b.pay('unclear');
+    expect(await a.session.giveUp(ANSWERS)).toMatchObject({ code: 'GIVE_UP_ROUTE_SEEN' });
+    await a.clock.advance(11 * MINUTE);
+    expect(await a.session.giveUp(ANSWERS)).toBeNull();
+  });
+  test('M2 one that the route had begun to work with counts for good', async () => {
+    const { a } = await twoTabs(2, 'PROCESSING');
+    await a.clock.advance(24 * 60 * MINUTE);
+    expect(a.pay('sent').txid).toBe(TXID);
+  });
+});
+
+describe('the same address is asked for again after a decline', () => {
+  /** How often the record is written while two pages are looked at once a minute. */
+  async function writes(a: World, b: World): Promise<number> {
+    let n = 0;
+    const set = a.browser.data.set.bind(a.browser.data);
+    a.browser.data.set = (k, v) => {
+      if (k === a.key) n++;
+      return set(k, v);
+    };
+    for (let i = 0; i < 10; i++) {
+      for (const l of [...a.visibleListeners, ...b.visibleListeners]) l();
+      await a.clock.advance(MINUTE);
+    }
+    return n;
+  }
+  async function declinedOnce(): Promise<{ a: World; b: World }> {
+    const a = world();
+    const b = anew(a);
+    a.version = b.version = () => '2.3.0';
+    a.send = async () => {
+      throw DECLINE();
+    };
+    await a.ready();
+    await a.session.pay();
+    await a.clock.advance(MINUTE);
+    return { a, b };
+  }
+  test('5.6 and paid: pages that only follow write nothing, and no note says that something could not be stored', async () => {
+    const { a, b } = await declinedOnce();
+    a.send = async () => TXID;
+    await a.session.pay();
+    expect(a.record()?.attempts.map((x) => [x.depositAddress, x.txid])).toEqual([[deposit(1), null], [deposit(1), TXID]]);
+    a.status = b.status = says('KNOWN_DEPOSIT_TX', TXID);
+    b.session.start();
+    await a.clock.advance(MINUTE);
+    expect(await writes(a, b)).toBe(0);
+    a.storeSet = () => {
+      throw new Error('synthetic: quota');
+    };
+    for (const l of a.visibleListeners) l();
+    await settled();
+    expect(a.snap().storage).toBeNull();
+  });
+  test('5.6 and given up, and the route names its transaction when the next one was sent: that is stored once', async () => {
+    const { a, b } = await declinedOnce();
+    a.send = crashes;
+    await a.session.pay();
+    await a.clock.advance(NOIR_WAIT);
+    const slow = later<unknown>();
+    let isFirst = true;
+    a.status = async (to) => {
+      if (to !== deposit(1)) return says('KNOWN_DEPOSIT_TX', TXID_2)();
+      if (!isFirst) return says('PENDING_DEPOSIT')();
+      isFirst = false;
+      return slow.promise;
+    };
+    b.status = says('KNOWN_DEPOSIT_TX', TXID_2);
+    void a.session.checkNow();
+    await settled();
+    expect(await a.session.giveUp(ANSWERS)).toBeNull();
+    await settled();
+    a.send = async () => TXID_2;
+    await a.session.pay();
+    slow.resolve(await says('KNOWN_DEPOSIT_TX', TXID)());
+    b.session.start();
+    await a.clock.advance(MINUTE);
+    expect(a.record()?.attempts.map((x) => [x.ended?.why ?? null, x.txid])).toEqual([['declined', null], ['gave-up', TXID], [null, TXID_2]]);
+    expect(await writes(a, b)).toBe(0);
   });
 });

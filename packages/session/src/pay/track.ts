@@ -30,8 +30,8 @@ export async function readRoute(route: Route, depositAddress: string): Promise<R
  * record of the route that cannot be read counts as seen, and is told as such.
  */
 export type DepositSeen =
-  /** A transaction that pays the address: the route lists it, or Zcash has it in a block, or waiting for one. */
-  | { at: 'hash'; txid: string; by: 'route' | 'mined' | 'waiting'; text: string }
+  /** A transaction that pays the address: the route lists it, or Zcash has it in a block, or waiting for one. `holds`: it is in a block, or the route works with it. */
+  | { at: 'hash'; txid: string; by: 'route' | 'mined' | 'waiting'; holds: boolean; text: string }
   | { at: 'something'; readable: boolean; by: 'route' | 'zcash'; text: string }
   | { at: 'nothing-yet' | 'unread'; text: string };
 
@@ -41,7 +41,7 @@ const something = (readable: boolean): DepositSeen => ({ at: 'something', readab
 export function depositSeen(r: RouteRead): DepositSeen {
   if (r.at === 'unread') return { at: 'unread', text: ROUTE_SAYS.unread(r.text) };
   if (r.at === 'bad-record') return something(false);
-  if (r.hashes[0] !== undefined && r.problems.length === 0) return { at: 'hash', txid: r.hashes[0], by: 'route', text: ROUTE_SAYS.something(true) };
+  if (r.hashes[0] !== undefined && r.problems.length === 0) return { at: 'hash', txid: r.hashes[0], by: 'route', holds: r.state !== 'PENDING_DEPOSIT' && r.state !== 'KNOWN_DEPOSIT_TX', text: ROUTE_SAYS.something(true) };
   if (r.state !== 'PENDING_DEPOSIT' || r.hashes.length > 0) return something(true);
   return r.problems.length > 0 ? something(false) : { at: 'nothing-yet', text: ROUTE_SAYS['nothing-yet']() };
 }
@@ -118,7 +118,7 @@ export async function askFirstSource(sources: readonly ZcashSource[], txid: stri
 /** What is known about a deposit address of this request when a source has shown a transaction that pays it. Null when none has. */
 export function seenById(txid: string, tx: TxSeen, depositAddress: string): Extract<DepositSeen, { at: 'hash' }> | null {
   const by = tx.zcash?.at;
-  return (by === 'mined' || by === 'waiting') && tx.pays.includes(depositAddress) ? { at: 'hash', txid, by, text: ROUTE_SAYS['something-on-zcash']() } : null;
+  return (by === 'mined' || by === 'waiting') && tx.pays.includes(depositAddress) ? { at: 'hash', txid, by, holds: by === 'mined', text: ROUTE_SAYS['something-on-zcash']() } : null;
 }
 
 /** The last good answer of every source, and what failed since. What follows from it for the id on the screen is not in here: that can change. */

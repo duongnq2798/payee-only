@@ -404,6 +404,29 @@ describe('M2 the wallet says that it did not send', () => {
     expect(await later.session.giveUp(ALL)).toBeNull();
   });
 
+  test('M2 the shorter wait that could not be stored at once is stored later, and counts from the answer', async () => {
+    const w = world();
+    w.send = async () => {
+      w.storeSet = () => {
+        throw new Error('synthetic: quota');
+      };
+      throw notSynced();
+    };
+    await w.ready();
+    await w.session.pay();
+    const answeredAt = w.clock.now();
+    // The payment stays on the screen, and its address stays used.
+    expect(w.pay('unclear').text).toContain('did not go through');
+    expect(w.snap().storage?.code).toBe('STORAGE_CHANGE');
+    await w.clock.advance(MINUTE);
+    w.pay('unclear');
+    w.storeSet = null;
+    await w.clock.advance(LIMITS.otherTabMs);
+    expect(w.pay('unclear').giveUp.notBefore).toBe(answeredAt + LIMITS.notSentWaitMs);
+    expect(w.snap().storage).toBeNull();
+    expect(w.record()?.attempts).toMatchObject([{ ended: null, openUntil: answeredAt + LIMITS.notSentWaitMs }]);
+  });
+
   test('M2 a payment that went out all the same is found', async () => {
     const w = world();
     w.send = async () => { throw notSynced(); };
@@ -837,6 +860,43 @@ describe('forget', () => {
     await w.session.forget();
     expect(w.pay('sent')).toMatchObject({ txid: TXID_2, depositAddress: deposit(2) });
     expect(w.record()?.attempts).toMatchObject([{ txid: TXID_2 }]);
+  });
+});
+
+describe('a payment that was removed after its end, and a tab that could not store what it knew of it', () => {
+  test.each([
+    ['has heard of the end', 'REFUNDED'],
+    ['has not heard of the end', 'KNOWN_DEPOSIT_TX'],
+  ])('it does not come back when that tab %s', async (_name, heard) => {
+    const shared = browser();
+    const a = await unclear({ browser: shared });
+    const b = world({ browser: shared, clock: a.clock });
+    b.session.start();
+    await settled();
+    b.pay('unclear');
+    b.storeGet = () => {
+      throw new Error('denied');
+    };
+    b.status = record(heard, seenAs(TXID));
+    b.session.checkNow();
+    await settled();
+    expect(b.pay('sent').txid).toBe(TXID);
+    expect(b.snap().storage?.code).toBe('STORAGE_COPY');
+    a.status = record('REFUNDED', seenAs(TXID));
+    a.session.checkNow();
+    await settled();
+    expect(a.pay('sent').track.stage).toBe('refunded');
+    expect(await a.session.forget()).toBe(true);
+    expect(a.record()).toBeNull();
+    let writes = 0;
+    b.storeSet = () => void writes++;
+    b.storeGet = null;
+    b.status = record('REFUNDED', seenAs(TXID));
+    await a.clock.advance(5 * MINUTE);
+    expect(writes).toBe(0);
+    expect(a.record()).toBeNull();
+    expect(b.snap()).toMatchObject({ storage: null });
+    a.pay('idle');
   });
 });
 

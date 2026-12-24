@@ -19,6 +19,7 @@ import {
   endAttempt,
   forgetPayment,
   isSame,
+  latestFor,
   nameTxid,
   reopen,
   replaceTxid,
@@ -32,6 +33,7 @@ import {
   type Change,
   type Final,
   type KnownTxid,
+  type RecordRead,
 } from './record.js';
 import {
   askAllSources,
@@ -80,8 +82,8 @@ export interface Follow {
   whereItIs(depositAddress: string): Promise<DepositSeen>;
   /**
    * M2, M7: a deposit is known for an attempt that ended, so it did not end without a payment, and it is the payment
-   * again. Without `a`: the one the record holds, while no other attempt decides. False when there is none. The caller
-   * holds the tab lock.
+   * again. While another attempt decides, its transaction is stored with it and shown as `earlier`. Without `a`: the one
+   * the record holds. False when there is none. The caller holds the tab lock.
    */
   revive(a?: Attempt): boolean;
   useTxid(text: string): Promise<Note | null>;
@@ -136,16 +138,25 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   }
   /** What the record held when it could be read last. A store that fails now takes none of it from the screen. */
   let lastRead: Attempt[] = [];
-  /** The last payment to each deposit address of this request, whether it is stored yet or not. */
-  function attempts(): Attempt[] {
+  /** Each reading of the record in this file. Right after one that worked the store can fail: what it said is still known. */
+  function readRecord(): RecordRead {
     const read = box.read();
     if (read.at !== 'unreadable') lastRead = read.at === 'ok' ? read.record.attempts : [];
+    return read;
+  }
+  /** The last payment to each deposit address of this request, whether it is stored yet or not. */
+  function attempts(): Attempt[] {
+    readRecord();
     const known = new Map<string, Attempt>();
     for (const a of [...(shown ? [shown] : []), ...unsaved.map((u) => u.attempt), ...lastRead]) known.set(a.depositAddress, a);
     return [...known.values()].map(whole);
   }
-  /** An attempt that ended with a decline, or for which the wallet was not asked, and this browser could not store that. Until it works the record says that the outcome is open. */
-  let undone: { attempt: Attempt; change: Change; notice: 'DECLINED' | 'STORAGE_WRITE' } | null = null;
+  /**
+   * What the record must still learn about a question to the wallet, because this browser could not store it. `notice`: the
+   * wallet declined, or was not asked, and until that is stored the record says that the outcome is open. Null: the wallet
+   * says that it sent nothing, so the wait is shorter; the payment stays on the screen.
+   */
+  let undone: Array<{ attempt: Attempt; change: Change; notice: 'DECLINED' | 'STORAGE_WRITE' | null }> = [];
   /** Payments that were removed after their end. No late answer brings one back: not of the wallet, and not of a source. */
   const removed = new Set<string>();
   /** A payment was removed, here or by another tab. No quote may name its address again (M1). */
@@ -168,11 +179,11 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (how === 'stored') dropNote();
     return how;
   }
-  const noteUnsaved = (): void => live.set({ storage: note(unsaved.length > 0 ? 'STORAGE_COPY' : undone?.notice === 'STORAGE_WRITE' ? undone.notice : 'STORAGE_CHANGE') });
+  const noteUnsaved = (): void => live.set({ storage: note(unsaved.length > 0 ? 'STORAGE_COPY' : undone.some((u) => u.notice === 'STORAGE_WRITE') ? 'STORAGE_WRITE' : 'STORAGE_CHANGE') });
   /** What could not be stored is stored now, or has no meaning any more. */
   function dropNote(): void {
     const code = live.get().storage?.code;
-    if (unsaved.length === 0 && !undone && (code === 'STORAGE_COPY' || code === 'STORAGE_CHANGE')) live.set({ storage: null });
+    if (unsaved.length === 0 && undone.length === 0 && (code === 'STORAGE_COPY' || code === 'STORAGE_CHANGE')) live.set({ storage: null });
   }
 
   // ---- The regular reading ----
@@ -520,7 +531,10 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   async function takeHash(depositAddress: string): Promise<void> {
     const a = shown;
     const seen = deposits.of(depositAddress);
-    if (a && seen?.at === 'hash' && isUnclear(depositAddress)) await locked(() => keepShown(a, seen));
+    if (!a || seen?.at !== 'hash' || !isUnclear(depositAddress)) return;
+    // The record has stopped counting this one, and the route does not list it any more: another tab would stop counting it again.
+    if (seen.by === 'route' && deposits.waitsUntil(seen) !== null && a.ids.some((x) => x.txid === seen.txid)) return;
+    await locked(() => keepShown(a, seen));
   }
 
   async function askRoute(depositAddress: string): Promise<DepositSeen> {
@@ -582,17 +596,21 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   /**
    * Stores the transaction that public data has shown for this attempt, and shows the payment. One that waits for a block
-   * can be mined for some time after a source has last shown it, which can be a while ago. The caller holds the tab lock.
+   * can be mined for some time after a source has last shown it, which can be a while ago: storing it again gives it no
+   * more time. The caller holds the tab lock.
    */
   function keepShown(a: Attempt, seen: Extract<Shown, { at: 'hash' }>, marginMs = 0): void {
-    keepTxid(a, idOf(a, seen), ((seen.by === 'waiting' ? deposits.waitsUntil(a.depositAddress) : null) ?? canBeMinedUntil()) + marginMs);
+    keepTxid(a, idOf(a, seen), (deposits.waitsUntil(seen) ?? canBeMinedUntil()) + marginMs);
   }
-  /** Stores an id, or what became known about it, and shows the payment. The caller holds the tab lock. */
+  /** Stores an id, or what became known about it, and shows the payment, or shows it next to the one that decides. The caller holds the tab lock. */
   function keepTxid(attempt: Attempt, id: KnownTxid, openUntil = canBeMinedUntil()): void {
     const others = unsaved.filter((u) => u.attempt.depositAddress !== attempt.depositAddress || u.id.txid !== id.txid);
     unsaved = [...others, { attempt: whole(attempt), id, openUntil }];
     if (storeUnsaved()) return showRecord();
-    sent({ ...whole(attempt), ended: null }, null);
+    const p = pay();
+    const isOther = (p.at === 'wallet' || p.at === 'unclear' || p.at === 'sent') && p.depositAddress !== attempt.depositAddress;
+    if (isOther) show(p);
+    else sent({ ...whole(attempt), ended: null }, null);
   }
 
   /** True when no id is left that is only on the screen. The caller holds the tab lock. */
@@ -601,18 +619,29 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     dropNote();
     return unsaved.length === 0;
   }
-  /** True when nothing is left to undo. The caller holds the tab lock. */
-  function storeUndone(): boolean {
-    if (!undone) return true;
-    const how = save(undone.change);
-    if (how === 'failed') return false;
-    if (how === 'stored') c.used.delete(undone.attempt.depositAddress);
-    undone = null;
+  /**
+   * Another tab has removed the payment on the screen before this one could store what it knew of it. That is no reason to
+   * write the payment again: `sync` goes on as with any payment that is gone, and asks the route first when it has to.
+   */
+  function leaveRemoved(): void {
+    const gone = shown;
+    if (!gone || pay().at !== 'sent' || box.has(gone)) return;
+    unsaved = unsaved.filter((u) => !isSame(u.attempt, gone));
+    box.drop(gone);
+  }
+  /** What still stands in the way of a new payment after that; null when nothing does. The caller holds the tab lock. */
+  function storeUndone(): 'DECLINED' | 'STORAGE_WRITE' | null {
+    if (undone.length === 0) return null;
+    undone = undone.filter((u) => {
+      const how = save(u.change);
+      if (how === 'stored' && u.notice) c.used.delete(u.attempt.depositAddress);
+      return how === 'failed';
+    });
     dropNote();
-    return true;
+    return undone.find((u) => u.notice)?.notice ?? null;
   }
   function takeBack(attempt: Attempt): void {
-    undone = { attempt, change: withdraw(attempt.depositAddress), notice: 'STORAGE_WRITE' };
+    undone.push({ attempt, change: withdraw(attempt), notice: 'STORAGE_WRITE' });
     storeUndone();
   }
 
@@ -635,8 +664,9 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     return !last ? UNCLEAR.stored() : last.zcash === 'other' ? UNCLEAR.otherPayee(last.txid) : UNCLEAR.neverMined(last.txid);
   }
   function showRecord(next?: Words): void {
-    if (undone && !storeUndone()) return idle(note(undone.notice));
-    const read = box.read();
+    const inTheWay = storeUndone();
+    if (inTheWay) return idle(note(inTheWay));
+    const read = readRecord();
     if (read.at === 'unreadable') return live.set({ storage: note('STORAGE_UNREADABLE') });
     const a = read.at === 'ok' ? current(read.record) : null;
     const p = pay();
@@ -691,10 +721,10 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (!c.started) return;
     if (c.pressing) {
       const p = pay();
-      // The wallet may have named an id for a payment that was given up: the payer reads of it before approving this one.
-      if (p.at === 'wallet') return show(p);
+      // The wallet or the route may have named an id for a payment that was given up: the payer reads of it before approving this one.
+      if (p.at === 'wallet') return c.holdsLock && revive() ? undefined : show(p);
       // What this page has in mind stays as new as the record: another tab can end the payment and remove it during a long press.
-      box.read();
+      readRecord();
       return;
     }
     const here = sameRun(c);
@@ -702,10 +732,13 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     syncedAt = now();
     // The lock may be with another tab: `look` comes here again.
     comesBack = seenAfterItsEnd() !== null && !(await locked(revive))?.value;
-    if (unsaved.length > 0 || undone) {
-      const write = await locked(() => storeUnsaved() && storeUndone());
-      // `look` comes here again.
-      if (!write?.value) {
+    if (unsaved.length > 0 || undone.length > 0) {
+      await locked(() => {
+        leaveRemoved();
+        return storeUnsaved() && storeUndone();
+      });
+      // `look` comes here again. A wait that is still too long is in nobody's way.
+      if (unsaved.length > 0 || undone.some((u) => u.notice)) {
         noteUnsaved();
         const last = unsaved.at(-1);
         if (last && pay().at === 'idle') sent({ ...whole(last.attempt), ended: null }, null);
@@ -714,7 +747,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     }
     /** Shows what needs no look at the tab lock. True when that was all. */
     const showPlain = (): boolean => {
-      const read = box.read();
+      const read = readRecord();
       const p = pay();
       if (read.at === 'unreadable') {
         live.set({ storage: note('STORAGE_UNREADABLE') });
@@ -759,19 +792,22 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     // A deposit is known, or the payer has named a transaction: whether Zcash is still being asked for it, or could not show it (M2).
     const isDisputed = deposits.of(a.depositAddress) !== null || lookups.includes(a.depositAddress) || namedFor(a.depositAddress).length > 0;
     if (answer.at === 'declined' && !isDisputed) {
-      undone = { attempt: a, change: endAttempt(a, 'declined', now()), notice: 'DECLINED' };
-      const stored = storeUndone();
+      undone.push({ attempt: a, change: endAttempt(a, 'declined', now()), notice: 'DECLINED' });
+      const stored = storeUndone() === null;
       if (!onScreen) return;
-      const read = box.read();
+      const read = readRecord();
       // Something else is known by now, from another tab or about an attempt that ended before: that is shown.
       if (stored && read.at === 'ok' && current(read.record)) showRecord();
       else if (!stored || !revive()) idle(note('DECLINED'));
       return;
     }
     save(restore(c.fresh, { ...whole(a), ended: null }));
-    if (answer.at === 'open' && answer.notSent) save(waitUntil(a, now() + LIMITS.notSentWaitMs));
+    if (answer.at === 'open' && answer.notSent) {
+      undone.push({ attempt: a, change: waitUntil(a, now() + LIMITS.notSentWaitMs), notice: null });
+      storeUndone();
+    }
     if (!onScreen) return;
-    const read = box.read();
+    const read = readRecord();
     const stored = read.at === 'ok' ? current(read.record) : null;
     if (stored?.txid) showRecord();
     // The wallet and public data can contradict each other: whoever pays again then may pay twice.
@@ -810,9 +846,19 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     prepare.advance();
   }
 
+  /**
+   * An attempt that ended and for which a deposit is known. While another one decides: a transaction that its record does not
+   * name yet. An address that was asked for again after a decline has its transaction with the last attempt.
+   */
   function seenAfterItsEnd(): Attempt | null {
-    const read = box.read();
-    return read.at === 'ok' && !current(read.record) ? (read.record.attempts.findLast((a) => deposits.of(a.depositAddress)) ?? null) : null;
+    const read = readRecord();
+    if (read.at !== 'ok') return null;
+    const decides = current(read.record);
+    const isSeen = (a: Attempt): boolean => {
+      const seen = deposits.of(a.depositAddress);
+      return decides ? a !== decides && a === latestFor(read.record, a.depositAddress) && a.txid === null && seen?.at === 'hash' && !a.ids.some((x) => x.txid === seen.txid && x.zcash === 'other') : seen !== null;
+    };
+    return read.record.attempts.findLast(isSeen) ?? null;
   }
   function revive(a = seenAfterItsEnd()): boolean {
     const seen = a && deposits.of(a.depositAddress);
@@ -924,7 +970,9 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   function look(): void {
     const p = pay();
-    const due = p.at === 'other-tab' || unsaved.length > 0 || undone !== null || lost || comesBack;
+    // A record that could not be read may name a payment that the screen does not show yet.
+    const isUnread = live.get().storage?.code === 'STORAGE_UNREADABLE';
+    const due = p.at === 'other-tab' || isUnread || unsaved.length > 0 || undone.length > 0 || lost || comesBack;
     if (due && !isRecent(syncedAt, now(), LIMITS.otherTabMs - 1)) void sync();
     if (p.at === 'wallet' && !p.overdue && now() - p.askedAt >= LIMITS.walletWindowMs) live.set({ pay: { ...p, overdue: true } });
     if (p.at === 'unclear') live.set({ pay: withSeen(p, p.seen) });

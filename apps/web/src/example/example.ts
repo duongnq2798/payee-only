@@ -9,7 +9,7 @@ export const EXAMPLE = { payee: '0xb0Ea289C81Dd4037Fb63Fd89324d11491297829d', am
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-/** Twelve o'clock UTC, `days` days from now, in seconds: a due time as a person would set it. */
+/** Twelve o'clock UTC, `days` days from now, in seconds: an expiry as a person would set it. */
 const noonIn = (days: number, now: number): number => (Math.floor(now / DAY) + days) * (DAY / 1000) + 12 * 3600;
 
 /** Creates a request in the simulated world, and puts it into the payee's list. */

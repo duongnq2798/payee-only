@@ -49,7 +49,7 @@ const demo = (name: PageName, title: string): PageInfo => ({
 });
 
 export const PAGES: readonly PageInfo[] = [
-  real('index', 'request USDT, get paid from shielded ZEC', 'Send a link for an exact amount in USDT on BNB Chain. The payer approves once in Noir Wallet, from shielded ZEC. Anyone can check the receipt.', [], true),
+  real('index', 'request USDT, get paid from shielded ZEC', 'Send a link for an exact amount in USDT on BNB Chain. The payer approves one payment in Noir Wallet, from shielded ZEC. Anyone can check the receipt.', [], true),
   real('new', 'New request', 'Make a payment request in USDT on BNB Chain that can be paid from shielded ZEC.', ['bnb']),
   real('requests', 'Your requests', 'The payment requests this browser has made, and what came in.', ['bnb']),
   real('pay', 'Pay a request', 'Pay a request in USDT on BNB Chain from shielded ZEC.', ['bnb', 'route', 'zecblock', 'blockchair', 'chainsafe', 'near']),

@@ -92,7 +92,12 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
     const here = sameRun(c);
     const mine = ++chainReads;
     live.set({ chain: { at: 'checking' } });
-    const [payee, invoice] = await Promise.all([checkPayee(ports, c.deployment, facts.terms.payee), readInvoice(ports, c.deployment, facts.terms)]);
+    const reading = readInvoice(ports, c.deployment, facts.terms);
+    // An amount that has arrived counts at once (M6), also when a later question was answered before this one.
+    void reading.then(({ state }) => {
+      if (here() && state?.covered) takeInvoice(state);
+    });
+    const [payee, invoice] = await Promise.all([checkPayee(ports, c.deployment, facts.terms.payee), reading]);
     if (here() && mine === chainReads) change({ chain: chainView(payee, invoice, facts.terms.amount) });
   }
 

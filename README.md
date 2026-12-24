@@ -42,7 +42,7 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 1,095 tests pass: create a request, pay it, settle it, check it. Six hostile reviews found 72 defects, all fixed | [packages/session/](packages/session/README.md) |
+| App without its screens | 1,116 tests pass: create a request, pay it, settle it, check it. Eight hostile reviews and long random runs found 99 defects, all fixed | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 36 tests, 4 of them on a fork of BNB Chain mainnet with the real USDT contract. An example shop server without a key: 29 tests, and a whole order on a local fork | [examples/](examples/README.md) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |

@@ -151,8 +151,11 @@ export interface Tab {
   /** Counts what happens in this tab: when the press that goes on began, and when the route spoke about an address. */
   events: number;
   pressAt: number;
-  /** Every answer of the route about an address. `garbage`: it has something that cannot be read. `echo`: it repeats what it was told. */
-  routeSaid: Array<{ address: string; said: 'nothing' | 'unread' | 'garbage' | 'deposit' | 'echo'; isOver: boolean; at: number }>;
+  /**
+   * Every answer of the route about an address, and when, by the clock of the computer. `listed`: it names the transaction and has
+   * not begun to work with it. `garbage`: it has something that cannot be read. `echo`: it repeats what it was told.
+   */
+  routeSaid: Array<{ address: string; said: 'nothing' | 'unread' | 'garbage' | 'listed' | 'deposit' | 'echo'; isOver: boolean; at: number; time: number }>;
   /** Every answer about the public history of an address on Zcash. */
   zcashSaid: Array<{ address: string; outcome: string; at: number; real: number }>;
   /** Every transaction that Zcash showed this page by its id, and when, by the clock of the computer. */
@@ -246,6 +249,8 @@ export function arena(r: Random, hold: number) {
     faulted: false,
     /** How often the wallet was asked after an id of an earlier payment had expired. */
     paidAfterExpired: 0,
+    /** How often the record was written. */
+    writes: 0,
     /** How often the wallet was asked although the bridge stood still, and how often something was given up on the word of the bridge. */
     paidWhileStill: 0,
     gaveUpByBridge: 0,
@@ -315,7 +320,7 @@ export function arena(r: Random, hold: number) {
   };
 
   /** The route has listed it for a page. */
-  const isListed = (a: Ask): boolean => tabs.some((t) => t.routeSaid.some((x) => x.address === a.to && x.said === 'deposit'));
+  const isListed = (a: Ask): boolean => tabs.some((t) => t.routeSaid.some((x) => x.address === a.to && (x.said === 'deposit' || x.said === 'listed')));
 
   /** The answer of a port: now or later, and never to a page that is gone. */
   function answer<T>(tab: Tab, make: () => T, mayHold = true): Promise<T> {
@@ -360,7 +365,7 @@ export function arena(r: Random, hold: number) {
 
   function status(tab: Tab, to: string): unknown {
     const say = (said: Tab['routeSaid'][number]['said'], answer: { status: string; swapDetails: unknown } | null): unknown => {
-      tab.routeSaid.push({ address: to, said, isOver: answer?.status === 'SUCCESS' || answer?.status === 'REFUNDED', at: ++tab.events });
+      tab.routeSaid.push({ address: to, said, isOver: answer?.status === 'SUCCESS' || answer?.status === 'REFUNDED', at: ++tab.events, time: clock.now() });
       return answer;
     };
     // All that went there: after a decline the same address is asked for again, and the payer can have sent the first one by hand.
@@ -371,7 +376,7 @@ export function arena(r: Random, hold: number) {
     }
     if (w.route === 'garbage') return say('garbage', { status: 'PENDING_DEPOSIT', swapDetails: { originChainTxHashes: 'x' } });
     if (w.route === 'pending' || list.length === 0) return w.echoes && submitted.has(to) ? say('echo', { status: 'KNOWN_DEPOSIT_TX', swapDetails: {} }) : say('nothing', { status: 'PENDING_DEPOSIT', swapDetails: {} });
-    if (w.route === 'seen') return say('deposit', { status: 'KNOWN_DEPOSIT_TX', swapDetails: { originChainTxHashes: list } });
+    if (w.route === 'seen') return say('listed', { status: 'KNOWN_DEPOSIT_TX', swapDetails: { originChainTxHashes: list } });
     if (w.route === 'partly') return say('deposit', { status: r.pick(['KNOWN_DEPOSIT_TX', 'REFUNDED', 'SUCCESS']), swapDetails: { originChainTxHashes: r.pick([[7], [7, ...list], [...list, 7]]) } });
     if (w.route === 'refunded') return say('deposit', { status: 'REFUNDED', swapDetails: { originChainTxHashes: list } });
     return say('deposit', { status: 'SUCCESS', swapDetails: { originChainTxHashes: list } });
@@ -405,6 +410,9 @@ export function arena(r: Random, hold: number) {
     const route = tab.routeSaid.filter((x) => x.address === address);
     // What it could not read counts until it can be read again. A question that failed later says nothing.
     if (route.some((x) => x.said === 'deposit' || x.said === 'echo') || route.findLast((x) => x.said !== 'unread')?.said === 'garbage') return 'the route has something';
+    // A transaction that it had only listed and does not list any more counts for as long as that can be mined.
+    const forgotten = route.slice(route.findLastIndex((x) => x.said === 'listed') + 1).find((x) => x.said === 'nothing');
+    if (route.some((x) => x.said === 'listed') && !(forgotten && clock.now() >= forgotten.time + 30 * MINUTE)) return 'the route has listed one';
     // One in a block counts for good, one that waited for a block for as long as it can be mined.
     if (tab.shownTx.some((x) => x.to === address && (x.mined || clock.now() < x.at + 30 * MINUTE))) return 'Zcash showed its transaction';
     return tab.zcashSaid.some((z) => z.address === address && z.outcome === 'HAS_HISTORY') ? 'Zcash has something' : null;
@@ -649,7 +657,10 @@ export function arena(r: Random, hold: number) {
         set(k, v) {
           if (!tab.alive) return;
           wrote(k);
-          if (k === key) givenUpNow(v);
+          if (k === key) {
+            w.writes++;
+            givenUpNow(v);
+          }
           if (ofPayment(k)) comesBack(v);
           if (ofPayment(k) && r.chance(0.6)) {
             if (w.storeFault === 'set-throws') throw new Error('synthetic: quota');

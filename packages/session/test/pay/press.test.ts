@@ -456,6 +456,41 @@ describe('M6 an amount that already arrived', () => {
     expect(w.record()).toBeNull();
   });
 
+  test('M6 a late answer to an earlier question counts as well', async () => {
+    const w = world();
+    const slow = later<void>();
+    const { readContract } = w.ports.bnb;
+    let questions = 0;
+    w.ports.bnb.readContract = (async (a: never) => {
+      const { functionName } = a as { functionName: string };
+      if (functionName === 'aggregate3' && ++questions === 1) await slow.promise;
+      return readContract(a);
+    }) as typeof readContract;
+    // No answer for a while: the payer presses "Try again", and the second question is answered first.
+    await w.ready();
+    w.session.retry();
+    await settled();
+    expect(w.snap().chain.at).toBe('ok');
+    const account = later<void>();
+    const { ports } = w;
+    const ask = ports.wallet.account;
+    ports.wallet.account = async () => {
+      await account.promise;
+      return ask();
+    };
+    const paying = w.session.pay();
+    await settled();
+    w.pay('preparing');
+    w.chain.pending = w.terms.amount;
+    slow.resolve();
+    await settled();
+    account.resolve();
+    await paying;
+    expect(w.notice()).toBe('ALREADY_PAID');
+    expect(w.count('wallet.send')).toBe(0);
+    expect(w.record()).toBeNull();
+  });
+
   test('M6 BNB Chain that cannot be read stops the press', async () => {
     const w = world();
     await w.ready();

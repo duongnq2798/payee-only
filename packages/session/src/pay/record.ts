@@ -125,10 +125,10 @@ export const addAttempt =
 
 /** Takes back an attempt whose write could not be confirmed. Only when the wallet was not asked for it. */
 export const withdraw =
-  (depositAddress: string): Change =>
+  (a: Pick<Attempt, 'depositAddress' | 'askedAt'>): Change =>
   (now) => {
     const going = current(now);
-    if (!now || !going || going.txid || going.depositAddress !== depositAddress) return null;
+    if (!now || !going || going.txid || going.depositAddress !== a.depositAddress || going.askedAt !== a.askedAt) return null;
     const attempts = now.attempts.filter((a) => a !== going);
     return attempts.length === 0 ? 'remove' : { ...now, attempts };
   };

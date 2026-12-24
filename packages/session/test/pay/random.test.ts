@@ -66,7 +66,7 @@ describe('at the moment the wallet is asked', () => {
 });
 
 describe('all the time', () => {
-  test.each(['M10 every write under the lock', 'M11 unreadable data is not overwritten', 'M12 no other request while the wallet has the payment', 'forget only what came to its end', 'one look at the bridge at a time', 'given up only when nobody knew of a deposit at that moment', 'a payment that was removed does not come back'])('%s', (rule) =>
+  test.each(['M10 every write under the lock', 'M11 unreadable data is not overwritten', 'M12 no other request while the wallet has the payment', 'forget only what came to its end', 'one look at the bridge at a time', 'given up only when nobody knew of a deposit at that moment', 'a payment that was removed does not come back', 'nothing is written again and again'])('%s', (rule) =>
     expect(against(rule, ALL)).toEqual([]));
   test.each(['an id that was named is not lost', 'M11 the app can read what it wrote', 'one screen tells one story'])('%s', (rule) => expect(against(rule, ALL)).toEqual([]));
 });

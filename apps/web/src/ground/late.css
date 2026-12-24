@@ -1,0 +1,27 @@
+/* The two lines that scripts/document.ts writes around #root, for a page whose script does not start. */
+.unstarted {
+  padding: var(--spacing-3) var(--spacing-page);
+  background: var(--color-ink);
+  color: var(--color-sheet);
+  font-weight: var(--font-weight-medium);
+}
+
+/* start() takes this one away. Where nothing has done that for ten seconds, it comes into view. It moves nothing, so it
+   must come with reduced motion too, which stops every other animation. */
+#late {
+  position: fixed;
+  inset: auto 0 0;
+  visibility: hidden;
+  animation: late 0s 10s forwards !important;
+}
+@keyframes late {
+  to {
+    visibility: visible;
+  }
+}
+/* Without JavaScript the other line is there from the beginning, and a reload helps nobody. */
+@media (scripting: none) {
+  #late {
+    display: none;
+  }
+}

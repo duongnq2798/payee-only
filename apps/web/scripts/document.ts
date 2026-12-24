@@ -1,0 +1,75 @@
+// One HTML document. The build fills it with the rendered page and the files of the bundle, the dev server with the
+// source of the entry and an empty root.
+import type { PageInfo } from '../src/pages.ts';
+
+export interface DocumentParts {
+  page: Pick<PageInfo, 'title' | 'description' | 'indexed' | 'live'> & { name: string };
+  /** The HTML inside #root. */
+  root: string;
+  /** Address of the module that starts the page. */
+  script: string;
+  /** Modules the script imports, so that the browser asks for them at once. */
+  modules?: readonly string[];
+  styles?: readonly string[];
+  /** Font files the first screen needs. */
+  fonts?: readonly string[];
+  /** The content security policy; null in the dev server, whose client needs inline styles. */
+  policy: string | null;
+}
+
+/**
+ * From one page to the next the sheets fade into each other. Chrome looks for this rule before it has read a style sheet
+ * that has just arrived, so it is the one style that stands in the document itself. The policy allows it by its hash.
+ */
+export const FADE = '@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}';
+
+export const escapeHtml = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+/**
+ * No browser may translate a page that shows a session. A translation puts elements of its own in place of the texts, and
+ * React goes on changing the old ones: the page would name an old amount while the wallet is asked for another. It stands
+ * on #root as well as on <html>, because the translation of Firefox starts below <html>.
+ */
+const FIXED = ' translate="no"';
+/** For a page whose script does not start. src/ground/late.css shows the second line after ten seconds, unless start() has taken it away. */
+const NO_SCRIPT = '<noscript><p class="unstarted">This page works with JavaScript only. Allow it for this site, then reload the page.</p></noscript>';
+const LATE = '<p id="late" class="unstarted" role="alert">This page has not started. Reload it.</p>';
+
+export function documentOf(o: DocumentParts): string {
+  const { page } = o;
+  const head = [
+    '<meta charset="utf-8">',
+    o.policy === null ? '' : `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(o.policy)}">`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+    `<title>${escapeHtml(page.title)}</title>`,
+    `<meta name="description" content="${escapeHtml(page.description)}">`,
+    page.indexed ? '' : '<meta name="robots" content="noindex">',
+    '<meta name="referrer" content="no-referrer">',
+    '<meta name="color-scheme" content="light">',
+    '<meta name="theme-color" content="#eeeeeb">',
+    '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+    `<style>${FADE}</style>`,
+    ...(o.fonts ?? []).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`),
+    ...(o.styles ?? []).map((f) => `<link rel="stylesheet" href="${f}">`),
+    ...(o.modules ?? []).map((f) => `<link rel="modulepreload" href="${f}">`),
+    `<script type="module" src="${o.script}"></script>`,
+  ];
+  const fixed = page.live ? FIXED : '';
+  // start() reads the name: a page that fails says what is true on this one.
+  const root = `<div id="root" data-page="${page.name}"${fixed}>${o.root}</div>`;
+  // The styles of the dev server come with the script. Until then they could not hide the line.
+  const body = page.live ? [NO_SCRIPT, root, o.policy === null ? '' : LATE] : [root];
+  return `<!doctype html>\n<html lang="en"${fixed}>\n<head>\n${head.filter(Boolean).join('\n')}\n</head>\n<body>\n${body.filter(Boolean).join('\n')}\n</body>\n</html>\n`;
+}
+
+/**
+ * The files of a style sheet that every first screen needs: the upright text font with the basic Latin letters. The font
+ * for machine text is fetched when such a text is there. Not every page has one.
+ */
+export const firstFonts = (css: string): string[] =>
+  [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].flatMap(([, face = '']) => {
+    const upright = !/font-style:\s*(italic|oblique)/.test(face);
+    const forPeople = !/font-family:[^;]*mono/i.test(face);
+    const latin = !/unicode-range:/.test(face) || /unicode-range:[^;]*U\+0*(-|\?\?)/i.test(face);
+    return upright && forPeople && latin ? (/url\(["']?([^"')]+\.woff2)/.exec(face)?.slice(1, 2) ?? []) : [];
+  });

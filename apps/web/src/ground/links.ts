@@ -1,0 +1,39 @@
+// Every address the app leads to. Inside, a page is linked by pathOf(name). Outside, a person opens the address and no
+// page asks it: whom a page may ask stands in src/services.ts.
+import { NOIR_INSTALL_PAGE, ROUTE_STATUS_PAGE } from '@payeeonly/session';
+import { pathOf, type PageName } from '../pages.ts';
+
+export { NOIR_INSTALL_PAGE, ROUTE_STATUS_PAGE };
+
+const BSCSCAN = 'https://bscscan.com';
+const BLOCKCHAIR = 'https://blockchair.com';
+/** BNB Chain in BscScan, Zcash in Blockchair: the same pages that the checks of a receipt name as their sources. */
+export const bnbTx = (hash: string): string => `${BSCSCAN}/tx/${hash}`;
+export const bnbAddress = (address: string): string => `${BSCSCAN}/address/${address}`;
+export const zcashTx = (txid: string): string => `${BLOCKCHAIR}/zcash/transaction/${txid}`;
+
+/** The countries and regions the route excludes, kept by its operator (docs/TERMS.md section 2). */
+export const JURISDICTIONS_PAGE = 'https://docs.near-intents.org/security-compliance/restricted-jurisdictions';
+
+/** The source code. Null: the repository is not public yet, and a link to it would lead nowhere. */
+export const REPOSITORY: string | null = null;
+
+/** Every origin above. An address of the app that is neither here nor in src/services.ts breaks a rule of scripts/check-dist.ts. */
+export const linkedOrigins = (): string[] => [BSCSCAN, BLOCKCHAIR, ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY].flatMap((url) => (url === null ? [] : [new URL(url).origin]));
+
+export interface NavigationItem {
+  href: string;
+  text: string;
+  /** This is the page the person is on. */
+  current: boolean;
+}
+
+/** The links at the head of a page. A simulated page leads to simulated pages; the way out stands in its band. */
+export function navigationOf(page: PageName): NavigationItem[] {
+  const simulated = page.startsWith('demo/');
+  const at = (name: 'new' | 'requests' | 'r', text: string): NavigationItem => {
+    const target: PageName = simulated ? `demo/${name}` : name;
+    return { href: pathOf(target), text, current: target === page };
+  };
+  return [at('new', 'New request'), at('requests', 'Your requests'), at('r', 'Check a receipt')];
+}

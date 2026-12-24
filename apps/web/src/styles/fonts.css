@@ -1,0 +1,170 @@
+/* Chivo for people, Chivo Mono for machines, from our own host. A subset is fetched only when a character needs it: a
+   reference can be in any language. */
+@font-face {
+  font-family: 'Chivo';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('@fontsource-variable/chivo/files/chivo-vietnamese-wght-normal.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Chivo';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('@fontsource-variable/chivo/files/chivo-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Chivo';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('@fontsource-variable/chivo/files/chivo-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Chivo Mono';
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('@fontsource-variable/chivo-mono/files/chivo-mono-vietnamese-wght-normal.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Chivo Mono';
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('@fontsource-variable/chivo-mono/files/chivo-mono-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Chivo Mono';
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('@fontsource-variable/chivo-mono/files/chivo-mono-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Fonts of the computer that stand in until Chivo is here. Every number comes from the advance widths and the vertical
+   metrics of both files: ascent 0.94 and descent 0.25 as in Chivo, divided by the size. A browser rounds both to whole
+   pixels, and 0.25 of 14, 18, 30 or 38 ends in a half: a hair more than 0.25 takes every stand-in to the same side as
+   Chivo.
+   Arial (Liberation Sans on Linux) is narrower than Chivo in small letters and digits and wider in capitals and spaces,
+   so one size would move every line that holds an amount. Four sizes keep digits exact and text within one percent. */
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 400;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 110.6%;
+  ascent-override: 84.99%;
+  descent-override: 22.65%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 400;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 81.7%;
+  ascent-override: 115.06%;
+  descent-override: 30.66%;
+  line-gap-override: 0%;
+  unicode-range: U+20;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 400;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 91.78%;
+  ascent-override: 102.42%;
+  descent-override: 27.29%;
+  line-gap-override: 0%;
+  unicode-range: U+2C, U+2E, U+3A-3B;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 400;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 95.76%;
+  ascent-override: 98.16%;
+  descent-override: 26.16%;
+  line-gap-override: 0%;
+  unicode-range: U+41-5A;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 111.41%;
+  ascent-override: 84.37%;
+  descent-override: 22.48%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 79.54%;
+  ascent-override: 118.18%;
+  descent-override: 31.49%;
+  line-gap-override: 0%;
+  unicode-range: U+20;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 93.58%;
+  ascent-override: 100.45%;
+  descent-override: 26.77%;
+  line-gap-override: 0%;
+  unicode-range: U+2C, U+2E, U+3A-3B;
+}
+@font-face {
+  font-family: 'Chivo on Arial';
+  font-weight: 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 96.11%;
+  ascent-override: 97.8%;
+  descent-override: 26.06%;
+  line-gap-override: 0%;
+  unicode-range: U+41-5A;
+}
+
+/* Android has no Arial. Roboto was not on the computer where the numbers above were measured: this one is worked out
+   from its published average width. */
+@font-face {
+  font-family: 'Chivo on Roboto';
+  font-weight: 400 500;
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 105%;
+  ascent-override: 89.52%;
+  descent-override: 23.86%;
+  line-gap-override: 0%;
+}
+
+/* A letter of Chivo Mono is 0.6 em wide. */
+@font-face {
+  font-family: 'Chivo Mono on Consolas';
+  font-weight: 400 500;
+  src: local('Consolas');
+  size-adjust: 109.13%;
+  ascent-override: 86.14%;
+  descent-override: 22.95%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Chivo Mono on Menlo';
+  font-weight: 400 500;
+  src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono');
+  size-adjust: 99.66%;
+  ascent-override: 94.32%;
+  descent-override: 25.14%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Chivo Mono on Courier';
+  font-weight: 400 500;
+  src: local('Droid Sans Mono'), local('Liberation Mono'), local('Courier New'), local('CourierNewPSMT');
+  size-adjust: 99.98%;
+  ascent-override: 94.02%;
+  descent-override: 25.06%;
+  line-gap-override: 0%;
+}

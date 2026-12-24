@@ -15,7 +15,6 @@
   "dependencies": {
     "@payeeonly/session": "workspace:*",
     "@zecpay/core": "workspace:*",
-    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "uqr": "0.1.3",

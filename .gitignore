@@ -37,3 +37,6 @@ h3_status_unfunded.orchestrator-rerun.json
 design/**/.taste-skill/
 design/**/.hallmark/
 design/v2/*/assets/
+
+# pictures of the web app, made while building it
+apps/web/shots/

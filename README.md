@@ -6,6 +6,8 @@ Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone c
 
 Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
+For judges: [three minutes, five criteria, what is not proven](docs/JUDGES.md).
+
 ## What it does
 
 A seller asks for an exact amount in USDT and sends a link. The payer opens it with Noir Wallet and approves one payment; the money comes out of shielded ZEC. A public cross-chain route changes the ZEC and delivers exact USDT to an address on BNB Chain that was computed from the terms of the request. From that address the money can go to one place: the payee named in the terms.
@@ -65,7 +67,7 @@ pnpm --filter @payeeonly/web start                # then open http://localhost:5
 That is the app with a simulated wallet, route and chains: no wallet, no money, no network, and every page says so.
 
 1. **The payee asks.** The form holds an example. Press "Fix the terms" and "See what the payer sees".
-2. **The payer pays.** Connect the simulated wallet, accept the terms, pay. Press "Let time run faster" and the eight minutes pass in seconds.
+2. **The payer pays.** Connect the simulated wallet, accept the terms, pay. Time then runs faster by itself, and the eight simulated minutes pass in seconds.
 3. **Anyone checks.** Open the receipt, settle it, watch six checks pass. Then press "Try to cheat": change the amount and see which check refuses it.
 
 "Make something go wrong" beside each page lets the price move, the wallet decline, the answer get lost or the bridge stand still.

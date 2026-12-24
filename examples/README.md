@@ -56,4 +56,4 @@ The record does not say who paid. Deliver once per id, to a recipient you stored
 
 ## State of the project
 
-The contract is built and tested but not deployed on BNB Chain mainnet yet and not audited: `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97` is its predicted address, and until it is deployed nobody can pay a request and reading a record fails. The page that opens a pay link is not in this repository yet, so the links lead nowhere today.
+The contract is built and tested but not deployed on BNB Chain mainnet yet and not audited: `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97` is its predicted address, and until it is deployed nobody can pay a request and reading a record fails. The page that opens a pay link is in [apps/web](../apps/web). It is not online yet, and until the contract is deployed it says that the request cannot be paid.

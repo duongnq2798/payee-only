@@ -158,7 +158,7 @@ function Steps({ run, s, facts, stage, simulated, quoted }: { run: Run; s: RunSt
       {stage === 'done' && <p id="stage-text"><b>The sale is over: item 1 was handed over{simulated ? ', in this rehearsal' : ''}.</b> For another sale open this page with ?item= and the next number.</p>}
       {stage === 'lost' && <p className="err">The item is with {facts.holder}, and no sale of the last 60 days was found for it. Nothing can be signed here.</p>}
 
-      {s.memory === null && <p className="err">What this browser stored about the run cannot be read. Nothing is signed from here. Tell Claude.</p>}
+      {s.memory === null && <p className="err">What this browser stored about the run cannot be read. Nothing is signed from here. Do not clear it; have it looked at first.</p>}
       {s.memory?.waiting && <Waiting run={run} s={s} waiting={s.memory.waiting} />}
       {s.busy === 'estimate' && <p>Asking BNB Chain what this costs. No wallet is opened.</p>}
       {s.busy === 'wallet' && <p className="warn">Waiting for the wallet. Answer there and stay on this page.</p>}
@@ -233,7 +233,7 @@ function Proof({ s, payer, stage, flag }: { s: RunState; payer: PaySnapshot | nu
   given('--deploy-item', 'deploy-item');
   return (
     <>
-      <p>Copy this command and send it to Claude, or run it in the project folder. It sends nothing.</p>
+      <p>Copy this command and run it in the project folder. It sends nothing.</p>
       <pre id="command">{`pnpm --filter @payeeonly/example-locked-sale evidence ${flag}${parts.join(' ')}`}</pre>
     </>
   );

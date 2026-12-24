@@ -74,8 +74,9 @@ describe('every way a check can end', () => {
     const hasRecord = !['other-deposit', 'no-quote', 'gone', 'down', 'garbage'].includes(route);
     const sent = answers.includes('pays') || (hasRecord && route !== 'pending') ? 'yes' : hasRecord || answers.includes('other') ? 'no' : 'maybe';
     // The transfer is read when the route names one, and the contract on its own.
-    const isNamed = ['success', 'other-address', 'other-amount', 'other-both', 'other-asset', 'other-deposit', 'other-tx', 'no-amount', 'no-quote', 'bad-origin'].includes(route);
-    const isTransferRead = isNamed && (bnb === 'full' || bnb === 'less' || bnb === 'late');
+    const isNamed = ['success', 'other-address', 'other-amount', 'other-both', 'other-asset', 'other-deposit', 'other-tx', 'no-amount', 'no-quote', 'bad-origin', 'surplus'].includes(route) || route.startsWith('unlisted');
+    // An entry of the list is taken for the refund of a surplus only beside a delivery in full: with less, nothing is concluded.
+    const isTransferRead = isNamed && (bnb === 'full' || (bnb === 'less' && route !== 'surplus') || bnb === 'late');
     const isContractRead = settled !== 'unread' && bnb !== 'down' && bnb !== 'wrong-chain';
     const isAtAddress = bnb !== 'elsewhere' && bnb !== 'invisible';
     const hasMoney = isAtAddress || settled === 'before' || settled === 'partly' || settled === 'over';
@@ -116,6 +117,23 @@ describe('the sentences', () => {
     ['another deposit address', { route: 'other-deposit' }, 'route', 'The record names another deposit address.'],
     ['another kind of exchange', { route: 'other-asset' }, 'route', 'The record names another kind of exchange.'],
     ['another Zcash transaction', { route: 'other-tx' }, 'route', 'The record names another Zcash transaction.'],
+    ['no Zcash transaction in the record', { route: 'unlisted' }, 'route', 'Done, with this address and this amount. The route lists no Zcash transaction; this one is tied to it by the deposit address and the exact amount, and according to Source A and Source B it was the first to pay there'],
+    ['one source says which was first', { route: 'unlisted-first-by-one' }, 'route', 'Done, with this address and this amount. The route lists no Zcash transaction; this one is tied to it by the deposit address and the exact amount, and according to Source A it was the first to pay there'],
+    ['one source says which was first', { route: 'unlisted-first-by-one' }, 'zcash-b', 'It reports the same. But only Source A says that this transaction was the first to pay the deposit address.'],
+    ['the record names another deposit', { route: 'unlisted-other-amount' }, 'route', 'The route lists no Zcash transaction. It names 0.05 ZEC as deposited, and this transaction paid another amount.'],
+    ['the record names no deposit', { route: 'unlisted-no-amount' }, 'route', 'The route lists no Zcash transaction, and it does not say how much ZEC it got. So nothing ties this one to its record.'],
+    ['another one was first', { route: 'unlisted-not-first' }, 'route', 'The route lists no Zcash transaction, and another one paid the deposit address before this one.'],
+    ['nobody knows the first', { route: 'unlisted-first-unread' }, 'route', 'The route lists no Zcash transaction, and the Zcash sources could not show that this one is the payment.'],
+    ['no Zcash source to tie it by', { route: 'unlisted', a: 'down', b: 'down' }, 'route', 'The route lists no Zcash transaction, and the Zcash sources could not show that this one is the payment.'],
+    ['no Zcash source has it yet', { route: 'unlisted', a: 'waiting', b: 'waiting' }, 'route', 'The route lists no Zcash transaction, and the Zcash sources have not confirmed this one yet.'],
+    ['one Zcash source has it', { route: 'unlisted', b: 'unknown' }, 'route', 'The route lists no Zcash transaction, and the Zcash sources have not confirmed this one yet.'],
+    ['ZEC for somebody else, not listed', { route: 'unlisted', a: 'elsewhere', b: 'elsewhere' }, 'route', 'The route lists no Zcash transaction. It names 0.0692 ZEC as deposited, and this transaction paid another amount.'],
+    ['an empty list is no other transaction', { route: 'unlisted-other-address' }, 'route', 'The record names another address, 0x2222…2222.'],
+    ['a surplus was paid back', { route: 'surplus' }, 'bnb-transfer', '48.50 USDT on 5 Jan 2027, 09:00 UTC'],
+    ['a surplus was paid back, and nobody knows that id', { route: 'surplus', a: 'timeless', b: 'timeless' }, 'bnb-transfer', '48.50 USDT on 5 Jan 2027, 09:00 UTC. The route lists one more transaction, and it is not known yet what that one did.'],
+    ['the same, and too late', { route: 'surplus', a: 'timeless', b: 'timeless', bnb: 'late' }, 'bnb-transfer', '48.50 USDT on 5 Jan 2027, 09:00 UTC, after the expiry. The route lists one more transaction, and it is not known yet what that one did.'],
+    ['one of two transactions is there, with too little', { route: 'surplus', bnb: 'less', settled: 'waiting' }, 'bnb-transfer', 'Not every transaction that the route names is visible on BNB Chain yet.'],
+    ['a surplus was paid back, too late', { route: 'surplus', bnb: 'late' }, 'bnb-transfer', '48.50 USDT on 5 Jan 2027, 09:00 UTC, after the expiry.'],
     ['no amount that can be read', { route: 'no-amount' }, 'route', 'The record names no amount of ZEC that can be read.'],
     ['no quote in the record', { route: 'no-quote' }, 'route', 'The record of the route cannot be read in full, so nothing is concluded from it.'],
     ['no record', { route: 'gone' }, 'route', 'The route has no record of this payment. It may keep its records for a limited time only.'],
@@ -154,6 +172,36 @@ describe('the sentences', () => {
     expect(done.words.checks.find((c) => c.id === id)?.found).toBe(text);
   });
 
+  it('the two forms of a finished record that end in a paid verdict', async () => {
+    for (const route of ['unlisted', 'surplus'] as const) {
+      const { result, words, publicFacts } = (await play({ ...GOOD, route })).done;
+      expect(result.verdict.code, route).toBe('PAID_ON_TIME_SHIELDED');
+      expect(words.checks.map((c) => c.status), route).toEqual(ORDER.map(() => 'pass'));
+      expect([publicFacts.sent, publicFacts.refund], route).toMatchObject([{ at: 'yes', zat: QUOTED }, { at: 'yes', address: REFUND }]);
+      // Transparent inputs stay visible.
+      expect((await play({ ...GOOD, route, a: 'transparent', b: 'transparent' })).done.result.verdict.code, route).toBe('PAID_FROM_TRANSPARENT');
+    }
+    const taken = (await play({ ...GOOD, route: 'unlisted-not-first' })).done;
+    expect([taken.result.verdict.code, taken.words.why?.check]).toEqual(['NOT_VERIFIABLE', 'route']);
+  });
+
+  it('the refund of a surplus that nobody shows yet: in progress, and no sentence hides that the money came', async () => {
+    const { result, words, publicFacts } = (await play({ ...GOOD, route: 'surplus', a: 'timeless', b: 'timeless' })).done;
+    expect([result.verdict.code, words.headline, words.why?.check]).toEqual(['IN_PROGRESS', 'Payment in progress', 'bnb-transfer']);
+    expect(publicFacts.arrived).toMatchObject({ at: 'yes', amount: usdt('48.5'), time: expect.any(Number) });
+    expect(textsOf(words).join(' ')).not.toMatch(/not visible/);
+  });
+  it('one Zcash source alone says which payment was first: the weaker verdict, and its name beside the route', async () => {
+    const one = (await play({ ...GOOD, route: 'unlisted-first-by-one' })).done;
+    expect([one.result.verdict.code, one.words.why?.check]).toEqual(['PAID_ON_TIME_SHIELDED_ONE_SOURCE', 'zcash-b']);
+    expect(one.result.trust.statement).toMatch(/is said by Source A alone\.$/);
+    expect(one.words.checks[1]?.sources).toEqual([{ name: 'The route, NEAR Intents', url: one.result.checks[1]?.url, ms: 0 }, { name: 'Source A', url: null, ms: 0 }]);
+    expect((await play({ ...GOOD, route: 'unlisted' })).done.words.checks[1]?.sources.map((s) => s.name)).toEqual(['The route, NEAR Intents', 'Source A', 'Source B']);
+    // Beside another headline the flag says it, and it does not say that one source stands behind everything.
+    const late = (await play({ ...GOOD, route: 'unlisted-first-by-one', bnb: 'late' })).done.words;
+    expect(late.also).toEqual([{ flag: 'SINGLE_ZCASH_SOURCE', text: 'One Zcash source alone says that this transaction was the first to pay the deposit address.' }]);
+  });
+
   it('what is expected', async () => {
     const { done, snapshot, terms: t } = await play(GOOD);
     if (snapshot.link.at !== 'ok') throw new Error('the link was refused');
@@ -185,7 +233,7 @@ describe('the sentences', () => {
       throw new Error('nothing may be asked');
     };
     const result = await verifyReceipt({ terms: t, depositAddress: DEPOSIT, zcashTxid: 'not an id' }, { route: { status: nobody }, zcash: [], bnb: {} as never, ...DEPLOYMENT });
-    const words = receiptWords({ terms: t, depositAddress: DEPOSIT, zcashTxid: 'not an id', address: PAYEE, result, answers: { route: null, none: false, zcash: new Map() } }, () => [{ name: 'a source', url: null, ms: null }]);
+    const words = receiptWords({ terms: t, depositAddress: DEPOSIT, zcashTxid: 'not an id', address: PAYEE, result, answers: { route: null, none: false, zcash: new Map(), first: [] } }, () => [{ name: 'a source', url: null, ms: null }]);
     expect(words.why).toEqual({ check: 'terms', text: 'Something in this receipt is not valid, so nothing else was checked.' });
     expect(words.checks.slice(1).map((c) => [c.found, c.sources])).toEqual(Array.from({ length: 5 }, () => ['Not checked, because the check ended before this point.', []]));
   });

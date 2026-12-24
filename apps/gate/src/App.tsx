@@ -60,6 +60,7 @@ import {
   evmErrorKind,
   evmWalletCode,
   errorText,
+  destinationLink,
   forEvidence,
   minutes,
   openOutcomeText,
@@ -72,9 +73,12 @@ import {
   remoteValue,
   requestMatchesDeployment,
   requestTimeProblem,
+  routeCriterion,
   routeHashColumn,
   sendTimeLeft,
+  shieldedCriterion,
   txidFromAnswer,
+  type Crit,
   type Preflight,
   type RouteHashColumn,
 } from './guards';
@@ -166,7 +170,6 @@ type WriteStop = { at: 'deploy' | 'quote' | 'pay' | 'settle'; why: string };
 /** X2, X6: what an action that asks a wallet (or the route for a real quote) waits for now. A state of the action, not of the log. */
 type WaitsFor = 'file' | 'check' | 'wallet';
 const NO_HASHES: RouteHashColumn = { hashes: [], unreadable: [] };
-type Crit = 'pass' | 'fail' | 'pending';
 
 const utc = (d = new Date()) => d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
 // The text of an error on the screen: the page's and the library's own words whole, every other text (a wallet, a
@@ -192,7 +195,7 @@ const distilQuote = (req: QuoteRequest, res: QuoteResponse) => ({
 });
 // Only values with the form of a hash or an address are copied: the route cannot put text of its own into the file.
 // An entry that cannot be read is recorded by its position and the kind of value (src/guards.ts routeHashColumn).
-const withLinks = (c: RouteHashColumn, explorer: (h: string) => string) => c.hashes.map((hash) => ({ hash, explorerUrl: explorer(hash) }));
+const withLinks = (c: RouteHashColumn, explorer: (h: string) => string | null) => c.hashes.map((hash) => ({ hash, explorerUrl: explorer(hash) }));
 const addressOnly = (v: unknown) => (typeof v === 'string' && /^(0x[0-9a-fA-F]{40}|t[13][1-9A-HJ-NP-Za-km-z]{33})$/.test(v) ? v : undefined);
 const distilStatus = (st: StatusResponse) => {
   const q = st.quoteResponse?.quoteRequest;
@@ -202,7 +205,7 @@ const distilStatus = (st: StatusResponse) => {
     observedAt: new Date().toISOString(),
     status: remoteText(st.status),
     origin: withLinks(origin, zecExplorer),
-    destination: withLinks(destination, bscTx),
+    destination: withLinks(destination, destinationLink),
     ...(origin.unreadable.length > 0 ? { originUnreadable: origin.unreadable } : {}),
     ...(destination.unreadable.length > 0 ? { destinationUnreadable: destination.unreadable } : {}),
     recipient: addressOnly(q?.recipient),
@@ -278,11 +281,16 @@ function Step({ n, title, sim, children }: { n: number; title: string; sim: bool
   );
 }
 const Tag = ({ s }: { s: string }) => <span className={`tag ${s}`}>{s}</span>;
-/** One hash list of the route in the tracking table: the readable hashes, then what could not be read. */
-function HashCell({ c, link }: { c: RouteHashColumn; link: ((h: string) => string) | null }) {
+/** One hash list of the route in the tracking table: the readable hashes, then what could not be read. `none`: said of an empty list. `odd`: said when a hash has no page to link to. */
+function HashCell({ c, link, none, odd }: { c: RouteHashColumn; link: ((h: string) => string | null) | null; none?: string; odd?: string }) {
   return (
     <td>
-      {c.hashes.map((h) => (link ? <a key={h} href={link(h)} target="_blank" rel="noreferrer">{h.slice(0, 12)}... </a> : <code key={h}>{h.slice(0, 12)}... </code>))}
+      {c.hashes.map((h) => {
+        const href = link?.(h);
+        return href ? <a key={h} href={href} target="_blank" rel="noreferrer">{h.slice(0, 12)}... </a> : <code key={h}>{h.slice(0, 12)}... </code>;
+      })}
+      {none && c.hashes.length + c.unreadable.length === 0 && <span className="muted">{none}</span>}
+      {odd && c.hashes.some((h) => destinationLink(h) === null) && <div className="muted">{odd}</div>}
       {c.unreadable.map((u) => (
         <div key={u} className="warn">
           cannot be read: {u}
@@ -1601,12 +1609,9 @@ export function App() {
   }
   const checkOf = (id: string) => ver?.checks.find((c) => c.id === id)?.status;
   const crit = (): Array<{ n: number; text: string; s: Crit; note: string }> => {
-    const c2a = checkOf('zcash-a');
-    const c2b = checkOf('zcash-b');
-    const c2: Crit = c2a === 'fail' || c2b === 'fail' ? 'fail' : c2a === 'pass' && c2b === 'pass' ? 'pass' : 'pending';
+    const c2 = shieldedCriterion(ver);
     const within = txidAt !== null && successAt !== null ? successAt - txidAt <= TRACK_LIMIT_MS : null;
-    const rc = checkOf('route');
-    const c3: Crit = resumed ? 'pending' : rc === 'fail' || within === false ? 'fail' : rc === 'pass' && within === true ? 'pass' : 'pending';
+    const c3 = routeCriterion(ver, within);
     const b = checkOf('bnb-transfer');
     const st = checkOf('settlement');
     const hist = ver?.settlement.history;
@@ -1626,8 +1631,8 @@ export function App() {
                 ? 'the id was typed in: the wallet did not return it to this page'
                 : 'the saved run does not record where the id came from',
       },
-      { n: 2, text: 'The Zcash transaction has no transparent input, on two public sources', s: c2, note: `zcash-a ${c2a ?? 'not run'}, zcash-b ${c2b ?? 'not run'}` },
-      { n: 3, text: 'Route status SUCCESS within 60 minutes, with transaction ids at both ends', s: c3, note: resumed ? NOT_JUDGED : `route check ${rc ?? 'not run'}; deposit to SUCCESS as observed by this page: ${within === null ? (txidSource === 'manual' && txidAt === null ? 'not measured (the time of the send is not known)' : 'n/a') : within ? 'within 60 min' : 'over 60 min'}` },
+      { n: 2, text: 'The Zcash transaction has no transparent input, on two public sources', s: c2.s, note: c2.note },
+      { n: 3, text: 'Route status SUCCESS within 60 minutes, tied to this Zcash transaction and to a transaction on BNB Chain', s: resumed ? 'pending' : c3.s, note: resumed ? NOT_JUDGED : `${c3.note}; deposit to SUCCESS as observed by this page: ${within === null ? (txidSource === 'manual' && txidAt === null ? 'not measured (the time of the send is not known)' : 'n/a') : within ? 'within 60 min' : 'over 60 min'}` },
       { n: 4, text: 'USDT reached the precomputed invoice address on BNB Chain, full amount', s: b === 'pass' ? 'pass' : b === 'fail' ? 'fail' : 'pending', note: `bnb-transfer ${b ?? 'not run'}` },
       { n: 5, text: 'settle paid the payee and emitted InvoiceSettled', s: st === 'pass' && events > 0 ? 'pass' : st === 'fail' ? 'fail' : 'pending', note: `settlement ${st ?? 'not run'}; event history ${hist ? `${hist.status}, ${events} event(s)` : 'not read'}` },
     ];
@@ -2030,8 +2035,8 @@ export function App() {
                       </td>
                     ) : (
                       <>
-                        <HashCell c={r.origin} link={mock ? null : zecExplorer} />
-                        <HashCell c={r.dest} link={mock ? null : bscTx} />
+                        <HashCell c={r.origin} link={mock ? null : zecExplorer} none={r.status === 'SUCCESS' ? 'none listed (see criterion 3)' : undefined} />
+                        <HashCell c={r.dest} link={mock ? null : destinationLink} odd="without 0x: it can be the Zcash transaction that paid a surplus back" />
                       </>
                     )}
                   </tr>

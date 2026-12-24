@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { SIMULATION_PREFIX } from '@payeeonly/session';
-import { RouteClient, blockchairSource, chainIdProblem, decodeReceiptLink, readRouteHashes, verifyReceipt, zecblockSource } from '@zecpay/core';
+import { ROUTE_LISTS_NO_ZCASH_TX, RouteClient, blockchairSource, chainIdProblem, decodeReceiptLink, readRouteHashes, verifyReceipt, zecblockSource } from '@zecpay/core';
 import { lightwalletdSource } from '@zecpay/core/node';
 import { createPublicClient, http, type Hex, type PublicClient } from 'viem';
 import { bsc } from 'viem/chains';
@@ -70,8 +70,8 @@ async function main(): Promise<string> {
         zcashTransaction: receipt.zcashTxid,
         depositAddress: receipt.depositAddress,
         verdict: result.verdict,
-        // The words of the route check can hold numbers of its quote: its result is enough.
-        checks: result.checks.map((c) => ({ id: c.id, status: c.status, ...(c.id === 'route' ? {} : { found: c.actual, source: c.source, url: c.url }) })),
+        // The words of the route check can hold numbers of its quote: its result is enough. Only when the route lists no Zcash transaction they are kept: they say by what the payment was tied, without a number.
+        checks: result.checks.map((c) => ({ id: c.id, status: c.status, ...(c.id === 'route' ? (c.actual.includes(ROUTE_LISTS_NO_ZCASH_TX) ? { found: c.actual } : {}) : { found: c.actual, source: c.source, url: c.url }) })),
         sources: result.trust.statement,
       };
     } finally {

@@ -49,6 +49,12 @@ export interface RouteOver {
   swapType?: string;
   originAsset?: string;
   noQuote?: boolean;
+  /** Set only when the key is present, as the route sends them: texts in zatoshi. */
+  depositedAmount?: unknown;
+  refundedAmount?: unknown;
+  /** What the route used of the deposit: swapDetails.amountIn. */
+  usedAmount?: unknown;
+  refundTo?: unknown;
 }
 export function routeRec(o: RouteOver = {}): StatusResponse {
   const r: Record<string, unknown> = {
@@ -56,6 +62,9 @@ export function routeRec(o: RouteOver = {}): StatusResponse {
     swapDetails: {
       originChainTxHashes: (o.origin ?? [TXID]).map((hash) => ({ hash })),
       destinationChainTxHashes: (o.dest ?? [DEST]).map((hash) => ({ hash })),
+      ...('depositedAmount' in o ? { depositedAmount: o.depositedAmount } : {}),
+      ...('refundedAmount' in o ? { refundedAmount: o.refundedAmount } : {}),
+      ...('usedAmount' in o ? { amountIn: o.usedAmount } : {}),
     },
     quoteResponse: {
       quote: {
@@ -70,7 +79,7 @@ export function routeRec(o: RouteOver = {}): StatusResponse {
         recipient: o.recipient ?? VAULT,
         destinationAsset: o.asset ?? ASSET_ID_USDT_BNB,
         amount: o.amount ?? terms.amount.toString(),
-        refundTo: REFUND,
+        refundTo: 'refundTo' in o ? o.refundTo : REFUND,
       },
     },
   };

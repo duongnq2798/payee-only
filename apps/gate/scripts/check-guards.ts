@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { UserRejectedError } from '@rhea-finance/zcash-wallet-adapter/core';
 import { NoirZcashWalletAdapter } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
-import { QuoteValidationError, REMOTE_TEXT_MAX, RouteError, invoiceAddress, invoiceId, parseStatusResponse, refHash, remoteText, type Terms, type VerifyResult } from '@zecpay/core';
+import { FIRST_PAYMENT_BY_ONE_SOURCE, QuoteValidationError, REMOTE_TEXT_MAX, ROUTE_LISTS_NO_ZCASH_TX, RouteError, invoiceAddress, invoiceId, parseStatusResponse, refHash, remoteText, type Terms, type VerifyResult } from '@zecpay/core';
 import { createPublicClient, createWalletClient, custom, type Address, type Hex } from 'viem';
 import { bsc } from 'viem/chains';
 import {
@@ -24,6 +24,7 @@ import {
   evmAskedText,
   evmHashFromAnswer,
   evmWalletCode,
+  destinationLink,
   forEvidence,
   openOutcomeText,
   overCap,
@@ -35,8 +36,10 @@ import {
   remoteValue,
   requestMatchesDeployment,
   requestTimeProblem,
+  routeCriterion,
   routeHashColumn,
   sendTimeLeft,
+  shieldedCriterion,
   txidFromAnswer,
   zatoshiFromString,
   type ReceiptLike,
@@ -399,6 +402,47 @@ for (const notAList of [TEXT, { hash: ZEC }, 7, true]) {
   assert.match(got.unreadable[0] as string, /^the list itself: .+ in place of the destination hash list$/);
 }
 assert.ok(!JSON.stringify([mixed, routeHashColumn(TEXT, 'destination')]).includes(TEXT), 'no text of the route is passed on');
+
+// Criterion 3. A finished record of the route can list no Zcash transaction for good. It passes then only when two Zcash
+// sources together tie the payment to it; the library's route check has compared the address and the amount.
+{
+  /** `agree`: how many Zcash sources report the same transaction. `zcash-b` alone does not tell that: see the cases below. */
+  const seen = (route: string, agree: number, actual = 'status SUCCESS', a = 'pass', b = agree > 1 ? 'pass' : 'pending', bText = '') =>
+    ({ checks: [{ id: 'route', status: route, actual }, { id: 'zcash-a', status: a, actual: '' }, { id: 'zcash-b', status: b, actual: bText }], trust: { zcashTxMapping: ['one', 'two', 'three'].slice(0, agree) } }) as unknown as VerifyResult;
+  const EMPTY = `status SUCCESS; ${ROUTE_LISTS_NO_ZCASH_TX}; this one is tied to the record`;
+  const TIED = { s: 'pass', note: 'route check pass; the route lists no Zcash transaction: this one is tied to its record by the one-time deposit address and the exact amount, on two Zcash sources' };
+  // The id is listed: as before, whatever the second Zcash source says.
+  for (const n of [2, 1]) assert.deepEqual(routeCriterion(seen('pass', n), true), { s: 'pass', note: 'route check pass' });
+  assert.deepEqual(routeCriterion(seen('pass', 2, EMPTY), true), TIED);
+  for (const b of ['pending', 'unavailable']) {
+    assert.deepEqual(routeCriterion(seen('pass', 1, EMPTY, 'pass', b), true), { s: 'pending', note: 'route check pass; the route lists no Zcash transaction, and only one Zcash source shows this one: a second one is needed' });
+  }
+  // Two sources agree on a transaction with transparent inputs: that is a matter of criterion 2, and no source is missing.
+  const open = seen('pass', 2, EMPTY, 'fail', 'fail');
+  assert.deepEqual(routeCriterion(open, true), TIED);
+  assert.deepEqual(shieldedCriterion(open), { s: 'fail', note: 'zcash-a fail, zcash-b fail' });
+  // Two sources show the payment, and one alone says that it was the first: the criterion holds, and the note names it.
+  const sole = seen('pass', 2, EMPTY, 'pass', 'unavailable', `height 5; the same as one; that ${FIRST_PAYMENT_BY_ONE_SOURCE} two alone`);
+  assert.deepEqual(routeCriterion(sole, true), { ...TIED, note: `${TIED.note}; that ${FIRST_PAYMENT_BY_ONE_SOURCE} two alone` });
+  assert.deepEqual(shieldedCriterion(sole), { s: 'pass', note: 'zcash-a pass, zcash-b unavailable for the first payment only: two sources report no transparent input' });
+  // Criterion 2 in every other case: as before.
+  assert.deepEqual(shieldedCriterion(seen('pass', 2)), { s: 'pass', note: 'zcash-a pass, zcash-b pass' });
+  for (const b of ['pending', 'unavailable']) assert.deepEqual(shieldedCriterion(seen('pass', 1, 'x', 'pass', b)), { s: 'pending', note: `zcash-a pass, zcash-b ${b}` });
+  assert.equal(shieldedCriterion(seen('pass', 1, 'x', 'pass', 'fail')).s, 'fail');
+  assert.deepEqual(shieldedCriterion(null), { s: 'pending', note: 'zcash-a not run, zcash-b not run' });
+  // Too late, not measured, and a record that does not fit.
+  assert.equal(routeCriterion(seen('pass', 2, EMPTY), false).s, 'fail');
+  assert.equal(routeCriterion(seen('pass', 2, EMPTY), null).s, 'pending');
+  assert.equal(routeCriterion(seen('fail', 2, `status SUCCESS; ${ROUTE_LISTS_NO_ZCASH_TX}, and it names 5 zatoshi as deposited`), true).s, 'fail');
+  for (const s of ['pending', 'unavailable']) assert.equal(routeCriterion(seen(s, 2, `status SUCCESS; ${ROUTE_LISTS_NO_ZCASH_TX}, and more`), true).s, 'pending');
+  assert.deepEqual(routeCriterion(null, true), { s: 'pending', note: 'route check not run' });
+  // What passed is kept in the evidence file with the words that say how it was tied.
+  assert.equal(forEvidence(result('pass', EMPTY, 'ok', null)).checks[0]?.actual, EMPTY);
+}
+// A destination hash without 0x can be the Zcash id of a surplus that was paid back: no link to BNB Chain is made of it.
+assert.equal(destinationLink(BSC), `https://bscscan.com/tx/${BSC}`);
+assert.equal(destinationLink(BSC.replace('0x', '0X')), `https://bscscan.com/tx/${BSC}`);
+assert.equal(destinationLink('ab'.repeat(32)), null);
 
 // Evidence log: nothing is posted before the operator's first click; the first entry after it carries the earlier ones.
 {

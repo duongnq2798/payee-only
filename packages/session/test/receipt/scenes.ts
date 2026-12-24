@@ -16,10 +16,18 @@ export const REFUND = syntheticAddress('scenes: refund');
 export const TXID = 'c1'.repeat(32);
 /** 0.0692 ZEC for 48.50 USDT. */
 export const QUOTED = 6_920_000n;
+/** The Zcash transaction that paid a surplus back. */
+export const BACK = 'e3'.repeat(32);
 
 export const ROUTE = [
   'success', 'no-hash', 'bad-hash', 'pending', 'known', 'incomplete', 'processing', 'refunded', 'refunded-other', 'failed', 'other-address', 'other-amount',
   'other-both', 'other-asset', 'other-deposit', 'other-tx', 'no-amount', 'no-quote', 'bad-origin', 'gone', 'down', 'garbage',
+  // Done for good without a Zcash transaction in its list. The record names as deposited: what this one paid, another amount, nothing.
+  'unlisted', 'unlisted-other-amount', 'unlisted-no-amount', 'unlisted-other-address',
+  // The same, and the sources say that another transaction was the first to pay the address, or do not answer that, or one alone answers it.
+  'unlisted-not-first', 'unlisted-first-unread', 'unlisted-first-by-one',
+  // A surplus was paid back, and the route lists that Zcash transaction beside the delivery.
+  'surplus',
 ] as const;
 export const ZCASH = ['mined', 'short', 'elsewhere', 'transparent', 'waiting', 'unknown', 'down', 'garbage', 'timeless', 'after'] as const;
 export const BNB = ['full', 'less', 'late', 'reverted', 'elsewhere', 'invisible', 'receipt-down', 'down', 'wrong-chain'] as const;
@@ -96,12 +104,17 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
   const isFar = STATE[s.route] === undefined;
   const status = STATE[s.route] ?? 'SUCCESS';
   const other = 'd2'.repeat(32);
-  const origin = s.route === 'bad-origin' ? [{ hash: TXID }, { hash: 7 }] : s.route === 'other-tx' || s.route === 'refunded-other' ? [{ hash: other }] : s.route === 'pending' ? [] : [{ hash: TXID }];
+  const isUnlisted = s.route.startsWith('unlisted');
+  const deposited = s.route === 'unlisted-other-amount' ? '5000000' : s.route === 'unlisted-no-amount' ? undefined : QUOTED.toString();
+  const origin = isUnlisted ? [] : s.route === 'bad-origin' ? [{ hash: TXID }, { hash: 7 }] : s.route === 'other-tx' || s.route === 'refunded-other' ? [{ hash: other }] : s.route === 'pending' ? [] : [{ hash: TXID }];
   const record = {
     status,
     swapDetails: {
       originChainTxHashes: origin,
-      destinationChainTxHashes: !isFar || s.route === 'no-hash' ? [] : s.route === 'bad-hash' ? [{ hash: delivery }, { hash: 'soon' }] : [{ hash: delivery }],
+      destinationChainTxHashes: !isFar || s.route === 'no-hash' ? [] : s.route === 'bad-hash' ? [{ hash: delivery }, { hash: 'soon' }] : s.route === 'surplus' ? [{ hash: delivery }, { hash: BACK }] : [{ hash: delivery }],
+      depositedAmount: deposited,
+      amountIn: (s.route === 'surplus' ? QUOTED - 80_000n : QUOTED).toString(),
+      refundedAmount: s.route === 'surplus' ? '72000' : '0',
     },
     quoteResponse: {
       quote: { amountIn: s.route === 'no-amount' ? 'some' : QUOTED.toString(), amountInFormatted: '0.0692', amountOut: t.amount.toString(), depositAddress: s.route === 'other-deposit' ? REFUND : DEPOSIT },
@@ -110,7 +123,7 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
         originAsset: ASSET_ID_ZEC,
         destinationAsset: s.route === 'other-asset' ? 'nep141:bnb.omdep.near' : ASSET_ID_USDT_BNB,
         amount: s.route === 'other-amount' || s.route === 'other-both' ? usdt('2.5').toString() : t.amount.toString(),
-        recipient: s.route === 'other-address' || s.route === 'other-both' ? OTHER_PAYEE : address,
+        recipient: s.route === 'other-address' || s.route === 'other-both' || s.route === 'unlisted-other-address' ? OTHER_PAYEE : address,
         refundTo: REFUND,
       },
     },
@@ -127,8 +140,9 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
   // ---- Zcash ----
   const zcash = (name: 'a' | 'b'): ZcashSource => ({
     name: `source-${name}`, operator: `operator-${name}`, label: `Source ${name.toUpperCase()}`,
-    getTx: async () => {
+    getTx: async (id) => {
       const how = s[name];
+      if (id === BACK && (how === 'mined' || how === 'transparent')) return { txid: BACK, version: 5, height: 3_702_510, blockTime: Number(chain.time(1000n)) + 600, transparentInputs: 3, outputs: [{ address: REFUND, valueZat: 75_000n }] };
       if (how === 'down') throw new Error('rate limited');
       if (how === 'unknown') return null;
       if (how === 'garbage') return { txid: TXID, height: 'high' } as unknown as ZcashTxInfo;
@@ -141,6 +155,10 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
       };
     },
     url: (id) => `https://zcash.example/${name}/${id}`,
+    firstPaymentTo: async (to: string) => {
+      if (to !== DEPOSIT || s[name] === 'down' || s.route === 'unlisted-first-unread' || (s.route === 'unlisted-first-by-one' && name === 'b')) throw new Error('rate limited');
+      return s.route === 'unlisted-not-first' ? other : TXID;
+    },
   });
   const session = createReceiptSession({
     link: encodeReceiptLink(ORIGIN, { terms: t, depositAddress: DEPOSIT, zcashTxid: TXID }, DEPLOYMENT),

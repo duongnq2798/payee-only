@@ -1,7 +1,9 @@
 // Pure rules of the page, with no browser or network imports, so that scripts/check-guards.ts can test them in Node.
 import {
   ASSET_ID_ZEC,
+  FIRST_PAYMENT_BY_ONE_SOURCE,
   QuoteValidationError,
+  ROUTE_LISTS_NO_ZCASH_TX,
   RouteError,
   SourceError,
   TermsError,
@@ -14,6 +16,8 @@ import {
   refHash,
   remoteText,
   routeAssetIdOf,
+  type Check,
+  type CheckId,
   type QuoteRequest,
   type RouteHashListName,
   type Terms,
@@ -301,6 +305,49 @@ export function realQuoteProblem(
   if (!(Date.parse(r.deadline) <= Number(x.expiry) * 1000)) return 'the quote deadline is after the invoice expiry';
   return null;
 }
+
+export type Crit = 'pass' | 'fail' | 'pending';
+type Verified = Pick<VerifyResult, 'checks' | 'trust'> | null;
+const checkIn = (v: Verified, id: CheckId): Check | undefined => v?.checks.find((c) => c.id === id);
+/** Two independent Zcash sources report the transaction and agree: counted by the library, not read off a status. */
+const isSeenByTwo = (v: Verified): boolean => (v?.trust.zcashTxMapping.length ?? 0) >= 2;
+/** The words of the library when one source alone says that the transaction was the first payment to the deposit address; '' otherwise. */
+function firstByOne(v: Verified): string {
+  const text = checkIn(v, 'zcash-b')?.actual ?? '';
+  const at = text.indexOf(FIRST_PAYMENT_BY_ONE_SOURCE);
+  return at < 0 ? '' : `that ${text.slice(at)}`;
+}
+
+/** Criterion 2 of the gate: no transparent input, on two sources. Which payment was the first is no part of it. */
+export function shieldedCriterion(v: Verified): { s: Crit; note: string } {
+  const a = checkIn(v, 'zcash-a')?.status;
+  const b = checkIn(v, 'zcash-b')?.status;
+  const isOnlyFirstOpen = b === 'unavailable' && isSeenByTwo(v) && firstByOne(v) !== '';
+  const s = a === 'fail' || b === 'fail' ? 'fail' : a === 'pass' && (b === 'pass' || isOnlyFirstOpen) ? 'pass' : 'pending';
+  return { s, note: `zcash-a ${a ?? 'not run'}, zcash-b ${b ?? 'not run'}${s === 'pass' && isOnlyFirstOpen ? ' for the first payment only: two sources report no transparent input' : ''}` };
+}
+
+/**
+ * Criterion 3 of the gate: the route is done in time, and its record is tied to both ends. When the route lists no
+ * Zcash transaction, the route check of the library ties this one by the deposit address and the exact amount. One
+ * Zcash source is enough for that check and not for this criterion: two must show the payment. The note says when one
+ * alone knows that it was the first there. `within`: null when the time was not measured.
+ */
+export function routeCriterion(v: Verified, within: boolean | null): { s: Crit; note: string } {
+  const route = checkIn(v, 'route');
+  const isUnlisted = route?.status === 'pass' && route.actual.includes(ROUTE_LISTS_NO_ZCASH_TX);
+  const isTied = route?.status === 'pass' && (!isUnlisted || isSeenByTwo(v));
+  const sole = firstByOne(v);
+  const how = !isUnlisted
+    ? ''
+    : isTied
+      ? `; ${ROUTE_LISTS_NO_ZCASH_TX}: this one is tied to its record by the one-time deposit address and the exact amount, on two Zcash sources${sole === '' ? '' : `; ${sole}`}`
+      : `; ${ROUTE_LISTS_NO_ZCASH_TX}, and only one Zcash source shows this one: a second one is needed`;
+  return { s: route?.status === 'fail' || within === false ? 'fail' : isTied && within === true ? 'pass' : 'pending', note: `route check ${route?.status ?? 'not run'}${how}` };
+}
+
+/** A page for a destination hash of the route. Null without 0x: that can be the Zcash id of a surplus that was paid back. */
+export const destinationLink = (h: string): string | null => (/^0x/i.test(h) ? `https://bscscan.com/tx/0x${h.slice(2)}` : null);
 
 /**
  * The verify result as it may be stored: no text that the route chose. The route check's own words and the list of

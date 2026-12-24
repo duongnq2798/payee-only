@@ -79,12 +79,13 @@ function names(ports: ReceiptPorts) {
 }
 
 /** The ports as the library's check takes them, with every question and the answers of the route and of Zcash on record. */
-function watched(ports: ReceiptPorts, q: Questions): { sources: { route: Pick<Ports['route'], 'status'>; zcash: ZcashSource[]; bnb: BnbReader }; answers: Answers } {
+function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { sources: { route: Pick<Ports['route'], 'status'>; zcash: ZcashSource[]; bnb: BnbReader }; answers: Answers } {
   const name = names(ports);
   const askRoute = q.service(name.route, ['route']);
   const askBnb = q.service(name.bnb, ['bnb-transfer', 'settlement']);
   const zcash = new Map<string, ZcashTxInfo | null>();
-  const answers = { route: null as unknown, none: false, zcash };
+  const first: string[] = [];
+  const answers = { route: null as unknown, none: false, zcash, first };
   const bnb: Record<string, unknown> = {};
   for (const m of BNB_QUESTIONS) {
     const read = ports.bnb[m] as ((a?: unknown) => Promise<unknown>) | undefined;
@@ -113,10 +114,20 @@ function watched(ports: ReceiptPorts, q: Questions): { sources: { route: Pick<Po
         label: z.label,
         async getTx(txid) {
           const tx = await ask(() => z.getTx(txid));
-          // What the library does not use is no answer here either.
-          if (tx === null || txInfoProblem(tx, txid) === null) zcash.set(z.name, tx);
+          // What the library does not use is no answer here either. It may also ask about the refund of a surplus: that is no answer about this payment.
+          if (txid === zcashTxid && (tx === null || txInfoProblem(tx, txid) === null)) zcash.set(z.name, tx);
           return tx;
         },
+        ...(z.firstPaymentTo
+          ? {
+              async firstPaymentTo(address: string) {
+                const txid = await ask(() => (z.firstPaymentTo as NonNullable<ZcashSource['firstPaymentTo']>)(address));
+                if (txid === zcashTxid) first.push(name.zcash(z));
+                first.sort();
+                return txid;
+              },
+            }
+          : {}),
         ...(z.url ? { url: (txid) => z.url?.(txid) ?? '' } : {}),
       };
     }),
@@ -125,13 +136,14 @@ function watched(ports: ReceiptPorts, q: Questions): { sources: { route: Pick<Po
 }
 
 /** Who was asked for a check: their names on the screen, a link to the same record, and the time that the answer took. */
-function sourcesOf(ports: ReceiptPorts, asked: readonly Asked[]): (c: Check) => CheckWords['sources'] {
+function sourcesOf(ports: ReceiptPorts, asked: readonly Asked[], first: readonly string[]): (c: Check) => CheckWords['sources'] {
   const name = names(ports);
   return (c) => {
     const url = ports.simulated ? null : c.url;
     const by = (source: string): CheckWords['sources'][number] => ({ name: source, url, ms: asked.find((a) => a.source === source)?.ms ?? null });
     if (c.id === 'terms') return [{ name: RECEIPT.here, url: null, ms: null }];
-    if (c.id === 'route') return [by(name.route)];
+    // The Zcash sources that named the first payment stand beside a route that lists no Zcash transaction. The link is the route's.
+    if (c.id === 'route') return [by(name.route), ...(c.status === 'pass' ? first : []).map((source) => ({ ...by(source), url: null }))];
     if (c.id === 'bnb-transfer' || c.id === 'settlement') return [by(name.bnb)];
     // The library joins the names of several sources that gave no answer.
     const asks = c.source.split(', ');
@@ -204,12 +216,12 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
 
   async function verify(receipt: ReceiptLinkData, questions: Questions, current: () => boolean): Promise<void> {
     try {
-      const { sources, answers } = watched(ports, questions);
+      const { sources, answers } = watched(ports, receipt.zcashTxid, questions);
       const result = await verifyReceipt(receipt, { ...sources, ...deployment });
       if (!current() || address === null) return;
       const asked = questions.asked();
       const checked = { ...receipt, address, result, answers };
-      const words = receiptWords(checked, sourcesOf(ports, asked));
+      const words = receiptWords(checked, sourcesOf(ports, asked, answers.first));
       running = null;
       live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, words, publicFacts: publicFactsOfReceipt(checked), asked, finishedAt: clock.now() } });
       repeatLater(repeatAfter(result));

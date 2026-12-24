@@ -1,6 +1,7 @@
 // Zcash data sources. getTx resolves null when the source does not know the transaction and throws SourceError when it
 // cannot answer or answers with something unexpected. Every answer is range-checked before it is returned. Browser-safe.
 import {
+  BLOCKCHAIR_ZCASH_ADDRESS_URL,
   BLOCKCHAIR_ZCASH_TX_URL,
   CHAINSAFE_LIGHTWALLETD_URL,
   MAX_ZATOSHI,
@@ -42,6 +43,12 @@ export interface ZcashSource {
   getTx(txid: string): Promise<ZcashTxInfo | null>;
   /** Public page for a transaction, when the source has one. */
   url?(txid: string): string;
+  /**
+   * The id of the first transaction in a block that paid a transparent address; null when the source knows of none.
+   * Throws when it cannot say. verifyReceipt asks it only for a finished route record that lists no Zcash transaction
+   * (SPEC section 7, row route).
+   */
+  firstPaymentTo?(address: string): Promise<string | null>;
 }
 
 export class SourceError extends Error {
@@ -160,6 +167,20 @@ async function getJson(name: string, fetchFn: FetchFn, url: string): Promise<{ s
 }
 
 /**
+ * What a Blockchair answer holds. The service's own status code (SPEC section 7): the answer is read only when it
+ * carries context.code 200. Anything else (another code, no code, no context object) is "the source could not answer",
+ * also when data is null or empty. It is never read as "the transaction is unknown".
+ */
+function blockchairData(name: string, json: unknown): unknown {
+  const context = isRecord(json) ? json.context : undefined;
+  if (!isRecord(context)) throw sourceError(name, 'the answer carries no context object with the status code of the service');
+  if (context.code !== 200) throw sourceError(name, context.code === undefined ? 'the answer carries no status code of the service' : `the service reports its own status code ${remoteText(context.code)}`);
+  return (json as Record<string, unknown>).data;
+}
+/** The most transactions of an address that one Blockchair answer lists. A deposit address has two or three. */
+const BLOCKCHAIR_LISTED = 100;
+
+/**
  * Blockchair: CORS open, about 30 requests a minute per address, then HTTP 430. It returns parsed fields, not bytes.
  * An answer is read only with the service's own status code 200 (context.code); a coinbase transaction (is_coinbase
  * true) counts as one transparent input. The live service marks a coinbase with is_coinbase true, an input_count of 0
@@ -172,17 +193,37 @@ export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
     operator: 'blockchair',
     label: 'Blockchair',
     url: (txid: string) => `https://blockchair.com/zcash/transaction/${txid}`,
+    async firstPaymentTo(address: string): Promise<string | null> {
+      if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
+      const { status, json } = await getJson(name, fetchFn, `${BLOCKCHAIR_ZCASH_ADDRESS_URL}${address}?transaction_details=true&limit=${BLOCKCHAIR_LISTED},0`);
+      if (status === 404) return null;
+      const data = blockchairData(name, json);
+      if (data === undefined || data === null) return null;
+      const entry = isRecord(data) ? data[address] : undefined;
+      if (!isRecord(entry) || !isRecord(entry.address) || !Array.isArray(entry.transactions)) throw sourceError(name, 'unexpected response shape');
+      const count = entry.address.transaction_count;
+      if (!isCount(count)) throw sourceError(name, 'transaction_count is not a non-negative integer');
+      // The newest come first, so a list that is cut lacks the one asked for.
+      if (count > entry.transactions.length) throw sourceError(name, `the answer lists ${entry.transactions.length} of the ${count} transactions of the address`);
+      const mined: Array<{ block: number; hash: string; change: number }> = [];
+      for (const t of entry.transactions as unknown[]) {
+        if (!isRecord(t) || typeof t.hash !== 'string' || !TXID_RE.test(t.hash) || !Number.isSafeInteger(t.balance_change)) throw sourceError(name, 'a transaction of the address is not readable');
+        if (t.block_id === -1 || t.block_id === null) continue; // in the mempool
+        if (!isCount(t.block_id) || t.block_id === 0) throw sourceError(name, 'block_id is not a block height');
+        mined.push({ block: t.block_id, hash: t.hash, change: t.balance_change as number });
+      }
+      if (mined.length === 0) return null;
+      const lowest = mined.reduce((m, t) => Math.min(m, t.block), Infinity);
+      const paying = mined.filter((t) => t.block === lowest && t.change > 0);
+      if (paying.length === 0) throw sourceError(name, 'the first block of the address holds no payment to it');
+      if (paying.length > 1) throw sourceError(name, 'several payments in the first block, and their order is not known');
+      return (paying[0] as { hash: string }).hash;
+    },
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
       if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       const { status, json } = await getJson(name, fetchFn, `${BLOCKCHAIR_ZCASH_TX_URL}${txid}`);
       if (status === 404) return null;
-      // The service's own status code (SPEC section 7): the answer is read only when it carries context.code 200.
-      // Anything else (another code, no code, no context object) is "the source could not answer", also when data is
-      // null or empty. It is never read as "the transaction is unknown".
-      const context = isRecord(json) ? json.context : undefined;
-      if (!isRecord(context)) throw sourceError(name, 'the answer carries no context object with the status code of the service');
-      if (context.code !== 200) throw sourceError(name, context.code === undefined ? 'the answer carries no status code of the service' : `the service reports its own status code ${remoteText(context.code)}`);
-      const data = isRecord(json) ? json.data : undefined;
+      const data = blockchairData(name, json);
       const entry = isRecord(data) ? data[txid] : undefined;
       if (entry === undefined || entry === null) return null;
       if (!isRecord(entry) || !isRecord(entry.transaction) || !Array.isArray(entry.inputs) || !Array.isArray(entry.outputs)) throw sourceError(name, 'unexpected response shape');
@@ -245,6 +286,18 @@ export function zecblockSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
     operator: 'zecblock',
     label: 'ZecBlock',
     url: (txid: string) => `${ZECBLOCK_API_URL}/transactions/${txid}/verbose`,
+    async firstPaymentTo(address: string): Promise<string | null> {
+      if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
+      const { status, json } = await getJson(name, fetchFn, `${ZECBLOCK_API_URL}/addresses/${address}`);
+      if (status === 404) return null;
+      if (!isRecord(json) || !isRecord(json.data)) throw sourceError(name, 'unexpected response shape');
+      if (json.data.address !== address) throw sourceError(name, 'the answer is for another address');
+      if (!isRecord(json.meta) || json.meta.network !== 'mainnet') throw sourceError(name, 'the answer does not say it is for mainnet');
+      const first = json.data.firstFunding;
+      if (first === null) return null;
+      if (!isRecord(first) || typeof first.txid !== 'string' || !TXID_RE.test(first.txid)) throw sourceError(name, 'the answer does not name the first payment');
+      return first.txid;
+    },
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
       if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       const { status, json } = await getJson(name, fetchFn, `${ZECBLOCK_API_URL}/transactions/${txid}/verbose`);

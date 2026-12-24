@@ -108,15 +108,17 @@ its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what
   not end right behind its transparent part. Nothing shielded is decoded: only lengths are walked.
 - `computeV4Txid(rawHex)`: the id of a version 4 transaction (double SHA-256 of all its bytes). Throws for v5 and v6,
   whose id cannot be computed from the transparent part.
-- `ZcashSource { name, operator?, label?, getTx(txid), url?(txid) }`, `ZcashTxInfo { txid, version, height, blockTime,
+- `ZcashSource { name, operator?, label?, getTx(txid), url?(txid), firstPaymentTo?(address) }`, `ZcashTxInfo { txid, version, height, blockTime,
   transparentInputs, outputs, idCheckedFromBytes? }`.
 - `zecblockSource(fetch?)`: ZecBlock (`api.zecblock.com`). Parses the returned bytes locally, checks the id, the
   network, the main-chain flag, and that the service's own decoding agrees with the bytes: version, number of inputs,
-  every output in value, address and script, and `decoded.hex` equal to the bytes.
+  every output in value, address and script, and `decoded.hex` equal to the bytes. It also has `firstPaymentTo(address)`:
+  the id of the first transaction that paid a transparent address, null when it knows of none.
 - `blockchairSource(fetch?)`: Blockchair. Every field is range-checked and the returned hash must be the requested id.
   The answer must list its inputs, as many as `input_count` says; `output_count`, when present, equals the outputs
-  listed; an output that names another transaction is refused. The answer is read only when it carries the service's
-  own status code 200 (`context.code`): another code, no code or no `context` object is a source error, also with empty
+  listed; an output that names another transaction is refused. It also has `firstPaymentTo(address)`, which gives no
+  answer when the list of the address is cut or when two payments are in its first block. An answer is read only when
+  it carries the service's own status code 200 (`context.code`): another code, no code or no `context` object is a source error, also with empty
   data, and never "unknown transaction". A coinbase transaction counts as one transparent input: an answer with
   `is_coinbase: true`, an `input_count` of 0 or 1 and an empty `inputs` list is accepted in both forms (the live
   service sends the count 1 and lists no input). For every other transaction, and for a coinbase answer that lists
@@ -196,12 +198,13 @@ source becomes an `unavailable` check.
 | `AWAITING_SETTLEMENT` | Enough was delivered to the invoice address, and the contract record shows less than the amount due, or its last settle is older than the last transfer of this receipt. Inside one block: the settle does not come after the transfer, or the order could not be read; `reason` then says which. |
 | `PAID_LATE` | Settled in full, delivered after the expiry. |
 | `PAID_FROM_TRANSPARENT` | Settled in full, on time, funded from a transparent address. |
-| `PAID_ON_TIME_SHIELDED_ONE_SOURCE` | Settled in full, on time, shielded funding seen by one Zcash source; the others did not answer. |
+| `PAID_ON_TIME_SHIELDED_ONE_SOURCE` | Settled in full, on time, shielded funding seen by one Zcash source; the others did not answer. Also when the route lists no Zcash transaction and one source alone names the first payment to the deposit address. |
 | `PAID_ON_TIME_SHIELDED` | Settled in full, on time, shielded funding seen by two sources that agree. |
 
 - Flags, in this order: `LATE`, `FUNDED_FROM_TRANSPARENT`, `SINGLE_ZCASH_SOURCE`, `OVERPAID`, `HISTORY_INCOMPLETE`.
   `SINGLE_ZCASH_SOURCE` is set exactly when the Zcash facts in use rest on one independent source. It is counted from
-  the sources that agree, not read off the status of `zcash-b`.
+  the sources that agree, not read off the status of `zcash-b`. When the route lists no Zcash transaction, it is also
+  set when one source alone names the first payment to the deposit address.
 - "Settled" for a receipt means: `totalPaid` of the contract record covers the amount AND `lastSettledBlock` is not
   lower than the block of the last destination transfer of this receipt. An invoice that an earlier payer already
   settled does not make a later payment read as settled before its own funds were moved.
@@ -237,7 +240,17 @@ source becomes an `unavailable` check.
   - Destination hashes are trimmed and lowercased, then deduplicated (a hash written without `0x` is the same hash).
     An origin hash counts as the transaction of the receipt when the text the route sent equals the id, in any case
     and with or without `0x`; an id with white space around it can be read, but is not counted.
-  Every destination transaction must exist, succeed and pay the invoice address.
+  Every destination transaction must exist, succeed and pay the invoice address, except one entry that is accounted for
+  as the Zcash refund of a surplus (SPEC section 7): BNB Chain does not know it, the rest covers the amount, the record
+  names a refunded amount, and every Zcash source that answers has it in a block and reports the same. The text of
+  `bnb-transfer` then names it. While an entry is not accounted for, that text gives what came and says what is open.
+- A `SUCCESS` record whose origin list has no entry is tied to the receipt by the one-time deposit address and the exact
+  amount: the transaction pays that address exactly `swapDetails.depositedAmount`, and at least one source with
+  `firstPaymentTo` names it as the first payment there. The text of `route` then holds `ROUTE_LISTS_NO_ZCASH_TX` and says
+  how it was tied. Another amount or another first payment is a `fail`; what cannot be read is `unavailable`. Without a
+  source that has `firstPaymentTo` such a record is never tied. When one source alone names it, `zcash-b` is `unavailable`
+  at best, its text holds `FIRST_PAYMENT_BY_ONE_SOURCE` and the name, and `trust.statement` ends with the same sentence.
+  `firstPaymentTo` is asked in this case only.
 - Every value of a remote answer that appears in `checks[].expected`, `checks[].actual`, `verdict.reason` or
   `trust.statement` went through `remoteText` (see "Values of a remote answer in a text").
 - `trust { zcashTxMapping, idRecomputedBy, statement, note }` names the sources the Zcash facts rest on; `statement` is
@@ -356,6 +369,8 @@ is `MAX_DESTINATION_TRANSACTIONS` (16, the most different destination transactio
 - The freshness status values of ZecBlock other than `"unknown"` are not documented by the service; the library treats
   every other value as a stale mark until one is recorded from a live answer and added to
   `ZECBLOCK_FRESHNESS_STATUS_RECORDED`.
+- Which transaction paid a deposit address first can be said by ZecBlock and Blockchair only. They are asked only for a
+  finished record that lists no Zcash transaction; without an answer of either the verdict is `NOT_VERIFIABLE`.
 - `MIN_ROUTE_ZATOSHI` is carried as a constant of the SPEC table only. A quote below it is not refused here: the SPEC
   states no such rule and the route enforces its own minimum.
 
@@ -528,6 +543,16 @@ No verdict code, no flag, no function and no type was removed or renamed. No sig
 | a record with any number of destination transactions was read, and a check named every one | more than 16 different ones: nothing is read, `bnb-transfer` is `unavailable`, `NOT_VERIFIABLE` |
 | check texts and address details joined every entry of a list | at most five entries, then `and N more` |
 | `bnb-transfer` carried a link when one entry of the list could be read | a link only when the list was read in full |
+
+### Round 4 (SPEC draft 7, two forms of a finished route record)
+No verdict code, no flag, no function and no type was removed or renamed. New: `ROUTE_LISTS_NO_ZCASH_TX`,
+`FIRST_PAYMENT_BY_ONE_SOURCE`, and the optional method `firstPaymentTo` of `ZcashSource`. Code that wraps a source
+must hand that method on.
+
+| Before | After |
+|---|---|
+| `SUCCESS` with an empty origin list: `route` fails, `NOT_VERIFIABLE` | tied by the deposit address and the exact amount, or `NOT_VERIFIABLE` with the reason |
+| the Zcash id of a refund among the destination hashes: `bnb-transfer` stays `pending`, `IN_PROGRESS` | accounted for, when the evidence is there |
 
 ## Moving from the first draft of this package
 - `verifyReceipt`: `zcashA` / `zcashB` became `zcash: ZcashSource[]`; `verdict.flags` and `settlement` are new; codes

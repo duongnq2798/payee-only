@@ -614,6 +614,18 @@ describe('T2 the stage of a sent payment', () => {
     expect(w.count('route.status') > reads).toBe(!end);
   });
 
+  test('T2 a finished route that never lists the Zcash transaction: the end is stored once Zcash shows this one', async () => {
+    const w = await paid((x) => {
+      x.status = record('SUCCESS', []);
+      x.chain.paid = full;
+    });
+    expect([w.pay('sent').track.route.problem, w.record()?.final]).toEqual([null, null]);
+    w.zcashTx = tx({ height: 3_800_000, blockTime: 1_800_000_000 });
+    await w.clock.advance(LIMITS.pollMs * 4);
+    expect(w.pay('sent').track).toMatchObject({ stage: 'settled', route: { problem: null }, polling: false });
+    expect(w.record()?.final).toBe('settled');
+  });
+
   test('T2 an answer that fails or cannot be read takes back nothing and claims nothing', async () => {
     const w = await paid((x) => {
       x.status = record('SUCCESS');

@@ -2,7 +2,7 @@
 // next to these, in `exact`. The amounts, times and addresses come from the answers that the check itself was given.
 // A sentence never says more than its check: what cannot be read is left out of it.
 import {
-  ASSET_ID_ZEC, MAX_ZATOSHI, parseStatusResponse, readRouteHashes, routeAssetIdOf, sameTxFacts,
+  ASSET_ID_ZEC, FIRST_PAYMENT_BY_ONE_SOURCE, MAX_ZATOSHI, ROUTE_LISTS_NO_ZCASH_TX, parseStatusResponse, readRouteHashes, routeAssetIdOf, sameTxFacts,
   type Check, type CheckId, type RouteState, type StatusResponse, type Terms, type VerdictCode, type VerdictFlag, type VerifyResult, type ZcashTxInfo,
 } from '@zecpay/core';
 import { isAddress, type Address } from 'viem';
@@ -16,6 +16,8 @@ export interface Answers {
   none: boolean;
   /** By the name of the source. Null: it does not know the transaction. No entry: no answer that can be used. */
   zcash: ReadonlyMap<string, ZcashTxInfo | null>;
+  /** The Zcash sources, by their names on the screen, that said that this transaction was the first to pay the deposit address. */
+  first: readonly string[];
 }
 /** A check that came to its end, and what it was about. */
 export interface Checked {
@@ -85,26 +87,46 @@ function differences(r: StatusResponse, { terms, depositAddress, zcashTxid, addr
   const { recipient, amount, swapType, originAsset, destinationAsset } = quoteRequest ?? {};
   const isAnother = typeof recipient !== 'string' || recipient.toLowerCase() !== address.toLowerCase();
   const named = units(amount);
-  const listed = readRouteHashes(r.swapDetails.originChainTxHashes, 'origin').hashes.some((h) => h.toLowerCase().replace(/^0x/, '') === zcashTxid);
+  const origin: unknown = r.swapDetails.originChainTxHashes;
+  const { hashes } = readRouteHashes(origin, 'origin');
+  const isListed = hashes.some((h) => h.toLowerCase().replace(/^0x/, '') === zcashTxid);
+  // A list without an entry is no difference: the payment is tied to such a record in another way (unlisted).
+  const isEmpty = Array.isArray(origin) && origin.length === 0;
   return [
     quote?.depositAddress !== depositAddress ? 'another deposit address' : '',
     isAnother ? `another address${isAddress(recipient as string, { strict: false }) ? `, ${shortHex(recipient as string)}` : ''}` : '',
     amount !== terms.amount.toString() ? `another amount${named === null ? '' : `, ${inUsdt(named)}`}` : '',
     swapType !== 'EXACT_OUTPUT' || originAsset !== ASSET_ID_ZEC || destinationAsset !== routeAssetIdOf(terms.token) ? 'another kind of exchange' : '',
     quotedZat(r) === null ? 'no amount of ZEC that can be read' : '',
-    r.status === 'SUCCESS' && !listed ? 'another Zcash transaction' : '',
+    r.status === 'SUCCESS' && !isListed && !isEmpty ? (hashes.length > 0 ? 'another Zcash transaction' : 'no Zcash transaction') : '',
   ].filter((d) => d !== '');
 }
 
-function routeWords(x: Checked, { status, actual }: Check): Found {
+/** Why a finished record without a Zcash transaction is not tied to this one; null when the library says nothing of the kind. */
+function unlisted(record: StatusResponse, { status, actual }: Check): string | null {
+  if (!actual.includes(`${ROUTE_LISTS_NO_ZCASH_TX}, and `)) return null;
+  const none = 'The route lists no Zcash transaction';
+  const deposited = units(record.swapDetails.depositedAmount);
+  if (status === 'pending') return `${none}, and the Zcash sources have not confirmed this one yet.`;
+  if (status === 'fail' && actual.includes('first payment')) return `${none}, and another one paid the deposit address before this one.`;
+  if (status === 'fail') return `${none}. It names ${deposited === null ? 'another amount' : inZec(deposited)} as deposited, and this transaction paid another amount.`;
+  if (actual.includes('names no deposited amount')) return `${none}, and it does not say how much ZEC it got. So nothing ties this one to its record.`;
+  return `${none}, and the Zcash sources could not show that this one is the payment.`;
+}
+
+function routeWords(x: Checked, check: Check): Found {
+  const { status, actual } = check;
   const expected = `${inUsdt(x.terms.amount)} to ${shortHex(x.address)}, for this deposit and this Zcash transaction`;
   const say = (found: string): Found => ({ expected, found });
   const record = recordOf(x.answers.route);
   if (x.answers.none) return say('The route has no record of this payment. It may keep its records for a limited time only.');
   if (record === null) return say('The route gave no answer that can be used.');
+  const untied = unlisted(record, check);
+  if (untied !== null) return say(untied);
   if (status === 'unavailable') return say('The record of the route cannot be read in full, so nothing is concluded from it.');
+  if (status === 'pass' && actual.includes(ROUTE_LISTS_NO_ZCASH_TX)) return say(`Done, with this address and this amount. The route lists no Zcash transaction; this one is tied to it by the deposit address and the exact amount, and according to ${listOf(x.answers.first)} it was the first to pay there`);
   if (status === 'pass') return say('Done, with this address, this amount and this transaction');
-  if (actual.endsWith('no destination transaction hash was read')) return say('The route is done, and what it names on BNB Chain cannot be read.');
+  if (actual.includes('no destination transaction hash was read')) return say('The route is done, and what it names on BNB Chain cannot be read.');
   if (status === 'pending') return say(ROUTE_WAITS[record.status as keyof typeof ROUTE_WAITS] ?? 'The route is not done yet.');
   // The library ends the text there when the record fits this receipt and the route itself ended the payment.
   if (actual === 'status FAILED') return say('The route says that this payment failed.');
@@ -135,13 +157,14 @@ function firstZcashWords(x: Checked, { status }: Check, tx: ZcashTxInfo | null |
   return say(wrong.join(' ') || 'It does not fit this receipt.');
 }
 
-function secondZcashWords(x: Checked, { status }: Check, tx: ZcashTxInfo | null | undefined, first: ZcashTxInfo | null | undefined): Found {
+function secondZcashWords(x: Checked, { status, actual }: Check, tx: ZcashTxInfo | null | undefined, first: ZcashTxInfo | null | undefined): Found {
   const say = (found: string): Found => ({ expected: 'The same block, inputs and amounts as the first source', found });
   if (tx === undefined) return say('No second source gave an answer that can be used.');
   if (tx === null) return say('This source does not know the transaction.');
   if (tx.height === null) return say('For this source the transaction still waits for a block.');
   if (first && !sameTxFacts(tx, first)) return say(`This source reports ${listOf(differencesOf(tx, first, x.depositAddress))}.`);
   if (status === 'pass') return say('The same');
+  if (status === 'unavailable' && actual.includes(FIRST_PAYMENT_BY_ONE_SOURCE)) return say(`It reports the same. But only ${listOf(x.answers.first)} says that this transaction was the first to pay the deposit address.`);
   return say(status === 'fail' ? 'The same, so it fails for the same reason.' : `The same. ${NO_QUOTE}`);
 }
 /** In what a second answer about a transaction differs from the first. */
@@ -170,13 +193,20 @@ function transferWords(x: Checked, check: Check): Found {
     const what = `${inUsdt(came.amount)} on ${moment(came.reachedAt * 1000)}`;
     if (status === 'pass') return say(what);
     const late = BigInt(came.reachedAt) > terms.expiry;
-    const early = actual.endsWith('is more than two hours later') ? ' The ZEC was sent more than two hours after that, so it did not pay for this.' : '';
-    return say(`${what}${late ? ', after the expiry' : ''}.${early}`);
+    const early = actual.includes(' is more than two hours later') ? ' The ZEC was sent more than two hours after that, so it did not pay for this.' : '';
+    // The money came, and the list of the route holds something that nobody can explain yet.
+    const isOne = actual.includes('not accounted for yet: 1 more');
+    const open = status !== 'pending' ? '' : isOne ? ' The route lists one more transaction, and it is not known yet what that one did.' : ' The route lists more transactions, and it is not known yet what they did.';
+    return say(`${what}${late ? ', after the expiry' : ''}.${early}${open}`);
   }
   if (came && status === 'fail') return say(`Only ${inUsdt(came.amount)} came.`);
   if (came) return say(`${inUsdt(came.amount)} came. No Zcash source gave a time, so it is not known which came first, the ZEC or the USDT.`);
   if (status === 'fail') return say('The transaction that the route names brought nothing to the address of this request.');
-  if (status === 'pending') return say(actual.startsWith('the route has not') ? 'The route names no transaction on BNB Chain yet.' : 'The transaction is not visible on BNB Chain yet.');
+  if (status === 'pending') {
+    if (actual.startsWith('the route has not')) return say('The route names no transaction on BNB Chain yet.');
+    const { hashes } = readRouteHashes(recordOf(answers.route)?.swapDetails.destinationChainTxHashes, 'destination');
+    return say(new Set(hashes.map((h) => h.toLowerCase().replace(/^0x/, ''))).size > 1 ? 'Not every transaction that the route names is visible on BNB Chain yet.' : 'The transaction is not visible on BNB Chain yet.');
+  }
   if (recordOf(answers.route) === null) return say('Without the record of the route the transaction on BNB Chain is not known.');
   return say(actual.startsWith('the route record lists') ? "The route's list of transactions cannot be used, so nothing is concluded from it." : 'BNB Chain gave no answer that can be used.');
 }
@@ -214,6 +244,8 @@ const FLAGS: Record<VerdictFlag, string> = {
   OVERPAID: 'More came than this request asks for.',
   HISTORY_INCOMPLETE: "Not every event of the contract could be read. The verdict does not need them: it rests on the contract's record.",
 };
+
+const ONLY_FIRST = 'One Zcash source alone says that this transaction was the first to pay the deposit address.';
 
 /** Which check a verdict other than the best one rests on. For the first two codes the library's reason says it, by how it begins. */
 const REASONS: ReadonlyArray<readonly [CheckId, RegExp]> = [
@@ -278,11 +310,13 @@ export function receiptWords(x: Checked, sources: (c: Check) => CheckWords['sour
     };
   });
   const { verdict } = result;
+  // Two sources report the transaction, and one alone says that it was the first to pay.
+  const isSoleForFirst = statusOf(result, 'zcash-b').actual.includes(FIRST_PAYMENT_BY_ONE_SOURCE);
   const decided = checks.find((c) => c.id === decidedBy(result));
   return {
     headline: HEADLINES[verdict.code] ?? verdict.label,
     why: decided ? { check: decided.id, text: decided.found } : null,
-    also: verdict.flags.filter((flag) => flag !== SAID[verdict.code]).map((flag) => ({ flag, text: FLAGS[flag] })),
+    also: verdict.flags.filter((flag) => flag !== SAID[verdict.code]).map((flag) => ({ flag, text: flag === 'SINGLE_ZCASH_SOURCE' && isSoleForFirst ? ONLY_FIRST : FLAGS[flag] })),
     checks,
   };
 }

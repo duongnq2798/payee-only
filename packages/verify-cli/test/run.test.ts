@@ -1,9 +1,9 @@
 // Everything here is SIMULATED: the fake sources and the fake chain of @zecpay/core's own tests, no network.
 import { existsSync, readFileSync } from 'node:fs';
-import { RouteError, TermsError, VERDICT_CODES, encodePayLink, encodeReceiptLink, invoiceAddress } from '@zecpay/core';
+import { ROUTE_LISTS_NO_ZCASH_TX, RouteError, TermsError, VERDICT_CODES, encodePayLink, encodeReceiptLink, invoiceAddress } from '@zecpay/core';
 import { describe, expect, it } from 'vitest';
-import { DEPOSIT, TXID } from '../../core/test/helpers.js';
-import { EXPIRY, OTHER, routeRec, sources, terms, zinfo, type Over } from '../../core/test/review/harness.js';
+import { DEPOSIT, REFUND, TXID } from '../../core/test/helpers.js';
+import { DEST, EXPIRY, OTHER, QUOTED, routeRec, sources, terms, zinfo, type Over, type RouteOver } from '../../core/test/review/harness.js';
 import { DEPLOYMENT } from '../src/deployment.js';
 import { CRASHED, EXIT_CODES, SERVICES, run, type Sources } from '../src/run.js';
 
@@ -15,6 +15,22 @@ async function cli(args: string[], s: Sources = sources()) {
   const code = await run(args, s, (t) => out.push(t), (t) => err.push(t));
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
+
+/** A finished record that lists no Zcash transaction, and what each source says about which one paid the address first. */
+const unlisted = (deposited: bigint, first: string | Error, second: string | Error = first, route: RouteOver = {}): Over => ({
+  route: routeRec({ origin: [], depositedAmount: deposited.toString(), ...route }),
+  zcash: [first, second].map((says, i) => ({ name: `source-${'ab'[i]}`, getTx: async () => zinfo(), firstPaymentTo: async () => { if (says instanceof Error) throw says; return says; } })),
+});
+/** The Zcash transaction that paid a surplus back, listed by the route beside the delivery. */
+const BACK = 'ab'.repeat(32);
+const surplus = (known: boolean): Over => ({
+  route: routeRec({ dest: [DEST, BACK], depositedAmount: QUOTED.toString(), usedAmount: (QUOTED - 80_000n).toString(), refundedAmount: '72000' }),
+  zcash: ['source-a', 'source-b'].map((name) => ({
+    name,
+    getTx: async (id: string) => (id === TXID ? zinfo() : known ? zinfo({ txid: BACK, height: 3_700_009, transparentInputs: 3, outputs: [{ address: REFUND, valueZat: 75_000n }] }) : null),
+  })),
+  bnb: { txs: { [`0x${BACK}`]: { missing: true } } },
+});
 
 /** Sources that must not be asked. */
 const untouched = (asked: string[]): Sources => ({
@@ -54,6 +70,15 @@ describe('exit codes', () => {
     ['NOT_VERIFIABLE', 3, { b: zinfo({ height: 1 }) }],
     // No source knows the transaction yet.
     ['NOT_VERIFIABLE', 2, { a: null, b: null }],
+    // The route lists no Zcash transaction for good: tied by the address and the amount, contradicted by them, or not known.
+    ['PAID_ON_TIME_SHIELDED', 0, unlisted(QUOTED, TXID)],
+    ['PAID_ON_TIME_SHIELDED_ONE_SOURCE', 1, unlisted(QUOTED, TXID, new Error('rate limited'))],
+    ['NOT_VERIFIABLE', 3, unlisted(QUOTED + 1n, TXID)],
+    ['NOT_VERIFIABLE', 3, unlisted(QUOTED, 'cd'.repeat(32))],
+    ['NOT_VERIFIABLE', 2, unlisted(QUOTED, new Error('rate limited'))],
+    // A surplus was paid back, and its Zcash id stands among the destination hashes.
+    ['PAID_ON_TIME_SHIELDED', 0, surplus(true)],
+    ['IN_PROGRESS', 2, surplus(false)],
   ];
   it.each(cases)('%s exits %i', async (code, exit, over) => {
     const r = await cli([LINK], sources(over));
@@ -91,6 +116,16 @@ describe('output for people', () => {
     const { out } = await cli([LINK]);
     const about = out.slice(out.indexOf('This receipt is about:'), out.indexOf('[PASS'));
     for (const said of [terms.payee, ' USDT', terms.reference, new Date(EXPIRY * 1000).toISOString(), invoiceAddress(terms, DEPLOYMENT), 'Compare these with your own request.']) expect(about).toContain(said);
+  });
+
+  it('says plainly how a payment was tied that the route does not list, and which entry is a refund', async () => {
+    expect((await cli([LINK], sources(unlisted(QUOTED, TXID)))).out).toContain(`${ROUTE_LISTS_NO_ZCASH_TX}; this one is tied to the record by the one-time deposit address and the exact amount`);
+    expect((await cli([LINK], sources(surplus(true)))).out).toContain(`Zcash transaction ${BACK} (source-a and source-b): the refund of the surplus that the record names`);
+    expect((await cli([LINK], sources(unlisted(QUOTED, TXID, new Error('rate limited'))))).out).toContain('That this transaction was the first payment to the deposit address is said by source-a alone.');
+    // Not accounted for yet: the money that came is named, and nobody is told that it is not visible.
+    const { out } = await cli([LINK], sources(surplus(false)));
+    expect(out).toMatch(/\[PENDING\s*\] bnb-transfer received \d+ in 1 transaction\(s\); .*not accounted for yet: 1 more entry of the list/);
+    expect(out).not.toMatch(new RegExp(`not visible|0x${BACK}`));
   });
 
   it('hostile texts of every service are written out, in the report and in the JSON document', async () => {

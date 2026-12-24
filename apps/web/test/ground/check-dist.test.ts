@@ -98,6 +98,7 @@ const BROKEN: Array<[what: string, rule: RuleName, files: Files, says: string]> 
   ['a file named in a script', 'links', changed('assets/r.js', (t) => `${t}const f = "/assets/lost.css";`), '/assets/r.js leads to /assets/lost.css, which is not there.'],
 
   ['too much JavaScript', 'budget', { ...changed('assets/pay.js', (t) => `import "./big.js";${t}`), 'assets/big.js': noise(221_000) }, '/pay loads 22'],
+  ['too much JavaScript in the simulation', 'budget', { ...changed('assets/demo-pay.js', (t) => `import "./big.js";${t}`), 'assets/big.js': noise(276_000) }, '/demo/pay loads 27'],
   ['too much on the landing page at once', 'budget', { ...changed('assets/index.js', (t) => `import "./big.js";${t}`), 'assets/big.js': noise(121_000) }, '/ loads 12'],
   ['too much on the landing page later', 'budget', { ...changed('assets/index.js', (t) => `${t}import("./big.js");`), 'assets/big.js': noise(201_000) }, '/ can load 20'],
 

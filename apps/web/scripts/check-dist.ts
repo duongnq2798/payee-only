@@ -110,8 +110,12 @@ export const links: Rule = (site) => {
   });
 };
 
-/** Kilobytes of JavaScript, compressed (docs/WEB.md section 5): what a page loads by itself, and everything it can load. */
-export const budgetOf = (page: PageInfo): { first: number; all: number } => (page.name === 'index' ? { first: 120, all: 200 } : { first: 220, all: 220 });
+/**
+ * Kilobytes of JavaScript, compressed (docs/WEB.md section 5): what a page loads by itself, and everything it can load.
+ * A simulated page also holds the other side of the simulation (wallet, route, both chains), which no real page loads.
+ */
+export const budgetOf = (page: PageInfo): { first: number; all: number } =>
+  page.name === 'index' ? { first: 120, all: 200 } : page.simulated ? { first: 270, all: 275 } : { first: 220, all: 220 };
 
 export const budget: Rule = onEveryPage((page, site) => {
   const size = sizesOf(site, page);

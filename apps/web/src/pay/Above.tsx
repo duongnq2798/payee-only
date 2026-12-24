@@ -1,0 +1,74 @@
+// What stands over the body, in this order: an earlier payment that went out after all, trouble with the storage next to a
+// payment, how the last press ended, and that a part of the money is there already.
+import type { EarlierSent, Note, PaySnapshot } from '@payeeonly/session';
+import { copyText } from '../ground/copy.ts';
+import { inUsdt, usdt, zec } from '../ground/format.ts';
+import { zcashTx } from '../ground/links.ts';
+import { Copy, Facts, Link, Notice, Row } from '../kit/index.ts';
+import { REQUEST } from '../shared/index.ts';
+import { TransactionId } from './TransactionId.tsx';
+import { noticeHead, type View } from './view.ts';
+
+export const NoticeOf = ({ note }: { note: Note }) => (
+  <Notice {...noticeHead(note)}>{note.text}</Notice>
+);
+
+const Earlier = ({ earlier, simulated }: { earlier: EarlierSent; simulated: boolean }) => (
+  <Row>
+    <Notice mark="refused" word="A payment you gave up has a transaction id">
+      <p>{earlier.text}</p>
+    </Notice>
+    {earlier.payments.map((p) => (
+      <div key={p.depositAddress} className="mt-4 grid justify-items-start gap-3">
+        <Facts
+          as="line"
+          facts={[
+            { name: 'Amount', value: `${zec(p.zec)}\u00a0ZEC` },
+            { name: 'Transaction id on Zcash', value: <TransactionId id={p.txid} href={simulated ? null : zcashTx(p.txid)} /> },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Copy text={p.receiptLink} copy={copyText}>
+            Copy its receipt link
+          </Copy>
+          <Link href={p.receiptLink} away={!simulated}>
+            Open its receipt
+          </Link>
+        </div>
+      </div>
+    ))}
+  </Row>
+);
+
+/** Something has arrived already, and less than the request asks for. */
+function Part({ snapshot: { chain, link, pay } }: { snapshot: PaySnapshot }) {
+  if (pay.at !== 'idle' || chain.at !== 'ok' || chain.invoice.status !== 'part' || link.at !== 'ok') return null;
+  const { totalPaid, pending } = chain.invoice;
+  return (
+    <Row>
+      <Notice {...REQUEST.part}>
+        {usdt(totalPaid + pending)} of {inUsdt(link.terms.amount)} have arrived already. A payment from here is always for the whole amount, so the payee would get more than was asked for. Ask the payee before you pay.
+      </Notice>
+    </Row>
+  );
+}
+
+export const Above = ({ snapshot: s, view }: { snapshot: PaySnapshot; view: View }) => (
+  <>
+    {s.earlier && <Earlier earlier={s.earlier} simulated={s.simulated} />}
+    {/* An id that could not be stored is said beside the receipt link, which holds it. */}
+    {s.storage && view.row !== 'storage' && s.storage.code !== 'STORAGE_COPY' && (
+      <Row>
+        <Notice mark="refused" word="Not stored">
+          {s.storage.text}
+        </Notice>
+      </Row>
+    )}
+    {view.notice && (
+      <Row>
+        <NoticeOf note={view.notice} />
+      </Row>
+    )}
+    <Part snapshot={s} />
+  </>
+);

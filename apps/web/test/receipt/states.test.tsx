@@ -1,0 +1,40 @@
+import { renderToReadableStream } from 'react-dom/server';
+import { describe, expect, test } from 'vitest';
+import { ReceiptPage } from '../../src/receipt/ReceiptPage.tsx';
+import { STATES } from '../../src/receipt/states.tsx';
+import { htmlOf, wordsIn } from '../kit/html.ts';
+
+/** With what the sessions make behind it. */
+async function rendered(element: (typeof STATES)[number]['element']): Promise<string> {
+  const stream = await renderToReadableStream(element);
+  await stream.allReady;
+  // What waited comes after its place, with a script that this app never needs: its documents wait for nothing.
+  return (await new Response(stream).text()).replace(/<script[\s\S]*?<\/script>/g, '');
+}
+const pages = new Map(await Promise.all(STATES.map(async (s) => [s.name, await rendered(s.element)] as const)));
+const FORBIDDEN = /anonym\w*|untrace\w*|guarante\w*|private\s+payment|zero[\s-]+risk|production[\s-]+secure|please|error \w+|!/i;
+
+test('every state has a name of its own', () => expect(pages.size).toBe(STATES.length));
+
+describe.each([...pages])('%s', (name, html) => {
+  const words = wordsIn(html);
+  test('one heading of the page', () => expect(html.match(/<h1/g)).toHaveLength(1));
+  test('at most one main action', () => {
+    // Each of them has the full width of the sheet; the others are outlined.
+    expect((html.match(/data-kind="(?:ink|public)"/g) ?? []).length).toBeLessThanOrEqual(1);
+  });
+  test('no forbidden word', () => expect(words.match(FORBIDDEN)).toBeNull());
+  test('no style attribute', () => expect(html).not.toMatch(/<[^>]+ style=/));
+  test('no link to a place on the page: the address holds the receipt', () => expect([...html.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]).filter((h) => h !== '#main')).toEqual([]));
+  test('a band where there is a receipt, and none where there is none', () => expect(html.includes('Everyone can see')).toBe(!name.startsWith('paste')));
+  test('no link to an explorer from a simulated receipt', () => {
+    if (name !== 'real') expect(html).not.toMatch(/href="https:\/\/(?:bscscan|blockchair)/);
+  });
+});
+
+test('the static document says nothing about a payment', () => {
+  const { words, html } = htmlOf(<ReceiptPage name="r" />);
+  expect(words).toContain('Being checked');
+  expect(words).not.toMatch(/Paid|Pass|Refused|\d\d:\d\d/);
+  expect(html).not.toMatch(/ style=/);
+});

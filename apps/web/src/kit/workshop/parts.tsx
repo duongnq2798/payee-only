@@ -17,6 +17,8 @@ import {
   Fields,
   Folded,
   Holding,
+  InPlace,
+  Link,
   Machine,
   Mark,
   NothingPublic,
@@ -294,7 +296,7 @@ function Held() {
             on="on BNB Chain"
             crossed="drawn"
             facts={[
-              { name: 'Pay to', value: read ? <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> : <Being machine like="0xb0Ea…829d" /> },
+              { name: "The payee's wallet", value: read ? <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> : <Being machine like="0xb0Ea…829d" /> },
               { name: 'Expires', value: read ? EXPIRES : <Being like={EXPIRES} /> },
             ]}
           />
@@ -503,7 +505,7 @@ function Faces() {
         </Action>
       </Sheet>
       <Sheet level={3} title="A hostile link">
-        <Terms reference={WALL} amount="1234567.123456789012345678" unit="USDT" on="on BNB Chain" crossed="drawn" facts={[{ name: 'Pay to', value: <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> }, { name: 'Expires', value: EXPIRES }]} />
+        <Terms reference={WALL} amount="1234567.123456789012345678" unit="USDT" on="on BNB Chain" crossed="drawn" facts={[{ name: "The payee's wallet", value: <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> }, { name: 'Expires', value: EXPIRES }]} />
         <Terms reference={RIGHT_TO_LEFT} amount="999999.00" unit="USDT" on="on BNB Chain" crossed="drawn" facts={[{ name: 'Expires', value: EXPIRES }]} />
       </Sheet>
     </Pair>
@@ -555,6 +557,23 @@ export const Parts = () => (
     </Shown>
     <Shown name="Tick">
       <Ticks />
+    </Shown>
+    <Shown name="Link">
+      <Paper>
+        <p>
+          The place to press is higher than its line: <Link href="#link">what the payer sees</Link>
+        </p>
+      </Paper>
+    </Shown>
+    <Shown name="InPlace">
+      <Paper>
+        <div className="flex">
+          <InPlace room={<p>As wide and as high as this sentence</p>}>
+            <p>One word</p>
+          </InPlace>
+          <p className="pl-4">Stays here</p>
+        </div>
+      </Paper>
     </Shown>
     <Shown name="Folded">
       <Paper>

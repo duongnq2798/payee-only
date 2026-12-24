@@ -1,37 +1,61 @@
-import { useSyncExternalStore } from 'react';
-import { useWorld } from '../ground/world.tsx';
+import type { FocusEvent } from 'react';
+import { Button } from '../kit/index.ts';
 import type { PageName } from '../pages.ts';
-import type { Question } from './desk.ts';
-import { useDesk } from './world.ts';
+import { useStaged } from './SimulationBand.tsx';
+import type { Stage } from './stage.ts';
+import { StartOver, Troubles } from './Troubles.tsx';
+import { sideOf, type SideView } from './view.ts';
+import { Wallet } from './Wallet.tsx';
+import { useStage } from './world.ts';
 
-const nothing = (): (() => void) => () => {};
-const words = (q: Question): string => (q.ask === 'connect' ? 'This page wants to connect.' : q.ask === 'pay' ? `Send ${q.amount} ZEC to ${q.to}?` : 'Settle on BNB Chain?');
+type Actions = Pick<Stage, 'trouble' | 'goOn' | 'example' | 'startOver'> & { answer: (approved: boolean) => void };
 
-/** Bare: package W6 of docs/WEB.md builds it. The wallet that asks, and the time that runs after a payment. */
-export function SimulationSide({ page }: { page: PageName }) {
-  const desk = useDesk();
-  const control = useWorld()?.control;
-  const question = useSyncExternalStore(desk?.subscribe ?? nothing, () => desk?.question() ?? null, () => null);
-  const approve = (): void => {
-    const paid = question?.ask === 'pay';
-    desk?.answer(true);
-    // Nine minutes of the simulated time in nine seconds: 15 seconds of it every quarter of a second.
-    for (let i = 1; paid && i <= 36; i++) setTimeout(() => control?.advance(15_000), i * 250);
-  };
+interface SideProps {
+  view: SideView;
+  /** Null before the simulation is there: then nothing can be pressed that would do nothing. */
+  actions: Actions | null;
+}
+
+/** While the question lies over the lower half of the window: room to scroll what stands here out from under it, and nothing moves for it. */
+const CLEAR = "relative after:pointer-events-none after:absolute after:top-full after:h-[28rem] after:w-px after:content-[''] [&_:is(button,input,summary)]:scroll-mb-[50dvh]";
+/** A browser takes what the question covers for visible, and leaves it there when the Tab key comes to it. A press must not scroll. */
+const comeOut = ({ target }: FocusEvent): void => void (target.matches(':focus-visible') && target.scrollIntoView({ block: 'nearest' }));
+
+export function SideScreen({ view: { wallet, wait, offer, troubles, on }, actions }: SideProps) {
+  const does = (act: (a: Actions) => void) => () => void (actions && act(actions));
   return (
-    <aside data-page={page} aria-label="Simulated wallet" className="border border-dashed border-ink p-4">
-      <h2>Simulated wallet</h2>
-      <p>{question ? words(question) : 'Nothing to approve.'}</p>
-      {question && (
-        <p className="flex gap-4">
-          <button type="button" onClick={approve}>
-            Approve
-          </button>
-          <button type="button" onClick={() => desk?.answer(false)}>
-            Decline
-          </button>
-        </p>
+    <div className="grid gap-6">
+      {offer && (
+        <div className="grid gap-3">
+          <p className="max-w-text">{offer.failed ?? offer.says}</p>
+          <p>
+            <Button kind="outline" busy={offer.busy} busyWord="Making it" onPress={does((a) => void a.example())}>
+              {offer.press}
+            </Button>
+          </p>
+        </div>
       )}
-    </aside>
+      <Wallet view={wallet} answer={(approved) => actions?.answer(approved)} />
+      {wait && (
+        <div className="grid gap-3">
+          <p className="max-w-text">{wait.says}</p>
+          <p>
+            <Button kind="outline" onPress={does((a) => a.goOn())}>
+              {wait.press}
+            </Button>
+          </p>
+        </div>
+      )}
+      <div {...(wallet.at === 'asks' && { className: CLEAR, onFocus: comeOut })}>
+        <Troubles troubles={troubles} on={on} trouble={(id, to) => actions?.trouble(id, to)} />
+        <StartOver startOver={does((a) => a.startOver())} />
+      </div>
+    </div>
   );
+}
+
+/** What a simulated page shows beside its sheet: the wallet, and the hand on the simulation. */
+export function SimulationSide({ page }: { page: PageName }) {
+  const stage = useStage();
+  return <SideScreen view={sideOf(page, useStaged())} actions={stage && { ...stage, answer: stage.desk.answer }} />;
 }

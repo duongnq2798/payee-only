@@ -1,0 +1,54 @@
+// Every state of the two pages as HTML: one heading for the page, one main action, no word that the product may not say.
+import { expect, test } from 'vitest';
+import { newScreen, requestsScreen } from '../../src/payee/states.tsx';
+import { NEW, REQUESTS } from '../../src/payee/stages.ts';
+import { htmlOf, type Html } from '../kit/html.ts';
+
+/** SPEC section 2, and what DIRECTION section 2 replaces. */
+const NEVER = /anonym|untrace|guarante|private payment|zero risk|production secure|\binvoice\b|\bvault\b|\bdelivered\b|\bcredited\b|\bdue\b|\bplease\b|!| - | \u2013 |\u2014/i;
+const WIDE = /data-wide="true"/g;
+
+function holds(name: string, page: Html, sheets: number): void {
+  const seen = page.heard.replaceAll('\u00a0', ' ');
+  expect(page.tags.filter((t) => t.name === 'h1'), name).toHaveLength(1);
+  expect(page.all('style'), name).toEqual([]);
+  expect(NEVER.exec(seen)?.[0], `${name}: ${seen}`).toBeUndefined();
+  const [, ...places] = page.html.split('class="sheet-ground');
+  expect(places, `sheets of ${name}`).toHaveLength(sheets);
+  const ids = page.all('id');
+  expect(new Set(ids).size, `ids of ${name}`).toBe(ids.length);
+}
+const matches = (html: string, what: RegExp): number => (html.match(what) ?? []).length;
+
+test.each(Object.keys(NEW))('%s', async (name) => {
+  const make = NEW[name];
+  if (!make) throw new Error(name);
+  const page = htmlOf(newScreen(await make()));
+  holds(name, page, 1);
+  // One black button in the place of the main action.
+  expect(matches(page.html, /class="row action"/g), name).toBe(1);
+  expect(matches(page.html, /<button[^>]*data-kind="ink"/g), name).toBe(1);
+  expect(page.html, name).not.toContain('data-kind="public"');
+});
+
+test.each(Object.keys(REQUESTS))('%s', async (name) => {
+  const make = REQUESTS[name];
+  if (!make) throw new Error(name);
+  const shown = await make();
+  const page = htmlOf(requestsScreen(shown));
+  holds(name, page, shown.book?.unreadable ? 0 : 1);
+  const [list = '', sheet = ''] = page.html.split('class="sheet-ground');
+  // On a sheet at most one main action. Over the list the one other orange button, and only for two or more.
+  expect(matches(sheet, WIDE), name).toBeLessThanOrEqual(1);
+  expect(matches(list, WIDE), name).toBeLessThanOrEqual(1);
+  const waiting = shown.book?.entries.filter((e) => (e.state?.pending ?? 0n) > 0n).length ?? 0;
+  if (matches(list, WIDE) > 0 && shown.settling?.snapshot.settle.at === 'idle') expect(waiting, name).toBeGreaterThan(1);
+});
+
+test('before the script runs both pages say what they are, and nothing that depends on the reader', async () => {
+  const first = htmlOf(newScreen(await (NEW['new-static'] ?? Promise.reject)()));
+  expect(first.words).toContain('It appears here as soon as the amount and your wallet are right.');
+  expect(first.words).not.toMatch(/where you are|UTC \d|\d UTC/);
+  const list = htmlOf(requestsScreen(await (REQUESTS['requests-static'] ?? Promise.reject)()));
+  expect(list.heard).not.toMatch(/will stand here|Nothing waits/);
+});

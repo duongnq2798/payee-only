@@ -42,7 +42,7 @@ describe('the simulated wallets ask a person', () => {
     await asked(desk, 'pay');
     const { pay } = now();
     // What the wallet shows is what the page tells the person to compare.
-    expect(desk.question()).toEqual({ ask: 'pay', to: pay.at === 'wallet' && pay.depositAddress, amount: pay.at === 'wallet' && pay.zec });
+    expect(desk.question()).toEqual({ ask: 'pay', to: pay.at === 'wallet' && pay.depositAddress, amount: pay.at === 'wallet' && pay.zec, fee: '0.0002' });
     desk.answer(false);
     await soon(() => now().pay.at === 'idle');
     expect(now().pay).toMatchObject({ notice: { code: 'DECLINED' } });

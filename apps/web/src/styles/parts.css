@@ -35,6 +35,8 @@
     inline-size: 1.125rem;
     block-size: 1.125rem;
     margin-block: calc((1lh - 1.125rem) / 2);
+    /* In the size of a headline its height is no whole number of pixels, and the edge would be cut flat. */
+    overflow: visible;
   }
   .mark-word {
     display: inline-flex;
@@ -185,6 +187,31 @@
     }
     > [aria-hidden] {
       visibility: hidden;
+    }
+  }
+  .in-place {
+    display: grid;
+
+    > * {
+      grid-area: 1 / 1;
+      min-inline-size: 0;
+    }
+    > [aria-hidden] {
+      visibility: hidden;
+    }
+  }
+  /* The place to press is as high as a target. The line it stands in is not. */
+  .link {
+    position: relative;
+    display: inline-block;
+    text-decoration: underline 1px;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: calc(-1 * var(--spacing-3)) calc(-1 * var(--spacing-2));
     }
   }
   /* In a row of buttons it takes a line of its own under all of them, so that none of them has to move. */
@@ -444,9 +471,6 @@
         flex-wrap: wrap;
         gap: 0 var(--spacing-2);
       }
-      dt {
-        flex: none;
-      }
     }
   }
 
@@ -625,13 +649,12 @@
     display: grid;
     gap: var(--spacing-2);
 
-    /* As high as the button that it stands for. */
+    /* As high as the button that it stands for, and at the edge of every other text of the sheet. */
     .action-text {
       display: grid;
       align-content: center;
       min-block-size: var(--spacing-11);
       font-weight: var(--font-weight-medium);
-      text-align: center;
     }
     .action-note {
       min-block-size: 1lh;
@@ -1518,6 +1541,7 @@
   .frame-links,
   .frame-action,
   .frame-menu,
+  .frame-band :is(nav, a, button),
   .frame-foot > ul {
     display: none;
   }

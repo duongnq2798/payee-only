@@ -11,6 +11,8 @@ export { Field } from './field.tsx';
 export { Folded } from './folded.tsx';
 export { Beside, Frame, type FootItem } from './frame.tsx';
 export { Holding } from './holding.tsx';
+export { InPlace } from './in-place.tsx';
+export { Link } from './link.tsx';
 export { Machine } from './machine.tsx';
 export { Mark, type MarkState } from './mark.tsx';
 export { Notice } from './notice.tsx';

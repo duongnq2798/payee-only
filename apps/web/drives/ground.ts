@@ -1,6 +1,6 @@
 // Drives the ground in Chrome. `tsx drives/ground.ts pages`: every page of dist as a host serves it (run the build before).
 // `… site`: what the pages may ask, how one follows another, and a page whose scripts do not come. `… hooks`: the bench
-// /_ground of the dev server. Without an argument all three, one after the other.
+// /_ground of the dev server. Without an argument all three, one after the other. A folder after `pages` or `site` is the build.
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,6 +58,9 @@ const translated = (tab: Page): Promise<number> =>
 /** React marks every element it has taken over. */
 const hydrated = (tab: Page): Promise<unknown> => tab.waitForFunction(() => Object.keys(document.querySelector('#root > *') ?? {}).some((key) => key.startsWith('__reactFiber')));
 
+/** Without a link this page takes an example into its address and loads itself anew, in the middle of a look at it. */
+const addressOf = (path: string): string => (path === '/demo/pay' ? '/demo/pay#v1' : path);
+
 async function pages(site: Site, open: Open): Promise<void> {
   await each(PAGES, async (page) => {
     const answer = await fetch(site.origin + page.path);
@@ -71,7 +74,7 @@ async function pages(site: Site, open: Open): Promise<void> {
       see(`${page.path} at ${view.width}: a page with a session says that it needs JavaScript`, await still.page.locator('noscript > p').isVisible(), page.live);
       await still.page.context().close();
 
-      const { page: tab, problems } = await open(page.path, view);
+      const { page: tab, problems } = await open(addressOf(page.path), view);
       await hydrated(tab);
       see(`${page.path} at ${view.width}: the title`, await tab.title(), page.title);
       if (!page.live) see(`${page.path} at ${view.width}: the same text after hydration`, await tab.innerText('#root'), before);
@@ -104,8 +107,10 @@ async function fading(site: Site, open: Open): Promise<void> {
     const without: string[] = [];
     for (const page of [...PAGES, pageOf('index')]) {
       // A fade belongs to a way that a person goes, and not to an address typed anew.
-      await tab.evaluate((path) => void setTimeout(() => location.assign(path)), page.path);
-      await tab.waitForURL(site.origin + page.path);
+      const to = addressOf(page.path);
+      // Not at once: the answer to this call has to be back before its page goes.
+      await tab.evaluate((path) => void setTimeout(() => location.assign(path), 50), to);
+      await tab.waitForURL(site.origin + to);
       const way = await tab.waitForFunction(() => (window as unknown as { way?: { fades: boolean } }).way);
       if (!(await way.jsonValue())?.fades) without.push(page.path);
     }
@@ -277,8 +282,8 @@ async function longPicture(open: Open): Promise<void> {
   await tab.context().close();
 }
 
-const part = process.argv[2];
-for (const [name, where, drive] of [['pages', distSite, pages], ['site', distSite, whole], ['hooks', devSite, hooks]] as const) {
+const [, , part, folder] = process.argv;
+for (const [name, where, drive] of [['pages', () => distSite(folder), pages], ['site', () => distSite(folder), whole], ['hooks', devSite, hooks]] as const) {
   if (part && part !== name) continue;
   const site = await where();
   try {

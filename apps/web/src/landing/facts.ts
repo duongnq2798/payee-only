@@ -1,0 +1,55 @@
+// Every number and every name of a fact on the landing page, with the place it was read from. A test holds them against
+// those files, so a number that changes there has to change here.
+import { LIMITS } from '@payeeonly/session';
+
+/** README.md, "What is proven today": the contracts, and those of their tests that run on a fork of BNB Chain mainnet. */
+export const CONTRACT_TESTS = 121;
+export const FORK_TESTS = 7;
+/** README.md, the same row: single changes to the code of the contracts, one at a time (contracts/README.md lists them). */
+export const CODE_CHANGES = 49;
+/** README.md, "Library". */
+export const LIBRARY_TESTS = 1373;
+/** README.md, "App without its screens". */
+export const APP_TESTS = 1137;
+export const DEFECTS = 99;
+/** README.md, "Does the route take shielded ZEC?" (spikes/06-shielded-deposit-survey): payments of other people. */
+export const SURVEY = { credited: 472, of: 473, hours: 24 } as const;
+/** README.md, "Contracts can wait for a payment". */
+export const SALE_TESTS = 38;
+export const SHOP_TESTS = 29;
+
+/** docs/TERMS.md section 5: what the route charges more because this site uses it without a key, and the margin of a price. */
+export const ROUTE_WITHOUT_KEY_PERCENT = 0.25;
+export const MARGIN_PERCENT = 1;
+/** `LIMITS.priceMovePercent` of the session is 102: the amount on the screen and two percent more. */
+export const ASKED_AGAIN_PERCENT = 2;
+/** docs/TERMS.md section 5; `QUOTE_MAX_PERCENT_OF_INDICATIVE` of the library. */
+export const REFUSED_PERCENT = 10;
+/** docs/TERMS.md section 4. An estimate: no payment of ours has been measured. */
+export const MINUTES = { from: 8, to: 15 } as const;
+
+/** packages/verify-cli/README.md: how the command is called, and what it answers with. */
+export const VERIFY = 'node packages/verify-cli/dist/main.js "<receipt link>"';
+export const EXIT_CODES: ReadonlyArray<[code: number, meaning: string]> = [
+  [0, 'Paid on time from shielded funds'],
+  [1, 'Another final verdict, for example late, in part or refunded'],
+  [2, 'Not final yet, or a service did not answer'],
+  [3, 'A check contradicts the receipt'],
+];
+
+/** examples/README.md, "A contract", character for character. */
+export const SOLIDITY = `function isPaid(uint64 expiry, bytes32 refHash) public view returns (bool) {
+    bytes32 id = factory.invoiceId(Terms(token, seller, PRICE, expiry, refHash));
+    (uint256 totalPaid,,,) = factory.invoices(id);
+    return totalPaid >= PRICE;
+}`;
+
+export interface MainnetPayment {
+  /** "5.00 USDT, 28 Dec 2026" */
+  what: string;
+  zcashTxid: string;
+  /** The transaction that moved the USDT to the payee. */
+  settledIn: string;
+}
+/** Real payments, newest first, from evidence/g1. Empty: there is none yet, and the page says so in words. */
+export const PAYMENTS: readonly MainnetPayment[] = [];

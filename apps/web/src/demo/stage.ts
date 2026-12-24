@@ -1,0 +1,308 @@
+// Everything that the stage around a simulated page knows and does: what the wallet asks, which links there are, what goes
+// wrong on purpose, and the time. It has the shape of a session. What stands on the screen follows from view.ts.
+import { LIMITS, createLive, keyPrefix, readPayLink, type LinkView, type Ports, type Stop } from '@payeeonly/session';
+import type { SimulatedWorld } from '../ground/simulated.ts';
+import type { WorldValue } from '../ground/world.tsx';
+import { pathOf, type PageName } from '../pages.ts';
+import { deskFor, type Desk, type Question } from './desk.ts';
+import { paymentsIn } from './payments.ts';
+import { timelapse, type TimeState, type Wait } from './timelapse.ts';
+import { TROUBLES, troubleOf, type TroubleId } from './troubles.ts';
+
+export interface StageSnapshot {
+  page: PageName;
+  /** The site as a wallet names it. */
+  site: string;
+  /** Something stands behind the # of the address. */
+  opened: boolean;
+  /** What the wallet is asked now. */
+  question: Question | null;
+  /** How many requests this browser has made in the simulation. */
+  requests: number;
+  /** The newest of them, and the newest receipt. Null: there is none yet. */
+  request: string | null;
+  receipt: string | null;
+  /** What goes wrong on purpose. */
+  on: readonly TroubleId[];
+  time: TimeState;
+  wait: Wait;
+  /** An example is being made. */
+  making: boolean;
+  /** The example could not be made: this browser keeps nothing for the site, for example. */
+  failed: boolean;
+}
+
+/** The browser around the page, for what no port offers. */
+export interface Around {
+  site: string;
+  hash: () => string;
+  onHash: (listener: () => void) => Stop;
+  /** Another part behind the #, as a step that the back button takes back. */
+  open: (hash: string) => void;
+  go: (path: string) => void;
+  reload: () => void;
+  after: (ms: number, fn: () => void) => Stop;
+  /** Another simulation over the same storage: what makes an example meets none of the switches of this page. */
+  fresh: () => SimulatedWorld;
+  /** Milliseconds between two steps of the time that runs faster. */
+  every: number;
+}
+
+export interface Stage {
+  getSnapshot: () => StageSnapshot;
+  subscribe: (listener: () => void) => Stop;
+  desk: Desk;
+  /** On: from now on, or for the next payment. A press happens at once (troubles.ts). */
+  trouble: (id: TroubleId, on: boolean) => void;
+  holdTime: (held: boolean) => void;
+  /** What `wait` offers. */
+  goOn: () => void;
+  /** What this page offers where it is empty: a list, or a receipt. */
+  example: () => Promise<void>;
+  startOver: () => void;
+  /** Ends its timers. A page keeps its stage for as long as it stands. */
+  stop: () => void;
+}
+
+/** Apart from the records of the app and from the simulated world: neither of them knows the stage. */
+const KEPT = 'payeeonly.simulated-stage.v1';
+const BOOK = `${keyPrefix(true)}book`;
+interface Kept {
+  on: TroubleId[];
+  held: boolean;
+}
+
+/** The payer has time to see the question that is declined. */
+const DECLINES_AFTER_MS = 1_500;
+/** Well above LIMITS.priceMovePercent, and small enough to be believed. */
+const PRICE_MOVES = 4;
+
+export function stageFor(world: SimulatedWorld, page: PageName, around: Around): { world: WorldValue; stage: Stage } {
+  const { control, deployment } = world;
+  /** After "Start over" a payment that is still on the page must not write itself back. */
+  let closed = false;
+  const heard = new Set<() => void>();
+  const write = (change: () => void): void => {
+    if (closed) return;
+    change();
+    for (const l of heard) l();
+  };
+  const { store, route } = world.ports;
+  let price = 0;
+  const { ports, desk } = deskFor({
+    control,
+    ports: {
+      ...world.ports,
+      store: { ...store, set: (key, value) => write(() => store.set(key, value)), remove: (key) => write(() => store.remove(key)) },
+      route: {
+        tokens: () => route.tokens(),
+        status: (address) => route.status(address),
+        submitDeposit: (a) => route.submitDeposit(a),
+        quote(request) {
+          if (!request.dry && isOn('price')) {
+            control.movePrice((price += PRICE_MOVES));
+            turn('price', false);
+          }
+          return route.quote(request);
+        },
+      },
+    } satisfies Ports,
+  });
+  const at: WorldValue = { ...world, ports };
+
+  // ---- What the stage itself keeps, for every page of the simulation ----
+
+  const kept = (): Kept => {
+    try {
+      const k = JSON.parse(store.get(KEPT) ?? '') as Partial<Kept>;
+      return { on: TROUBLES.map((t) => t.id).filter((id) => k.on?.includes(id)), held: k.held === true };
+    } catch {
+      return { on: [], held: false };
+    }
+  };
+  const keep = (change: Partial<Kept>): void => {
+    try {
+      ports.store.set(KEPT, JSON.stringify({ ...kept(), ...change }));
+    } catch {
+      // Without storage a switch works for this page only, and nothing but the switches is lost.
+    }
+  };
+  let on = kept().on;
+  const isOn = (id: TroubleId): boolean => on.includes(id);
+  /** Brings the simulation to what is switched on, also when another tab has switched it. */
+  function apply(): void {
+    for (const { id, how } of TROUBLES) {
+      if (typeof how !== 'object') continue;
+      if (isOn(id)) control.set(how.switch);
+      else if (control.faults().includes(how.switch)) control.clear(how.switch);
+    }
+  }
+  function turn(id: TroubleId, to: boolean): void {
+    on = TROUBLES.map((t) => t.id).filter((x) => (x === id ? to : isOn(x)));
+    keep({ on });
+    apply();
+    show();
+  }
+
+  // ---- What it shows ----
+
+  const readable = <T>(read: () => T, otherwise: T): T => {
+    try {
+      return read();
+    } catch {
+      return otherwise;
+    }
+  };
+  const links = (): string[] => readable(() => (JSON.parse(store.get(BOOK) ?? '[]') as Array<{ payLink: string }>).map((e) => e.payLink), []);
+  const time = timelapse({
+    at,
+    advance: control.advance,
+    after: around.after,
+    every: around.every,
+    asked: () => desk.question()?.ask === 'pay',
+    held: () => kept().held,
+    changed: () => show(),
+  });
+  const now = (): Omit<StageSnapshot, 'making' | 'failed'> => {
+    const requests = links();
+    return {
+      page,
+      site: around.site,
+      opened: around.hash().length > 1,
+      question: desk.question(),
+      requests: requests.length,
+      request: requests.at(-1) ?? null,
+      receipt: paymentsIn(at).find((p) => p.receipt !== null)?.receipt ?? null,
+      on,
+      time: time.state(),
+      wait: time.wait(),
+    };
+  };
+  const live = createLive<StageSnapshot>({ ...now(), making: false, failed: false });
+  function show(): void {
+    live.set(now());
+  }
+  const look = (): void => {
+    show();
+    time.look();
+  };
+
+  // ---- What a person can do ----
+
+  /** Loads the page anew. While the wallet is asked the browser would hold the page back: the question is declined first. */
+  function leave(go: () => void): void {
+    const asked = desk.question() !== null;
+    desk.answer(false);
+    around.after(asked ? 100 : 0, go);
+  }
+  /** The request on the page, or the newest one: what somebody else pays a part of. */
+  function requestHere(): Extract<LinkView, { at: 'ok' }> | null {
+    for (const link of [around.hash(), ...links().reverse()]) {
+      const read = readPayLink(link, deployment, ports.page.origin);
+      if (read.at === 'ok') return read;
+    }
+    return null;
+  }
+  function payPart(): void {
+    const request = requestHere();
+    if (!request) return;
+    const { amount } = request.terms;
+    const whole = 10n ** 18n;
+    const third = amount / 3n;
+    control.transfer(request.invoiceAddress, third > whole ? (third / whole) * whole : third);
+  }
+
+  let declining: Stop = () => {};
+  desk.subscribe(() => {
+    const question = desk.question();
+    declining();
+    if (question?.ask === 'pay' && isOn('declines')) {
+      declining = around.after(DECLINES_AFTER_MS, () => {
+        turn('declines', false);
+        desk.answer(false);
+      });
+    }
+    look();
+  });
+  heard.add(look);
+  const stops = [
+    around.onHash(show),
+    ports.page.onVisible(look),
+    // Other tabs. The world itself changes with every step of the time: that is no news for the stage.
+    store.onChange((key) => {
+      if (key !== null && key !== KEPT && !key.startsWith(keyPrefix(true))) return;
+      on = kept().on;
+      apply();
+      look();
+    }),
+  ];
+  apply();
+  time.look();
+
+  return {
+    world: at,
+    stage: {
+      getSnapshot: live.get,
+      subscribe: live.subscribe,
+      desk: {
+        ...desk,
+        answer(approved) {
+          // A stop was meant for the payment before.
+          if (approved && desk.question()?.ask === 'pay') keep({ held: false });
+          desk.answer(approved);
+        },
+      },
+      trouble(id, to) {
+        const { how, reloads } = troubleOf(id);
+        if (how === 'press') payPart();
+        else turn(id, to);
+        const asked = desk.question() !== null;
+        // The page looks at the bridge again when its last look is old enough.
+        if (id === 'bridge' && page === 'demo/pay' && !asked) control.advance(LIMITS.bridgeMaxAgeMs);
+        if (reloads.includes(page)) leave(around.reload);
+        else time.look();
+      },
+      holdTime(held) {
+        keep({ held });
+        if (!held) time.run();
+      },
+      goOn() {
+        const wait = time.wait();
+        if (wait === null) return;
+        keep({ held: false });
+        if ('until' in wait) time.move();
+        else time.run();
+      },
+      async example() {
+        if (live.get().making) return;
+        live.set({ making: true, failed: false });
+        try {
+          // It makes real payments with the session of the payer, which no other press on these pages needs: loaded at this one.
+          const { fillList, makeReceipt } = await import('../example/list.ts');
+          if (page === 'demo/requests') {
+            await fillList(around.fresh());
+            return around.reload();
+          }
+          around.open(new URL(await makeReceipt(around.fresh())).hash);
+          live.set({ making: false });
+        } catch {
+          live.set({ making: false, failed: true });
+        }
+        look();
+      },
+      startOver() {
+        leave(() => {
+          closed = true;
+          control.reset();
+          for (const key of store.keys()) if (key === KEPT || key.startsWith(keyPrefix(true))) store.remove(key);
+          around.go(pathOf('demo/new'));
+        });
+      },
+      stop() {
+        time.stop();
+        declining();
+        for (const s of stops) s();
+      },
+    },
+  };
+}

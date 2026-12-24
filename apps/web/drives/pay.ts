@@ -1,0 +1,483 @@
+// Drives the page of the payer in Chrome. `tsx drives/pay.ts <part> [name or width …]` runs one part.
+// Over every state on /_states:
+//   list      every state comes to its sheet, and nothing goes wrong on the way
+//   axe       no finding of axe-core at 390 and at 1440, with everything unfolded
+//   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
+//   still     the main action stands at one place in all states that follow each other without a press on this page
+//   pictures  of every state at three widths, into the folder of `--out`, and with `--unfolded` of what is folded, too
+// Over /demo/pay, a person who pays:
+//   good      from the link to the settled payment, with every place of the main action on the way
+//   keyboard  the same without a pointer and with reduced motion, and what a reader hears
+//   declined, price, lost, unsynced, expires, bridge, refund    the ways that end or turn elsewhere
+//   reload    in every state after the press
+//   tabs      two of them, the back button, and another link in the same tab
+import { resolve } from 'node:path';
+import type { Page } from 'playwright-core';
+import { DESKTOP, PHONE, TABLET, shot, type Open, type View } from './harness.ts';
+import { atRest, flag, moving, namesAsked, out, run, see, statesOf, unfold, viewsOf, type Parts } from './part.ts';
+
+const unfolded = flag('--unfolded');
+const { show, each, parts } = statesOf('pay');
+
+const actionAt = (page: Page): Promise<number> => page.$eval('.action', (e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
+
+/** What comes one after the other while nobody presses anything on this page. */
+const RUNS: readonly string[][] = [
+  ['static', 'absent-phone', 'absent-other-browser'],
+  ['checking', 'looking', 'found', 'connecting', 'wrong-network'],
+  ['quote-asking', 'ready', 'ready-eight-digits', 'history-found', 'history-unreadable'],
+  ['ready', 'preparing', 'wallet', 'wallet-overdue', 'sent', 'seen', 'converting', 'delivered', 'settled'],
+];
+
+// ---- A person on /demo/pay ----
+
+const MINUTE = 60_000;
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const mainButton = (page: Page) => page.locator('.action > .button');
+
+/** The words in the place of the main action, once they stand there. */
+const stands = async (page: Page, words: string): Promise<void> => {
+  await page
+    .waitForFunction((w) => [...document.querySelectorAll('.action .action-text, .action > .button, .action > .button .labels > :not([aria-hidden])')].some((e) => (e.textContent ?? '').replaceAll('\u00a0', ' ').startsWith(w)), words)
+    .catch(async () => {
+      throw new Error(`"${words}" does not come. There stands: ${(await page.locator('.sheet').innerText()).replace(/\s+/g, ' ').slice(0, 900)}`);
+    });
+};
+const word = async (page: Page, is: string): Promise<void> => {
+  await page.waitForFunction((w) => document.querySelector('.sheet-head > div')?.textContent === w, is).catch(async () => {
+    throw new Error(`the word "${is}" does not come. There stands: ${(await page.locator('.sheet').innerText()).replace(/\s+/g, ' ').slice(0, 900)}`);
+  });
+};
+const says = async (page: Page, text: string): Promise<void> => {
+  await page.waitForFunction((t) => (document.querySelector('main') as HTMLElement).innerText.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ').includes(t), text).catch(async () => {
+    throw new Error(`"${text}" does not come. There stands: ${(await page.locator('.sheet').innerText()).replace(/\s+/g, ' ').slice(0, 900)}`);
+  });
+};
+const set = (page: Page, fault: string): Promise<void> => page.evaluate((f) => window.simulation?.set(f as never), fault);
+const clear = (page: Page): Promise<void> => page.evaluate(() => window.simulation?.clear());
+const advance = (page: Page, ms: number): Promise<void> => page.evaluate((t) => window.simulation?.advance(t), ms);
+const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => document.querySelector('.action > .button[data-kind="public"]:not([aria-disabled])'));
+
+/** Opens a request of its own, and goes as far as the wallet is found. */
+async function arrive(open: Open, view: View = DESKTOP): Promise<{ page: Page; problems: string[] }> {
+  // The page without a link makes one and loads itself anew, so the link comes from another page.
+  const opened = await open('/demo/new', view);
+  const link = await opened.page.evaluate(async () => {
+    const load = (path: string): Promise<Record<string, (...a: unknown[]) => unknown>> => import(/* @vite-ignore */ path);
+    const { makeRequest } = await load('/src/example/example.ts');
+    const { simulatedWorld } = await load('/src/ground/simulated.ts');
+    return ((await makeRequest?.(simulatedWorld?.())) as { payLink: string }).payLink;
+  });
+  await opened.page.goto(link);
+  await stands(opened.page, 'Connect Noir Wallet');
+  return opened;
+}
+async function connect(page: Page): Promise<void> {
+  await mainButton(page).click();
+  await button(page, 'Approve').click();
+  await page.getByRole('checkbox', { name: 'I accept the terms of use' }).check();
+}
+async function readyToPay(open: Open, view?: View): Promise<{ page: Page; problems: string[] }> {
+  const opened = await arrive(open, view);
+  await connect(opened.page);
+  await ready(opened.page);
+  return opened;
+}
+async function pay(page: Page, answer: 'Approve' | 'Decline' = 'Approve'): Promise<void> {
+  await mainButton(page).click();
+  await word(page, 'At the wallet');
+  await button(page, answer).click();
+}
+/** Opens the way out of an unclear payment, confirms the points, and gives it up. */
+async function giveUp(page: Page, myself: boolean): Promise<void> {
+  await page.locator('summary', { hasText: 'The wallet did not send it' }).click();
+  for (const name of [/finished syncing/, /Activity shows no entry/, /balance is as high/]) await page.getByRole('checkbox', { name }).check();
+  if (myself) {
+    await stands(page, 'Do not pay again yet');
+    await page.getByRole('checkbox', { name: /I declined this payment/ }).check();
+  }
+  await stands(page, 'Give this payment up');
+  await mainButton(page).click();
+  await says(page, 'You gave up the first payment');
+  await ready(page);
+}
+/** The payee settles, on another page of the same simulated world. */
+const settle = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    const load = (path: string): Promise<Record<string, (...a: unknown[]) => unknown>> => import(/* @vite-ignore */ path);
+    const { simulatedWorld } = await load('/src/ground/simulated.ts');
+    const { settleRequests } = await load('/src/example/example.ts');
+    const { readPayLink } = await load('/@id/@payeeonly/session');
+    const world = simulatedWorld?.() as { deployment: unknown };
+    await settleRequests?.(world, [readPayLink?.(window.location.hash, world.deployment, `${window.location.origin}/demo`)]);
+  });
+
+/** Every place of the main action and every word at the head, in every frame from now on: simulated time runs fast, and a state may stand for a moment only. */
+async function watch(page: Page): Promise<() => Promise<{ places: number[]; words: string[] }>> {
+  await page.evaluate(() => {
+    const seen = { places: [] as number[], words: [] as string[] };
+    const keep = <T,>(list: T[], value: T): void => void (list.at(-1) !== value && list.push(value));
+    const look = (): void => {
+      const e = document.querySelector('.action');
+      if (e) keep(seen.places, Math.round(e.getBoundingClientRect().top + window.scrollY));
+      keep(seen.words, document.querySelector('.sheet-head > div')?.textContent ?? '');
+      requestAnimationFrame(look);
+    };
+    look();
+    Object.assign(window, { seenHere: seen });
+  });
+  return () => page.evaluate(() => (window as unknown as { seenHere: { places: number[]; words: string[] } }).seenHere);
+}
+const AFTER = ['Sent', 'Seen on Zcash', 'Converting', 'Arrived'];
+/** The wallet has sent, and the page follows: whichever word stands there by now. */
+const followed = (page: Page): Promise<void> => stands(page, 'Copy the receipt link');
+
+const PARTS: Parts = {
+  ...parts,
+
+  async still(open) {
+    for (const view of [PHONE, TABLET, DESKTOP]) {
+      const { page } = await open('/_states', view);
+      for (const run of RUNS) {
+        const places: Record<string, number> = {};
+        for (const name of run) {
+          await show(page, name);
+          places[name] = await actionAt(page);
+        }
+        const first = places[run[0] ?? ''];
+        see(`the main action at ${view.width}`, places, Object.fromEntries(run.map((name) => [name, first])));
+      }
+      await page.context().close();
+    }
+  },
+
+  pictures: (open) =>
+    each(open, [PHONE, TABLET, DESKTOP], async (page, name, { width }) => {
+      if (unfolded) await unfold(page);
+      await shot(page, resolve(out, `${name}${unfolded ? '-unfolded' : ''}-${width}.png`));
+    }),
+
+  // ---- A person who pays ----
+
+  async good(open) {
+    for (const view of viewsOf([PHONE, DESKTOP])) {
+      const { page, problems } = await arrive(open, view);
+      see('the head before the press', await page.locator('.sheet-head > div').count(), 0);
+      await mainButton(page).click();
+      await stands(page, 'Answer in the wallet window');
+      await button(page, 'Approve').click();
+      await stands(page, 'Pay from shielded ZEC');
+      see('why the button is off', await page.locator('.action .reason').innerText(), 'Accept the terms of use first');
+      await page.getByRole('checkbox', { name: 'I accept the terms of use' }).check();
+      await ready(page);
+      await says(page, 'No public history seen');
+      const amount = await page.locator('.body-view:not([data-room]):not([data-leaving]) .amount').first().innerText();
+      const seen = await watch(page);
+      await mainButton(page).click();
+      await word(page, 'At the wallet');
+      await says(page, 'Keep this page open until the wallet has answered.');
+      await atRest(page);
+      await page.waitForTimeout(700);
+      const shown = await page.evaluate(() => {
+        const here = document.activeElement as HTMLElement;
+        return { focus: here.className, top: here.getBoundingClientRect().top, bottom: here.getBoundingClientRect().bottom, atEnd: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1, scrolled: window.scrollY, addresses: [...document.querySelectorAll('.body-view:not([data-room]) .groups, section[aria-label="Simulated wallet"] .groups')].map((e) => e.textContent), low: document.querySelector('.body-view:not([data-room]) .groups')?.getBoundingClientRect().bottom ?? 0, high: document.querySelector('section[aria-label="Simulated wallet"] h2')?.getBoundingClientRect().top ?? 0 };
+      });
+      see('the focus is at what has to be compared', shown.focus, 'body-view');
+      if (shown.top < 0 || (shown.top > 130 && !shown.atEnd)) see(`the text is at the top of the window at ${view.width}`, shown, '0 to 130');
+      see('page and wallet show the same address', new Set(shown.addresses).size, 1);
+      if (namesAsked().includes('shot')) await shot(page, resolve(out, `at-wallet-${view.width}.png`), false);
+      if (view === PHONE && shown.low > shown.high) see('the wallet covers the address', shown.low, shown.high);
+      await says(page, amount);
+      await button(page, 'Approve').click();
+      await followed(page);
+      await says(page, 'You can close this page. The payment goes on, and this browser remembers it.');
+      await word(page, 'Arrived');
+      await says(page, 'The payee settles it from the list of requests, and anyone can settle it from the receipt.');
+      await settle(page);
+      await advance(page, MINUTE);
+      await word(page, 'Settled');
+      await says(page, '48.50 USDT reached the payee');
+      await atRest(page);
+      const { places, words } = await seen();
+      see(`the places of the main action at ${view.width}`, places.length, 1);
+      const order = ['', 'At the wallet', ...AFTER, 'Settled'];
+      see(`the words at ${view.width} come in their order`, words, order.filter((w) => words.includes(w)));
+      if (words.length < 6) see(`the words at ${view.width}`, words, order);
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.locator('.action > .button').click();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      see('the receipt link', [copied.includes('/demo/r#v1.'), copied === (await page.getByRole('link', { name: 'Open it' }).getAttribute('href'))], [true, true]);
+      see(`the console at ${view.width}`, problems, []);
+      await page.context().close();
+    }
+  },
+
+  async keyboard(open) {
+    const { page, problems } = await arrive(open, { ...PHONE, reducedMotion: true });
+    const said = await page.evaluateHandle(() => {
+      const list: string[] = [];
+      new MutationObserver((all) => {
+        for (const m of all) for (const n of m.addedNodes) list.push(n.textContent ?? '');
+      }).observe(document.querySelector('[aria-live="polite"]') as Node, { childList: true });
+      return list;
+    });
+    /** The next stop with this name, by Tab alone. */
+    const to = async (name: string): Promise<void> => {
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press('Tab');
+        const here = await page.evaluate(() => {
+          const e = document.activeElement as HTMLElement;
+          return e.innerText || (e.closest('label') as HTMLElement | null)?.innerText || '';
+        });
+        if (here.trim().startsWith(name)) return;
+      }
+      throw new Error(`no stop is called ${name}`);
+    };
+    const focus = (): Promise<string> => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : (document.activeElement as HTMLElement).innerText.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ').trim()));
+    await to('Connect Noir Wallet');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('text=Connect to this site?');
+    await page.waitForTimeout(300);
+    await to('Approve');
+    await page.keyboard.press('Enter');
+    await stands(page, 'Pay from shielded ZEC');
+    see('the focus after the wallet was connected', await focus(), 'Pay from shielded ZEC');
+    await page.evaluate(() => (document.querySelector('main') as HTMLElement).focus());
+    await to('I accept the terms');
+    await page.keyboard.press('Space');
+    await ready(page);
+    await to('Use another address of mine');
+    await to('More about the amount');
+    await to('Pay from shielded ZEC');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('text=Send this payment?');
+    await page.waitForTimeout(300);
+    await to('Approve');
+    await page.keyboard.press('Enter');
+    await followed(page);
+    await page.waitForTimeout(100);
+    if ((await focus()) === 'nothing') see('the focus after the wallet has sent', 'nothing', 'a place on the sheet');
+    await word(page, 'Arrived');
+    await page.waitForTimeout(300);
+    see('what goes on moving with reduced motion', await moving(page), 0);
+    const all = await said.evaluate((list) => list);
+    // In simulated time a word may be overtaken before it is read out. None is said twice, and none after a later one.
+    const ours = ['Ready to pay', 'At the wallet', ...AFTER];
+    const words = all.filter((t) => ours.includes(t));
+    see('what a reader hears of the payment, once each', words, ours.filter((w) => words.includes(w)));
+    for (const must of ['Ready to pay', 'At the wallet', 'Arrived']) if (!words.includes(must)) see('a reader hears', words, must);
+    console.log(`heard: ${all.join(' / ')}`);
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async declined(open) {
+    const { page, problems } = await arrive(open);
+    await mainButton(page).click();
+    await button(page, 'Decline').click();
+    await says(page, 'The wallet did not connect');
+    await connect(page);
+    await ready(page);
+    await pay(page, 'Decline');
+    await says(page, 'Nothing was sent. You can press Pay again.');
+    await ready(page);
+    await pay(page);
+    await followed(page);
+    see('the notice is gone', await page.locator('.notice').count(), 0);
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async price(open) {
+    const { page, problems } = await readyToPay(open);
+    const youSend = (): Promise<string> => page.locator('.body-view:not([data-room]):not([data-leaving]) .amount').first().innerText();
+    const before = await youSend();
+    await page.evaluate(() => window.simulation?.movePrice(4));
+    await mainButton(page).click();
+    await says(page, 'It costs 4.0% more than you saw.');
+    const now = (await mainButton(page).innerText()).replace('Pay', '').trim();
+    await button(page, 'Not now').click();
+    await stands(page, 'Pay from shielded ZEC');
+    await ready(page);
+    await atRest(page);
+    const after = await youSend();
+    if (after === before || !after.replace(/\s/g, ' ').startsWith(now.replace(/\s/g, ' '))) see('the amount after "Not now"', after, now);
+    // The amount that stands there now was seen: no second question, and it is the one at the wallet.
+    await pay(page, 'Decline');
+    await says(page, 'You can press Pay again.');
+    // The balance that the wallet does not name, in the same way.
+    await ready(page);
+    await set(page, 'maximum-unreadable');
+    await mainButton(page).click();
+    await stands(page, 'Ask the wallet anyway');
+    await mainButton(page).click();
+    await word(page, 'At the wallet');
+
+    const other = await readyToPay(open);
+    await other.page.evaluate(() => window.simulation?.movePrice(4));
+    await mainButton(other.page).click();
+    await stands(other.page, `Pay ${now.replace(/\s/g, ' ')}`);
+    await mainButton(other.page).click();
+    await word(other.page, 'At the wallet');
+    await says(other.page, now.replace(/\s/g, ' '));
+    see('the console', [...problems, ...other.problems], []);
+  },
+
+  async lost(open) {
+    const { page, problems } = await readyToPay(open);
+    await set(page, 'wallet-answer-lost');
+    await pay(page);
+    await word(page, 'Not known yet');
+    await stands(page, 'Do not pay again yet');
+    see('nothing orange can be pressed', await page.locator('[data-kind="public"]').count(), 0);
+    await page.getByRole('textbox', { name: 'Transaction id' }).fill('not an id');
+    await button(page, 'Follow this transaction').click();
+    await says(page, 'This is not a transaction id.');
+    await advance(page, 2 * MINUTE);
+    await stands(page, 'Copy the receipt link');
+    await word(page, 'Converting');
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async unsynced(open) {
+    const { page, problems } = await readyToPay(open);
+    await set(page, 'wallet-not-synced');
+    await pay(page);
+    await word(page, 'Not known yet');
+    await says(page, 'The route has seen no deposit yet');
+    await clear(page);
+    await giveUp(page, true);
+    await pay(page);
+    await followed(page);
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async expires(open) {
+    const { page, problems } = await readyToPay(open);
+    await set(page, 'wallet-expires');
+    await pay(page);
+    await followed(page);
+    for (let i = 0; i < 24 && (await page.locator('.sheet-head > div').innerText()) === 'Sent'; i++) {
+      await advance(page, 5 * MINUTE);
+      await page.waitForTimeout(400);
+    }
+    await word(page, 'Not known yet');
+    await says(page, 'its time to be mined should be over');
+    await clear(page);
+    await giveUp(page, false);
+    await pay(page);
+    await followed(page);
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async bridge(open) {
+    const { page, problems } = await arrive(open);
+    await set(page, 'bridge-still');
+    await connect(page);
+    await says(page, 'The bridge that credits ZEC has recorded nothing');
+    await page.waitForFunction(() => document.querySelector('.action .reason')?.textContent === 'The bridge stands still: see above');
+    const pays = page.getByRole('checkbox', { name: 'Pay all the same' });
+    await pays.check();
+    await ready(page);
+    await pays.uncheck();
+    see('off again', await mainButton(page).getAttribute('aria-disabled'), 'true');
+    await pays.check();
+    await pay(page);
+    await followed(page);
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async refund(open) {
+    const { page, problems } = await readyToPay(open);
+    await set(page, 'route-refund');
+    await pay(page);
+    await word(page, 'Refunded');
+    await says(page, 'less its fee. Look there before you pay again.');
+    await button(page, 'Copy the receipt link').waitFor();
+    await clear(page);
+    await mainButton(page).click();
+    await ready(page);
+    await pay(page);
+    await followed(page);
+    see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async reload(open) {
+    const { page, problems } = await readyToPay(open);
+    const asked: string[] = [];
+    page.on('dialog', (d) => {
+      asked.push(d.type());
+      void d.accept();
+    });
+    const again = async (): Promise<void> => {
+      await page.reload();
+      await page.waitForSelector('.sheet-head > div');
+    };
+    await mainButton(page).click();
+    await word(page, 'At the wallet');
+    await again();
+    see('the browser asks before the page at the wallet is left', asked, ['beforeunload']);
+    await word(page, 'Not known yet');
+    await again();
+    await word(page, 'Not known yet');
+    await giveUp(page, true);
+    await pay(page);
+    await followed(page);
+    const at = async (): Promise<string> => (await page.locator('.sheet-head > div').innerText()).trim();
+    const met = new Set<string>();
+    for (let had = await at(); had !== 'Arrived'; had = await at()) {
+      met.add(had);
+      await again();
+      await followed(page);
+      const has = await at();
+      if (AFTER.indexOf(has) < AFTER.indexOf(had)) see(`after a reload in ${had}`, has, had);
+      await page.waitForTimeout(700);
+    }
+    console.log(`loaded anew in ${[...met].join(', ')}`);
+    await again();
+    await word(page, 'Arrived');
+    await settle(page);
+    await advance(page, MINUTE);
+    await word(page, 'Settled');
+    await again();
+    await word(page, 'Settled');
+    see('the browser asked once', asked.length, 1);
+    see('the console', problems.filter((p) => !p.startsWith('failed: ')), []);
+    await page.context().close();
+  },
+
+  async tabs(open) {
+    const { page, problems } = await readyToPay(open);
+    const link = page.url();
+    const second = await page.context().newPage();
+    // The wallet knows this site by now, and the terms were accepted: the second tab comes to the amount by itself.
+    await second.goto(link);
+    await ready(second);
+    await mainButton(page).click();
+    await word(page, 'At the wallet');
+    await second.bringToFront();
+    await stands(second, 'Another tab is at the wallet');
+    await page.bringToFront();
+    await button(page, 'Approve').click();
+    await followed(page);
+    await second.bringToFront();
+    await stands(second, 'Copy the receipt link');
+    // Another link in the same tab loads the document anew, and back leads to the first request.
+    const before = await second.evaluate(() => Object.assign(window, { same: true }) && performance.timeOrigin);
+    await second.evaluate(() => void (window.location.hash = '#v1.another'));
+    await stands(second, 'There is nothing to pay');
+    if ((await second.evaluate(() => performance.timeOrigin)) === before) see('the document', 'the same', 'a new one');
+    await second.goBack();
+    await stands(second, 'Copy the receipt link');
+    see('the console', problems, []);
+    await page.context().close();
+  },
+};
+
+await run(PARTS);

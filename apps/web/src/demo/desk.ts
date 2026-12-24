@@ -5,7 +5,8 @@ import type { SimulationControl } from '@payeeonly/session/sim';
 
 export type Question =
   | { ask: 'connect' }
-  | { ask: 'pay'; to: string; amount: string }
+  /** `fee`: what the wallet names as the network fee, in ZEC. Null: it named none. */
+  | { ask: 'pay'; to: string; amount: string; fee: string | null }
   | { ask: 'settle'; tx: EvmTx };
 
 export interface Desk {
@@ -40,13 +41,18 @@ export function deskFor({ ports, control }: { ports: Ports; control: SimulationC
     }
   }
   const { wallet, evm } = ports;
+  /** Of the answer about the most that can be sent, only the fee is taken: nobody shows a maximum (docs/SESSION.md, P1). */
+  const feeTo = async (to: string): Promise<string | null> => {
+    const answer = (await wallet.maximum(to).catch(() => null)) as { fee?: unknown } | null;
+    return typeof answer?.fee === 'string' ? answer.fee : null;
+  };
   return {
     ports: {
       ...ports,
       wallet: {
         ...wallet,
         connect: () => pass({ ask: 'connect' }, 'wallet-connect-declined', () => wallet.connect()),
-        send: (a) => pass({ ask: 'pay', to: a.to, amount: a.amount }, 'wallet-declined', () => wallet.send(a)),
+        send: async (a) => pass({ ask: 'pay', to: a.to, amount: a.amount, fee: await feeTo(a.to) }, 'wallet-declined', () => wallet.send(a)),
       },
       evm: {
         ...evm,

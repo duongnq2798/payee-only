@@ -1,0 +1,77 @@
+import { useEffect, useRef } from 'react';
+import { useAnnounce } from '../ground/announce.tsx';
+import { Address, Button, Facts } from '../kit/index.ts';
+import type { WalletView } from './view.ts';
+
+const TITLE = 'Simulated wallet';
+
+/**
+ * A wallet is a window of its own: whoever goes by keyboard is in it as soon as it asks, and back at the same place after
+ * the answer. A person with a mouse loses no place.
+ */
+function useWindow(asks: boolean) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!asks) return;
+    const before = document.activeElement;
+    if (!(before instanceof HTMLElement) || !before.matches(':focus-visible')) return;
+    place.current?.focus({ preventScroll: true });
+    return () => {
+      const here = document.activeElement;
+      if (before.isConnected && (here === document.body || place.current?.contains(here))) before.focus({ preventScroll: true });
+    };
+  }, [asks]);
+  return place;
+}
+
+const Title = () => <p className="text-small text-ink-2">{TITLE}</p>;
+
+/**
+ * The place of the question: in the window, wherever the page stands, because a sheet can be longer than the window. In a
+ * narrow one it takes at most the lower half. In a wide one it lies over the column that is not the sheet.
+ */
+const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-1 min-[60rem]:px-frame';
+const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-3 min-[60rem]:max-h-[80dvh] min-[60rem]:max-w-[calc(50%-1.5rem)] min-[60rem]:rounded-t-sheet min-[60rem]:border-x min-[60rem]:px-4 min-[60rem]:shadow-float';
+const RISES = 'transition-transform duration-240 starting:translate-y-full';
+
+export function Wallet({ view, answer }: { view: WalletView; answer: (approved: boolean) => void }) {
+  const asks = view.at === 'asks';
+  const place = useWindow(asks);
+  useAnnounce(asks ? `${TITLE}. ${view.asks}` : null);
+  return (
+    <section aria-label={TITLE} className="rounded-sheet border border-dashed border-ink p-4">
+      <Title />
+      <p>{asks ? 'It asks you now, at the lower edge of the window.' : view.says}</p>
+      {asks && (
+        <div className={PLACE}>
+          <div ref={place} tabIndex={-1} className={`${CARD} ${RISES}`}>
+            <div>
+              <Title />
+              <h2 className="text-title">{view.asks}</h2>
+            </div>
+            {/* The name over the value: an address then breaks into the same rows as on the sheet. */}
+            {view.facts.length > 0 && (
+              <dl className="grid gap-2 border-y border-line py-3">
+                {view.facts.map(({ name, value, address }) => (
+                  <div key={name}>
+                    <dt className="text-small text-ink-2">{name}</dt>
+                    <dd className="text-lead">{address ? <Address address={value} whole /> : value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <Facts as="line" facts={view.also} />
+            <p className="text-small">{view.note}</p>
+            {/* In a low window the facts scroll and the two answers stay. */}
+            <p className="sticky bottom-0 grid grid-cols-2 gap-3 bg-ground pb-3 min-[60rem]:pb-4">
+              <Button onPress={() => answer(true)}>Approve</Button>
+              <Button kind="outline" onPress={() => answer(false)}>
+                Decline
+              </Button>
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

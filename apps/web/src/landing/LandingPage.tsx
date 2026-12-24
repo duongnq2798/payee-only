@@ -1,13 +1,9 @@
 import type { PageProps } from '../ground/page.ts';
-import { Placeholder } from '../ground/placeholder.tsx';
+import { LandingScreen } from './LandingScreen.tsx';
+import { useHero } from './useHero.ts';
 
-/** A stub: package W5 of docs/WEB.md builds it. */
-export function LandingPage({ name, band, beside }: PageProps) {
-  return (
-    <>
-      {band}
-      <Placeholder page={name} />
-      {beside}
-    </>
-  );
+/** The page `/`. It has no world: the example makes one of its own in memory, with the first press. */
+export function LandingPage({ name, band }: PageProps) {
+  const { snapshot, actions } = useHero();
+  return <LandingScreen name={name} band={band} hero={snapshot} actions={actions} />;
 }

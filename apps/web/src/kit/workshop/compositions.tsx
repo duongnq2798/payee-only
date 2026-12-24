@@ -93,7 +93,7 @@ const terms = (
     on="on BNB Chain"
     crossed="drawn"
     facts={[
-      { name: 'Pay to', value: <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> },
+      { name: "The payee's wallet", value: <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> },
       { name: 'Expires', value: EXPIRES },
     ]}
   />
@@ -156,7 +156,7 @@ export function Payment({ from }: { from: number | null }) {
           { name: 'You send', value: <Amount size="lead" value="0.0692" unit="ZEC" token="zec" /> },
           { name: 'The payee receives exactly', value: <Amount size="lead" value="48.50" unit="USDT" token="usdt" /> },
           { name: 'Refund address', value: <Address address={REFUND} name="Refund address" copy={copyText} /> },
-          { name: 'Its public history', value: <Mark state="done">None seen</Mark> },
+          { name: 'Its history', value: <Mark state="done">No public history seen</Mark> },
         ]}
       />
       <Tick checked={accepted} onChange={setAccepted}>
@@ -167,7 +167,7 @@ export function Payment({ from }: { from: number | null }) {
   return (
     <div className="grid gap-4">
       <Sheet
-        title="Pay this request"
+        title="Request"
         state={now ? <Mark state={now.mark}>{now.word}</Mark> : 'Example'}
         band={<Band title={now ? 'Everyone can see' : 'Everyone will see'} facts={everyone(now?.facts ?? 0, now !== undefined)} />}
       >

@@ -1,0 +1,118 @@
+// What stands in the band and beside the sheet: it follows from the snapshot of the stage, and from nothing else.
+import { clock, zec } from '../ground/format.ts';
+import { pathOf, type PageName } from '../pages.ts';
+import type { StageSnapshot } from './stage.ts';
+import { TROUBLES, type Trouble } from './troubles.ts';
+
+export interface Stop {
+  text: string;
+  /** Where it leads. Null: not known yet, as in the static HTML. */
+  href: string | null;
+  current: boolean;
+  /** Why there is nothing to lead to, and the way to an example. */
+  none: { why: string; way: string; href: string } | null;
+}
+export interface BandView {
+  tour: Stop[];
+  /** What the time does, in place of the tour, and the press that changes it. */
+  time: { says: string; short: string; press: string; held: boolean } | null;
+}
+
+/** Without the origin and `/demo`: a link of this site, whatever its host is called. */
+const local = (link: string): string => link.replace(/^https?:\/\/[^/]+/, '');
+
+export function bandOf(page: PageName, s: StageSnapshot | null): BandView {
+  const tour: Stop[] = [
+    { text: 'The payee asks', href: pathOf('demo/new'), current: page === 'demo/new' || page === 'demo/requests', none: null },
+    {
+      text: 'The payer pays',
+      href: s?.request ? local(s.request) : null,
+      current: page === 'demo/pay',
+      none: s && !s.request ? { why: 'Nobody has asked for money yet. Make a request, or take an example.', way: 'Open the example', href: pathOf('demo/pay') } : null,
+    },
+    {
+      text: 'Anyone checks',
+      href: s?.receipt ? local(s.receipt) : null,
+      current: page === 'demo/r',
+      none: s && !s.receipt ? { why: 'Nobody has paid yet. The receipt exists once the wallet has sent the payment.', way: 'Take an example', href: pathOf('demo/r') } : null,
+    },
+  ];
+  if (!s || s.time === 'off') return { tour, time: null };
+  return {
+    tour,
+    time:
+      s.time === 'running'
+        ? { says: 'Time runs faster here: a minute in about a second.', short: 'A minute in about a second', press: 'Stop', held: true }
+        : { says: 'Time runs as it does outside: a payment takes about eight minutes.', short: 'Time runs as it does outside', press: 'Go on faster', held: false },
+  };
+}
+
+export type WalletView =
+  | { at: 'idle'; says: string }
+  /** `facts`: what a person compares. `also`: what the wallet names besides. */
+  | { at: 'asks'; asks: string; facts: Array<{ name: string; value: string; address?: true }>; also: Array<{ name: string; value: string }>; note: string };
+
+const IDLE: Partial<Record<PageName, string>> = {
+  'demo/new': 'A request needs no wallet.',
+  'demo/pay': 'Nothing to approve. It asks here when you connect and pay.',
+};
+
+export function walletOf(page: PageName, s: StageSnapshot | null): WalletView {
+  const q = s?.question;
+  if (!s || !q) return { at: 'idle', says: IDLE[page] ?? 'Nothing to approve. It asks here when you settle.' };
+  const site = { name: 'Site', value: s.site };
+  if (q.ask === 'connect') return { at: 'asks', asks: 'Connect to this site?', facts: [], also: [site], note: 'The site may then ask for a payment. The wallet asks again before it sends one.' };
+  if (q.ask === 'settle')
+    return {
+      at: 'asks',
+      asks: 'Send this call on BNB Chain?',
+      facts: [{ name: 'Contract', value: q.tx.to, address: true }],
+      also: [site, { name: 'Amount', value: '0 BNB' }],
+      note: 'The call settles. The contract can send the money only to the payee.',
+    };
+  return {
+    at: 'asks',
+    asks: 'Send this payment?',
+    facts: [{ name: 'Amount', value: `${zec(q.amount)} ZEC` }, { name: 'To', value: q.to, address: true }],
+    also: [site, { name: 'From', value: 'shielded funds' }, ...(q.fee === null ? [] : [{ name: 'Fee', value: `${zec(q.fee)} ZEC` }])],
+    note: s.on.includes('declines') ? 'The payer is about to decline.' : 'Compare the amount and the address with the page.',
+  };
+}
+
+export interface SideView {
+  wallet: WalletView;
+  /** Time that a person has to move, in words and as a press. */
+  wait: { says: string; press: string } | null;
+  /** What this page offers where it is empty. */
+  offer: { says: string; press: string; busy: boolean; failed: string | null } | null;
+  troubles: Array<Pick<Trouble, 'id' | 'title' | 'rule' | 'how'> & { on: boolean }>;
+  /** What is switched on, wherever it shows, as parts of a sentence. */
+  on: string[];
+}
+
+function waitOf(s: StageSnapshot | null): SideView['wait'] {
+  if (!s?.wait || s.question) return null;
+  if ('until' in s.wait) return { says: `Until ${clock(s.wait.until)} a block could still take the payment. This page makes the payer wait for that moment.`, press: `Move the time to ${clock(s.wait.until)}` };
+  return { says: 'Time runs as it does outside. Somebody who waits sees what became of the payment.', press: 'Let time run faster' };
+}
+
+function offerOf(page: PageName, s: StageSnapshot | null): SideView['offer'] {
+  if (!s) return null;
+  const offer = (says: string, press: string): SideView['offer'] => ({
+    says,
+    press,
+    busy: s.making,
+    failed: s.failed ? 'The example could not be made. This browser may keep nothing for this site, or a part of the page did not load. Try again.' : null,
+  });
+  if (page === 'demo/requests' && s.requests === 0) return offer('An empty list shows little. Seven examples show a request of every kind: open, paid in part, arrived, paid, overpaid, expired, and one without a reference.', 'Fill the list with examples');
+  if (page === 'demo/r' && !s.opened) return offer('There is no receipt in this address. An example is a request that was made, paid and settled in this simulation.', 'Take the example receipt');
+  return null;
+}
+
+export const sideOf = (page: PageName, s: StageSnapshot | null): SideView => ({
+  wallet: walletOf(page, s),
+  wait: waitOf(s),
+  offer: offerOf(page, s),
+  troubles: TROUBLES.filter((t) => t.on.includes(page)).map(({ id, title, rule, how }) => ({ id, title, rule, how, on: s?.on.includes(id) ?? false })),
+  on: TROUBLES.filter((t) => s?.on.includes(t.id)).map((t) => t.title.charAt(0).toLowerCase() + t.title.slice(1)),
+});

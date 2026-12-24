@@ -1,0 +1,175 @@
+// The one function that decides what stands on the sheet: every row of docs/WEB.md section 3 under /pay, and which of two rows
+// wins when both are true. The snapshots are those of the session; a pair is put together from two of them.
+import type { PaySnapshot } from '@payeeonly/session';
+import { TEXTS } from '@payeeonly/session';
+import { beforeAll, expect, test } from 'vitest';
+import { SCENES } from '../../src/pay/stages.ts';
+import { NO_ANSWERS, mayGiveUp, viewOf, type Browser, type View } from '../../src/pay/view.ts';
+
+type Name = keyof typeof SCENES;
+const CHROME: Browser = { wallet: true, share: false };
+const PHONE: Browser = { wallet: false, share: true };
+
+const played = {} as Record<Name, PaySnapshot>;
+beforeAll(async () => {
+  for (const name of Object.keys(SCENES) as Name[]) played[name] = await SCENES[name]();
+}, 60_000);
+
+/** What stands in the place of the main action, as a person reads it. A sentence is in quotes, a button is not. */
+function shown({ main }: View): string {
+  switch (main.is) {
+    case 'words':
+      return `"${main.text}"`;
+    case 'install':
+      return 'Get Noir Wallet';
+    case 'hand-over':
+      return main.share ? 'Share the link' : 'Copy the link';
+    case 'receipt':
+      return 'Copy the receipt link';
+    case 'press':
+      return [main.text, main.public && 'orange', main.busy && `busy: ${main.busyWord}`, main.off && `off: ${main.off}`].filter(Boolean).join(', ');
+  }
+}
+const row = (v: View): string[] => [v.row, v.head ? `${v.head.word} (${v.head.mark})` : '', shown(v)];
+
+const PAY = 'Pay from shielded ZEC, orange';
+const ROWS: Array<[Name, string, string, string]> = [
+  ['link-refused', 'link-refused', 'Refused (refused)', '"There is nothing to pay"'],
+  ['simulated-request', 'simulated-request', 'Refused (refused)', '"This request cannot be paid"'],
+  ['checking', 'checking', '', '"Checking the request on BNB Chain"'],
+  ['unread', 'unread', '', 'Try again'],
+  ['no-factory', 'blocked', 'Refused (refused)', '"This request cannot be paid"'],
+  ['flagged', 'blocked', 'Refused (refused)', '"This request cannot be paid"'],
+  ['paid-waits', 'blocked', 'Arrived (partway)', '"There is nothing left to pay"'],
+  ['paid-settled', 'blocked', 'Paid (done)', '"There is nothing left to pay"'],
+  ['part', 'found', '', 'Connect Noir Wallet'],
+  ['short', 'late', 'Too late (refused)', '"It is too late to pay this request"'],
+  ['expired', 'late', 'Too late (refused)', '"It is too late to pay this request"'],
+  ['looking', 'looking', '', '"Looking for Noir Wallet"'],
+  ['absent', 'absent', '', 'Get Noir Wallet'],
+  ['found', 'found', '', 'Connect Noir Wallet'],
+  ['connect-declined', 'found', '', 'Connect Noir Wallet'],
+  ['connecting', 'connecting', '', 'Connect Noir Wallet, busy: Answer in the wallet window'],
+  ['wrong-network', 'wrong-network', '', 'Connect Noir Wallet'],
+  ['connected', 'connected', '', `${PAY}, off: Accept the terms of use first`],
+  ['quote-asking', 'connected', '', `${PAY}, off: Looking up the refund address`],
+  ['ready', 'connected', '', PAY],
+  ['not-enough', 'connected', '', PAY],
+  ['history-found', 'connected', '', `${PAY}, off: Decide about the refund address first`],
+  ['history-unreadable', 'connected', '', `${PAY}, off: Decide about the refund address first`],
+  ['refund-not-own', 'connected', '', `${PAY}, off: Confirm that the refund address is yours`],
+  ['clock-off', 'connected', '', `${PAY}, off: Set the clock of this computer first`],
+  ['too-small', 'connected', '', 'Try again'],
+  ['paused', 'connected', '', 'Try again'],
+  ['bridge-still', 'connected', '', `${PAY}, off: The bridge stands still: see above`],
+  ['bridge-unread', 'connected', '', PAY],
+  ['declined', 'connected', '', PAY],
+  ['given-up', 'connected', '', PAY],
+  ['preparing', 'preparing', '', `${PAY}, busy: Getting ready`],
+  ['ask-maximum', 'ask-maximum', '', 'Ask the wallet anyway, orange'],
+  ['other-tab', 'other-tab', 'At the wallet (now)', '"Another tab is at the wallet"'],
+  ['wallet', 'wallet', 'At the wallet (now)', '"Compare both, then answer in Noir Wallet"'],
+  ['wallet-overdue', 'wallet', 'At the wallet (now)', '"Compare both, then answer in Noir Wallet"'],
+  ['unclear', 'unclear', 'Not known yet (unknown)', '"Do not pay again yet"'],
+  ['sent', 'sent', 'Sent (partway)', 'Copy the receipt link'],
+  ['converting', 'sent', 'Converting (now)', 'Copy the receipt link'],
+  ['stopped', 'sent', 'Converting (partway)', 'Copy the receipt link'],
+  ['delivered', 'sent', 'Arrived (partway)', 'Copy the receipt link'],
+  ['settled', 'sent', 'Settled (done)', 'Copy the receipt link'],
+  ['refunded', 'sent', 'Refunded (refused)', 'Back to the amount'],
+  ['failed', 'sent', 'Failed (refused)', 'Back to the amount'],
+  ['too-little', 'sent', 'Too little ZEC (refused)', 'Copy the receipt link'],
+  ['earlier-refunded', 'sent', 'Refunded (refused)', 'Go to the other payment'],
+  ['wallet-busy', 'wallet-busy', '', '"The wallet still has an earlier request"'],
+  ['storage-off', 'storage', '', 'Try again'],
+  ['storage-unreadable', 'storage', '', '"Nothing can be paid from this browser"'],
+  ['storage-copy', 'sent', 'Seen on Zcash (now)', 'Copy the receipt link'],
+];
+test.each(ROWS)('%s', (name, ...expected) => expect(row(viewOf(played[name], CHROME))).toEqual(expected));
+
+test('the new price stands on the button', () => {
+  const s = played['ask-price'];
+  if (s.pay.at !== 'ask-price') throw new Error('no question');
+  expect(shown(viewOf(s, CHROME))).toMatch(/^Pay \d\.\d+\sZEC, orange$/);
+  expect(shown(viewOf({ ...s, blockers: played['bridge-still'].blockers }, CHROME))).toMatch(/off: The bridge stands still: see above$/);
+});
+
+test('a browser that cannot have the wallet hands the link on, and does not look for it first', () => {
+  expect(shown(viewOf(played.absent, PHONE))).toBe('Share the link');
+  expect(shown(viewOf(played.absent, { wallet: false, share: false }))).toBe('Copy the link');
+  expect(viewOf({ ...played.absent, wallet: { at: 'looking' } }, PHONE).row).toBe('absent');
+  expect(viewOf(played.looking, PHONE).row).toBe('looking');
+});
+
+// ---- Two rows at once ----
+
+const PAIRS: Array<[string, () => PaySnapshot, string]> = [
+  ['a refused link, and a payment on record', () => ({ ...played.sent, link: played['link-refused'].link }), 'link-refused'],
+  ['a simulated request, and no storage', () => ({ ...played['simulated-request'], storage: played['storage-off'].storage }), 'simulated-request'],
+  ['a payment that was sent, and a request that BNB Chain calls paid', () => ({ ...played.settled, chain: played['paid-settled'].chain }), 'sent'],
+  ['a payment that was sent, and an expired request', () => ({ ...played.converting, time: played.expired.time }), 'sent'],
+  ['a payment that was sent, and no wallet', () => ({ ...played.converting, wallet: { at: 'absent' } }), 'sent'],
+  ['an unclear payment, and storage that cannot be written', () => ({ ...played.unclear, storage: played['storage-off'].storage }), 'unclear'],
+  ['an unclear payment, and BNB Chain cannot be read', () => ({ ...played.unclear, chain: played.unread.chain }), 'unclear'],
+  ['the wallet asks, and the quote is refused', () => ({ ...played.wallet, quote: played.paused.quote }), 'wallet'],
+  ['no storage, and BNB Chain cannot be read', () => ({ ...played.unread, storage: played['storage-off'].storage }), 'storage'],
+  ['no storage, and an expired request', () => ({ ...played.expired, storage: played['storage-off'].storage }), 'storage'],
+  ['paid, and expired', () => ({ ...played['paid-settled'], time: played.expired.time }), 'blocked'],
+  ['BNB Chain cannot be read, and expired', () => ({ ...played.expired, chain: played.unread.chain }), 'unread'],
+  ['expired, and no wallet', () => ({ ...played.absent, time: played.expired.time }), 'late'],
+  ['expired, and the wallet still has a request', () => ({ ...played['wallet-busy'], time: played.expired.time }), 'late'],
+  ['the wallet still has a request, and is not connected', () => ({ ...played['wallet-busy'], wallet: { at: 'found', notice: null } }), 'wallet-busy'],
+  ['no wallet, and a refused quote', () => ({ ...played.paused, wallet: { at: 'absent' } }), 'absent'],
+];
+test.each(PAIRS)('%s', (_, make, expected) => expect(viewOf(make(), CHROME).row).toBe(expected));
+
+test('a refused quote and a still bridge: the amount is asked for again', () => {
+  expect(shown(viewOf({ ...played['bridge-still'], quote: played.paused.quote }, CHROME))).toBe('Try again');
+});
+
+// ---- What stands above the body, and what is read out ----
+
+test('the notice of the last press stands over whatever row applies, and never twice', () => {
+  const { pay } = played['given-up'];
+  expect(viewOf(played['given-up'], CHROME).notice?.code).toBe('GAVE_UP');
+  expect(viewOf({ ...played.checking, pay }, CHROME)).toMatchObject({ row: 'checking', notice: { code: 'GAVE_UP' } });
+  const storage = { code: 'STORAGE_WRITE', text: TEXTS.STORAGE_WRITE() };
+  expect(viewOf({ ...played.ready, storage, pay: { at: 'idle', notice: storage } }, CHROME)).toMatchObject({ row: 'storage', notice: null });
+  expect(viewOf(played.sent, CHROME).notice).toBeNull();
+});
+
+test('a change is said in the word at the head, or in a few words of its own', () => {
+  const said = (...names: Name[]): Array<string | null> => names.map((n) => viewOf(played[n], CHROME).said);
+  expect(said('checking', 'found', 'connected', 'ready', 'declined', 'given-up', 'ask-price', 'wallet', 'unclear', 'delivered')).toEqual([
+    null, null, null, 'Ready to pay', 'Not sent', 'Given up', 'The amount has changed', 'At the wallet', 'Not known yet', 'Arrived',
+  ]);
+});
+
+test('the body fades only where another thing stands in it', () => {
+  const body = (n: Name): string => viewOf(played[n], CHROME).body;
+  expect(new Set((['checking', 'looking', 'found', 'connecting', 'wrong-network'] as const).map(body)).size).toBe(1);
+  expect(new Set((['sent', 'seen', 'converting', 'delivered'] as const).map(body)).size).toBe(1);
+  expect(body('settled')).not.toBe(body('delivered'));
+});
+
+// ---- Giving a payment up ----
+
+test('a payment is given up only with the three points, and after the wait or by the word of the payer', () => {
+  const three = { walletSynced: true, noActivity: true, balanceUnchanged: true, declinedMyself: false };
+  const pay = (n: Name) => {
+    const { pay: p } = played[n];
+    if (p.at !== 'unclear') throw new Error(`${n} is clear`);
+    return p;
+  };
+  expect(pay('unclear').giveUp.why?.code).toBe('GIVE_UP_WAIT');
+  expect(mayGiveUp(pay('unclear'), three)).toBe(false);
+  expect(mayGiveUp(pay('unclear'), { ...three, declinedMyself: true })).toBe(true);
+  expect(mayGiveUp(pay('unclear'), { ...NO_ANSWERS, declinedMyself: true })).toBe(false);
+  expect(pay('unclear-over').giveUp.possible).toBe(true);
+  expect(mayGiveUp(pay('unclear-over'), three)).toBe(true);
+  for (const point of ['walletSynced', 'noActivity', 'balanceUnchanged'] as const) expect(mayGiveUp(pay('unclear-over'), { ...three, [point]: false })).toBe(false);
+  // Something was seen: no word of the payer takes its place.
+  expect(pay('unclear-seen').giveUp.why?.code).toBe('GIVE_UP_ROUTE_SEEN');
+  expect(mayGiveUp(pay('unclear-seen'), { ...three, declinedMyself: true })).toBe(false);
+  expect(shown(viewOf(played['unclear-over'], CHROME, three))).toBe('Give this payment up');
+});

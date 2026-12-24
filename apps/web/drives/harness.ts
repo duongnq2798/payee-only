@@ -33,7 +33,8 @@ export async function devSite(): Promise<Site> {
   // Vite keeps what it prepared of the dependencies in one folder, and two servers that write it at the same time break each
   // other. Whoever drives next to others gives a folder of their own.
   const cacheDir = process.env['VITE_CACHE'];
-  const server = await createServer({ root: APP, configFile: resolve(APP, 'vite.config.ts'), logLevel: 'error', ...(cacheDir && { cacheDir }), server: { port: 5190, strictPort: false, forwardConsole: false } });
+  // No hot reload: a page that is driven stays as it is while somebody writes at the sources.
+  const server = await createServer({ root: APP, configFile: resolve(APP, 'vite.config.ts'), logLevel: 'error', ...(cacheDir && { cacheDir }), server: { port: 5190, strictPort: false, forwardConsole: false, hmr: false } });
   await server.listen();
   const address = server.httpServer?.address();
   if (!address || typeof address === 'string') throw new Error('the dev server has no port');
@@ -67,7 +68,8 @@ export async function inChrome<T>(site: Site, work: (open: Open) => Promise<T>):
       const problems: string[] = [];
       page.on('console', (m) => void (['error', 'warning'].includes(m.type()) && problems.push(m.text().startsWith('policy: ') ? m.text() : `console: ${m.text()}`)));
       page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
-      page.on('requestfailed', (r) => problems.push(`failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
+      // Aborted: the page was left while the file was still on its way. What the policy or a host refuses has another name.
+      page.on('requestfailed', (r) => void (r.failure()?.errorText !== 'net::ERR_ABORTED' && problems.push(`failed: ${r.url()} ${r.failure()?.errorText ?? ''}`)));
       page.on('request', (r) => void (/^https?:/.test(r.url()) && new URL(r.url()).origin !== site.origin && problems.push(`other host: ${r.url()}`)));
       await page.goto(site.origin + path, { waitUntil: 'load' });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));

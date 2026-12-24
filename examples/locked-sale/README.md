@@ -31,6 +31,30 @@ The pay link does not mention the NFT or the recipient. Read them from the contr
 - You know the item contract. A dishonest, paused or restricted one can refuse the transfer or move the NFT away. `open` refuses contracts that do not report the final ERC-721 interface: some old ones could never send the NFT out again.
 - There is enough time before the expiry.
 
+## One real sale: `run/`
+
+`run/` holds what one sale with real money needs, for the owner of this project. **It has not happened yet.** Nothing here is deployed on BNB Chain mainnet. When the sale is done, its evidence is in `evidence/sale/`; as long as that folder does not exist, there was no sale.
+
+- `run/OneItem.sol` is the item: a collection with one NFT, made for this run, without value.
+- `run/contracts.json` is the compiled code of both contracts, so that the page needs no Foundry. `test/Run.t.sol` compares it with the sources. After a change of a source: `forge build`, then `pnpm run pin`.
+- The local page has the steps in order: deploy the sale, deploy the collection, allow it to take the item, open the sale, pay from Noir Wallet, hand over. A browser wallet signs each one. The page holds no key.
+- The script `evidence` reads the finished sale back from public data and writes one file. It refuses when a check fails.
+- The script `rehearse` runs all of it on a local copy of BNB Chain. Its output is in `run/rehearsal/`. There both wallets, the route, the Zcash side and the USDT are simulated, and every file name says so.
+
+```sh
+pnpm --filter @payeeonly/example-locked-sale start      # http://localhost:5176/, real money
+pnpm --filter @payeeonly/example-locked-sale test
+pnpm --filter @payeeonly/example-locked-sale rehearse   # needs Foundry, Chrome and `forge build` in contracts/
+```
+
+The step list for the owner, in Vietnamese: [docs/runbook-sale.vi.md](../../docs/runbook-sale.vi.md).
+
+Three things are special to this run. Do not copy them without a thought:
+
+- Seller, payer and buyer are the same person. The evidence says so.
+- The salt of the request follows from the address of the item, so it is no secret, and everyone can read the reference. That lets the page find the sale again from the chain alone after a reload. An application whose references are private takes 32 random bytes.
+- The expiry is always a midnight (UTC), 24 to 48 hours ahead, for the same reason.
+
 ## Run the tests
 
 You need Foundry and Node.js. The tests use the real factory from `contracts/`.

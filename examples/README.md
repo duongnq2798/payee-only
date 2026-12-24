@@ -45,7 +45,7 @@ function isPaid(uint64 expiry, bytes32 refHash) public view returns (bool) {
 }
 ```
 
-The record does not say who paid. Deliver once per id, to a recipient you stored before the payment, as `LockedSale` does.
+The record does not say who paid. Deliver once per id, to a recipient you stored before the payment, as `LockedSale` does. `locked-sale/run/` prepares one real sale through it, which has not happened yet.
 
 ## Four mistakes to avoid
 

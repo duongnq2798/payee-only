@@ -1,0 +1,34 @@
+{
+  "name": "@payeeonly/example-locked-sale",
+  "license": "MIT",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example: a contract that hands over an NFT when a payment request was paid from shielded ZEC. The contract is built with Foundry; this package holds the local page and the scripts of one real sale (run/).",
+  "scripts": {
+    "start": "pnpm run typecheck && vite build --config run/vite.config.ts && vite preview --config run/vite.config.ts --outDir dist/index",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "evidence": "tsx run/scripts/evidence.ts",
+    "rehearse": "tsx run/scripts/rehearse.ts",
+    "pin": "tsx run/scripts/pin.ts"
+  },
+  "dependencies": {
+    "@payeeonly/session": "workspace:*",
+    "@zecpay/core": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright-core": "1.66.1",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

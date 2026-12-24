@@ -1,0 +1,79 @@
+REHEARSAL on a local copy of BNB Chain. SIMULATED: both wallets, the route, the Zcash side, and the USDT (a storage write). Nothing was sent to a public network.
+local chain: anvil v1.9.0, copied at block 141175456
+  ok  the factory is not on BNB Chain yet: deployed on the local copy, at its predicted address
+  ok  local chain ready
+
+Case 1. The whole sale, with a reload at every step, and wrong presses on the way
+  ok  wrong chain and the wallet refuses to change it: not connected, nothing can be signed
+  ok  the wallet was put on chain id 56
+  ok  before the signature: chain id, computed address, gas and cost in BNB
+  ok  the wallet changed its chain after the preparation: it is not asked to sign
+  ok  declined in the wallet: nothing sent, the step can be prepared again
+  ok  sale contract deployed at the computed address, one transaction
+  ok  reload: the page is at the next step and the wallet was not asked
+  ok  reload while a transaction is on its way: the page waits for it and offers no second one
+  ok  the collection is deployed, one transaction
+  ok  reload while the wallet is open: the step is locked, nothing is asked again
+  ok  the wallet sent it after all: the page learns it from the chain and unlocks
+  ok  paying is off while the item is not locked
+  ok  the item cannot be locked before the route has named an amount
+  ok  with an amount shown, paying is still off
+  ok  the seller is refused as the buyer
+  ok  a contract is refused as the buyer
+  ok  the item is locked in the sale contract for the buyer
+  ok  the pay link carries exactly the terms of the sale
+  ok  reload: the same sale and the same pay link, from the chain
+  ok  payment declined in the simulated Noir Wallet: nothing sent, it can be paid again
+  ok  reload after the payment: the same receipt, and no button to pay again
+  --  SIMULATED arrival of 1.5 USDT at the address of the request
+  ok  reload: the page is at the handover
+  ok  the same step in a second tab: refused while the first is at the wallet
+  ok  handover pressed twice and in two tabs: the wallet was asked once
+  ok  the buyer holds the item and the seller has 1.5 USDT
+  ok  a second handover sent past the page reverts
+  ok  the page names the command for the evidence, with all four hashes and the receipt
+  ok  evidence script, another transaction as the handover: refused, nothing written
+  ok  evidence script, another transaction as the opening: refused, nothing written
+  ok  evidence script, another transaction as the arrival: refused, nothing written
+  ok  evidence script, another transaction as the deployment: refused, nothing written
+  ok  evidence script, a rehearsal passed off as a real sale: refused, nothing written
+  ok  evidence script: every check passed, one file labelled SIMULATED
+
+Case 2. Someone else settles first, then someone else hands over first
+  ok  a stranger settled: the USDT are with the seller and the handover is still offered
+  ok  the handover works after a settle of a stranger
+  ok  a stranger hands over between preparation and signature: the wallet is not asked
+  ok  the item went to the buyer all the same
+  ok  the page says that it does not know the hash of the handover
+
+Case 3. Only a part of the price arrives, then the rest; the answer of the wallet is lost
+  ok  1 of 1.5 USDT: the page says so and offers no handover
+  ok  the contract refuses the handover too
+  ok  the rest arrived, the wallet lost its answer: done once, and the page learns it from the chain
+
+Case 4. Reload while the wallet is open, then declined there
+  ok  the step stays locked until the owner says what the wallet shows
+  ok  after the tick the step can be prepared again; nothing was sent by itself
+  ok  another account in the wallet: the run of the first account takes no signature
+
+Case 5. The REAL build at its own address, its BNB Chain reads answered by the local copy
+  ok  it says REAL and shows no word of a simulation
+  ok  contract, collection and permission: three signatures, three transactions
+  ok  without Noir Wallet the item cannot be locked and nothing can be paid
+  ok  at 127.0.0.1 the page does not start
+  --  hosts the page asked besides BNB Chain (stopped here): 1click.chaindefuser.com
+
+Case 6. Nobody pays, the sale expires
+  ok  after the expiry: paying is off and there is nothing to sign
+  ok  three days later the seller took the item back, one transaction
+
+Gas used, from the receipts of the local chain (at 0.05 gwei, the gas price of BNB Chain on 2026-12-24, and at 1 gwei)
+  deploy-sale                   1294466 gas   0.0000647233 BNB   0.001294466 BNB
+  deploy-item                   1199071 gas   0.00005995355 BNB   0.001199071 BNB
+  approve                         48495 gas   0.00000242475 BNB   0.000048495 BNB
+  open                           215810 gas   0.0000107905 BNB   0.00021581 BNB
+  hand-over, settles as well     214858 gas   0.0000107429 BNB   0.000214858 BNB
+  hand-over, settled before       90535 gas   0.00000452675 BNB   0.000090535 BNB
+  take-back                       88764 gas   0.0000044382 BNB   0.000088764 BNB
+
+52 checks passed.

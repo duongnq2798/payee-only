@@ -1,0 +1,83 @@
+{
+  "SIMULATED": "A rehearsal on a local copy of BNB Chain. No transaction in this file exists on a public chain.",
+  "simulated": true,
+  "whatIsReal": "Nothing. The contracts are the real code, run on a local chain. The payment was simulated.",
+  "declaredByTheOwner": "Seller, payer and buyer are the same person, the owner of this project. The 1.5 USDT went to an address of the owner. The item was made for this run and has no value.",
+  "readAt": "2026-12-24T07:21:36.715Z",
+  "chainId": 56,
+  "receiptLink": "http://localhost:5186/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweGE0RmQ3Mjk4MDg1YURhRWZDODU3ODZlNTE5RTk4RmYxZjFlMEM0YmYiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNDMyMDAsInIiOiJbc2ltdWxhdGlvbl0gTG9ja2VkIHNhbGUgb2YgaXRlbSAxIG9mIDB4MGM4QUIyRDQxZmI1Njc5ZDc2NmJlYTZDNTI2MzI4MTAxQjUyOWQ5MSIsInMiOiIweDc0ZjE2ZDI1MDA1YWRmNmQ5MGMzMDZkYjg3ZDdkY2EzZDVmNjE0MWNlZWY4MTZmYmFhZGU2ODQyZGZiZThkY2EifQ.t1SimuLatedDeposit111111114558kkCR8.2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c00000004",
+  "payment": {
+    "simulated": true,
+    "note": "No ZEC was paid. The wallet, the route and the Zcash transaction were simulated, and the USDT were created on the local chain by a storage write. Nothing on the Zcash side was checked."
+  },
+  "contracts": {
+    "factory": "0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97",
+    "vaultImplementation": "0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4",
+    "sale": "0xa0510c00C9A577289C1D08111A04bb0a7FF83108",
+    "item": "0x0c8AB2D41fb5679d766bea6C526328101B529d91",
+    "collection": 1
+  },
+  "request": {
+    "invoiceId": "0x5d3cceeca7e28b90e612504206aeea1e20619f01c550d21db3cfdd9bce3f069f",
+    "invoiceAddress": "0xD9fE3b65629BE5B85C2E8A472CE78c242c6cD6B2",
+    "payee": "0xa4Fd7298085aDaEfC85786e519E98Ff1f1e0C4bf",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "1500000000000000000",
+    "expiry": "2026-12-26T00:00:00.000Z",
+    "reference": "[simulation] Locked sale of item 1 of 0x0c8AB2D41fb5679d766bea6C526328101B529d91"
+  },
+  "parties": {
+    "seller": "0xa4Fd7298085aDaEfC85786e519E98Ff1f1e0C4bf",
+    "buyer": "0x6BFa9163C9B69E3CfC930Ede458dD1E950c53a52"
+  },
+  "deployments": {
+    "sale": {
+      "tx": "0xe990181354ad75574b91a69d926429b9916cbdfaa042e4bf651d21d9ae783adf",
+      "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
+      "block": "141175488",
+      "time": "2026-12-24T07:19:55.000Z",
+      "gasUsed": "1294466"
+    },
+    "item": {
+      "tx": "0x88e2de99b6eea1fcdc2527348caad80ccd10abaa563829c3f19a40b57dda3be2",
+      "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
+      "block": "141175490",
+      "time": "2026-12-24T07:20:00.000Z",
+      "gasUsed": "1199071"
+    }
+  },
+  "opened": {
+    "tx": "0x7c8d21230a68edf878cd40bf1c89b152f407c545de5b6ee38c4fce4fc261e1e2",
+    "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
+    "block": "141175500",
+    "time": "2026-12-24T07:20:13.000Z",
+    "gasUsed": "215810"
+  },
+  "paid": [
+    {
+      "tx": "0xd10b16939150847025f5af39eae47e58bbe768c020a329e931f12faa1610a85a",
+      "block": "141175507",
+      "time": "2026-12-24T07:20:20.000Z",
+      "amount": "1500000000000000000"
+    }
+  ],
+  "settled": [
+    {
+      "tx": "0xab968dcada70dfd4735fe65575e74555e64ce9c6d2fd3898211f137a9329cb19",
+      "block": "141175521",
+      "amount": "1500000000000000000",
+      "inTheHandover": true
+    }
+  ],
+  "handedOver": {
+    "tx": "0xab968dcada70dfd4735fe65575e74555e64ce9c6d2fd3898211f137a9329cb19",
+    "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
+    "block": "141175521",
+    "time": "2026-12-24T07:20:40.000Z",
+    "gasUsed": "214858"
+  },
+  "record": {
+    "totalPaid": "1500000000000000000",
+    "settlements": "1"
+  }
+}

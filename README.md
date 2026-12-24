@@ -14,7 +14,7 @@ A seller asks for an exact amount in USDT and sends a link. The payer opens it w
 
 White is what the three people have on their screens, orange is what everyone can see. The line of the money changes colour where the payment becomes public. Ours are the app in the three browsers and the two contracts behind the address of the request; Noir Wallet, the route (NEAR Intents) and the two chains are used as they are.
 
-There is no account, no server that stores anything and no admin key, and we take no fee; what the route costs is part of the amount of ZEC that the payer sees before paying. The payer needs no BNB. The payee needs no ZEC and no Zcash software.
+There is no account, no server that stores anything and no admin key, and we take no fee; what the route costs is part of the amount of ZEC that the payer sees before paying. The payer needs no BNB. The payee needs no ZEC and no Zcash software. The last step, from the address of the request to the payee, costs a small network fee in BNB: anybody can press it, and normally the payee does.
 
 The name: a cheque crossed with two parallel strokes and the words "account payee" can be paid to the named payee and to nobody else. The contract does the same to an address.
 
@@ -42,7 +42,7 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet against the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,272 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 1,116 tests pass: create a request, pay it, settle it, check it. Eight hostile reviews and long random runs found 99 defects, all fixed | [packages/session/](packages/session/README.md) |
+| App without its screens | 1,116 tests pass: create a request, pay it, settle it, check it. Eight adversarial reviews, made by AI agents, and long random runs found 99 defects, all fixed | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 36 tests, 4 of them on a fork of BNB Chain mainnet with the real USDT contract. An example shop server without a key: 29 tests, and a whole order on a local fork | [examples/](examples/README.md) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
@@ -124,5 +124,12 @@ Before a payer pays, the app looks up whether their refund address already has a
 | `research/`, `spikes/` | What was looked at before building, with sources and dates, and small experiments with their results |
 | `design/` | Brief and concept rounds for the web app |
 | `video/` | Script of the demo video and of the live demo |
+
+## Origin and licence
+
+- **When.** The product was written for this hackathon. The first commit is of 22 December 2026, and no code of an earlier product is in it.
+- **How.** One developer, with AI coding agents (Claude Code) that wrote code, tests and texts and reviewed each other's work. No outside auditor has looked at it.
+- **Licence.** [MIT](LICENSE).
+- **Work of others.** Noir Wallet, NEAR Intents, Zcash and BNB Chain are used as they are; we are not their partner. The libraries are named in the `package.json` files. The site is built with a file `third-party.txt` that holds the licence of every package and font in it. One package names no licence yet: the wallet adapter of Noir Wallet, `@rhea-finance/zcash-wallet-adapter`. Its README says that the choice is pending.
 
 Work on the project is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).

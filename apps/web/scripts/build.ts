@@ -8,6 +8,7 @@ import { PAGES, entryOf, type PageInfo, type PageName } from '../src/pages.ts';
 import { moduleOf, readSite, sizesOf, textOf, type Site } from './built.ts';
 import { budgetOf, check } from './check-dist.ts';
 import { documentOf, firstFonts } from './document.ts';
+import { NOTICES, noticesOf, packageOf, packagesOfStyles } from './notices.ts';
 import { headersFile, policyOf } from './policy.ts';
 import { DIST } from './serve.ts';
 
@@ -27,10 +28,17 @@ interface Files {
   styles: string[];
 }
 
+/** The packages of others that are in the bundles. */
+const taken = new Set<string>(packagesOfStyles());
+
 /** Writes the bundles of these pages. The answer: what the document of each page has to ask for. */
 async function bundle(pages: readonly PageInfo[]): Promise<Map<PageName, Files>> {
   const input = Object.fromEntries(pages.map(({ name }) => [entryOf(name), `src/entries/${entryOf(name)}.tsx`]));
   const chunks = new Map((await run({ build: { outDir: SITE, emptyOutDir: false, rolldownOptions: { input } } })).map((c) => [`/${c.fileName}`, c]));
+  for (const id of [...chunks.values()].flatMap((c) => c.moduleIds)) {
+    const its = packageOf(id);
+    if (its) taken.add(its);
+  }
   const site: Site = new Map([...chunks].map(([address, c]) => [address, Buffer.from(c.code)]));
   /** A file after everything it imports: the order in which the browser runs them, and in which their styles must stand. */
   const inOrder = (address: string, seen = new Set<string>()): string[] => {
@@ -90,6 +98,7 @@ for (const page of PAGES) {
   write(`/${page.name}.html`, documentOf({ page, root: render(page.name), script, modules, styles, fonts, policy: policyOf(page) }));
 }
 write('/_headers', headersFile());
+write(NOTICES, noticesOf(taken));
 
 const site = readSite(SITE);
 const kB = (n: number): string => n.toFixed(1).padStart(6);

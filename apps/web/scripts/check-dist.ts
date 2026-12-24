@@ -7,6 +7,7 @@ import { PAGES, type PageInfo, type ServiceName } from '../src/pages.ts';
 import { SERVICES } from '../src/services.ts';
 import { addressesIn, addressesOn, fileOf, moduleOf, proseOf, readSite, scriptsOf, sizesOf, tagsOf, textOf, type Site, type Tag } from './built.ts';
 import { FADE, escapeHtml } from './document.ts';
+import { NOTICES } from './notices.ts';
 import { headersFile, policyOf } from './policy.ts';
 import { DIST } from './serve.ts';
 
@@ -228,7 +229,14 @@ export const words: Rule = (site) =>
     return [...found].map((word) => `${file} says "${word}", which docs/SPEC.md section 2 forbids. Say what is true instead.`);
   });
 
-export const RULES = { pages, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words } satisfies Record<string, Rule>;
+/** Code and fonts of others may be handed on only together with their licences. */
+export const notices: Rule = (site) => {
+  const text = site.has(NOTICES) ? textOf(site, NOTICES) : '';
+  const missing = ['react', 'viem', '@fontsource-variable/chivo'].filter((name) => !text.includes(`\n${name} `));
+  return missing.length === 0 ? [] : [`${NOTICES} does not name ${missing.join(', ')}. Write the file with scripts/notices.ts: the site may not hand on the work of others without its licence.`];
+};
+
+export const RULES = { pages, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, notices } satisfies Record<string, Rule>;
 
 export const check = (site: Site): string[] => Object.values(RULES).flatMap((rule) => rule(site));
 

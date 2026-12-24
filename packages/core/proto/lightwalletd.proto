@@ -1,3 +1,6 @@
+// Copyright (c) 2019-2021 The Zcash developers
+// Distributed under the MIT software license: https://www.opensource.org/licenses/mit-license.php
+//
 // Subset of the zcash lightwallet-protocol (service.proto, compact_formats.proto): only what the
 // verifier calls. Field numbers are those of the upstream files; unknown fields are ignored on decode.
 syntax = "proto3";

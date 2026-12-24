@@ -55,6 +55,9 @@ const BROKEN: Array<[what: string, rule: RuleName, files: Files, says: string]> 
   ['a host that takes the policy back', 'policy', changed('_headers', (t) => `${t}\n/*\n  ! Content-Security-Policy\n`), '_headers says "/*" in line'],
   ['a host that sends no headers', 'policy', without('_headers'), '_headers says "" in line 1, where headersFile writes "/*".'],
 
+  ['the work of others without its licence', 'notices', without('third-party.txt'), '/third-party.txt does not name react, viem, @fontsource-variable/chivo.'],
+  ['one package without its licence', 'notices', changed('third-party.txt', (t) => t.replace('viem 2', '')), '/third-party.txt does not name viem.'],
+
   ['an inline script', 'inline', changed('index.html', root('<script>go()</script>')), '/index.html holds an inline script'],
   ['a script with a file and code of its own', 'inline', changed('index.html', root('<script src="/assets/index.js">go()</script>')), '/index.html holds an inline script'],
   ['an inline style element', 'inline', changed('index.html', root('<style>p{color:red}</style>')), '/index.html holds an inline style element'],

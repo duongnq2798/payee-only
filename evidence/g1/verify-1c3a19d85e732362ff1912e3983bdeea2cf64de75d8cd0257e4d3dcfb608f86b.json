@@ -1,0 +1,108 @@
+{
+  "verifiedAt": "2026-12-25T17:18:33.516Z",
+  "receiptLink": "http://localhost:5174/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyMjM3NzIsInIiOiJHMSBydW4gMSIsInMiOiIweDE3ZWFiM2YxYjNjMzMyN2FiYTY4MWUzZDE4ZGQyMDRjMDJjZGY5NDFlMDA5MTQ2ZWE1NTUzMmRjNTJkNTkxY2QifQ.t1fzZ8uX4cKsBBAvN52TpcedRC6qMT6mkP3.1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b",
+  "deploymentFile": "56.json",
+  "result": {
+    "checks": [
+      {
+        "id": "terms",
+        "status": "pass",
+        "expected": "terms, deposit address and transaction id are well formed; the identifiers are recomputed from the pinned factory",
+        "actual": "refHash 0xc200887e5e157192868ea6bf27d7039b17e9890ac5eb27b1c604b7389152c599, invoiceId 0x04038caea76129e8da87c32d9084825ac70b3779fa62abceee93ce51c95cbd08, invoice address 0xF95eb9755d803af7eF4947Aa4c7101f87f0c74e9",
+        "source": "local",
+        "url": null
+      },
+      {
+        "id": "route",
+        "status": "pass",
+        "expected": "the record of this deposit address; swap type EXACT_OUTPUT from ZEC; recipient = invoice address; destination asset and amount = terms; quoted amountIn a positive integer; status SUCCESS; origin hashes contain the Zcash txid (also required for REFUNDED; when that list is empty under SUCCESS: the transaction is the first payment to the deposit address and pays it exactly the deposited amount of the record); a destination hash exists",
+        "actual": "status SUCCESS; the route lists no Zcash transaction; this one is tied to the record by the one-time deposit address and the exact amount: it pays that address exactly what the record names as deposited, and is the first payment to it (blockchair and zecblock)",
+        "source": "route status",
+        "url": "https://1click.chaindefuser.com/v0/status?depositAddress=t1fzZ8uX4cKsBBAvN52TpcedRC6qMT6mkP3"
+      },
+      {
+        "id": "zcash-a",
+        "status": "pass",
+        "expected": "the transaction asked for; mined; no transparent inputs; one output pays t1fzZ8uX4cKsBBAvN52TpcedRC6qMT6mkP3 at least 190857 zatoshi",
+        "actual": "height 3714610; 0 transparent input(s); 1 output(s) to the deposit address, largest 190857 zatoshi",
+        "source": "zecblock",
+        "url": "https://api.zecblock.com/v1/transactions/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b/verbose"
+      },
+      {
+        "id": "zcash-b",
+        "status": "pass",
+        "expected": "an independent second source (another name and another operator) reports the same height, the same number of transparent inputs and the same outputs; and, as the route lists no Zcash transaction, names it as the first payment to the deposit address",
+        "actual": "height 3714610; 0 transparent input(s); 1 output(s) to the deposit address, largest 190857 zatoshi; the same as zecblock",
+        "source": "blockchair",
+        "url": "https://blockchair.com/zcash/transaction/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b"
+      },
+      {
+        "id": "bnb-transfer",
+        "status": "pass",
+        "expected": "the reader reports chain id 56; each destination transaction succeeded and transfers token 0x55d398326f99059fF775485246999027B3197955 to 0xF95eb9755d803af7eF4947Aa4c7101f87f0c74e9 (one entry may be the Zcash refund of a surplus); the transfers sum to at least 1500000000000000000; the amount is reached at or before expiry 1798223772; the latest Zcash block time reported is not more than two hours later",
+        "actual": "received 1500000000000000000 in 1 transaction(s); amount reached at 1798218545 (on time); Zcash block time 1798218469 in order",
+        "source": "BNB Chain RPC",
+        "url": "https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3"
+      },
+      {
+        "id": "settlement",
+        "status": "pass",
+        "expected": "invoices(0x04038caea76129e8da87c32d9084825ac70b3779fa62abceee93ce51c95cbd08) on the pinned factory 0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97: totalPaid >= 1500000000000000000, and lastSettledBlock not lower than the block of the last destination transfer of this receipt; when both are one block, the last InvoiceSettled event of that block after that transfer; apart from that order the InvoiceSettled events are detail",
+        "actual": "totalPaid 1500000000000000000 of 1500000000000000000 in 1 settlement(s); last settle in block 141446915, at or after the last transfer of this receipt (block 141445944); 0 waiting at the invoice address; history complete: 1 of 1 event(s) read",
+        "source": "BNB Chain RPC (eth_call on the pinned factory)",
+        "url": "https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd"
+      }
+    ],
+    "verdict": {
+      "code": "PAID_ON_TIME_SHIELDED",
+      "label": "Paid on time from shielded funds",
+      "reason": null,
+      "flags": []
+    },
+    "trust": {
+      "zcashTxMapping": [
+        "zecblock",
+        "blockchair",
+        "lightwalletd"
+      ],
+      "idRecomputedBy": [],
+      "statement": "Zcash details on this page come from ZecBlock, Blockchair and lightwalletd at zec.rocks:443, public services run by others; the page compared their answers and did not check the Zcash chain itself.",
+      "note": "The id of a version 4 transaction is recomputed from its bytes where a source provides them. The id of a version 5 or 6 transaction cannot be recomputed from the transparent part, so for those the mapping from id to content rests on the named sources."
+    },
+    "settlement": {
+      "record": {
+        "totalPaid": "1500000000000000000",
+        "firstSettledBlock": "141446915",
+        "lastSettledBlock": "141446915",
+        "settlements": "1",
+        "pending": "0",
+        "pendingNote": null
+      },
+      "history": {
+        "status": "complete",
+        "events": [
+          {
+            "invoiceId": "0x04038caea76129e8da87c32d9084825ac70b3779fa62abceee93ce51c95cbd08",
+            "payee": "0x336C216EC1e1af8fFa4a9bee5F2768c4b8b89e4c",
+            "token": "0x55d398326f99059fF775485246999027B3197955",
+            "amountDue": "1500000000000000000",
+            "amountSwept": "1500000000000000000",
+            "totalPaid": "1500000000000000000",
+            "status": "Paid",
+            "expiry": "1798223772",
+            "refHash": "0xc200887e5e157192868ea6bf27d7039b17e9890ac5eb27b1c604b7389152c599",
+            "vault": "0xF95eb9755d803af7eF4947Aa4c7101f87f0c74e9",
+            "previousSettledBlock": "0",
+            "blockNumber": "141446915",
+            "txHash": "0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd",
+            "logIndex": 650,
+            "transactionIndex": 37
+          }
+        ],
+        "reason": null,
+        "blocksRead": 1,
+        "ignoredLogs": 0
+      }
+    }
+  }
+}

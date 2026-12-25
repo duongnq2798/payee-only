@@ -83,7 +83,7 @@ export const TEXTS = {
 
   // ---- Wallet and refund address ----
   CONNECT_DECLINED: () => 'The connection was declined in the wallet. Connect again when you are ready.',
-  CONNECT_FAILED: (words: string) => `The wallet did not connect (${words}). If you declined, connect again when you are ready. If it is locked, unlock it first.`,
+  CONNECT_FAILED: (words: string) => `The wallet did not connect (${words}). If you declined, connect again when you are ready. If it is locked, unlock it first. If it was just updated, reload this page.`,
   WALLET_SILENT: (words: string) => `The wallet did not name its account (${words}). Unlock it, then connect it.`,
   REFUND_ADDRESS: () => 'This is not a Zcash address that starts with t1 or t3. The address of your wallet is used instead.',
 

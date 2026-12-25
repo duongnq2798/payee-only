@@ -42,7 +42,18 @@ export function noirWallet(adapter: NoirZcashWalletAdapter, version: () => unkno
   return {
     detect: () => adapter.detect(),
     version,
-    connect: () => inTurn(async () => accountOf(await adapter.connect())),
+    connect: () =>
+      inTurn(async () => {
+        try {
+          return accountOf(await adapter.connect());
+        } catch (e) {
+          // An event of the wallet can overtake its own approval (2.3.1: unlocked with another account selected). The
+          // adapter then says "not connected", so the wallet is asked once more, with the question that opens no window.
+          const account = e instanceof WalletNotConnectedError ? await askSilently(1) : null;
+          if (account) return account;
+          throw e;
+        }
+      }),
     account: () => inTurn(() => askSilently(1)),
     balance: () => adapter.getBalance(),
     maximum: (to) => adapter.getMaxTransfer({ to, fundingSource: 'shielded' }),

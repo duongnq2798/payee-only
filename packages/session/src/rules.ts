@@ -147,8 +147,9 @@ export const NOIR_EXPIRED = 'Your transaction expired before it was mined.';
 export const paysInOwnWindowOnly = (version: unknown): boolean => version === '2.3.0';
 
 /**
- * How long after the wallet was asked its payment can still be mined, with a margin. Read from the source of 2.3.0; for
- * any other version the longer time holds, until somebody has read its source.
+ * How long after the wallet was asked its payment can still be mined, with a margin. Read from the source of 2.3.0. The
+ * source of 2.3.1 states the same rule, but its WASM module, which applies it, was replaced: the longer time holds until
+ * the expiry of a real transaction of 2.3.1 has been read. It holds for every other version too.
  */
 export const canBeMinedFor = (version: unknown): number => (version === '2.3.0' ? LIMITS.unclearWaitMs : LIMITS.unclearWaitOtherMs);
 

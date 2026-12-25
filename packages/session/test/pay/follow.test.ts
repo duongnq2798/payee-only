@@ -450,7 +450,7 @@ describe('M2 the wallet says that it did not send', () => {
     expect(w.pay('unclear')).toMatchObject({ text: expect.stringContaining('did not go through'), giveUp: { possible: false, notBefore: w.clock.now() + LIMITS.notSentWaitMs } });
   });
 
-  test.each([['2.3.0', LIMITS.unclearWaitMs], ['2.4.0', LIMITS.unclearWaitOtherMs], [undefined, LIMITS.unclearWaitOtherMs]])('M2 the wait follows the version of the wallet: %s', async (version, wait) => {
+  test.each([['2.3.0', LIMITS.unclearWaitMs], ['2.3.1', LIMITS.unclearWaitOtherMs], ['2.4.0', LIMITS.unclearWaitOtherMs], [undefined, LIMITS.unclearWaitOtherMs]])('M2 the wait follows the version of the wallet: %s', async (version, wait) => {
     const w = world();
     w.version = () => version;
     w.send = async () => { throw walletError('synthetic', -32603); };

@@ -63,6 +63,21 @@ describe('the account', () => {
     for (const w of waiting) w(ACCOUNT);
     expect(await account).toMatchObject(ACCOUNT);
   });
+  it('an approved connection counts although the wallet said null meanwhile (2.3.1: unlocked with another account selected)', async () => {
+    let approve = (_: unknown): void => {};
+    let now: unknown = ACCOUNT;
+    const { wallet, methods, tell } = setUp({ zcash_requestAccounts: () => new Promise((r) => (approve = r)), zcash_getAccounts: () => now });
+    await wallet.account();
+    for (const [after, connected] of [[ACCOUNT, true], [null, false]] as const) {
+      const connecting = wallet.connect().then(() => true, () => false);
+      await settled();
+      tell('accountsChanged', null);
+      now = after;
+      approve(ACCOUNT);
+      expect(await connecting).toBe(connected);
+    }
+    expect(methods()).toEqual(['zcash_getAccounts', 'zcash_requestAccounts', 'zcash_getAccounts', 'zcash_requestAccounts', 'zcash_getAccounts']);
+  });
   it('connect opens the window every time, and a decline is thrown', async () => {
     const { wallet, methods } = setUp({ zcash_requestAccounts: () => ACCOUNT });
     await wallet.connect();

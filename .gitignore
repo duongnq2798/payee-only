@@ -33,10 +33,11 @@ h3_status_unfunded.json
 h3_status_unfunded.orchestrator-rerun.json
 
 # The three design concepts: state of the tools, and the design kit they were made with. Only the kit files a page really
-# uses are tracked (added with -f). They belong to a third party: leave design/v2/{a,b,c} out of a public export.
+# uses are tracked (added with -f). They belong to a third party: leave design/v2/{a,b,c} and design/v3/{a,b,c} out of a public export.
 design/**/.taste-skill/
 design/**/.hallmark/
 design/v2/*/assets/
+design/v3/*/assets/
 
 # pictures of the web app, made while building it
 apps/web/shots/

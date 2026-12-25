@@ -1,5 +1,6 @@
 import { CHECK_TITLES, type Ports, type ReceiptSnapshot } from '@payeeonly/session';
 import { describe, expect, test } from 'vitest';
+import { CHECK_GATES } from '../../src/path/index.ts';
 import { SixChecks } from '../../src/shared/index.ts';
 import { checksOf, took } from '../../src/shared/SixChecks.tsx';
 import { START, checked, paid } from '../../src/shared/stages.ts';
@@ -13,7 +14,8 @@ const doneOf = (s: ReceiptSnapshot) => {
   return s.check;
 };
 const words = (rows: ReturnType<typeof checksOf>): string[] => rows.map((c) => `${c.mark} ${c.word}`);
-const TITLES = Object.values(CHECK_TITLES);
+/** The rows stand in the order of the gates in the picture, not in that of the session. */
+const TITLES = CHECK_GATES.map((id) => CHECK_TITLES[id]);
 
 describe('while they run', () => {
   const asked = (rows: Array<[at: 'asked' | 'answered' | 'failed', checks: string[]]>): ReceiptSnapshot =>
@@ -25,8 +27,8 @@ describe('while they run', () => {
   });
   test('which question is open, and how long an answer took', () => {
     const rows = checksOf(asked([['asked', ['bnb-transfer', 'settlement']], ['answered', ['route']], ['failed', ['zcash-a']]]));
-    expect(words(rows)).toEqual(['waiting Waiting', 'waiting Answered', 'unknown No answer', 'waiting Waiting', 'now Checking', 'now Checking']);
-    expect(rows.map((c) => c.sources.map((x) => [x.text, x.took?.trim() || undefined]).flat())).toEqual([['This device', undefined], ['Source 1', '0.8\u00a0s'], ['Source 2', '0.8\u00a0s'], [], ['Source 0', undefined], ['Source 0', undefined]]);
+    expect(words(rows)).toEqual(['waiting Waiting', 'unknown No answer', 'waiting Waiting', 'waiting Answered', 'now Checking', 'now Checking']);
+    expect(rows.map((c) => c.sources.map((x) => [x.text, x.took?.trim() || undefined]).flat())).toEqual([['This device', undefined], ['Source 2', '0.8\u00a0s'], [], ['Source 1', '0.8\u00a0s'], ['Source 0', undefined], ['Source 0', undefined]]);
   });
   test('no answer is called a result', () => {
     for (const s of seen.slice(0, -1)) expect(words(checksOf(s)).join()).not.toMatch(/Pass|Failed|Could not/);
@@ -89,7 +91,7 @@ describe('every verdict', () => {
     const check = doneOf(s);
     expect(check.result.verdict.code).toBe(code);
     expect(check.words.checks.map((c) => c.status).join(' ')).toBe(statuses);
-    expect(words(checksOf(s))).toEqual(check.words.checks.map((c) => WORD[c.status]));
+    expect(words(checksOf(s))).toEqual(CHECK_GATES.map((id) => WORD[check.words.checks.find((c) => c.id === id)?.status ?? 'pending']));
     const page = htmlOf(<SixChecks receipt={s} />).words;
     // Every sentence of the session as it is, and the library's own words under them.
     for (const c of check.words.checks) for (const text of [c.title, c.exact.expected, c.exact.actual]) expect(page).toContain(text);

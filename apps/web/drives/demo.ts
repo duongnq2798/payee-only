@@ -33,12 +33,12 @@ async function toTheQuestion(open: Open, view: View): Promise<Opened> {
   const { page } = opened;
   await page.waitForURL(/#v1/);
   await enter(page, 'Connect Noir Wallet');
-  await page.getByText('Connect to this site?').waitFor();
+  await page.getByRole('heading', { name: 'Connect to this site?' }).waitFor();
   await enter(page, 'Approve');
   await page.getByRole('checkbox', { name: /accept the terms/ }).check();
   await page.waitForSelector('main .button:not([aria-disabled]):has-text("Pay from shielded ZEC")');
   await enter(page, 'Pay from shielded ZEC');
-  await page.getByText('Send this payment?').waitFor();
+  await page.getByRole('heading', { name: 'Send this payment?' }).waitFor();
   await atRest(page);
   return opened;
 }
@@ -83,7 +83,7 @@ const PARTS: Parts = {
     await field('Amount').fill('12');
     await page.getByRole('button', { name: 'Fix the terms' }).click();
     await page.getByText('Terms fixed').first().waitFor();
-    see('the amount that was typed', (await page.locator('main .sheet').first().innerText()).includes('12.00'), true);
+    see('the amount that was typed', (await page.locator('main').innerText()).includes('12.00'), true);
     see('what went wrong', problems, []);
     await page.context().close();
   },

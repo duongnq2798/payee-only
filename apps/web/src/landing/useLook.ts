@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Looked, Typed } from './hero.ts';
+import type { Looked, Typed } from './run.ts';
 
 type Look = (typed: Typed) => Looked;
 let coming: Promise<Look> | null = null;

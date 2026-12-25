@@ -1,0 +1,262 @@
+/* /pay (src/pay). At the left what is asked for, at its full size, and the picture of the way. At the right the sheet, which
+   asks one thing at a time. On a phone the sheet comes right after the amount, and the picture after the sheet: what has to
+   be read or pressed is never under it. */
+@layer components {
+  .pay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-6);
+  }
+  /* The amount is the largest thing on the page. */
+  .pay-asked {
+    --text-amount: var(--text-headline);
+
+    .row {
+      border: 0;
+      padding-block: var(--spacing-3) var(--spacing-1);
+    }
+  }
+  /* The two questions of the wallet, numbered. Each takes half of the room. */
+  .pay-asks {
+    display: grid;
+    grid-auto-rows: 1fr;
+    counter-reset: asks;
+
+    > li {
+      position: relative;
+      align-content: center;
+      display: grid;
+      border-block-start: 1px solid var(--color-line-sheet);
+      padding: var(--spacing-3) 0 var(--spacing-3) var(--spacing-12);
+
+      &::before {
+        counter-increment: asks;
+        content: counter(asks);
+        position: absolute;
+        inset: 50% auto auto 0;
+        display: grid;
+        place-items: center;
+        inline-size: var(--spacing-8);
+        block-size: var(--spacing-8);
+        border: 1px solid var(--edge);
+        border-radius: 50%;
+        font-weight: var(--font-weight-medium);
+        transform: translateY(-50%);
+      }
+    }
+  }
+  /* A link that is no link: what this page is for, why there is nothing to pay, and the pool. The foot of the page stays out
+     of the first window, as it was before the link was read. */
+  .pay[data-none] {
+    align-content: start;
+    min-block-size: calc(100svh - 7rem);
+
+    .pay-asked {
+      display: grid;
+      gap: var(--spacing-3);
+    }
+  }
+  .pay-around {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--spacing-6);
+  }
+  /* As high for the pool as for the way, so that nothing under it moves when the payment starts. It reaches to the edge of
+     the window: the dark has no border. */
+  .pay-way {
+    display: grid;
+    gap: var(--spacing-3);
+
+    > .path {
+      block-size: 15rem;
+      margin-inline: calc(-1 * var(--spacing-page));
+
+      @media (min-width: 40rem) {
+        block-size: 21rem;
+      }
+    }
+    > figcaption {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--spacing-4);
+      border-block-start: 1px solid var(--color-line);
+      padding-block-start: var(--spacing-3);
+      font-size: var(--text-small);
+      line-height: var(--text-body--line-height);
+
+      > p {
+        color: var(--color-ink-2);
+      }
+      > ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--spacing-4);
+        font-weight: var(--font-weight-medium);
+      }
+    }
+  }
+  /* The body of the sheet is as high as its highest view, so that the button stays where it is. What a payment on its way
+     leaves of that is the place of its picture, and too little is none. */
+  .pay-followed {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    gap: var(--spacing-4);
+  }
+  .pay-inside {
+    flex: 1 1 0;
+    max-block-size: 16rem;
+    margin-inline: calc(-1 * var(--inset, 0rem));
+    container-type: size;
+
+    > .path {
+      block-size: 100%;
+
+      @container (max-height: 9rem) {
+        display: none;
+      }
+    }
+  }
+  .pay-wide {
+    @media (max-width: 39.99rem) {
+      display: none;
+    }
+  }
+  .pay-slim {
+    @media (min-width: 40rem) {
+      display: none;
+    }
+  }
+  .pay-advice {
+    max-inline-size: var(--container-text);
+    min-block-size: calc(2 * var(--text-body--line-height));
+  }
+  .pay-needs {
+    display: grid;
+    gap: var(--spacing-6);
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--spacing-6);
+  }
+
+  @media (min-width: 60rem) {
+    .pay {
+      grid-template: auto 1fr auto / minmax(0, 1fr) clamp(26rem, 38vw, 34rem);
+      gap: var(--spacing-6) var(--spacing-12);
+    }
+    .pay-asked {
+      grid-area: 1 / 1;
+
+      .row {
+        padding-block: var(--spacing-6) var(--spacing-4);
+      }
+      .terms-amount {
+        margin-block: var(--spacing-4) var(--spacing-6);
+      }
+      /* Three facts side by side, each with its name over it. */
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        justify-content: start;
+        gap: var(--spacing-8);
+
+        > div {
+          display: block;
+        }
+      }
+      .crossing {
+        clip-path: inset(0 -3rem 0 0);
+      }
+    }
+    .pay-now {
+      grid-area: 1 / 2 / span 2;
+    }
+    .pay-around {
+      grid-area: 2 / 1;
+    }
+    .pay-way > .path {
+      margin-inline-end: 0;
+    }
+    .pay-needs {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: var(--spacing-12);
+      margin-block-start: var(--spacing-12);
+      padding-block-start: var(--spacing-8);
+
+      > .facts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--spacing-8);
+
+        > div {
+          display: block;
+          border: 0;
+          padding: 0;
+        }
+      }
+    }
+  }
+  @media (min-width: 80rem) {
+    .pay {
+      column-gap: var(--spacing-16);
+    }
+  }
+
+  /* ---- The simulation, on every page under /demo (src/demo) ----
+     The wallet of the simulation is no part of the page, and nobody may take it for one. What belongs to it is ivory with
+     dark type, as the band over the page: its name, and all of it while it asks. */
+  :root {
+    --paper: var(--color-ink);
+    --paper-ink: var(--color-ground);
+  }
+  .simulation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-4);
+    border-radius: var(--radius-sheet);
+    padding: var(--spacing-4);
+    background: var(--color-ground-2);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  .simulated-name {
+    inline-size: fit-content;
+    border-radius: var(--spacing-1);
+    padding: 0.125rem var(--spacing-2);
+    background: var(--paper);
+    color: var(--paper-ink);
+    font-size: var(--text-mark);
+    line-height: var(--text-mark--line-height);
+    font-weight: var(--font-weight-medium);
+
+    .simulated & {
+      background: var(--paper-ink);
+      color: var(--paper);
+    }
+  }
+  .simulated {
+    --color-ground: var(--paper);
+    --color-ground-2: var(--paper);
+    --color-sheet: var(--paper);
+    --color-field: var(--paper);
+    --color-ink: var(--paper-ink);
+    --color-ink-2: color-mix(in srgb, var(--paper-ink) 70%, var(--paper));
+    --color-line: color-mix(in srgb, var(--paper-ink) 22%, var(--paper));
+    --color-line-sheet: var(--color-line);
+    --edge: color-mix(in srgb, var(--paper-ink) 60%, var(--paper));
+    color: var(--color-ink);
+    box-shadow: var(--shadow-float);
+
+    .button[data-kind='ink'] {
+      border-color: transparent;
+      background: var(--color-ink);
+      box-shadow: none;
+      color: var(--color-ground);
+    }
+    @media (hover: hover) {
+      .button[data-kind='ink']:hover {
+        background: color-mix(in srgb, var(--color-ink) 82%, var(--color-ground));
+      }
+    }
+  }
+}

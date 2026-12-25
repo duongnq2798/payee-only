@@ -1,13 +1,15 @@
 import type { ReceiptSnapshot } from '@payeeonly/session';
+import type { ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { moment, shownReference, usdt } from '../ground/format.ts';
 import { zcashTx } from '../ground/links.ts';
-import { Action, Address, Button, Copy, Facts, Holding, Link, Machine, Mark, Row, Sheet, Terms } from '../kit/index.ts';
-import { Everyone, Settle, SixChecks, type Settling } from '../shared/index.ts';
+import { Action, Address, Button, Copy, Facts, Holding, Link, Machine, Mark, Plain, Row, Sheet, Terms } from '../kit/index.ts';
+import { PaymentPath } from '../path/index.ts';
+import { Everyone, Settle, SixChecks, gatesOf, type Settling } from '../shared/index.ts';
 import type { Original } from './cheat.ts';
 import type { ReceiptView } from './view.ts';
 import { toCheat } from './TryToCheat.tsx';
-import { VerdictRow } from './VerdictRow.tsx';
+import { ChainRow, VerdictRow } from './VerdictRow.tsx';
 
 export interface ReceiptSheetProps {
   receipt: ReceiptSnapshot | null;
@@ -17,7 +19,12 @@ export interface ReceiptSheetProps {
   settling: Settling | null;
   onCheck: () => void;
   onPrint: () => void;
+  /** The hand of the simulation. */
+  beside?: ReactNode;
 }
+
+/** Then the row of BNB Chain right above, or the verdict itself, names the sum that moved. */
+const isSettled = (r: ReceiptSnapshot | null): boolean => !!r?.invoice && r.invoice.totalPaid > 0n && r.invoice.pending === 0n;
 
 const VERDICT = 'verdict';
 /** Brings a person to the one line that the page is for. */
@@ -50,8 +57,8 @@ function Asked({ link, simulated }: { link: Original | null; simulated: boolean 
 function Known({ link, simulated }: { link: Original | null; simulated: boolean }) {
   const id = link && <Machine>{link.zcashTxid}</Machine>;
   return (
-    // On a phone the two short addresses stand beside their names.
-    <div className="text-small [&_dt]:basis-full @max-[29rem]/sheet:[&_div:not(:last-child)>dt]:basis-[min(11rem,100%)]">
+    // The two short addresses stand beside their names, and the whole id under its own.
+    <div className="text-small [&_div:not(:last-child)>dt]:basis-[min(11rem,100%)] [&_div:last-child>dt]:basis-full">
       <Row>
         <Facts
           facts={[
@@ -75,7 +82,7 @@ function Known({ link, simulated }: { link: Original | null; simulated: boolean 
   );
 }
 
-export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint }: ReceiptSheetProps) {
+export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint, beside }: ReceiptSheetProps) {
   const link = receipt?.link.at === 'ok' ? receipt.link : null;
   const simulated = receipt?.simulated ?? false;
   const { head, action } = view;
@@ -85,63 +92,74 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
     </Button>
   );
   return (
-    <Sheet
-      level={1}
-      title="Receipt"
-      // The time may take two lines where the letters are large.
-      state={head.mark ? <Mark state={head.mark}>{head.word}</Mark> : <span className="max-w-[calc(100cqi-2rem)]">{head.word}</span>}
-      band={<Everyone receipt={receipt} />}
-    >
-      <div id={VERDICT} tabIndex={-1}>
-        <VerdictRow view={view} before={before} />
+    <div className="receipt">
+      <div className="receipt-top">
+        <h1 className="text-title">Receipt</h1>
+        <div id={VERDICT} tabIndex={-1}>
+          <VerdictRow view={view} before={before} />
+        </div>
       </div>
-      <SixChecks
-        receipt={receipt}
-        side={
-          <>
-            <div className="print:grid print:grid-cols-[5fr_6fr]">
-              <Asked link={link} simulated={simulated} />
-              <div className="print:hidden">
-                {action === 'settle' && link && <Settle at={settling} on="r" request={{ ...link, state: receipt?.invoice ?? null }} />}
-                {action === 'check' && <Action>{again(true)}</Action>}
-              </div>
-              <Known link={link} simulated={simulated} />
-            </div>
-            {/* Before the page runs a press would do nothing: only the place of the buttons is there. */}
-            <div className={`print:hidden ${receipt ? '' : 'invisible'}`}>
+      <div className="receipt-side">
+        <Plain>
+          <Asked link={link} simulated={simulated} />
+        </Plain>
+        <ChainRow view={view} before={before} />
+        {action !== null && (
+          <div className="print:hidden">
+            {action === 'settle' && link && <Settle at={settling} on="r" told={isSettled(receipt)} request={{ ...link, state: receipt?.invoice ?? null }} />}
+            {action === 'check' && <Action>{again(true)}</Action>}
+          </div>
+        )}
+        {/* Before the page runs a press would do nothing: only the place of the buttons is there. */}
+        <div className={`print:hidden${receipt ? '' : ' invisible'}`}>
+          <div className="receipt-presses">
+            {action !== 'check' && again(false)}
+            {link ? (
+              <Copy text={link.receiptLink} copy={copyText}>
+                Copy the link
+              </Copy>
+            ) : (
+              <Button kind="outline">Copy the link</Button>
+            )}
+            <Button kind="outline" onPress={onPrint}>
+              Print or save as PDF
+            </Button>
+            {/* It stands under the receipt. A link to a place would take the receipt out of the address. */}
+            <Button kind="outline" onPress={toCheat}>
+              Try to cheat
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="receipt-checks">
+        <PaymentPath view="card" checks={gatesOf(receipt)} address={link?.invoiceAddress ?? null} paidTo={link?.invoiceAddress ?? null} run />
+        <Sheet
+          title="Six checks"
+          // The time may take two lines where the letters are large.
+          state={head.mark ? <Mark state={head.mark}>{head.word}</Mark> : <span className="max-w-[calc(100cqi-2rem)]">{head.word}</span>}
+        >
+          <SixChecks receipt={receipt} />
+        </Sheet>
+      </div>
+      <div className="receipt-ids">
+        <Plain>
+          <Known link={link} simulated={simulated} />
+          {link && (
+            <div className="hidden print:block">
               <Row>
-                <div className="grid grid-cols-2 gap-3 @min-[29rem]:flex @min-[29rem]:flex-wrap">
-                  {action !== 'check' && again(false)}
-                  {link ? (
-                    <Copy text={link.receiptLink} copy={copyText}>
-                      Copy the link
-                    </Copy>
-                  ) : (
-                    <Button kind="outline">Copy the link</Button>
-                  )}
-                  <Button kind="outline" onPress={onPrint}>
-                    Print or save as PDF
-                  </Button>
-                  {/* It stands under the sheet. A link to a place would take the receipt out of the address. */}
-                  <Button kind="outline" onPress={toCheat}>
-                    Try to cheat
-                  </Button>
+                <div className="text-mark">
+                  <p className="text-ink-2">Anyone can check this receipt again with its link</p>
+                  <Machine>{link.receiptLink}</Machine>
                 </div>
               </Row>
             </div>
-          </>
-        }
-      />
-      {link && (
-        <div className="hidden print:block">
-          <Row>
-            <div className="text-mark">
-              <p className="text-ink-2">Anyone can check this receipt again with its link</p>
-              <Machine>{link.receiptLink}</Machine>
-            </div>
-          </Row>
-        </div>
-      )}
-    </Sheet>
+          )}
+        </Plain>
+        {beside && <div className="print:hidden">{beside}</div>}
+      </div>
+      <div className="receipt-band">
+        <Everyone receipt={receipt} />
+      </div>
+    </div>
   );
 }

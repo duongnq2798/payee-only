@@ -2,6 +2,7 @@ import { useId, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'rea
 import { moment } from '../ground/format.ts';
 import { Pieces } from './address.tsx';
 import { Unit, charsOf } from './amount.tsx';
+import { Drawing } from './mark.tsx';
 
 interface FieldProps {
   label: string;
@@ -110,7 +111,8 @@ export function Field({ label, hint, problem, kind, value, onChange, onLeave, un
       </div>
       {!fixed && problem && (
         <p id={`${id}-problem`} className="field-problem">
-          {problem}
+          <Drawing state="refused" />
+          <span>{problem}</span>
         </p>
       )}
     </div>

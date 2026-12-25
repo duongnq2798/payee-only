@@ -21,7 +21,7 @@ describe.each([...pages])('%s', (name, html) => {
   test('one heading of the page', () => expect(html.match(/<h1/g)).toHaveLength(1));
   test('at most one main action', () => {
     // Each of them has the full width of the sheet; the others are outlined.
-    expect((html.match(/data-kind="(?:ink|public)"/g) ?? []).length).toBeLessThanOrEqual(1);
+    expect((html.match(/data-kind="(?:ink|gold)"/g) ?? []).length).toBeLessThanOrEqual(1);
   });
   test('no forbidden word', () => expect(words.match(FORBIDDEN)).toBeNull());
   test('no style attribute', () => expect(html).not.toMatch(/<[^>]+ style=/));
@@ -30,6 +30,14 @@ describe.each([...pages])('%s', (name, html) => {
   test('no link to an explorer from a simulated receipt', () => {
     if (name !== 'real') expect(html).not.toMatch(/href="https:\/\/(?:bscscan|blockchair)/);
   });
+});
+
+test('on a simulated page the example comes first, and the press of the form steps back', () => {
+  const page = pages.get('paste-simulated') ?? '';
+  expect(page.indexOf('the offer of an example')).toBeLessThan(page.indexOf('Paste the link here'));
+  expect(page).not.toMatch(/data-kind="gold"/);
+  // Beside a receipt there is nothing to offer.
+  expect(pages.get('paid')).not.toContain('the offer of an example');
 });
 
 test('the static document says nothing about a payment', () => {

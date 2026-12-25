@@ -1,6 +1,5 @@
 // Every number and every name of a fact on the landing page, with the place it was read from. A test holds them against
 // those files, so a number that changes there has to change here.
-import { LIMITS } from '@payeeonly/session';
 
 /** README.md, "What is proven today": the contracts, and those of their tests that run on a fork of BNB Chain mainnet. */
 export const CONTRACT_TESTS = 121;
@@ -25,7 +24,7 @@ export const MARGIN_PERCENT = 1;
 export const ASKED_AGAIN_PERCENT = 2;
 /** docs/TERMS.md section 5; `QUOTE_MAX_PERCENT_OF_INDICATIVE` of the library. */
 export const REFUSED_PERCENT = 10;
-/** docs/TERMS.md section 4. An estimate: no payment of ours has been measured. */
+/** docs/TERMS.md section 4. An estimate: one payment of ours has been measured, and it was faster. */
 export const MINUTES = { from: 8, to: 15 } as const;
 
 /** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
@@ -52,5 +51,11 @@ export interface MainnetPayment {
   /** The transaction that moved the USDT to the payee. */
   settledIn: string;
 }
-/** Real payments, newest first, from evidence/g1. Empty: there is none yet, and the page says so in words. */
-export const PAYMENTS: readonly MainnetPayment[] = [];
+/** Real payments, newest first, from evidence/g1. All of them are between wallets of our own, and the page says so. */
+export const PAYMENTS: readonly MainnetPayment[] = [
+  {
+    what: '1.50 USDT, 25 Dec 2026',
+    zcashTxid: '1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b',
+    settledIn: '0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd',
+  },
+];

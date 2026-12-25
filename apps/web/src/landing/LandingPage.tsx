@@ -1,9 +1,9 @@
 import type { PageProps } from '../ground/page.ts';
 import { LandingScreen } from './LandingScreen.tsx';
-import { useHero } from './useHero.ts';
+import { useCheat } from './useCheat.ts';
+import { useRun } from './useRun.ts';
 
-/** The page `/`. It has no world: the example makes one of its own in memory, with the first press. */
+/** The page `/`. It has no world: its two examples make one each in memory, when somebody touches them. */
 export function LandingPage({ name, band }: PageProps) {
-  const { snapshot, actions } = useHero();
-  return <LandingScreen name={name} band={band} hero={snapshot} actions={actions} />;
+  return <LandingScreen name={name} band={band} cheat={useCheat()} run={useRun()} />;
 }

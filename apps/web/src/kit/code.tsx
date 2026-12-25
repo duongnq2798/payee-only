@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { encode } from 'uqr';
 
-/** Four modules of white around it: without them a camera does not find the code. */
+/** Four modules of the tile around it: without them a camera does not find the code. */
 const QUIET = 4;
 /** The size of one module in CSS pixels, 0.8 mm on a usual screen. A code that would be wider than the sheet of a phone
  *  has smaller ones: a link of 900 characters is 109 modules wide with its quiet zone, 273 pixels. */
@@ -26,15 +26,16 @@ export function pathOf(text: string): { d: string; modules: number } {
   return { d, modules: size + 2 * QUIET };
 }
 
-/** The code of a link, black on white whatever colours the system draws. `name` is for who cannot scan it. */
+/** The code of a link, dark on an ivory tile whatever colours the system draws: many cameras do not read a light code on a
+ *  dark ground. `name` is for who cannot scan it. */
 export function Code({ text, name }: { text: string; name: string }) {
   const { d, modules } = useMemo(() => pathOf(text), [text]);
   const small = modules * MODULE > WIDEST;
   const width = modules * (small ? SMALL : MODULE);
   return (
-    <svg className="code" data-small={small || undefined} role="img" aria-label={name} viewBox={`0 0 ${modules} ${modules}`} width={width} height={width} shapeRendering="crispEdges">
-      <path fill="white" d={`M0 0h${modules}v${modules}H0z`} />
-      <path fill="black" d={d} />
+    <svg className="code" role="img" aria-label={name} viewBox={`0 0 ${modules} ${modules}`} width={width} height={width} shapeRendering="crispEdges">
+      <path className="code-tile" d={`M0 0h${modules}v${modules}H0z`} />
+      <path className="code-dark" d={d} />
     </svg>
   );
 }

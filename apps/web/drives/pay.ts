@@ -58,7 +58,7 @@ const says = async (page: Page, text: string): Promise<void> => {
 const set = (page: Page, fault: string): Promise<void> => page.evaluate((f) => window.simulation?.set(f as never), fault);
 const clear = (page: Page): Promise<void> => page.evaluate(() => window.simulation?.clear());
 const advance = (page: Page, ms: number): Promise<void> => page.evaluate((t) => window.simulation?.advance(t), ms);
-const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => document.querySelector('.action > .button[data-kind="public"]:not([aria-disabled])'));
+const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => /^(Pay |Ask the wallet)/.test(document.querySelector<HTMLElement>('.action > .button[data-kind="gold"]:not([aria-disabled])')?.innerText ?? ''));
 
 /** Opens a request of its own, and goes as far as the wallet is found. */
 async function arrive(open: Open, view: View = DESKTOP): Promise<{ page: Page; problems: string[] }> {
@@ -360,7 +360,7 @@ const PARTS: Parts = {
     const { y = Infinity, height = 0 } = (await page.getByText('Do not pay again yet', { exact: true }).boundingBox()) ?? {};
     see('what not to do stands in the first screen of a phone', y + height <= PHONE.height, true);
     await page.setViewportSize({ width: DESKTOP.width, height: DESKTOP.height });
-    see('nothing orange can be pressed', await page.locator('[data-kind="public"]').count(), 0);
+    see('nothing gold can be pressed', await page.locator('[data-kind="gold"]').count(), 0);
     await page.getByRole('textbox', { name: 'Transaction id' }).fill('not an id');
     await button(page, 'Follow this transaction').click();
     await says(page, 'This is not a transaction id.');

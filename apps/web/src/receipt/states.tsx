@@ -134,7 +134,8 @@ export async function cheated(wanted: (o: Original) => Wanted, fault?: Fault): P
 // ---- The screen ----
 
 /** What the entries of /demo hand in stands here. */
-const BESIDE = <p>Here stands what the simulation offers.</p>;
+const BESIDE = <p>Here stands the simulated wallet.</p>;
+const OFFER = <p>Here stands the offer of an example.</p>;
 type Shown = Partial<ReceiptScreenProps> & { name?: PageName };
 /** Two seconds after the check. */
 const nowOf = (s: ReceiptSnapshot | null | undefined): number | null => (s?.check.at === 'done' ? s.check.finishedAt + 2000 : null);
@@ -156,7 +157,7 @@ const pasted = (name: string, change: (p: Paid) => string): State =>
   state(name, payment, (p) => {
     const typed = change(p);
     const found = readPasted(typed, p.at);
-    return { beside: BESIDE, paste: paste(typed, found.at === 'refused' ? found.text : null, found.at === 'pay' ? { is: 'pay', href: found.href } : null) };
+    return { beside: BESIDE, offer: OFFER, paste: paste(typed, found.at === 'refused' ? found.text : null, found.at === 'pay' ? { is: 'pay', href: found.href } : null) };
   });
 const asked = (seen: readonly ReceiptSnapshot[], answers: number): ReceiptSnapshot => there(seen.findLast((s) => s.check.at === 'running' && s.check.asked.length === 4 && s.check.asked.filter((a) => a.at === 'answered').length === answers));
 const cheating = (name: string, wanted: (o: Original) => Wanted, o: { fault?: Fault; is?: 'typed' | 'running' } = {}): State =>
@@ -174,7 +175,7 @@ export const STATES: State[] = [
   { name: 'static', element: <Screen name="r" /> },
   { name: 'paste', element: <Screen name="r" paste={paste('', null, null, null)} /> },
   { name: 'paste-deployed', element: <Screen name="r" paste={paste('', null, null, '0x')} /> },
-  { name: 'paste-simulated', element: <Screen paste={paste()} beside={BESIDE} /> },
+  { name: 'paste-simulated', element: <Screen paste={paste()} beside={BESIDE} offer={OFFER} /> },
   pasted('paste-nothing', () => ''),
   pasted('paste-cut', (p) => p.receiptLink.slice(0, -20)),
   pasted('paste-pay', (p) => p.facts.payLink),

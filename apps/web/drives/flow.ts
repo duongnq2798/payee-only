@@ -39,7 +39,7 @@ const says = (page: Page, text: string | RegExp): Promise<unknown> =>
     });
 const bandSays = (page: Page, text: RegExp): Promise<unknown> => page.waitForFunction((source) => new RegExp(source).test(document.querySelector('.frame-band')?.textContent ?? ''), text.source);
 /** The state of the payment: the word at the head of the sheet. */
-const word = (page: Page): Promise<string> => page.locator('.sheet-head').first().innerText().then((t) => plain(t).replace('Request', '').trim());
+const word = (page: Page): Promise<string> => page.locator('.sheet-head').first().innerText().then((t) => plain(t).replace('Payment', '').trim());
 const comesTo = (page: Page, is: string | RegExp): Promise<unknown> =>
   page.waitForFunction((source) => new RegExp(source).test((document.querySelector('.sheet-head') as HTMLElement | null)?.innerText ?? ''), typeof is === 'string' ? is : is.source).catch(async () => {
     throw new Error(`the word ${String(is)} does not come, but: ${await word(page)}`);
@@ -213,7 +213,7 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   }
   await way.press(page, 'Approve');
   await says(page, 'Paid on time from shielded funds');
-  see('the checks', await page.locator('.check > .check-word').allInnerTexts(), Array(6).fill('Pass'));
+  see('the checks', await page.locator('.check .check-word').allInnerTexts(), Array(6).fill('Pass'));
   await at('the receipt is checked');
   await way.press(page, 'Ten times the amount');
   await says(page, /Refused by this check: The route's record names/);
@@ -429,7 +429,7 @@ const parts: Parts = {
     await question(page, 'Send this payment?');
     // Whoever opens the request twice is not asked to pay twice.
     await says(second, 'Another tab is at the wallet');
-    see('nothing can be paid in the second tab', await second.locator('main .button[data-kind="public"]:not([aria-disabled])').count(), 0);
+    see('nothing can be paid in the second tab', await second.locator('main .button[data-kind="gold"]:not([aria-disabled])').count(), 0);
     await mouse.press(page, 'Approve');
     await bandSays(page, /minute in about/);
     await second.waitForFunction(() => /Sent|Seen on Zcash|Converting|Arrived/.test((document.querySelector('.sheet-head') as HTMLElement).innerText));

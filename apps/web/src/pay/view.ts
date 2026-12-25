@@ -29,7 +29,7 @@ export type Press = 'retry' | 'connect' | 'pay' | 'pay-price' | 'pay-anyway' | '
 /** The place of the main action holds one button, or one sentence. */
 export type Main =
   | { is: 'words'; text: string }
-  | { is: 'press'; press: Press; text: string; public?: true; busyWord?: string; busy?: boolean; off?: string; tick?: true }
+  | { is: 'press'; press: Press; text: string; gold?: true; busyWord?: string; busy?: boolean; off?: string; tick?: true }
   | { is: 'install' }
   | { is: 'hand-over'; share: boolean }
   | { is: 'receipt' };
@@ -46,7 +46,7 @@ export interface View {
   said: string | null;
 }
 
-/** An orange button is off as long as something is open. This says in a few words what the first open point asks for. */
+/** A gold button is off as long as something is open. This says in a few words what the first open point asks for. */
 const OPEN: Readonly<Record<string, string>> = {
   TERMS: 'Accept the terms of use first',
   REFUND_OWN: 'Confirm that the refund address is yours',
@@ -124,16 +124,16 @@ function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): M
     case 'found':
     case 'wrong-network':
     case 'connecting':
-      return { is: 'press', press: 'connect', text: 'Connect Noir Wallet', busyWord: 'Answer in the wallet window', busy: row === 'connecting' };
+      return { is: 'press', press: 'connect', text: 'Connect Noir Wallet', gold: true, busyWord: 'Answer in the wallet window', busy: row === 'connecting' };
     case 'connected':
       if (s.quote.at === 'refused') return { is: 'press', press: 'refresh', text: 'Try again' };
-      return { is: 'press', press: 'pay', text: PAY, public: true, busyWord: 'Getting ready', ...offBy(s.blockers) };
+      return { is: 'press', press: 'pay', text: PAY, gold: true, busyWord: 'Getting ready', ...offBy(s.blockers) };
     case 'preparing':
-      return { is: 'press', press: 'pay', text: PAY, public: true, busyWord: 'Getting ready', busy: true };
+      return { is: 'press', press: 'pay', text: PAY, gold: true, busyWord: 'Getting ready', busy: true };
     case 'ask-price':
-      return { is: 'press', press: 'pay-price', text: pay.at === 'ask-price' ? `Pay ${inZec(pay.nowZat)}` : PAY, public: true, ...offBy(s.blockers) };
+      return { is: 'press', press: 'pay-price', text: pay.at === 'ask-price' ? `Pay ${inZec(pay.nowZat)}` : PAY, gold: true, ...offBy(s.blockers) };
     case 'ask-maximum':
-      return { is: 'press', press: 'pay-anyway', text: 'Ask the wallet anyway', public: true, ...offBy(s.blockers) };
+      return { is: 'press', press: 'pay-anyway', text: 'Ask the wallet anyway', gold: true, ...offBy(s.blockers) };
     case 'other-tab':
       return words('Another tab is at the wallet');
     case 'wallet':

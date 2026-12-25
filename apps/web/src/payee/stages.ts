@@ -21,6 +21,8 @@ const expiry = draftOf({ amount: '', reference: '', payee: '', expiry: EXPIRY })
 const RIGHT: Typed = { ...EXAMPLE, expiry: EXPIRY };
 /** 140 bytes with the mark of the simulation in front, without a space. */
 const WALL = 'W'.repeat(127);
+/** Eighty characters, as a bookkeeper writes them. */
+const EIGHTY = 'Request 2026-12-0471, hosting and support for three servers, January to March 27';
 
 interface Stage {
   typed?: Partial<Typed>;
@@ -80,6 +82,8 @@ export const NEW: Record<string, () => NewSnapshot | Promise<NewSnapshot>> = {
   'new-last-wallet': () => form({ lastPayee: EXAMPLE.payee }),
   'new-half': () => form({ typed: { amount: '48.50', reference: EXAMPLE.reference }, said: ['amount', 'reference'] }),
   'new-filled': () => form({ typed: RIGHT }),
+  /** More than anybody may ask for, and a reference of eighty characters. */
+  'new-widest': () => form({ typed: { ...RIGHT, amount: '123456789012', reference: EIGHTY }, said: FIELDS }),
   'new-too-early': () => form({ said: FIELDS }),
   'new-wrong': () => form({ typed: { amount: '1,200', reference: `${WALL}${WALL}`, payee: EXAMPLE.payee.replace('b0Ea', 'B0Ea'), expiry: '2027-01-03T10:45' }, said: FIELDS }),
   'new-one-case': () => form({ typed: { ...RIGHT, payee: EXAMPLE.payee.toLowerCase() } }),
@@ -225,8 +229,28 @@ export const REQUESTS: Record<string, () => Promise<RequestsStage>> = {
   'requests-settled-one': () => settling('done', { count: 1, press: 'one' }),
   'requests-settling-all': () => settling('confirming', { count: 3, press: 'all' }),
   'requests-settled-all': () => settling('done', { count: 3, press: 'all' }),
-  'requests-fifty': async () => {
-    const w = await waiting(2, 52);
+  /** Some of it settled, and some more of it here. */
+  'requests-part-settled': async () => {
+    const at = stagedWorld();
+    const f = await makeRequest(at, { expiry, amount: '80.00', reference: 'Translation of one page' });
+    at.control.transfer(f.invoiceAddress, part(f, 25n));
+    await settleRequests(at, [f]);
+    at.control.transfer(f.invoiceAddress, part(f, 40n));
+    return stage({ book: await read(at), now: at.ports.clock.now() });
+  },
+  /** Amounts of twelve digits and references of eighty characters, with and without a space. No session lets them in: this is for the eye. */
+  'requests-widest': async () => {
+    const shown = await stage();
+    const more = 10n ** 9n;
+    const entries = (shown.book?.entries ?? []).map((e, i) => ({
+      ...e,
+      terms: { ...e.terms, amount: e.terms.amount * more, reference: i % 2 === 0 ? EIGHTY : 'W'.repeat(80) },
+      state: e.state && { ...e.state, amount: e.state.amount * more, totalPaid: e.state.totalPaid * more, pending: e.state.pending * more },
+    }));
+    return { ...shown, book: shown.book && { ...shown.book, entries } };
+  },
+  'requests-sixty': async () => {
+    const w = await waiting(2, 60);
     return stage({ book: await read(w.at), now: w.at.ports.clock.now() });
   },
 };

@@ -3,7 +3,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { build, type InlineConfig, type Rolldown } from 'vite';
+import { build, type InlineConfig, type Plugin, type Rolldown } from 'vite';
 import { PAGES, entryOf, type PageInfo, type PageName } from '../src/pages.ts';
 import { moduleOf, readSite, sizesOf, textOf, type Site } from './built.ts';
 import { budgetOf, check } from './check-dist.ts';
@@ -22,6 +22,19 @@ async function run(config: InlineConfig): Promise<Rolldown.OutputChunk[]> {
   return result.output.filter((o) => o.type === 'chunk');
 }
 
+/**
+ * viem can work out who signed something, and brings the curve for it: 10 kB. It asks for it when a transaction has a list of
+ * authorizations and no address to go to. No page sends such a transaction, and the example of the landing page signs nothing
+ * at all, so there the curve is left out. Whoever asks for it gets an error, not a wrong answer. The pages with a wallet keep it.
+ */
+const CURVE = '@noble/curves/secp256k1';
+const withoutCurve: Plugin = {
+  name: 'without-curve',
+  enforce: 'pre',
+  resolveId: (id, from) => (id === CURVE && from?.endsWith('recoverPublicKey.js') ? `\0${CURVE}` : null),
+  load: (id) => (id === `\0${CURVE}` ? "throw new Error('This page has no code for signatures.');" : null),
+};
+
 interface Files {
   script: string;
   modules: string[];
@@ -34,7 +47,7 @@ const taken = new Set<string>(packagesOfStyles());
 /** Writes the bundles of these pages. The answer: what the document of each page has to ask for. */
 async function bundle(pages: readonly PageInfo[]): Promise<Map<PageName, Files>> {
   const input = Object.fromEntries(pages.map(({ name }) => [entryOf(name), `src/entries/${entryOf(name)}.tsx`]));
-  const chunks = new Map((await run({ build: { outDir: SITE, emptyOutDir: false, rolldownOptions: { input } } })).map((c) => [`/${c.fileName}`, c]));
+  const chunks = new Map((await run({ plugins: pages.every((page) => page.name === 'index') ? [withoutCurve] : [], build: { outDir: SITE, emptyOutDir: false, rolldownOptions: { input } } })).map((c) => [`/${c.fileName}`, c]));
   for (const id of [...chunks.values()].flatMap((c) => c.moduleIds)) {
     const its = packageOf(id);
     if (its) taken.add(its);

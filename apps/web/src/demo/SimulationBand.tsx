@@ -16,10 +16,10 @@ export function useStaged(): StageSnapshot | null {
 }
 
 /** A target of 44 pixels in a line of 18, or of 20 in the wide band: the room reaches over the line, and up to the edge of the window. */
-const PRESS = 'relative inline-block rounded-sheet before:absolute before:-inset-y-[0.8125rem] lg:before:-top-2 lg:before:-bottom-4 focus-visible:outline-sheet focus-visible:shadow-none';
+const PRESS = 'relative inline-block rounded-field before:absolute before:-inset-y-[0.8125rem] lg:before:-top-2 lg:before:-bottom-4 focus-visible:outline-sheet focus-visible:shadow-none';
 const LINK = `${PRESS} underline decoration-1 underline-offset-4`;
 
-/** The next stop of the tour, once there is nothing left to do before it: the only light place in the band. */
+/** The next stop of the tour, once there is nothing left to do before it: the only dark place in the band. */
 const NEXT = `${PRESS} before:inset-x-0 -mx-2 -my-1 bg-sheet px-2 py-1 text-ink`;
 
 function Way({ stop }: { stop: Stop }) {

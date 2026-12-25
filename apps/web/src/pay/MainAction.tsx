@@ -64,7 +64,7 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
   if (main.is === 'receipt') {
     return (
       <Action note="Anyone can check the payment with it, without a wallet.">
-        <Copy kind="ink" wide text={s.pay.at === 'sent' ? s.pay.receiptLink : ''} copy={copyText}>
+        <Copy kind="gold" wide text={s.pay.at === 'sent' ? s.pay.receiptLink : ''} copy={copyText}>
           Copy the receipt link
         </Copy>
       </Action>
@@ -73,7 +73,7 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
   if (main.is === 'install') {
     return (
       <Action>
-        <Button wide href={NOIR_INSTALL_PAGE} away>
+        <Button kind="gold" wide href={NOIR_INSTALL_PAGE} away>
           Get Noir Wallet
         </Button>
         {standing}
@@ -85,11 +85,11 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
     return (
       <Action>
         {main.share ? (
-          <Button wide onPress={() => share(link)}>
+          <Button kind="gold" wide onPress={() => share(link)}>
             Share the link
           </Button>
         ) : (
-          <Copy kind="ink" wide text={link} copy={copyText}>
+          <Copy kind="gold" wide text={link} copy={copyText}>
             Copy the link
           </Copy>
         )}
@@ -111,7 +111,7 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
     <Action>
       <Button
         wide
-        kind={main.public ? 'public' : 'ink'}
+        kind={main.gold ? 'gold' : 'ink'}
         onPress={presses[main.press]}
         busy={main.busy || slip.atWork === main.press}
         {...(main.busyWord === undefined ? {} : { busyWord: main.busyWord })}

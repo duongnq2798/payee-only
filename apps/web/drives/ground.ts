@@ -77,6 +77,8 @@ async function pages(site: Site, open: Open): Promise<void> {
       const { page: tab, problems } = await open(addressOf(page.path), view);
       await hydrated(tab);
       see(`${page.path} at ${view.width}: the title`, await tab.title(), page.title);
+      // The names in the picture are put in their places by its script, and hidden until then.
+      await tab.evaluate(() => document.querySelectorAll<HTMLElement>('.path-label').forEach((e) => (e.style.visibility = 'hidden')));
       if (!page.live) see(`${page.path} at ${view.width}: the same text after hydration`, await tab.innerText('#root'), before);
       await rest(200);
       see(`${page.path} at ${view.width}: it has started, and nothing says otherwise`, await tab.locator('#late').count(), 0);
@@ -138,7 +140,7 @@ async function notStarted(site: Site, open: Open, reducedMotion: boolean): Promi
 async function asking(site: Site, open: Open): Promise<void> {
   const stranger = 'https://example.com';
   await each(PAGES, async (page) => {
-    const { page: tab, problems } = await open(page.path);
+    const { page: tab, problems } = await open(addressOf(page.path));
     await tab.route((url) => url.origin !== site.origin, (route) => route.fulfill({ body: '', headers: { 'access-control-allow-origin': '*' } }));
     const answered = await tab.evaluate(
       async (origins) => {

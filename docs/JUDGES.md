@@ -4,7 +4,7 @@
 
 An address on BNB Chain is computed from the payee's terms. The payer approves one payment. A public cross-chain route, NEAR Intents, turns the ZEC into USDT and delivers it to that address. One call, `settle`, which anyone can send, then moves it to the payee and to nobody else. [Picture](architecture.svg)
 
-**Status, 2026-12-25.** The path below is a labelled simulation. The contracts are not on BNB Chain yet, we have made no mainnet payment, and nothing is audited.
+**Status, 2026-12-26.** The path below is a labelled simulation. The contracts are on BNB Chain, and we have made [one real payment](../README.md#what-is-proven-today) between our own wallets, through our test page. Nothing is audited.
 
 ## Three minutes
 
@@ -43,8 +43,8 @@ Paying USDT from shielded ZEC is not new. Wallets have swaps, Zodl's CrossPay [d
 
 ## Not done or not proven
 
-- No real wallet has been used with the app yet.
-- 8 to 15 minutes per payment is our estimate.
+- No real wallet has been used with the web app yet. The real payment went through our test page, which uses the same library.
+- 8 to 15 minutes per payment is our estimate. The one payment that we measured took under 3 minutes, which is too few to change it.
 - The route is a third party: it can delay, hold, refuse or refund, and stops at times.
 - Paying needs Noir Wallet in desktop Chrome.
 - AI agents made the reviews; there was no outside audit. [All limits](../README.md#limits)

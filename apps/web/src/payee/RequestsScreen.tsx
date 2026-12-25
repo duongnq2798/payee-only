@@ -2,15 +2,17 @@ import type { BookSnapshot, Note } from '@payeeonly/session';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Hex } from 'viem';
 import { copyText } from '../ground/copy.ts';
+import { DEPLOYED } from '../ground/deployment.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Button, Copy, Folded, Holding, InPlace, Machine, Mark, Notice, Row, Sheet } from '../kit/index.ts';
 import { pageOf, pathOf } from '../pages.ts';
-import { PageFrame, Settle, SettleRoom, settlesAll, settlesHere, type Settling } from '../shared/index.ts';
+import { PageFrame, Settle, SettleRoom, Standing, settlesAll, settlesHere, type Settling } from '../shared/index.ts';
 import { ADD, AddLink } from './AddLink.tsx';
 import { CheckAgain } from './CheckAgain.tsx';
 import { HeldSheet, RequestSheet } from './RequestSheet.tsx';
 import { useInView } from './useInView.ts';
-import { listOf, rowOf, type Entry, type ListView } from './requests.ts';
+import { Track, TrackNames } from './Track.tsx';
+import { listOf, rowOf, trackOf, type Entry, type ListView } from './requests.ts';
 
 interface RequestsActions {
   choose(id: Hex): void;
@@ -20,58 +22,73 @@ interface RequestsActions {
   download(): void;
 }
 
-/** Two columns from here on, and the open sheet stands in the second. One track takes what the sheet is higher than the list. */
-const GRID = 'min-[60rem]:grid min-[60rem]:grid-cols-2 min-[60rem]:grid-rows-[repeat(399,auto)_1fr] min-[60rem]:gap-x-12';
-const LEFT = 'min-[60rem]:col-start-1';
+/** The sheet stands beside the list from here on, in the second column. One track takes what it is higher than the list. */
+const GRID = 'requests min-[60rem]:grid min-[60rem]:grid-rows-[repeat(399,auto)_1fr]';
+const LEFT = 'min-[60rem]:col-start-1 min-[60rem]:min-w-0';
 /** A list is as high as the window, whichever sheet is open: the foot does not come up and go again. An empty one has none. */
 const HIGH = 'min-h-dvh';
-/** The rule of a tab: thicker over the one that is chosen. */
-const ROW =
-  'relative block min-h-11 w-full cursor-pointer py-3 text-start before:absolute before:inset-x-0 before:top-0 before:origin-top before:scale-y-[0.3333] before:border-t-[3px] before:border-line before:transition-transform before:content-[""] aria-[current]:before:scale-y-100 aria-[current]:before:border-ink';
 
 /** `low`: the band of the simulation stays at the top of the window. */
 const Right = ({ low, children }: { low: boolean; children: ReactNode }) => (
-  <div ref={useInView()} className={`max-[59.99rem]:pb-6 min-[60rem]:sticky min-[60rem]:col-start-2 min-[60rem]:row-[1/401] min-[60rem]:self-start ${low ? 'min-[60rem]:top-16' : 'min-[60rem]:top-6'}`}>
+  <div ref={useInView()} className={`max-[59.99rem]:pt-2 max-[59.99rem]:pb-6 min-[60rem]:sticky min-[60rem]:col-start-2 min-[60rem]:row-[1/401] min-[60rem]:self-start ${low ? 'min-[60rem]:top-16' : 'min-[60rem]:top-6'}`}>
     {children}
   </div>
 );
 
-function RowText({ entry, simulated, now }: { entry: Entry; simulated: boolean; now: number | null }) {
+/** Over the list where its rows are one line: what the two ends of every track are. */
+const Heads = () => (
+  <div aria-hidden="true" className="request-heads">
+    <div>
+      <span>Request</span>
+      <span className="request-ends">
+        <span>Arrived</span>
+        <span>Settled</span>
+      </span>
+      <span>Amount</span>
+    </div>
+  </div>
+);
+
+function RowText({ entry, simulated, now, settling }: { entry: Entry; simulated: boolean; now: number | null; settling: Settling | null }) {
   const v = rowOf(entry, simulated, now);
+  const crossing = settling?.snapshot.settle.at === 'confirming' && settling.snapshot.settling.includes(entry.invoiceId);
+  const track = trackOf(entry, crossing);
+  // The track is the mark of a state that is known. What it cannot draw has a mark of its own.
+  const word = track.reach === 'crossing' ? <Mark state="now">Settling</Mark> : v.state?.mark === 'unknown' ? <Mark state="unknown">{v.state.word}</Mark> : v.state?.word;
   return (
-    <span className="grid gap-1">
-      <span className="flex justify-between gap-4">
-        <span className="min-w-0 font-medium">{v.reference === null ? <span className="font-normal text-ink-2">No reference</span> : <Machine>{v.reference}</Machine>}</span>
-        <span className="flex-none whitespace-nowrap tabular-nums">
-          <span className="font-medium">{v.amount}</span> USDT
+    <span className="request">
+      <span className="request-what">
+        <span className="request-reference">{v.reference === null ? <span className="text-ink-2">No reference</span> : <Machine>{v.reference}</Machine>}</span>
+        <span className="request-amount" data-long={v.amount.length > 10 || undefined}>
+          {v.amount} <small>USDT</small>
         </span>
       </span>
-      <span className="flex flex-wrap justify-between gap-x-4 text-small">
-        {v.state ? <Mark state={v.state.mark}>{v.state.word}</Mark> : <Holding like="Arrived on it" name="Being read" />}
-        <span className={v.expired ? undefined : 'text-ink-2'}>
-          {v.expired ? 'Expired' : 'Expires'} {v.expires}
-        </span>
+      <Track view={track} />
+      <span className="request-word">{word ?? <Holding like="Arrived on it" name="Being read" />}</span>
+      <span className="request-end" data-over={v.expired || undefined}>
+        {v.expired ? 'Expired' : 'Expires'} {v.expires}
       </span>
     </span>
   );
 }
 
 const Title = ({ children }: { children?: ReactNode }) => (
-  <div className={`grid gap-4 pb-6 min-[60rem]:pb-8 ${LEFT}`}>
-    <h1 className="text-headline">Your requests</h1>
+  <div className={`grid gap-4 pb-6 ${LEFT}`}>
+    <h1 className="text-section">Your requests</h1>
     {children}
   </div>
 );
 
-interface RequestsScreenProps extends PageProps {
+export interface RequestsScreenProps extends PageProps {
   book: BookSnapshot | null;
   now: number | null;
   chosen: Hex | null;
   settling: Settling | null;
   actions: RequestsActions;
+  deployed?: string | null;
 }
 
-export function RequestsScreen({ name, band, beside, book, now, chosen, settling, actions }: RequestsScreenProps) {
+export function RequestsScreen({ name, band, beside, offer, book, now, chosen, settling, actions, deployed = DEPLOYED }: RequestsScreenProps) {
   const view = listOf(book, chosen);
   const { simulated } = pageOf(name);
   const low = band !== undefined;
@@ -105,7 +122,7 @@ export function RequestsScreen({ name, band, beside, book, now, chosen, settling
             >
               {view.text}
             </Notice>
-            {view.raw !== '' && <pre tabIndex={0} role="region" aria-label="The stored list" className="mt-6 max-h-[20rem] overflow-auto rounded-sheet border border-line bg-sheet p-4 font-mono text-small wrap-anywhere whitespace-pre-wrap">{view.raw}</pre>}
+            {view.raw !== '' && <pre tabIndex={0} role="region" aria-label="The stored list" className="mt-6 max-h-[20rem] overflow-auto rounded-plane border border-line bg-sheet p-4 font-mono text-small wrap-anywhere whitespace-pre-wrap">{view.raw}</pre>}
           </div>
         </>,
       );
@@ -121,13 +138,23 @@ export function RequestsScreen({ name, band, beside, book, now, chosen, settling
             ) : (
               <p className="max-w-text text-lead">Every request that you make in this browser will stand here, with what has arrived and what you can settle.</p>
             )}
+            {offer && <div className="pt-2">{offer}</div>}
             <p className="pt-2">
-              <Button href={pathOf(simulated ? 'demo/new' : 'new')}>Request a payment</Button>
+              <Button kind={offer ? 'outline' : 'gold'} href={pathOf(simulated ? 'demo/new' : 'new')}>
+                Request a payment
+              </Button>
             </p>
+            {/* Whoever starts here learns it before the page that asks. With contracts that page says how it stands with them. */}
+            {deployed === null && !simulated && (
+              <div>
+                <Standing simulated={false} deployed={null} />
+              </div>
+            )}
+            <TrackNames />
           </Title>
           {/* Beside the list that is to come, and quieter than it: no sheet, because it is no request yet. */}
           <Right low={low}>
-            <section className="grid gap-3 border-t border-line pt-4">
+            <section className="grid gap-3 rounded-sheet bg-ground-2 p-4 min-[40rem]:p-8">
               <h2 className="text-title">{ADD}</h2>
               <AddLink add={actions.add} />
             </section>
@@ -183,12 +210,14 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
   return (
     <>
       <Title>
-        <p className="text-title">{view.waits ?? <Holding like="Nothing waits to be settled" name="Being read" />}</p>
+        <p className="text-title wrap-anywhere">{view.waits ?? <Holding like="Nothing waits to be settled" name="Being read" />}</p>
         {/* One request is settled on its sheet. From two on the place is there before the money: no row moves when it comes. */}
         {(entries.length > 1 || settlesHere(all)) && (
-          <InPlace room={<SettleRoom at={settling} />}>
-            {settlesHere(all) ? <Settle {...all} /> : <p className="max-w-text">USDT that arrives waits at the address of its request until somebody settles it. When two or more requests have some, one press here settles all of them.</p>}
-          </InPlace>
+          <div className="requests-all">
+            <InPlace room={<SettleRoom at={settling} />}>
+              {settlesHere(all) ? <Settle {...all} /> : <p className="requests-none">USDT that arrives waits at the address of its request until somebody settles it. When two or more requests have some, one press here settles all of them.</p>}
+            </InPlace>
+          </div>
         )}
         {view.error !== null && (
           <Notice mark="unknown" word="Not in the list">
@@ -200,6 +229,9 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
         <p className="text-ink-2">Last read {view.readAt ?? <Holding like="3 Jan 2027, 10:30 UTC" name="Being read" />}</p>
         <CheckAgain kind="text" check={actions.check} />
       </div>
+      <div className={LEFT}>
+        <Heads />
+      </div>
       <ul ref={list} aria-label="Your requests" className="min-[60rem]:contents">
         {entries.map((e) => {
           const isOpen = e.invoiceId === open?.invoiceId;
@@ -208,7 +240,7 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
               <div className={LEFT}>
                 <button
                   type="button"
-                  className={ROW}
+                  className="request-row"
                   aria-current={isOpen || undefined}
                   aria-controls={isOpen ? sheet : undefined}
                   onClick={({ currentTarget: row }) => {
@@ -217,7 +249,7 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
                     actions.choose(e.invoiceId);
                   }}
                 >
-                  <RowText entry={e} simulated={simulated} now={now} />
+                  <RowText entry={e} simulated={simulated} now={now} settling={settling} />
                 </button>
               </div>
               {isOpen && (
@@ -244,7 +276,7 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
           );
         })}
       </ul>
-      <div className={`border-t border-line pt-2 ${LEFT}`}>
+      <div className={`requests-foot ${LEFT}`}>
         <Folded title={ADD}>
           <div className="py-3">
             <AddLink add={actions.add} />

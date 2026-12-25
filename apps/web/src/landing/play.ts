@@ -1,11 +1,12 @@
 // The example of the landing page, played by the sessions of the app over the simulation, in the memory of this page. It is
 // loaded with the first press: nothing that is needed to read the page may import this file.
-import { createPaySession, createReceiptSession, whatIf, type ReceiptSession, type ReceiptSnapshot, type Session } from '@payeeonly/session';
+import { checkDraft, createPaySession, createReceiptSession, whatIf, type ReceiptSession, type ReceiptSnapshot, type Session } from '@payeeonly/session';
 import { makeRequest, settleRequests } from '../example/example.ts';
 import { simulatedWorld } from '../ground/simulated.ts';
-import type { Played, Typed } from './hero.ts';
+import type { Verdict } from './cheat.ts';
+import type { Played, Typed } from './run.ts';
 import { SALT, START, draftOf } from './look.ts';
-import { shownPay, shownReceipt } from './shown.ts';
+import { shownPay, shownReceipt, shownVerdict } from './shown.ts';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -24,8 +25,8 @@ export interface Play {
   pay(): Promise<void>;
   /** The rest of the payment at once, if there is any, and then the six checks. */
   check(): Promise<void>;
-  /** The six checks of the same receipt with another amount in it. */
-  cheat(amount: bigint): Promise<ReceiptSnapshot>;
+  /** The six checks of the same receipt with other terms in it. */
+  cheat(changed: Typed): Promise<Verdict>;
   stop(): void;
 }
 
@@ -116,10 +117,20 @@ export function play(typed: Typed, show: (now: Played) => void): Play {
     ready: opened.then(() => {}),
     pay: async () => void (await pay()),
     check: async () => void (await (receipt ??= check())),
-    async cheat(amount) {
+    async cheat(changed) {
       const { link } = await (receipt ??= check());
       if (link.at !== 'ok') throw new Error('the example has no receipt');
-      return checked(begin(receiptOf(whatIf(link, { amount }, { deployment, origin: ports.page.origin }).receiptLink)));
+      const { problems, terms } = checkDraft(draftOf(changed), { now: START, deployment, simulated: true });
+      if (!terms) throw new Error(`these terms may not stand in a receipt: ${problems.map((p) => p.text).join(' ')}`);
+      const { amount, payee, expiry } = terms;
+      const session = begin(receiptOf(whatIf(link, { amount, payee, expiry }, { deployment, origin: ports.page.origin }).receiptLink));
+      try {
+        return shownVerdict(await checked(session));
+      } finally {
+        // What it found stays. It would look again by itself as long as something can still change.
+        session.stop();
+        running.delete(session);
+      }
     },
     stop() {
       hurried = true;

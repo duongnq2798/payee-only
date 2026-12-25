@@ -2,6 +2,7 @@
 import { cloneElement, type ReactElement } from 'react';
 import { expect, test } from 'vitest';
 import type { PageProps } from '../../src/ground/page.ts';
+import type { RequestsScreenProps } from '../../src/payee/RequestsScreen.tsx';
 import { newScreen, requestsScreen } from '../../src/payee/states.tsx';
 import { NEW, REQUESTS } from '../../src/payee/stages.ts';
 import { htmlOf, type Html } from '../kit/html.ts';
@@ -27,10 +28,10 @@ test.each(Object.keys(NEW))('%s', async (name) => {
   if (!make) throw new Error(name);
   const page = htmlOf(newScreen(await make()));
   holds(name, page, 1);
-  // One black button in the place of the main action.
+  // One button in gold, in the place of the main action.
   expect(matches(page.html, /class="row action"/g), name).toBe(1);
-  expect(matches(page.html, /<button[^>]*data-kind="ink"/g), name).toBe(1);
-  expect(page.html, name).not.toContain('data-kind="public"');
+  expect(matches(page.html, /data-kind="gold"/g), name).toBe(1);
+  expect(page.html, name).not.toContain('data-kind="ink"');
 });
 
 test.each(Object.keys(REQUESTS))('%s', async (name) => {
@@ -41,9 +42,9 @@ test.each(Object.keys(REQUESTS))('%s', async (name) => {
   // A sheet is a request, or the place of one: an empty list has none.
   holds(name, page, shown.book && (shown.book.unreadable || shown.book.entries.length === 0) ? 0 : 1);
   const [list = '', sheet = ''] = page.html.split('class="sheet-ground');
-  // One orange button on the whole page: the one for all that wait, and otherwise the one on the sheet.
-  expect(matches(page.html, /data-kind="public"/g), name).toBeLessThanOrEqual(1);
-  // On a sheet at most one main action. Over the list the one other orange button, and only for two or more.
+  // One gold button on the whole page: the one for all that wait, and otherwise the one on the sheet. An empty list has the way on.
+  expect(matches(page.html, /data-kind="gold"/g), name).toBeLessThanOrEqual(1);
+  // On a sheet at most one main action. Over the list the one other gold button, and only for two or more.
   expect(matches(sheet, WIDE), name).toBeLessThanOrEqual(1);
   expect(matches(list, WIDE), name).toBeLessThanOrEqual(1);
   const waiting = shown.book?.entries.filter((e) => (e.state?.pending ?? 0n) > 0n).length ?? 0;
@@ -75,6 +76,18 @@ test('what a simulated page shows beside the list waits for the list, which woul
   };
   expect(await shown('requests-static')).toBe(false);
   for (const name of ['requests-reading', 'requests-list', 'requests-empty', 'requests-unreadable']) expect(await shown(name), name).toBe(true);
+});
+
+test('an empty list says how it stands with the contracts, and a simulated one offers its examples first', async () => {
+  const shown = await (REQUESTS['requests-empty'] ?? Promise.reject)();
+  const page = (more: Partial<RequestsScreenProps>): Html => htmlOf(cloneElement(requestsScreen(shown) as ReactElement<RequestsScreenProps>, more));
+  const real = page({ name: 'requests', deployed: null });
+  expect(real.words).toContain('The contracts are not on BNB Chain yet');
+  expect(page({ name: 'requests', deployed: '0x' }).words).not.toContain('The contracts');
+  const simulated = page({ name: 'demo/requests', deployed: null, offer: 'the examples' });
+  expect(simulated.words).not.toContain('The contracts');
+  expect(simulated.words.indexOf('the examples')).toBeLessThan(simulated.words.lastIndexOf('Request a payment'));
+  expect(matches(simulated.html, /data-kind="gold"/g)).toBe(0);
 });
 
 test('before the script runs both pages say what they are, and nothing that depends on the reader', async () => {

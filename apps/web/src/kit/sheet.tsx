@@ -6,7 +6,7 @@ import { Crossing, type Crossed } from './strokes.tsx';
 
 interface SheetProps {
   title: string;
-  /** A mark with its word, or one word such as "Example". */
+  /** A mark with its word, or one word such as "Example", which gets a plane of its own. */
   state?: ReactNode;
   /** The level of the title among the headings of the page. */
   level?: 1 | 2 | 3;
@@ -15,7 +15,7 @@ interface SheetProps {
   children: ReactNode;
 }
 
-/** White is what you hold. The ground under it is what everyone can see. */
+/** The sheet is what you hold. The plane it lies on is the outside: what everyone can see stands there. */
 export function Sheet({ title, state, level = 2, band, children }: SheetProps) {
   const id = useId();
   const Heading = `h${level}` as const;
@@ -25,7 +25,7 @@ export function Sheet({ title, state, level = 2, band, children }: SheetProps) {
         <div className="sheet">
           <header className="sheet-head">
             <Heading id={id}>{title}</Heading>
-            {state && <div>{state}</div>}
+            {state && <div className={typeof state === 'string' ? 'chip' : undefined}>{state}</div>}
           </header>
           {children}
         </div>
@@ -34,6 +34,9 @@ export function Sheet({ title, state, level = 2, band, children }: SheetProps) {
     </article>
   );
 }
+
+/** Rows on the page itself, without a sheet around them: the terms of a request beside the sheet that asks for something. */
+export const Plain = ({ children }: { children: ReactNode }) => <div className="plain">{children}</div>;
 
 /** One row of a sheet, parted from the next by a hairline. With a name at its left where there is room. */
 export const Row = ({ name, children }: { name?: string; children: ReactNode }) => (
@@ -55,14 +58,6 @@ export const Face = ({ crossed, children }: { crossed: Crossed; children: ReactN
  *  every other text of the sheet starts, and stays there when the boxes go. */
 export const Fields = ({ children }: { children: ReactNode }) => <div className="fields">{children}</div>;
 
-/** Two columns of a wide sheet, one under the other where it is narrow. Each holds rows. */
-export const Split = ({ side, children }: { side: ReactNode; children: ReactNode }) => (
-  <div className="split">
-    <div>{side}</div>
-    <div>{children}</div>
-  </div>
-);
-
 interface TermsProps {
   /** Text of a link, empty when the payee wrote none, or a Holding while it is being read. */
   reference: ReactNode;
@@ -80,10 +75,10 @@ interface TermsProps {
 export const Terms = ({ reference, amount, unit, on, facts, crossed }: TermsProps) => (
   <Face crossed={crossed}>
     <p className="text-mark font-medium text-ink-2">Reference, written by the payee</p>
-    <p className="font-medium">
+    <p className="terms-reference">
       {reference === '' ? <span className="text-ink-2">No reference</span> : typeof reference === 'string' ? <Machine>{reference}</Machine> : reference}
     </p>
-    <p>
+    <p className="terms-amount">
       <Amount size="large" value={amount} unit={unit} on={on} />
     </p>
     <Facts as="line" facts={facts} />

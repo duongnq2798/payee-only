@@ -28,12 +28,12 @@ function shown({ main }: View): string {
     case 'receipt':
       return 'Copy the receipt link';
     case 'press':
-      return [main.text, main.public && 'orange', main.busy && `busy: ${main.busyWord}`, main.off && `off: ${main.off}`].filter(Boolean).join(', ');
+      return [main.text, main.gold && 'gold', main.busy && `busy: ${main.busyWord}`, main.off && `off: ${main.off}`].filter(Boolean).join(', ');
   }
 }
 const row = (v: View): string[] => [v.row, v.head ? `${v.head.word} (${v.head.mark})` : '', shown(v)];
 
-const PAY = 'Pay from shielded ZEC, orange';
+const PAY = 'Pay from shielded ZEC, gold';
 const ROWS: Array<[Name, string, string, string]> = [
   ['link-refused', 'link-refused', 'Refused (refused)', '"There is nothing to pay"'],
   ['simulated-request', 'simulated-request', 'Refused (refused)', '"This request cannot be paid"'],
@@ -43,15 +43,15 @@ const ROWS: Array<[Name, string, string, string]> = [
   ['flagged', 'blocked', 'Refused (refused)', '"This request cannot be paid"'],
   ['paid-waits', 'blocked', 'Arrived (partway)', '"There is nothing left to pay"'],
   ['paid-settled', 'blocked', 'Paid (done)', '"There is nothing left to pay"'],
-  ['part', 'found', '', 'Connect Noir Wallet'],
+  ['part', 'found', '', 'Connect Noir Wallet, gold'],
   ['short', 'late', 'Too late (refused)', '"It is too late to pay this request"'],
   ['expired', 'late', 'Too late (refused)', '"It is too late to pay this request"'],
   ['looking', 'looking', '', '"Looking for Noir Wallet"'],
   ['absent', 'absent', '', 'Get Noir Wallet'],
-  ['found', 'found', '', 'Connect Noir Wallet'],
-  ['connect-declined', 'found', '', 'Connect Noir Wallet'],
-  ['connecting', 'connecting', '', 'Connect Noir Wallet, busy: Answer in the wallet window'],
-  ['wrong-network', 'wrong-network', '', 'Connect Noir Wallet'],
+  ['found', 'found', '', 'Connect Noir Wallet, gold'],
+  ['connect-declined', 'found', '', 'Connect Noir Wallet, gold'],
+  ['connecting', 'connecting', '', 'Connect Noir Wallet, gold, busy: Answer in the wallet window'],
+  ['wrong-network', 'wrong-network', '', 'Connect Noir Wallet, gold'],
   ['connected', 'connected', '', `${PAY}, off: Accept the terms of use first`],
   ['quote-asking', 'connected', '', `${PAY}, off: Looking up the refund address`],
   ['ready', 'connected', '', PAY],
@@ -67,7 +67,7 @@ const ROWS: Array<[Name, string, string, string]> = [
   ['declined', 'connected', '', PAY],
   ['given-up', 'connected', '', PAY],
   ['preparing', 'preparing', '', `${PAY}, busy: Getting ready`],
-  ['ask-maximum', 'ask-maximum', '', 'Ask the wallet anyway, orange'],
+  ['ask-maximum', 'ask-maximum', '', 'Ask the wallet anyway, gold'],
   ['other-tab', 'other-tab', 'At the wallet (now)', '"Another tab is at the wallet"'],
   ['wallet', 'wallet', 'At the wallet (now)', '"Compare both, then answer in Noir Wallet"'],
   ['wallet-overdue', 'wallet', 'At the wallet (now)', '"Compare both, then answer in Noir Wallet"'],
@@ -91,7 +91,7 @@ test.each(ROWS)('%s', (name, ...expected) => expect(row(viewOf(played[name], CHR
 test('the new price stands on the button', () => {
   const s = played['ask-price'];
   if (s.pay.at !== 'ask-price') throw new Error('no question');
-  expect(shown(viewOf(s, CHROME))).toMatch(/^Pay \d\.\d+\sZEC, orange$/);
+  expect(shown(viewOf(s, CHROME))).toMatch(/^Pay \d\.\d+\sZEC, gold$/);
   expect(shown(viewOf({ ...s, blockers: played['bridge-still'].blockers }, CHROME))).toMatch(/off: The bridge stands still: see above$/);
 });
 

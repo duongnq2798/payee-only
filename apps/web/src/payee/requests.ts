@@ -12,6 +12,12 @@ export type Entry = BookSnapshot['entries'][number];
 export const wordOf = ({ state, error }: Entry): { mark: MarkState; word: string } | null =>
   state ? REQUEST[state.status] : error !== null ? { mark: 'unknown', word: 'Could not check' } : null;
 
+/** With the word "expired" beside it, where money could still be asked for. */
+const wordBy = (e: Entry, expired: boolean): ReturnType<typeof wordOf> => {
+  const is = wordOf(e);
+  return is && expired && (e.state?.status === 'open' || e.state?.status === 'part') ? { ...is, word: `${is.word}, expired` } : is;
+};
+
 export const expiresAt = (e: Entry): number => Number(e.terms.expiry) * 1000;
 const settled = ({ state }: Entry): boolean => state !== null && state.totalPaid >= state.amount;
 
@@ -26,13 +32,42 @@ interface RowView {
 }
 
 export function rowOf(e: Entry, simulated: boolean, now: number | null): RowView {
+  const expired = now !== null && now > expiresAt(e);
   return {
     id: e.invoiceId,
     reference: shownReference(e.terms.reference, simulated) || null,
     amount: usdt(e.terms.amount),
-    state: wordOf(e),
-    expired: now !== null && now > expiresAt(e),
+    state: wordBy(e, expired),
+    expired,
     expires: moment(expiresAt(e)),
+  };
+}
+
+/** How far the money of a request has come, as its track in the list draws it. The shares are percent of the amount. */
+export interface TrackView {
+  /** `unread`: there is no answer yet. `unknown`: BNB Chain could not be asked. */
+  at: 'unread' | 'unknown' | 'read';
+  /** The line ends here: nowhere yet, at the address of the request, between the strokes, or at the payee. */
+  reach: 'start' | 'address' | 'crossing' | 'payee';
+  /** What lies at the address of the request now. `passed`: it was there, and has gone on. */
+  address: 'empty' | 'passed' | number;
+  /** What the payee has. */
+  payee: number;
+}
+
+/** Of 100, and never none or all of it when that is not so. */
+const share = (part: bigint, whole: bigint): number => (part <= 0n ? 0 : part >= whole ? 100 : Math.min(99, Math.max(1, Number((part * 100n) / whole))));
+
+/** `crossing`: the transaction that settles it is sent, and waits for a block. */
+export function trackOf({ state, error }: Entry, crossing: boolean): TrackView {
+  if (state === null) return { at: error === null ? 'unread' : 'unknown', reach: 'start', address: 'empty', payee: 0 };
+  const { amount, totalPaid, pending } = state;
+  return {
+    at: 'read',
+    reach: crossing && pending > 0n ? 'crossing' : totalPaid > 0n ? 'payee' : pending > 0n ? 'address' : 'start',
+    // What has been settled before counts: of 80 asked, 20 settled and 60 here are all of it.
+    address: pending > 0n ? share(totalPaid + pending, amount) : totalPaid > 0n ? 'passed' : 'empty',
+    payee: share(totalPaid, amount),
   };
 }
 

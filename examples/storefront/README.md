@@ -7,15 +7,15 @@ record from one contract. No webhook, no API key, no account, no Zcash software,
 The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment
 itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
 
-**State of the project:** the contract is not deployed on BNB Chain yet, and nothing here is audited. The page that opens
-a pay link is in [apps/web](../../apps/web) and is not online yet. The links lead to `http://localhost:5175`, where `pnpm --filter @payeeonly/web start` serves it. Until the contract is deployed the order page shows no pay button.
+**State of the project:** the contract is on BNB Chain, and nothing here is audited. The page that opens
+a pay link is in [apps/web](../../apps/web) and is not online yet. The links lead to `http://localhost:5175`, where `pnpm --filter @payeeonly/web start` serves it.
 
 ## The whole integration
 
 ```ts
 import { BNB_RPC_URL, USDT_BNB, chainIdProblem, encodePayLink, readSettlementRecord } from '@zecpay/core';
 import { createPublicClient, http, parseUnits, toHex } from 'viem';
-const factory = '0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97'; // predicted address: not deployed yet
+const factory = '0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97'; // on BNB Chain mainnet
 const terms = { chainId: 56, token: USDT_BNB, payee: process.env.PAYEE as `0x${string}`, amount: parseUnits('5', 18),
   expiry: BigInt(Math.floor(Date.now() / 1000) + 86400), reference: 'Order 1007',
   salt: toHex(crypto.getRandomValues(new Uint8Array(32))) };
@@ -28,7 +28,7 @@ if (totalPaid >= terms.amount) console.log('ship');
 ```
 
 Ship on this read and on nothing else: not because a browser came back, a link was opened or a transfer was seen.
-Until the factory is deployed, the read fails. Store `amount` and `expiry` as text: JSON has no bigint (see `shop.ts`).
+Store `amount` and `expiry` as text: JSON has no bigint (see `shop.ts`).
 
 **Someone has to call `settle`.** When USDT arrives, `totalPaid` stays 0 until anyone sends this transaction and pays its
 gas in BNB. The money can only go to you. `wallet` is a viem wallet client, on a machine other than the shop's server:
@@ -74,7 +74,7 @@ short time only. If step 3 fails ("missing trie node", or a transaction that is 
 
 ## Limits
 
-- Not deployed yet, not audited. The payer needs Noir Wallet in desktop Chrome.
+- Not audited. The payer needs Noir Wallet in desktop Chrome.
 - A public cross-chain swap service, the route, turns ZEC into USDT on BNB Chain. It takes roughly 8 to 15 minutes by
   our estimate, and it can hold or refund a transfer.
 - USDT on BNB Chain only. Funds sent to a request's address on another network cannot be recovered.

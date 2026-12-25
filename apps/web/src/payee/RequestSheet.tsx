@@ -66,7 +66,7 @@ const WhatEveryoneSees = ({ sheet, payee }: { sheet: SheetView; payee: string })
         { name: 'Payee', when: sheet.payee.when, ...(sheet.payee.is && { value: <Address address={payee} name="Payee" copy={copyText} /> }) },
       ]}
     />
-    <p className="-mt-2 px-2 pb-2 text-small @min-[29rem]:px-0 @min-[29rem]:pt-0 @min-[29rem]:pb-0">Time, ZEC sent and refund address stand in the payer's receipt.</p>
+    <p className="band-more">Time, ZEC sent and refund address stand in the payer's receipt.</p>
   </>
 );
 
@@ -121,7 +121,7 @@ export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, 
             ]}
           />
         </Row>
-        {settlesHere({ at, on: 'requests', request: entry }) ? <Settle at={at} kind={besideAll ? 'outline' : 'public'} on="requests" request={entry} /> : <Place action={v.action} check={check} />}
+        {settlesHere({ at, on: 'requests', request: entry }) ? <Settle at={at} kind={besideAll ? 'outline' : 'gold'} on="requests" request={entry} /> : <Place action={v.action} check={check} />}
         {v.failed !== null && (
           <Row>
             <Notice mark="unknown" word="Could not check">
@@ -129,11 +129,13 @@ export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, 
             </Notice>
           </Row>
         )}
-        <Row name="Address of this request">
+        <Row>
+          <p className="mb-1 text-small text-ink-2">Address of this request</p>
           <Address address={entry.invoiceAddress} whole />
           <p className="mt-1 text-small text-ink-2">Valid on BNB Chain only.</p>
         </Row>
-        <Row name="The link">
+        <Row>
+          <p className="mb-1 text-small text-ink-2">The link</p>
           <LinkText link={entry.payLink} />
           <div className="mt-2">
             <Copy text={entry.payLink} copy={copyText}>

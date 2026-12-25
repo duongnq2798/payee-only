@@ -9,8 +9,17 @@ interface State {
   element: ReactElement;
 }
 
-/** What each package exports as STATES from its own states.tsx (docs/WEB.md section 6), by the name of its folder. */
-const PACKAGES = Object.entries(import.meta.glob<readonly State[]>('../*/states.tsx', { eager: true, import: 'STATES' })).map(([file, states]) => ({ name: file.split('/')[1] ?? '', states }));
+/** What each package exports as STATES from its own states.tsx (docs/WEB.md section 6), by the name of its folder. One that
+ *  does not load, because somebody is writing at it, takes the others not with it. */
+const PACKAGES = await Promise.all(
+  Object.entries(import.meta.glob<readonly State[]>('../*/states.tsx', { import: 'STATES' })).map(async ([file, load]) => ({
+    name: file.split('/')[1] ?? '',
+    states: await load().catch((e: unknown): readonly State[] => {
+      console.error(`${file} does not load: ${String(e)}`);
+      return [];
+    }),
+  })),
+);
 
 function States() {
   const hash = useHash();

@@ -16,6 +16,8 @@ try {
   await inChrome(site, async (open) => {
     for (const view of views) {
       const { page, problems } = await open(path, view);
+      // The dev server may still be preparing the page when the browser says that it has loaded.
+      await page.locator('h1').first().waitFor();
       const file = resolve(out, `${path.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'index'}-${view.width}.png`);
       await shot(page, file);
       console.log(file, problems.length ? problems : 'no problem');

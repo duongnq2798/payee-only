@@ -237,7 +237,7 @@ export const words: Rule = (site) =>
 /** Code and fonts of others may be handed on only together with their licences. */
 export const notices: Rule = (site) => {
   const text = site.has(NOTICES) ? textOf(site, NOTICES) : '';
-  const missing = ['react', 'viem', '@fontsource-variable/chivo'].filter((name) => !text.includes(`\n${name} `));
+  const missing = ['react', 'viem', 'Host Grotesk', 'JetBrains Mono'].filter((name) => !text.includes(`\n${name} `));
   return missing.length === 0 ? [] : [`${NOTICES} does not name ${missing.join(', ')}. Write the file with scripts/notices.ts: the site may not hand on the work of others without its licence.`];
 };
 

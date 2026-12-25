@@ -25,3 +25,11 @@
     display: none;
   }
 }
+
+/* While a page loads, Chrome can take the look of an element without its style sheet for its look before: then all that is
+   hidden from the start fades out over the first picture. So nothing changes gradually before start(). */
+#root:not([data-started]) *,
+#root:not([data-started]) *::before,
+#root:not([data-started]) *::after {
+  transition: none !important;
+}

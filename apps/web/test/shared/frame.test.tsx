@@ -14,7 +14,8 @@ test.each(PAGES.map((p) => p.name))('the frame of %s', (name) => {
   for (const { href } of navigationOf(name)) expect(all('href')).toContain(href);
   expect(words).toContain('What stands on it');
   expect(words).toContain('The band');
-  expect(words).toContain('Two strokes across a cheque');
+  // The landing page says it itself, under the strokes at its end.
+  expect(words.includes('Two strokes across a cheque')).toBe(name !== 'index');
   // The way to the first request stands in the head of the landing page and of no other.
   const head = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
   expect(head.includes(`>${WAYS_IN[0].text}</a>`)).toBe(name === 'index');

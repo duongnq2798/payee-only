@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { BandScreen } from '../../src/demo/SimulationBand.tsx';
+import { OfferScreen } from '../../src/demo/SimulationOffer.tsx';
 import { SideScreen } from '../../src/demo/SimulationSide.tsx';
 import type { StageSnapshot } from '../../src/demo/stage.ts';
 import { others, payments } from '../../src/demo/stages.ts';
 import { STATES } from '../../src/demo/states.tsx';
-import { bandOf, sideOf } from '../../src/demo/view.ts';
+import { bandOf, offerOf, sideOf } from '../../src/demo/view.ts';
 import type { PageName } from '../../src/pages.ts';
 import { htmlOf, type Html } from '../kit/html.ts';
 
@@ -23,6 +24,18 @@ const side = (page: PageName, s: StageSnapshot | null): Html => htmlOf(<SideScre
 
 const FORBIDDEN = /anonymous|untraceable|private payment|zero risk|production secure|guaranteed|please|undefined|NaN|\[object|!|[–—]/i;
 
+test('the offer of an empty page is its one gold button, and says why there is no example', () => {
+  const offer = (page: PageName, s: StageSnapshot | null): Html => htmlOf(<OfferScreen offer={offerOf(page, s)} off={s === null} example={() => {}} />);
+  const at = (name: string): StageSnapshot => all.find(([n]) => n === name)?.[2] as StageSnapshot;
+  for (const [page, s] of [['demo/requests', null], ['demo/r', null], ['demo/requests', at('requests')], ['demo/requests', at('making')], ['demo/r', at('r')], ['demo/r', at('failed')]] as const) {
+    const { words, all: attributes } = offer(page, s);
+    expect(attributes('data-kind')).toEqual(['gold']);
+    expect(words).not.toMatch(FORBIDDEN);
+  }
+  expect(offer('demo/r', at('failed')).words).toContain('The example could not be made');
+  expect(offer('demo/r', null).html).toContain('invisible');
+});
+
 describe('in every state', () => {
   test('no forbidden word, and no attribute that the policy refuses', () => {
     for (const [name, page, s] of all) {
@@ -39,11 +52,11 @@ describe('in every state', () => {
       expect(attributes('href'), name).toContain('/');
     }
   });
-  test('at most one button in ink, and none in orange: nothing here asks for a real thing', () => {
+  test('at most one button in ink, and none in gold: nothing here asks for a real thing', () => {
     for (const [name, page, s] of all) {
       const kinds = side(page, s).all('data-kind');
       expect(kinds.filter((k) => k === 'ink').length, name).toBe(s?.question ? 1 : 0);
-      expect(kinds, name).not.toContain('public');
+      expect(kinds, name).not.toContain('gold');
     }
   });
   test('the wallet has its name, and its question is a heading', () => {

@@ -2,7 +2,8 @@
 //   path      the whole example with the mouse, and what stands on the sheet after each press
 //   keyboard  the same without a mouse, with the focus where it belongs
 //   twice     every press twice, presses in the middle of a movement, and the tabs in every order
-//   wrong     terms that are not right, the refusal to try, and the receipt with another amount
+//   wrong     terms that are not right, and the refusal to try
+//   changed   the instrument of the hero: each term changed and put back, by mouse and by keyboard, in a place that never moves
 //   motion    with reduced motion the path ends the same, and nothing moves for longer than a moment
 //   steady    the sheet and its button stand still through the example, and nothing on the page shifts
 //   axe       no finding of axe-core on any state at 390 and at 1440
@@ -83,7 +84,15 @@ const shiftsOf = (page: Page): Promise<number> => page.evaluate(() => (window as
 const countShifts = (past: boolean): string => `window.shifted = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.shifted += e.value; }).observe({ type: 'layout-shift', buffered: ${past} });`;
 const focused = (page: Page): Promise<string> => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : ((document.activeElement as HTMLElement).innerText ?? '').trim()));
 
-const cheatOf = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Try to cheat' }) });
+const instrumentOf = (page: Page): Locator => page.getByRole('region', { name: 'A receipt to change' });
+/** What stands there once the checks have answered for the terms as they are. */
+async function verdictOf(page: Page): Promise<string> {
+  await page.waitForFunction(() => document.querySelector('.instrument-verdict:not([data-busy])'), undefined, { timeout: 15_000 });
+  return page.locator('.instrument-verdict').innerText();
+}
+const PAID = 'Paid on time from shielded funds';
+/** What the picture says to a reader. */
+const pictureOf = (page: Page): Promise<string> => page.locator('.hero .path > .sr-only').innerText();
 
 const PARTS: Parts = {
   ...parts,
@@ -114,7 +123,7 @@ const PARTS: Parts = {
       Object.assign(window, { heard });
     });
     const stops: string[] = [];
-    for (let i = 0; i < 30 && !(await actionOf(page).evaluate((e) => e === document.activeElement)); i++) {
+    for (let i = 0; i < 40 && !(await actionOf(page).evaluate((e) => e === document.activeElement)); i++) {
       await page.keyboard.press('Tab');
       stops.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ((document.activeElement as HTMLInputElement).labels?.[0]?.innerText || (document.activeElement as HTMLElement).innerText).split('\n')[0] ?? ''));
     }
@@ -208,22 +217,59 @@ const PARTS: Parts = {
       see('the refusal needs no more room', await high(refused), before);
       await refused.getByRole('button', { name: 'Put it back' }).click();
       await refused.getByText('Capital and small letters fit together.').waitFor();
-
-      const cheat = cheatOf(page);
-      const room = await high(cheat);
-      await cheat.getByLabel('Amount in the receipt').fill('99');
-      await cheat.getByLabel('Amount in the receipt').press('Enter');
-      await cheat.getByText('99.00 USDT to').waitFor();
-      see('the changed receipt is refused', await cheat.getByText('Not verifiable', { exact: true }).last().isVisible(), true);
-      const short = (await cheat.innerText()).match(/0x\w{4}(?:…|\.\.\.)\w{4}/gu) ?? [];
-      see('it names the real address and the new one, and no other', new Set(short).size, 2);
-      see('the answer needs no more room', await high(cheat), room);
-      await cheat.getByLabel('Amount in the receipt').fill('48.5');
-      await cheat.getByText('Nothing is changed yet').waitFor();
-      see('nor does what stands there before it', await high(cheat), room);
       see('the console', problems, []);
       await page.context().close();
     }
+  },
+
+  async changed(open) {
+    for (const view of viewsOf([NARROW, PHONE, TABLET, { width: 1024, height: 768 }, DESKTOP])) {
+      const { page, problems } = await open('/', view);
+      const instrument = instrumentOf(page);
+      const press = (name: string): Promise<void> => instrument.getByRole('button', { name }).click();
+      const box = (): Promise<number[]> => instrument.evaluate((e) => [e, ...e.querySelectorAll('.dial-box')].flatMap((x) => { const b = x.getBoundingClientRect(); return [b.top + window.scrollY, b.height].map(Math.round); }));
+      await instrument.scrollIntoViewIfNeeded();
+      see('the first view', await verdictOf(page), PAID);
+      see('all six pass in the picture', (await pictureOf(page)).includes('All six pass'), true);
+      const room = await box();
+      for (const [name, other] of [['One cent more', /another amount, 48\.50/], ['Payee 0x', /another address/], ['One day later', /another address/]] as const) {
+        await press(name);
+        see(`${name} at ${view.width}`, await verdictOf(page), 'Not verifiable');
+        const why = await instrument.locator('#why').innerText();
+        see(`why: ${why}`, other.test(why), true);
+        see('the picture says it too', (await pictureOf(page)).includes('The changed terms give another address'), true);
+        see('it needs no more room', await box(), room);
+        await press('Put it back');
+        see('put back', [await verdictOf(page), (await pictureOf(page)).includes('All six pass')], [PAID, true]);
+        see('nor then', await box(), room);
+      }
+      // Many presses one after the other: the answer is about the last terms.
+      for (let i = 0; i < 5; i++) await press('One cent more');
+      await press('One cent less');
+      see('after many presses', [await verdictOf(page), await instrument.getByRole('textbox').inputValue()], ['Not verifiable', '48.54']);
+      await instrument.getByRole('textbox').fill('much');
+      see('no amount', await verdictOf(page), 'Nothing to check');
+      see('its field says so', await instrument.getByRole('textbox').getAttribute('aria-invalid'), 'true');
+      see('nor does that need more room', await box(), room);
+      await instrument.getByRole('textbox').fill('48.5');
+      see('the same amount in another writing', await verdictOf(page), PAID);
+      await instrument.getByRole('textbox').fill('48.50');
+      // Without a mouse.
+      await instrument.getByRole('button', { name: 'One cent more' }).focus();
+      await page.keyboard.press('Enter');
+      see('by keyboard', await verdictOf(page), 'Not verifiable');
+      see('the focus stays', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'One cent more');
+      await instrument.getByRole('button', { name: 'Put it back' }).focus();
+      await page.keyboard.press('Space');
+      see('put back by keyboard', [await verdictOf(page), await focused(page)], [PAID, 'Put it back']);
+      see('the console', problems, []);
+      await page.context().close();
+    }
+    // What a phone shows before anybody scrolls (design/v3/DIRECTION.md section 4).
+    const { page } = await open('/', PHONE);
+    const bottoms = await page.evaluate(() => ['h1', '.hero .path', '.instrument-verdict', '[data-dial=dial-amount] .dial-box'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? Infinity));
+    see(`headline, picture, verdict and amount are in the first screen: ${bottoms.map(Math.round).join(', ')}`, bottoms.every((b) => b <= PHONE.height), true);
+    await page.context().close();
   },
 
   async motion(open) {
@@ -246,7 +292,9 @@ const PARTS: Parts = {
   async steady(open) {
     for (const view of viewsOf([NARROW, PHONE, TABLET, DESKTOP])) {
       const { page } = await open('/', view);
-      // The dev server brings its styles by script. How the built page comes is seen in `weight`.
+      // The dev server brings its styles and the font by script. How the built page comes is seen in `weight`.
+      await page.waitForFunction(() => [...document.fonts].some((f) => f.status === 'loaded') && ![...document.fonts].some((f) => f.status === 'loading'));
+      await page.waitForTimeout(100);
       await page.evaluate(countShifts(false));
       await actionOf(page).scrollIntoViewIfNeeded();
       await watch(page);
@@ -281,8 +329,8 @@ const PARTS: Parts = {
     const { page, problems } = await open('/', { ...PHONE, script: false });
     const text = await page.locator('main').innerText();
     for (const said of [
-      'get paid from shielded ZEC', 'Address of this request', 'Example. Nothing is sent.', 'the payment reveals no balance, history or shielded address of the payer',
-      'NEAR Intents', 'We take no fee', 'function isPaid', 'What is proven today', 'Not there yet', 'None yet',
+      'get paid from shielded ZEC', 'Paid on time from shielded funds', 'Address of this request', 'Example. Nothing is sent.', 'the payment reveals no balance, history or shielded address of the payer',
+      'NEAR Intents', 'We take no fee', 'function isPaid', 'What is proven today', 'Tested, not audited', 'Sent on Zcash', 'Settled on BNB Chain',
     ])
       see(`without the script it says: ${said}`, text.includes(said), true);
     see('the example is filled in', [await field(page, 'Reference').inputValue(), await field(page, 'Amount').inputValue()], ['Server rent, January', '48.50']);
@@ -316,17 +364,24 @@ const PARTS: Parts = {
     const coming = await shiftsOf(page);
     console.log(`what shifted while the page came: ${coming.toFixed(4)}`);
     see('next to nothing shifts while the page comes', coming < 0.005, true);
-    const [largest, atOnce] = await page.evaluate(
+    // The headline comes with the first paint. The still picture is larger, and it is a file of its own that comes after it.
+    const painted = await page.evaluate(
       () =>
-        new Promise<[string | undefined, boolean]>((done) =>
+        new Promise<string[]>((done) =>
           new PerformanceObserver((l) => {
-            const last = l.getEntries().at(-1) as PerformanceEntry & { element?: Element };
-            done([last.element?.closest('h1, h1 + p')?.tagName, last.startTime === performance.getEntriesByName('first-contentful-paint')[0]?.startTime]);
+            const zero = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0;
+            done(
+              (l.getEntries() as Array<PerformanceEntry & { element?: Element }>).map(({ element, startTime }) => {
+                const what = element?.closest('h1, h1 + p') ? 'the headline' : element?.matches('.path-still') ? 'the picture' : (element?.outerHTML.slice(0, 80) ?? 'nothing');
+                return `${what} ${startTime === zero ? 'at once' : startTime - zero < 1000 ? 'within a second' : 'late'}`;
+              }),
+            );
           }).observe({ type: 'largest-contentful-paint', buffered: true }),
         ),
     );
-    // On a phone the sentence under the headline covers more than the headline does.
-    see('the largest paint is the headline or its sentence, with the first paint', [largest === 'H1' || largest === 'P', atOnce], [true, true]);
+    console.log(`painted: ${painted.join(', ')}`);
+    see('the headline is painted at once', painted[0], 'the headline at once');
+    see('nothing but the picture is larger, and it follows within a second', painted.slice(1).filter((p) => p !== 'the headline at once' && p !== 'the picture within a second'), []);
     const first = loaded();
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     for (const [head, wait] of [['Request, Terms fixed', 300], [SETTLED, 0], [CHECKED, 0]] as const) {
@@ -334,8 +389,8 @@ const PARTS: Parts = {
       await comesTo(page, head);
       await page.waitForTimeout(wait);
     }
-    await cheatOf(page).getByRole('button', { name: 'Check the changed receipt' }).click();
-    await cheatOf(page).getByText('485.00 USDT to').waitFor();
+    await instrumentOf(page).getByRole('button', { name: 'One cent more' }).click();
+    see('a changed term is refused', await verdictOf(page), 'Not verifiable');
     see('nothing shifts after that', await shiftsOf(page), coming);
     console.log(`JavaScript over the wire: ${first} kB before the first press, ${loaded()} kB after all of them`);
     const most = budgetOf(pageOf('index'));

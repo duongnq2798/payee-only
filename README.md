@@ -2,7 +2,7 @@
 
 Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone can check without a wallet.
 
-**Status, 2026-12-25.** Contracts, library and web app are built and tested, and the whole path can be tried in a labelled simulation without a wallet. The contracts are not deployed yet, no mainnet payment has been made yet, and nothing here is audited. This line changes when that changes.
+**Status, 2026-12-26.** Contracts, library and web app are built and tested, and the whole path can be tried in a labelled simulation without a wallet. The contracts are on BNB Chain. One real payment has been made, between our own wallets and through our test page, not through the web app. Nothing here is audited. This line changes when that changes.
 
 Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
@@ -49,8 +49,8 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum. Counted twice, from different sources | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
 | Can a payer be warned when the bridge that credits ZEC stands still? | Yes, from public data, in the browser; the app looks before it asks the wallet. In 26 hours of past data its rule warns twice, both times in real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
-| Factory on BNB Chain | `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`, predicted, **not deployed yet** | [contracts/deployments/](contracts/deployments/predicted.json) |
-| Payments on mainnet | **None yet.** The first one is planned before 2026-12-28; this row then names the transactions on both chains | |
+| Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), deployed on 2026-12-25 at the predicted address. Its code equals our build, compared on two public endpoints | [contracts/deployments/](contracts/deployments/56.json) |
+| Payments on mainnet | **One**, on 2026-12-25 (UTC), between our own wallets: 1.50 USDT for 0.00190857 shielded ZEC. [Sent on Zcash](https://blockchair.com/zcash/transaction/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b), [delivered](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) and [settled](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) on BNB Chain. Our verifier says "Paid on time from shielded funds", with three Zcash sources | [evidence/g1/](evidence/g1/README.md) |
 
 ## Try it
 

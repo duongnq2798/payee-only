@@ -16,7 +16,7 @@ export { Link } from './link.tsx';
 export { Machine } from './machine.tsx';
 export { Mark, type MarkState } from './mark.tsx';
 export { Notice } from './notice.tsx';
-export { Action, Body, Face, Fields, Row, Sheet, Split, Terms } from './sheet.tsx';
+export { Action, Body, Face, Fields, Plain, Row, Sheet, Terms } from './sheet.tsx';
 export { Steps, type Step } from './steps.tsx';
 export { Strokes, type Crossed } from './strokes.tsx';
 export { TabPanel, Tabs, type Tab } from './tabs.tsx';

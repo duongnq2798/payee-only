@@ -1,0 +1,502 @@
+/* The pages of the payee: /new, /requests, and the small ones, /terms and /404. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ---- /new ---- */
+
+  /* What is asked at the left, on the page itself and in its full size, and at the right the sheet with what that makes. In
+     a narrow window the form comes right after the title, and what explains the page after the sheet. */
+  .new {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'terms' 'sheet' 'made' 'lead' 'beside' 'next';
+
+    @media (min-width: 60rem) {
+      grid-template: 'title sheet' auto 'lead sheet' auto 'terms sheet' auto 'made sheet' auto 'beside sheet' 1fr 'next next' auto / minmax(0, 1fr) clamp(26rem, 41vw, 34rem);
+      column-gap: var(--spacing-12);
+    }
+    @media (min-width: 80rem) {
+      column-gap: var(--spacing-16);
+    }
+  }
+  .new-title {
+    grid-area: title;
+  }
+  .new-lead {
+    grid-area: lead;
+    margin-block-start: var(--spacing-12);
+
+    @media (min-width: 60rem) {
+      margin-block-start: var(--spacing-3);
+    }
+    /* Under the sheet of a request that is made, how to make one says nothing new. */
+    @media (max-width: 59.99rem) {
+      &[data-over] {
+        display: none;
+      }
+    }
+  }
+  .new-terms {
+    /* The amount is what the page is about. Its field has the size that it will have on the request. */
+    --text-amount: clamp(3rem, 1.1429rem + 7.619vw, 6rem);
+    grid-area: terms;
+    margin-block-start: var(--spacing-6);
+
+    @media (min-width: 60rem) {
+      /* What is typed stands under the title, and its planes reach out, as on a sheet. */
+      margin-block-start: var(--spacing-8);
+      margin-inline: calc(-1 * var(--spacing-3));
+    }
+    .face {
+      padding-block: 0;
+    }
+    /* The larger the amount, the higher the strokes, and the further they lean towards its unit. */
+    .plain > * {
+      --clear: 8.5rem;
+
+      @media (min-width: 60rem) {
+        --clear: 9.5rem;
+      }
+    }
+    .row:not(.face) {
+      border-color: transparent;
+      padding-block: var(--spacing-2) 0;
+    }
+  }
+  .new-standing {
+    padding-block-end: var(--spacing-6);
+
+    /* Here the fields reach out over the line of the texts. */
+    @media (min-width: 60rem) {
+      padding-inline: var(--spacing-3);
+    }
+  }
+  /* On the line of the text in the fields. */
+  .new-under {
+    padding-inline: var(--spacing-3);
+  }
+  .new-sheet {
+    grid-area: sheet;
+    margin-block-start: var(--spacing-6);
+
+    @media (min-width: 60rem) {
+      margin-block-start: 0;
+    }
+  }
+  /* Its upper corners are empty: the head of the sheet stands there. */
+  .new-path {
+    height: 15rem;
+    margin-block-start: calc(-1 * var(--spacing-6));
+
+    @media (min-width: 40rem) {
+      height: 19rem;
+      margin-block-start: calc(-1 * var(--spacing-11));
+    }
+  }
+  .new-made {
+    grid-area: made;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-4) var(--spacing-8);
+    margin-block-start: var(--spacing-8);
+
+    > :last-child {
+      flex: 1 1 12rem;
+      min-inline-size: 0;
+    }
+  }
+  .new-beside {
+    grid-area: beside;
+    margin-block-start: var(--spacing-12);
+  }
+  .new-next {
+    grid-area: next;
+    margin-block-start: var(--spacing-12);
+
+    @media (min-width: 60rem) {
+      margin-block-start: var(--spacing-24);
+    }
+    > ol {
+      margin-block-start: var(--spacing-6);
+
+      @media (min-width: 60rem) {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    /* Down the page on a narrow window, across it on a wide one. */
+    li {
+      position: relative;
+      display: grid;
+      align-content: start;
+      gap: var(--spacing-1);
+      padding: 0 0 var(--spacing-8) var(--spacing-8);
+
+      @media (min-width: 60rem) {
+        padding: var(--spacing-8) var(--spacing-8) 0 0;
+      }
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0.25rem auto auto 0;
+        z-index: 1;
+        inline-size: 1.125rem;
+        block-size: 1.125rem;
+        border: 1.5px solid var(--color-ink);
+        border-radius: 50%;
+        background: var(--color-ground);
+
+        @media (min-width: 60rem) {
+          inset-block-start: 0;
+        }
+      }
+      &:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        inset: 0.75rem auto -0.75rem 0.5rem;
+        border-inline-start: 2px solid var(--color-line-sheet);
+
+        @media (min-width: 60rem) {
+          inset: 0.5rem 0 auto;
+          border-inline-start: 0;
+          border-block-start: 2px solid var(--color-line-sheet);
+        }
+      }
+      > p {
+        text-wrap: pretty;
+      }
+      /* Between the last two, across the line. */
+      > .strokes {
+        position: absolute;
+        z-index: 1;
+        inset: -1.75rem auto auto 0;
+
+        @media (min-width: 60rem) {
+          inset: 0.0625rem auto auto -4rem;
+        }
+      }
+    }
+  }
+
+  /* ---- /requests ---- */
+
+  .requests {
+    @media (min-width: 60rem) {
+      grid-template-columns: minmax(0, 1fr) clamp(26rem, 36vw, 32rem);
+      column-gap: var(--spacing-8);
+    }
+    @media (min-width: 80rem) {
+      column-gap: var(--spacing-12);
+    }
+  }
+  .requests-all {
+    container-type: inline-size;
+
+    /* The room that is kept for the button, as high as the button. */
+    > .in-place > [aria-hidden] .button {
+      min-block-size: 3.25rem;
+    }
+
+    /* What stands there before, never higher than the button with its text. */
+    .requests-none {
+      max-inline-size: var(--container-text);
+      color: var(--color-ink-2);
+
+      @container (min-width: 32rem) {
+        max-inline-size: none;
+        font-size: var(--text-small);
+        line-height: var(--text-small--line-height);
+      }
+    }
+    /* The button, and beside it what it costs. */
+    @container (min-width: 32rem) {
+      .action {
+        grid-template-columns: 15rem minmax(0, 1fr);
+        align-items: center;
+        column-gap: var(--spacing-6);
+
+        > fieldset,
+        > .action-text,
+        > .action-text ~ .reason,
+        > .reason ~ .reason,
+        > div:not(.reason) {
+          grid-column: 1 / -1;
+        }
+        > .action-note {
+          display: none;
+        }
+      }
+    }
+  }
+  /* The place of a request in the list reaches out as far as a field on a sheet. */
+  .request-row,
+  .request-heads {
+    display: block;
+    inline-size: calc(100% + 2 * var(--spacing-3));
+    margin-inline: calc(-1 * var(--spacing-3));
+    padding-inline: var(--spacing-3);
+    container-type: inline-size;
+  }
+  .request-row {
+    position: relative;
+    border-radius: var(--radius-plane);
+    padding-block: var(--spacing-4);
+    text-align: start;
+    cursor: pointer;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 var(--spacing-3) auto;
+      border-block-start: 1px solid var(--color-line);
+    }
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-ground-2);
+      }
+    }
+    &[aria-current] {
+      background: var(--color-sheet);
+      box-shadow: var(--shadow-light);
+      cursor: default;
+    }
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--color-ground);
+    }
+  }
+  /* No hairline at the edge of a plane. */
+  .request-row[aria-current]::before,
+  li:has(.request-row[aria-current]) + li .request-row::before {
+    border-color: transparent;
+  }
+  .request {
+    display: grid;
+    grid-template: 'what what' auto 'track word' auto 'end end' auto / minmax(0, 1fr) 8.75rem;
+    align-items: center;
+    gap: var(--spacing-1) var(--spacing-4);
+  }
+  .request-what {
+    grid-area: what;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--spacing-4);
+  }
+  /* Two lines are enough to know it by. The whole of it stands on the sheet. */
+  .request-reference {
+    grid-area: reference;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    flex: 1 1 6rem;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+  .request-amount {
+    grid-area: amount;
+    flex: none;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+    overflow-wrap: anywhere;
+    font-size: var(--text-lead);
+    line-height: var(--text-body--line-height);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+
+    /* With all its decimals. The unit then goes under it whole. */
+    &[data-long] {
+      font-size: var(--text-small);
+    }
+    > small {
+      display: inline-block;
+      color: var(--color-ink-2);
+      font-size: var(--text-mark);
+      font-weight: var(--font-weight-normal);
+      letter-spacing: 0;
+    }
+  }
+  .request-word {
+    grid-area: word;
+    font-size: var(--text-small);
+    line-height: var(--text-body--line-height);
+    font-weight: var(--font-weight-medium);
+  }
+  .request-end {
+    grid-area: end;
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-variant-numeric: tabular-nums;
+
+    &[data-over] {
+      color: var(--color-ink);
+    }
+  }
+  .request-heads > div {
+    display: none;
+    color: var(--color-ink-2);
+    font-size: var(--text-mark);
+    line-height: var(--text-mark--line-height);
+  }
+  .request-ends {
+    display: grid;
+    grid-template-columns: 62% 38%;
+    text-align: end;
+  }
+  /* One line for each: what it is for, how far it has come, how much. */
+  @container (min-width: 36rem) {
+    .request {
+      grid-template: 'reference track amount' auto 'end word amount' auto / minmax(0, 1fr) 12rem 8.75rem;
+      align-items: start;
+
+      > .track {
+        margin-block: 0.1875rem;
+      }
+    }
+    .request-heads > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 12rem 8.75rem;
+      gap: var(--spacing-4);
+      padding-block: var(--spacing-3) var(--spacing-2);
+
+      > :last-child {
+        text-align: end;
+      }
+    }
+    .request-what {
+      display: contents;
+    }
+    /* Its unit goes under a number with six decimals. */
+    .request-amount {
+      min-inline-size: 0;
+      text-align: end;
+    }
+    .request-word {
+      line-height: var(--text-small--line-height);
+    }
+  }
+  .requests-foot {
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--spacing-2);
+  }
+  .band-more {
+    margin-block-start: calc(-1 * var(--spacing-6));
+    padding: 0 var(--spacing-4) var(--spacing-6);
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  /* On the same line as the band over it. */
+  @container (min-width: 29rem) {
+    .band-more {
+      padding-inline: var(--spacing-6);
+    }
+  }
+  @container (min-width: 35rem) {
+    .band-more {
+      padding-inline: var(--spacing-8);
+    }
+  }
+
+  /* The line of the money. Gold as far as it has come. */
+  .track {
+    --track-last: 38%;
+    grid-area: track;
+    display: flex;
+    align-items: center;
+    block-size: 1.125rem;
+  }
+  .track-way {
+    position: relative;
+    flex: 1;
+    block-size: 2px;
+    background: var(--color-line-sheet);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--color-gold);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 480ms var(--ease-move);
+    }
+    [data-at='unknown'] > & {
+      background: repeating-linear-gradient(90deg, var(--edge) 0 4px, transparent 4px 8px);
+    }
+  }
+  .track:not([data-reach='start']) > .track-way:not(.track-last)::after,
+  .track[data-reach='payee'] > .track-last::after {
+    transform: none;
+  }
+  .track[data-reach='crossing'] > .track-last::after {
+    transform: scaleX(0.68);
+  }
+  .track-last {
+    flex: 0 0 calc(var(--track-last) - 1.125rem);
+
+    > .strokes {
+      position: absolute;
+      z-index: 1;
+      inset: 50% auto auto 50%;
+      color: var(--color-ink-2);
+      transform: translate(-50%, -50%);
+
+      .track:is([data-reach='payee'], [data-reach='crossing']) & {
+        color: var(--color-ink);
+      }
+    }
+  }
+  .track-at {
+    display: grid;
+    flex: none;
+    color: var(--edge);
+
+    &[data-gold] {
+      color: var(--color-gold);
+    }
+    [data-at='unread'] > & {
+      visibility: hidden;
+    }
+    /* The money was here, and has gone on. */
+    &[data-passed] {
+      background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+
+      > svg {
+        transform: scale(0.45);
+      }
+    }
+  }
+  .track-names {
+    margin-block-start: var(--spacing-12);
+
+    /* Each name stands under its place, and ends with it. */
+    > ul {
+      display: grid;
+      grid-template-columns: minmax(0, 62%) minmax(0, 1fr);
+      margin-block-start: var(--spacing-3);
+      text-align: end;
+    }
+    li {
+      display: grid;
+      align-content: start;
+      justify-items: end;
+      gap: var(--spacing-1);
+
+      > span {
+        max-inline-size: 16rem;
+        text-wrap: balance;
+      }
+    }
+  }
+
+  /* ---- /404 ---- */
+
+  .lost > .strokes {
+    inline-size: 6.375rem;
+    block-size: 6rem;
+    margin-block-end: var(--spacing-8);
+  }
+}

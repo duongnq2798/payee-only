@@ -1,33 +1,49 @@
 import type { PageProps } from '../ground/page.ts';
 import { PageFrame } from '../shared/PageFrame.tsx';
 import { Adds } from './Adds.tsx';
-import { Cheat } from './Cheat.tsx';
+import type { CheatSnapshot } from './cheat.ts';
+import { Close } from './Close.tsx';
 import { Developers } from './Developers.tsx';
 import { Evidence } from './Evidence.tsx';
+import { Example } from './Example.tsx';
 import { Hero } from './Hero.tsx';
-import type { HeroSnapshot } from './hero.ts';
+import { Kept, Written } from './Kept.tsx';
 import { Questions } from './Questions.tsx';
 import { Refusals } from './Refusals.tsx';
-import type { HeroActions } from './useHero.ts';
+import type { RunSnapshot } from './run.ts';
+import type { CheatActions } from './useCheat.ts';
+import type { RunActions } from './useRun.ts';
 import { Visible } from './Visible.tsx';
 
 interface LandingScreenProps extends Pick<PageProps, 'name' | 'band'> {
-  hero: HeroSnapshot;
-  actions: HeroActions;
+  cheat: { snapshot: CheatSnapshot; actions: CheatActions };
+  run: { snapshot: RunSnapshot; actions: RunActions };
 }
 
-/** Each part under the hero keeps what somebody does in it to itself: none of them changes another. */
-export const LandingScreen = ({ name, band, hero, actions }: LandingScreenProps) => (
+/** Each part keeps what somebody does in it to itself: none of them changes another. */
+export const LandingScreen = ({ name, band, cheat, run }: LandingScreenProps) => (
   <PageFrame name={name} band={band} bleed>
-    <div className="px-frame pt-6 pb-16 min-[60rem]:pt-12 min-[60rem]:pb-24">
-      <Hero snapshot={hero} actions={actions} />
-    </div>
-    <Visible />
-    <Adds />
+    <Hero {...cheat} />
+    <Example {...run} />
+    {/* The condition stands here in full: the build reads it, and leaves out what the browser does not need. */}
+    {import.meta.env.SSR || import.meta.env.DEV ? (
+      <Written id="visible">
+        <Visible />
+        <Adds />
+      </Written>
+    ) : (
+      <Kept id="visible" />
+    )}
     <Refusals />
-    <Cheat />
-    <Developers />
-    <Evidence />
-    <Questions />
+    {import.meta.env.SSR || import.meta.env.DEV ? (
+      <Written id="rest">
+        <Developers />
+        <Evidence />
+        <Questions />
+        <Close />
+      </Written>
+    ) : (
+      <Kept id="rest" />
+    )}
   </PageFrame>
 );

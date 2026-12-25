@@ -27,7 +27,7 @@ export const Stopped = ({ page = '' }: { page?: string | undefined }) => (
         {page === 'pay' && <p className="mt-2 max-w-text">If you were paying, look at the wallet's activity before you pay again. This browser remembers the payment and shows it after a reload.</p>}
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-6">
-        <button type="button" className="min-h-11 cursor-pointer rounded-full bg-ink px-6 font-medium text-sheet" onClick={() => window.location.reload()}>
+        <button type="button" className="min-h-11 cursor-pointer rounded-field bg-ink px-6 font-medium text-ground" onClick={() => window.location.reload()}>
           Reload the page
         </button>
         <a href={pathOf('index')} className="flex min-h-11 items-center underline">

@@ -86,14 +86,19 @@ export function walletOf(page: PageName, s: StageSnapshot | null): WalletView {
   };
 }
 
+export interface Offer {
+  press: string;
+  says: string;
+  busy: boolean;
+  failed: string | null;
+}
+
 export interface SideView {
   wallet: WalletView;
   /** Time that a person has to move, in words and as a press. */
   wait: { says: string; press: string } | null;
   /** The payment waits to be settled: the way to the page where the payee does it. */
   settle: { says: string; press: string; href: string } | null;
-  /** What this page offers where it is empty. */
-  offer: { says: string; press: string; busy: boolean; failed: string | null } | null;
   troubles: Array<Pick<Trouble, 'id' | 'title' | 'rule' | 'how'> & { on: boolean }>;
   /** What is switched on, wherever it shows, as parts of a sentence. */
   on: string[];
@@ -105,24 +110,21 @@ function waitOf(s: StageSnapshot | null): SideView['wait'] {
   return { says: 'Time runs as it does outside. Somebody who waits sees what became of the payment.', press: 'Let time run faster' };
 }
 
-function offerOf(page: PageName, s: StageSnapshot | null): SideView['offer'] {
-  if (!s) return null;
-  const offer = (says: string, press: string): SideView['offer'] => ({
-    says,
-    press,
-    busy: s.making,
-    failed: s.failed ? 'The example could not be made. This browser may keep nothing for this site, or a part of the page did not load. Try again.' : null,
-  });
-  if (page === 'demo/requests' && s.requests === 0) return offer('An empty list shows little. Seven examples show a request of every kind: open, paid in part, arrived, paid, overpaid, expired, and one without a reference.', 'Fill the list with examples');
-  if (page === 'demo/r' && !s.opened) return offer('There is no receipt in this address. An example is a request that was made, paid and settled in this simulation.', 'Take the example receipt');
-  return null;
+/** What a page offers while it is empty, whatever the stage knows by then. */
+export function offerOf(page: PageName, s: StageSnapshot | null): Offer {
+  return {
+    ...(page === 'demo/requests'
+      ? { press: 'Fill the list with examples', says: 'Seven requests, one of every kind: open, paid in part, arrived, paid, overpaid, expired, and one without a reference.' }
+      : { press: 'Take the example receipt', says: 'Of a request that was made, paid and settled in this simulation.' }),
+    busy: s?.making ?? false,
+    failed: s?.failed ? 'The example could not be made. This browser may keep nothing for this site, or a part of the page did not load. Try again.' : null,
+  };
 }
 
 export const sideOf = (page: PageName, s: StageSnapshot | null): SideView => ({
   wallet: walletOf(page, s),
   wait: waitOf(s),
   settle: s?.arrived ? { says: 'The USDT waits at the address of the request. In this simulation you are the payee as well.', press: 'Settle it as the payee', href: pathOf('demo/requests') } : null,
-  offer: offerOf(page, s),
   troubles: TROUBLES.filter((t) => t.on.includes(page)).map(({ id, title, rule, how }) => ({ id, title, rule, how, on: s?.on.includes(id) ?? false })),
   on: TROUBLES.filter((t) => s?.on.includes(t.id)).map((t) => t.title.charAt(0).toLowerCase() + t.title.slice(1)),
 });

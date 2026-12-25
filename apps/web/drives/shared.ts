@@ -22,7 +22,9 @@ async function watch(page: Page): Promise<void> {
     const look = (): void => {
       const e = document.querySelector('.action > .button, .action .action-text');
       const box = e?.getBoundingClientRect();
-      if (box) seen.add(JSON.stringify([box.top + window.scrollY, box.left, box.width, e?.classList.contains('action-text') ? box.height : (e as HTMLElement).offsetHeight]));
+      // The words that take the place of a wide button stand on the line of the texts, and the button reaches out on both sides.
+      const reach = e?.classList.contains('action-text') ? parseFloat(getComputedStyle(e).getPropertyValue('--reach') || '0') * 16 : 0;
+      if (box) seen.add(JSON.stringify([box.top + window.scrollY, box.left - reach, box.width + 2 * reach, e?.classList.contains('action-text') ? box.height : (e as HTMLElement).offsetHeight]));
       requestAnimationFrame(look);
     };
     look();

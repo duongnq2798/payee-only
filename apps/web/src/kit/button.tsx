@@ -2,8 +2,9 @@ import { useId, type ReactNode } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { Mark } from './mark.tsx';
 
-/** `public` makes something public: "Pay from shielded ZEC" and "Settle to the payee", and no other button. */
-export type ButtonKind = 'ink' | 'outline' | 'text' | 'public';
+/** `gold` is the one press that moves this payment on: one on a screen, and it is the main action. `ink`, ivory on the plane of a
+ *  field, is a main action that only tries again or leads back. Every other button is an outline, or plain. */
+export type ButtonKind = 'gold' | 'ink' | 'outline' | 'text';
 
 interface Look {
   kind?: ButtonKind;

@@ -9,4 +9,6 @@ export interface PageProps {
   band?: ReactNode;
   /** What a simulated page shows next to the sheet: the simulated wallet and the control panel. */
   beside?: ReactNode;
+  /** What a simulated page offers while it is empty: an example, as the first thing to press. */
+  offer?: ReactNode;
 }

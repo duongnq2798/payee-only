@@ -32,6 +32,6 @@ describe('the licences of others', () => {
   test('the fonts and the base styles are named with their licences, each package once', () => {
     const text = noticesOf([...packagesOfStyles(), ...packagesOfStyles()]);
     expect(text.match(/^Licence: .*$/gm)).toEqual(['Licence: OFL-1.1', 'Licence: OFL-1.1', 'Licence: MIT']);
-    expect(text).toContain('The Chivo Project Authors');
+    for (const name of ['Host Grotesk', 'JetBrains Mono']) expect(text).toContain(`The ${name} Project Authors`);
   });
 });

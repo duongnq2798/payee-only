@@ -9,7 +9,7 @@ import { htmlOf, wordsIn, type Html } from './html.ts';
 const never = (): never => {
   throw new Error('nothing is called while a page is rendered');
 };
-const HEADS = { word: 'Result', what: 'Check', seen: 'Expected and found', expected: 'Expected', found: 'Found', source: 'Source' };
+const HEADS = { expected: 'Expected', found: 'Found', source: 'Source' };
 
 describe('Button', () => {
   test('busy: it cannot be pressed, says so, and holds both words so that its width stays', () => {
@@ -243,16 +243,25 @@ describe('Steps', () => {
   });
 });
 
-test('Checks: a table in which every row has a cell for every column', () => {
-  const checks: Check[] = [
-    { mark: 'done', word: 'Pass', what: 'First', expected: '1', found: '1', sources: [{ text: 'BNB Chain', href: 'https://bscscan.com/tx/0x', took: '0.8 s' }] },
-    { mark: 'waiting', word: 'Waiting', what: 'Second', sources: [] },
-  ];
-  const table = htmlOf(<Checks name="Checks" heads={HEADS} checks={checks} />);
-  const roles = table.all('role');
-  expect(roles).toEqual(['table', 'row', ...Array.from({ length: 4 }, () => 'columnheader'), ...checks.flatMap(() => ['row', ...Array.from({ length: 4 }, () => 'cell')])]);
-  expect(table.one('a').attributes.get('rel')).toBe('noreferrer');
-  expect(table.words).toContain('First Pass Expected 1 Found 1 BNB Chain 0.8 s');
+describe('Checks', () => {
+  const pass: Check = { mark: 'done', word: 'Pass', what: 'First', expected: '1', found: '1', sources: [{ text: 'BNB Chain', href: 'https://bscscan.com/tx/0x', took: '0.8 s' }] };
+  const list = (...checks: Check[]) => htmlOf(<Checks name="Checks" heads={HEADS} checks={checks} />);
+  test('each row says what, who was asked and what came out, and unfolds what was expected, what was found and the way to the record', () => {
+    const { html, words, one } = list(pass);
+    expect(words).toBe('First BNB Chain 0.8 s PassExpected 1 Found 1 Source BNB Chain 0.8 s');
+    expect(html.slice(0, html.indexOf('</summary>'))).not.toContain('<a ');
+    expect(one('a').attributes.get('rel')).toBe('noreferrer');
+  });
+  test('one that did not pass is unfolded from the start', () => {
+    const open = (mark: MarkState): boolean => list({ ...pass, mark }).one('details').attributes.has('open');
+    expect((['waiting', 'now', 'done', 'refused', 'unknown'] as const).filter(open)).toEqual(['refused', 'unknown']);
+  });
+  test('one with nothing to unfold cannot be pressed', () => {
+    const { tags, words } = list({ mark: 'waiting', word: 'Waiting', what: 'Second', sources: [] });
+    expect(tags.filter((t) => ['details', 'summary', 'button'].includes(t.name))).toEqual([]);
+    expect(words).toContain('Second');
+    expect(words).toContain('Waiting');
+  });
 });
 
 test('Tabs: one stop for the keyboard, and the panel has the name of the chosen tab', () => {

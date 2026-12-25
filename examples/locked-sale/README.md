@@ -4,7 +4,7 @@ Any contract on BNB Chain can wait for a payment that comes from shielded ZEC. I
 
 The buyer needs no BNB to pay. But somebody has to send the `handOver` transaction and pay its gas. Anyone can, the buyer included; nothing sends it by itself.
 
-This is an example. It is not audited and not deployed. The factory is not deployed on BNB Chain mainnet yet either. Its predicted address is `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97` (`contracts/deployments/predicted.json`).
+This is an example. It is not audited and not deployed. The factory it reads is on BNB Chain mainnet, at `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97` (`contracts/deployments/56.json`).
 
 - `src/LockedSale.sol` is the sale. Its constructor takes the factory and USDT on BNB Chain, `0x55d398326f99059fF775485246999027B3197955`.
 - `src/IInvoiceFactory.sol` is the part of the factory that your own contract needs. Copy this file.

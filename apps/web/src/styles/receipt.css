@@ -1,0 +1,327 @@
+/* /r (src/receipt). Over everything the verdict, in the largest type of the page. Under it at the left what was asked for
+   and what can be done, at the right the picture of the way and right under it the six checks, in the order of its gates.
+   At the foot, across the page, what everyone can see. */
+@layer components {
+  .receipt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-6);
+  }
+  .receipt-top {
+    display: grid;
+    gap: var(--spacing-2);
+  }
+  .receipt-chain {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-1);
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--spacing-3);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .receipt-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--spacing-4);
+
+    > .plain > .row {
+      border: 0;
+      padding-block: 0;
+    }
+    .action {
+      padding-block: 0;
+    }
+  }
+  /* One under the other: beside each other they fit by a few pixels, and which font is there would decide. */
+  @media screen and (width < 60rem) {
+    .receipt-side .face > .facts > div {
+      flex-basis: 100%;
+    }
+  }
+  .receipt-presses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    gap: var(--spacing-3);
+
+    /* The longest of them is one line, two beside each other on a phone. */
+    > .button {
+      padding-inline: var(--spacing-2);
+    }
+  }
+  /* On a phone the longest word, the source and its time are one line, so that the row stays as high as it was. */
+  @media (max-width: 29.99rem) {
+    .checks .check > details > summary,
+    .checks .check > .check-line {
+      grid-template: 'mark what what more' auto 'mark word asked asked' auto / auto auto minmax(0, 1fr) auto;
+      column-gap: var(--spacing-2);
+    }
+  }
+  /* With large letters on a phone. */
+  @media (max-width: 19.99rem) {
+    .checks .check-asked small {
+      white-space: normal;
+    }
+  }
+  .receipt-checks {
+    min-inline-size: 0;
+
+    > .path {
+      block-size: 17rem;
+      margin-inline: calc(-1 * var(--spacing-page));
+      margin-block-end: var(--spacing-4);
+
+      @media (min-width: 40rem) {
+        block-size: 22rem;
+      }
+    }
+  }
+  .receipt-ids {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--spacing-6);
+  }
+
+  /* The outside is a plane of its own: what everyone can see, in one row where there is room. */
+  .receipt-band {
+    container-type: inline-size;
+    border-radius: var(--radius-sheet);
+    background: var(--color-ground-2);
+    box-shadow: 0 0 0 1px var(--color-line);
+
+    @media print {
+      box-shadow: none;
+    }
+  }
+
+  @media screen and (min-width: 60rem) {
+    .receipt {
+      grid-template:
+        'top top' auto
+        'side checks' auto
+        'ids checks' 1fr
+        'band band' auto / clamp(22rem, 30vw, 27rem) minmax(0, 1fr);
+      gap: var(--spacing-6) var(--spacing-12);
+    }
+    .receipt-top {
+      grid-area: top;
+      margin-block-end: var(--spacing-6);
+    }
+    .receipt-side {
+      grid-area: side;
+    }
+    .receipt-checks {
+      grid-area: checks;
+
+      > .path {
+        margin-inline-start: 0;
+        margin-block: calc(-1 * var(--spacing-4)) var(--spacing-4);
+      }
+    }
+    .receipt-ids {
+      grid-area: ids;
+    }
+    .receipt-band {
+      grid-area: band;
+    }
+  }
+
+  /* ---- The same receipt with one of its terms changed ---- */
+
+  .cheat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--spacing-8) var(--spacing-12);
+    margin-block-start: var(--spacing-16);
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--spacing-12);
+
+    .path {
+      block-size: 16rem;
+    }
+    [data-kind='amount'] .field-value {
+      @container (max-width: 21.25rem) {
+        --clear: 0.25rem;
+      }
+    }
+    @media (min-width: 60rem) {
+      grid-template-columns: clamp(22rem, 30vw, 27rem) minmax(0, 1fr);
+      margin-block-start: var(--spacing-24);
+      padding-block-start: var(--spacing-16);
+
+      .path {
+        block-size: 20rem;
+      }
+    }
+    @media print {
+      display: none;
+    }
+  }
+
+  /* ---- Without a receipt: the place for its link, and under it who is asked at each gate ---- */
+
+  .paste {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-8);
+  }
+  .paste-text {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-4);
+  }
+  .paste-checks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-3);
+    border-block-start: 1px solid var(--color-line);
+    padding-block-start: var(--spacing-6);
+
+    > .path {
+      margin-inline: calc(-1 * var(--spacing-page));
+    }
+    > ol {
+      display: grid;
+      gap: 0 var(--spacing-8);
+      font-size: var(--text-small);
+      line-height: var(--text-small--line-height);
+
+      > li {
+        display: grid;
+        align-content: start;
+        gap: var(--spacing-1);
+        border-block-start: 1px solid var(--color-line);
+        padding-block: var(--spacing-3);
+      }
+      @media (min-width: 40rem) {
+        grid-template-columns: 1fr 1fr;
+      }
+      @media (min-width: 60rem) {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  }
+  @media (min-width: 60rem) {
+    .paste {
+      grid-template-columns: minmax(0, 1fr) clamp(26rem, 38vw, 34rem);
+      grid-template-rows: auto 1fr;
+      gap: var(--spacing-8) var(--spacing-12);
+    }
+    .paste-form {
+      grid-area: 1 / 2 / span 2;
+    }
+    .paste-text {
+      grid-column: 1;
+    }
+    .paste-side {
+      grid-column: 1 / -1;
+      max-inline-size: 44rem;
+    }
+    .paste-checks,
+    .paste-needs {
+      grid-column: 1 / -1;
+    }
+    .paste-checks {
+      margin-block-start: var(--spacing-6);
+      padding-block-start: var(--spacing-8);
+    }
+    .paste-needs {
+      margin-block-start: var(--spacing-8);
+    }
+    .paste-needs > .facts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--spacing-8);
+
+      > div {
+        display: block;
+      }
+    }
+  }
+}
+
+/* One page upright, with every id whole: the rows stand closer, and what is only of use on a screen goes.
+   Outside the layer, as the rules for paper in parts.css. */
+@media print {
+  .receipt {
+    gap: var(--spacing-2);
+  }
+  /* The longest verdict is one line. */
+  .receipt-top h2 {
+    max-inline-size: none;
+    font-size: 2rem;
+    line-height: 1.15;
+  }
+  /* What BNB Chain says stands beside the terms, and who was asked beside what was checked. */
+  .receipt-side {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+    gap: var(--spacing-6);
+  }
+  .receipt-chain {
+    gap: 0;
+    border: 0;
+    padding: 0;
+  }
+  .receipt .check > .check-line,
+  .receipt .check > details > summary {
+    grid-template: 'mark what asked word' auto / auto minmax(0, 1fr) auto auto;
+    padding-block-start: var(--spacing-1);
+  }
+  .receipt .check-word {
+    min-inline-size: 0;
+    margin-inline-end: 0;
+  }
+  .receipt .check-asked {
+    line-height: var(--text-body--line-height);
+  }
+  .receipt .check-seen {
+    padding-block-end: var(--spacing-1);
+  }
+  .receipt .sheet-head {
+    min-block-size: 0;
+    padding-block: var(--spacing-1) 0;
+  }
+  .receipt-band > .band {
+    padding-block: var(--spacing-2) 0;
+
+    > .band-facts {
+      margin-block-start: var(--spacing-1);
+    }
+  }
+  .receipt-ids {
+    gap: 0;
+
+    .row,
+    .facts > div {
+      padding-block: var(--spacing-1);
+    }
+    .row:has(> .facts) {
+      padding-block: 0;
+    }
+  }
+  .frame:has(.receipt) {
+    .frame-head {
+      min-block-size: var(--spacing-8);
+    }
+    .logo {
+      min-block-size: 0;
+    }
+    .frame-main {
+      padding-block: var(--spacing-1);
+    }
+    .frame-foot,
+    .receipt-checks .row > div {
+      display: none;
+    }
+    .receipt-checks .row {
+      padding-block: var(--spacing-1) 0;
+
+      > p {
+        max-inline-size: none;
+      }
+    }
+  }
+}

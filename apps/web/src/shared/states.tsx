@@ -142,7 +142,7 @@ function Payment({ s, name = 'demo/pay' }: { s: PaySnapshot | null; name?: PageN
         )}
         <Action>
           {sent ? (
-            <Copy text={sent.receiptLink} copy={copyText} kind="ink" wide>
+            <Copy text={sent.receiptLink} copy={copyText} kind="gold" wide>
               Copy the receipt link
             </Copy>
           ) : (
@@ -166,24 +166,18 @@ function Receipt({ s, settling = null, name = 'demo/r' }: { s: ReceiptSnapshot |
   return (
     <PageFrame name={name}>
       <Sheet level={1} title="Receipt" state={<Mark state={mark}>{word}</Mark>} band={<Everyone receipt={s} />}>
-        <SixChecks
-          receipt={s}
-          side={
-            <>
-              <Row>
-                <p className="text-section">{check?.at === 'done' ? check.words.headline : check?.at === 'failed' ? 'Could not check' : 'Being checked'}</p>
-              </Row>
-              {link && terms(link)}
-              {what && settlesHere({ at: settling, ...what }) ? (
-                <Settle at={settling} {...what} />
-              ) : (
-                <Row>
-                  <Button kind="outline">Check again</Button>
-                </Row>
-              )}
-            </>
-          }
-        />
+        <Row>
+          <p className="text-section">{check?.at === 'done' ? check.words.headline : check?.at === 'failed' ? 'Could not check' : 'Being checked'}</p>
+        </Row>
+        {link && terms(link)}
+        {what && settlesHere({ at: settling, ...what }) ? (
+          <Settle at={settling} {...what} />
+        ) : (
+          <Row>
+            <Button kind="outline">Check again</Button>
+          </Row>
+        )}
+        <SixChecks receipt={s} />
       </Sheet>
     </PageFrame>
   );
@@ -362,7 +356,7 @@ const Standings = ({ deployed }: { deployed: string | null }) => (
   <Framed name="pay" says="What is said of the contracts where somebody commits money.">
     <Sheet level={1} title="Under the main action">
       <Action>
-        <Button kind="public" wide>
+        <Button kind="gold" wide>
           Pay from shielded ZEC
         </Button>
         <Standing simulated={false} deployed={deployed} />

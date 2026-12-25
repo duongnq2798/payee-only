@@ -23,9 +23,9 @@ import {
   Mark,
   NothingPublic,
   Notice,
+  Plain,
   Row,
   Sheet,
-  Split,
   Steps,
   Strokes,
   TabPanel,
@@ -49,10 +49,10 @@ export const Shown = ({ name, children }: { name: string; children: ReactNode })
 );
 
 const Pair = ({ children }: { children: ReactNode }) => <div className="grid items-start gap-6 lg:grid-cols-2">{children}</div>;
-/** A sheet without its head and its ground. */
+/** A sheet without its head and without a band. */
 const Paper = ({ children }: { children: ReactNode }) => (
   <div className="sheet">
-    <div className="grid gap-4 p-6">{children}</div>
+    <div className="grid gap-4 px-(--inset) py-6">{children}</div>
   </div>
 );
 const Under = ({ says, children }: { says: string; children: ReactNode }) => (
@@ -80,7 +80,7 @@ function Buttons() {
       <div className="flex flex-wrap items-center gap-4">
         <Button>Fix the terms</Button>
         <Button kind="outline">Check again</Button>
-        <Button kind="public">Settle to the payee</Button>
+        <Button kind="gold">Settle to the payee</Button>
         <Button kind="text">Not now</Button>
         <Button href="#main" kind="outline">
           A link that looks the same
@@ -93,7 +93,7 @@ function Buttons() {
         <Button kind="outline" busy={busy} busyWord="Checking">
           Check again
         </Button>
-        <Button kind="public" busy={busy} busyWord="Asking the wallet">
+        <Button kind="gold" busy={busy} busyWord="Asking the wallet">
           Pay from shielded ZEC
         </Button>
       </div>
@@ -110,12 +110,12 @@ function Buttons() {
             </Button>
           </Action>
           <Action>
-            <Button kind="public" wide busy={busy} busyWord="Getting ready">
+            <Button kind="gold" wide busy={busy} busyWord="Getting ready">
               Pay from shielded ZEC
             </Button>
           </Action>
           <Action>
-            <Button kind="public" wide off="Accept the terms of use first. The exact amount in ZEC is asked for after that.">
+            <Button kind="gold" wide off="Accept the terms of use first. The exact amount in ZEC is asked for after that.">
               Pay from shielded ZEC
             </Button>
           </Action>
@@ -301,7 +301,7 @@ function Held() {
             ]}
           />
           <Row name="Address of this request">{read ? whole : <Being like={whole} />}</Row>
-          <Action note="Contracts not deployed yet, not audited.">{read ? <Button wide>Connect Noir Wallet</Button> : 'Reading the link'}</Action>
+          <Action note="Tested, not audited.">{read ? <Button wide>Connect Noir Wallet</Button> : 'Reading the link'}</Action>
         </Sheet>
         <Paper>
           <p className="text-section">{read ? 'Paid on time from shielded funds' : <Being like="Paid on time from shielded funds" />}</p>
@@ -420,7 +420,7 @@ function Bands() {
   );
 }
 
-const HEADS = { word: 'Result', what: 'Check', seen: 'Expected and found', expected: 'Expected', found: 'Found', source: 'Source' };
+const HEADS = { expected: 'Expected', found: 'Found', source: 'Source' };
 const HASH = `0x${'b2'.repeat(32)}`;
 /** The first `n` have their answers. What is expected is known from the terms, so it stands there from the start. */
 const running = (n: number): Check[] =>
@@ -508,6 +508,14 @@ function Faces() {
         <Terms reference={WALL} amount="1234567.123456789012345678" unit="USDT" on="on BNB Chain" crossed="drawn" facts={[{ name: "The payee's wallet", value: <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> }, { name: 'Expires', value: EXPIRES }]} />
         <Terms reference={RIGHT_TO_LEFT} amount="999999.00" unit="USDT" on="on BNB Chain" crossed="drawn" facts={[{ name: 'Expires', value: EXPIRES }]} />
       </Sheet>
+      <Under says="On the page itself, without a sheet">
+        <Plain>
+          <Terms reference={REFERENCE} amount={AMOUNT} unit="USDT" on="on BNB Chain" crossed="drawn" facts={[{ name: "The payee's wallet", value: <Address address={PAYEE} name="The payee's wallet" copy={copyText} /> }, { name: 'Expires', value: EXPIRES }]} />
+          <Row name="Address of this request">
+            <Address address={REQUEST} whole />
+          </Row>
+        </Plain>
+      </Under>
     </Pair>
   );
 }
@@ -516,11 +524,16 @@ export const Parts = () => (
   <>
     <Shown name="Mark">
       <Marks />
+      <p>
+        <Mark state="done" gold>
+          Settled: gold, because it says something of this payment
+        </Mark>
+      </p>
       <Pair>
-        <div className="rounded-ground bg-public p-6 text-on-public">
+        <div className="rounded-plane bg-gold p-6 text-on-gold">
           <Marks />
         </div>
-        <div className="rounded-ground bg-ink p-6 text-sheet">
+        <div className="rounded-plane bg-ink p-6 text-ground">
           <Marks />
         </div>
       </Pair>
@@ -670,10 +683,10 @@ export const Parts = () => (
     <Shown name="Band, NothingPublic">
       <Bands />
     </Shown>
-    <Shown name="Face, Terms">
+    <Shown name="Face, Terms, Plain">
       <Faces />
     </Shown>
-    <Shown name="Sheet, Row, Body, Action, Split">
+    <Shown name="Sheet, Row, Body, Action">
       <Pair>
         <Bodies />
         <Sheet level={3} title="Rows" state={<Mark state="waiting">Open</Mark>}>
@@ -685,20 +698,6 @@ export const Parts = () => (
         </Sheet>
       </Pair>
       <Named />
-      <Sheet level={3} title="Two columns, one under the other where it is narrow">
-        <Split
-          side={
-            <>
-              <Row>The first column</Row>
-              <Row>Its last row stands at the foot</Row>
-            </>
-          }
-        >
-          <Row>The second column</Row>
-          <Row>And its next row</Row>
-          <Row>And one more</Row>
-        </Split>
-      </Sheet>
     </Shown>
     <Shown name="Strokes">
       <p className="flex items-center gap-2 text-title">

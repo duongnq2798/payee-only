@@ -6,21 +6,24 @@ import { pathOf } from '../pages.ts';
 import { ASKED_AGAIN_PERCENT, MARGIN_PERCENT, MINUTES, REFUSED_PERCENT, ROUTE_WITHOUT_KEY_PERCENT } from './facts.ts';
 import { Section } from './Section.tsx';
 
-const ANSWERS: ReadonlyArray<[question: string, answer: ReactNode]> = [
+/** Short enough to stand open. Both lists are functions: a value of the module would stay in the bundle of the browser (Kept.tsx). */
+const short = (): ReadonlyArray<{ question: string; answer: string; text: string }> => [
+  { question: 'What do you charge?', answer: 'No fee', text: 'We take no fee. The route and the two networks take theirs.' },
+  { question: 'What does the payer need?', answer: 'Noir Wallet', text: 'In Chrome on a computer, with shielded ZEC in it. No BNB, no wallet for BNB Chain, no account.' },
+  { question: 'How long does it take?', answer: `${MINUTES.from} to ${MINUTES.to} minutes`, text: 'Our estimate, not a promise. The one payment that we measured took under 3 minutes.' },
+];
+
+const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [
   [
-    'What does it cost, and who gets it?',
+    'What does a payment cost, and who gets it?',
     <>
-      <p>We take no fee. The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to {ASKED_AGAIN_PERCENT}% higher than the amount that the page showed before.</p>
+      <p>The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to {ASKED_AGAIN_PERCENT}% higher than the amount that the page showed before.</p>
       <p>
         The fees of the route are inside that amount. It charges {ROUTE_WITHOUT_KEY_PERCENT}% more because we use it without a key. A margin of {MARGIN_PERCENT}% is inside as well, in case the price moves. What is not needed goes back to the
         refund address, and the route can take a fee from it.
       </p>
       <p>Whoever settles pays the network fee of BNB Chain, in BNB.</p>
     </>,
-  ],
-  [
-    'What does the payer need?',
-    <p>Noir Wallet in Chrome on a computer, with shielded ZEC in it. No BNB, no wallet for BNB Chain, no account.</p>,
   ],
   [
     'How long does a price hold?',
@@ -30,12 +33,6 @@ const ANSWERS: ReadonlyArray<[question: string, answer: ReactNode]> = [
         If it is more than {ASKED_AGAIN_PERCENT}% higher, the payer is asked again. More than {REFUSED_PERCENT}% higher is refused. The payee gets the exact amount of the request in any case.
       </p>
     </>,
-  ],
-  [
-    'How long does a payment take?',
-    <p>
-      Our estimate is {MINUTES.from} to {MINUTES.to} minutes. We have not measured it yet, and it is not a promise.
-    </p>,
   ],
   [
     'What if a payment is late, stuck or refunded?',
@@ -75,15 +72,26 @@ const ANSWERS: ReadonlyArray<[question: string, answer: ReactNode]> = [
 ];
 
 export const Questions = () => (
-  <Section dark beside title="Costs, limits, and who runs this">
-    <ul className="border-b border-line [&_summary]:text-title">
-      {ANSWERS.map(([question, answer], i) => (
-        <li key={question} className="border-t border-line py-2">
-          <Folded title={<h3>{question}</h3>} open={i === 0}>
-            <div className="grid max-w-text gap-3 pt-1 pb-4">{answer}</div>
+  <Section id="costs" className="ledger" title="Costs, limits, and who runs this">
+    <div>
+    <dl className="short">
+      {short().map(({ question, answer, text }) => (
+        <div key={question}>
+          <dt>{question}</dt>
+          <dd className="short-answer">{answer}</dd>
+          <dd className="short-text">{text}</dd>
+        </div>
+      ))}
+    </dl>
+    <ul className="long">
+      {long().map(([question, answer]) => (
+        <li key={question}>
+          <Folded title={<h3>{question}</h3>}>
+            <div className="grid max-w-text gap-3 pt-1 pb-4 text-ink-2">{answer}</div>
           </Folded>
         </li>
       ))}
     </ul>
+    </div>
   </Section>
 );

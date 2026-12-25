@@ -19,7 +19,7 @@ export function smallSite(): Files {
   const code: Partial<Record<PageName, string>> = { pay: ADAPTER, index: 'import("./example.js");' };
   const files: Files = {
     _headers: headersFile(),
-    'third-party.txt': '\nreact 19\n\nviem 2\n\n@fontsource-variable/chivo 5\n',
+    'third-party.txt': '\nreact 19\n\nviem 2\n\nHost Grotesk 1\n\nJetBrains Mono 2\n',
     'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
     'assets/app.css': '@font-face{font-family:Chivo;src:url(/assets/chivo.woff2)}body{color:#1c1d1f}',
     'assets/chivo.woff2': Buffer.from([0x77, 0x4f, 0x46, 0x32, 0, 1, 2, 3]),

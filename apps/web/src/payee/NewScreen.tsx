@@ -1,11 +1,12 @@
-import { useId, useLayoutEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type FormEvent } from 'react';
 import { LIMITS } from '@payeeonly/session';
 import { copyText } from '../ground/copy.ts';
 import { DEPLOYMENT } from '../ground/deployment.ts';
 import { usdt } from '../ground/format.ts';
 import type { PageProps } from '../ground/page.ts';
-import { Action, Address, Beside, Button, Code, Copy, Face, Field, Fields, Folded, InPlace, Mark, NothingPublic, Notice, Row, Sheet } from '../kit/index.ts';
+import { Action, Address, Button, Code, Copy, Face, Field, Fields, InPlace, Mark, NothingPublic, Notice, Plain, Row, Sheet, Strokes } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
+import { PaymentPath } from '../path/index.ts';
 import { PageFrame, Standing } from '../shared/index.ts';
 import { LinkText } from './LinkText.tsx';
 import { BUSY, DAYS, newView, type FieldName, type NewSnapshot, type NewView } from './new.ts';
@@ -26,30 +27,20 @@ const NEXT: ReadonlyArray<[what: string, more: string]> = [
   ['You settle it, for a little BNB', 'One press moves it to your wallet. Anybody else can press it for you and pay the network fee.'],
 ];
 
-const Left = ({ beside }: { beside: ReactNode }) => (
-  <div className="grid gap-8 min-[60rem]:gap-12">
-    <div className="grid gap-4">
-      <h1 className="text-headline">Request a payment</h1>
-      <p className="max-w-text text-lead">Ask for an exact amount in USDT on BNB Chain and send the link. The payer pays from shielded ZEC, and the money can only go to your wallet.</p>
-    </div>
-    <section>
-      <h2 className="pb-3 text-title">What happens next</h2>
-      <ol>
-        {NEXT.map(([what, more], i) => (
-          <li key={what} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 border-t border-line py-3">
-            <span aria-hidden="true" className="font-mono text-ink-2">
-              {i + 1}
-            </span>
-            <span>
-              <span className="font-medium">{what}</span>
-              <span className="block text-ink-2">{more}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
-    {beside}
-  </div>
+/** The four things that follow, on the line of the money that the list of requests draws too: it ends behind the strokes. */
+const Next = () => (
+  <section className="new-next">
+    <h2 className="text-title">What happens next</h2>
+    <ol>
+      {NEXT.map(([what, more], i) => (
+        <li key={what}>
+          {i === NEXT.length - 1 && <Strokes />}
+          <span className="font-medium">{what}</span>
+          <span className="text-ink-2">{more}</span>
+        </li>
+      ))}
+    </ol>
+  </section>
 );
 
 /** The first is the longer one: its room is kept. */
@@ -60,8 +51,9 @@ const WHERE = {
 
 /** The address of this request, at one place from the first letter on. Until the terms are fixed nobody can take it from here. */
 const RequestAddress = ({ address }: { address: NewView['address'] }) => (
-  <Row name="Address of this request">
-    <div className="grid gap-1">
+  <Row>
+    <p className="text-small text-ink-2">Address of this request</p>
+    <div className="mt-1 grid gap-1">
       {address.at === 'missing' ? (
         // As high as every address.
         <InPlace room={<Address address={DEPLOYMENT.factory} whole />}>
@@ -81,28 +73,18 @@ const RequestAddress = ({ address }: { address: NewView['address'] }) => (
   </Row>
 );
 
-/** What the press made, under the main action: nothing over it has to move for it. */
+/** What the press made, under the terms: the link is the same request once more. Nothing over it has to move for it. */
 const Made = ({ link, simulated, another }: { link: string; simulated: boolean; another: () => void }) => (
-  <>
-    <Row name="When the USDT has arrived">
-      <p className="max-w-text">It waits at the address of this request. To settle it to your wallet, you or anybody else with this link needs a little BNB for the network fee.</p>
-    </Row>
-    <Row name="The link">
+  <div className="new-made">
+    <Code text={link} name="Code of the pay link" />
+    <div>
+      <p className="text-small text-ink-2">The link</p>
       <LinkText link={link} />
-    </Row>
-    <Row>
-      <Button kind="outline" wide href={link} away={!simulated}>
-        See what the payer sees
-      </Button>
-      <div className="mt-2">
-        <Folded title="A code to scan">
-          <div className="py-3">
-            <Code text={link} name="Code of the pay link" />
-          </div>
-        </Folded>
+      <div className="mt-3 mb-3">
+        <Button kind="outline" href={link} away={!simulated}>
+          See what the payer sees
+        </Button>
       </div>
-    </Row>
-    <Row>
       <div className="flex flex-wrap gap-x-6">
         <Button kind="text" onPress={another}>
           Make another request
@@ -111,8 +93,8 @@ const Made = ({ link, simulated, another }: { link: string; simulated: boolean; 
           Your requests
         </Button>
       </div>
-    </Row>
-  </>
+    </div>
+  </div>
 );
 
 const Days = ({ expireIn }: { expireIn?: NewActions['expireIn'] }) => (
@@ -152,61 +134,80 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
   };
   return (
     <PageFrame name={name} band={band}>
-      <Beside text={<Left beside={beside} />}>
-        <Sheet
-          title={v.title}
-          state={v.state && <Mark state={v.state.mark}>{v.state.word}</Mark>}
-          band={<NothingPublic title="Everyone can see: nothing yet.">This request is written on no chain.</NothingPublic>}
-        >
-          <form ref={form} noValidate onSubmit={submit}>
+      {/* What is asked is typed at the left in its full size. The sheet beside it shows what that makes. */}
+      <div className="new">
+        <h1 className="new-title text-section">Request a payment</h1>
+        <p className="new-lead max-w-text text-lead" data-over={v.fixed || undefined}>Ask for an exact amount in USDT on BNB Chain and send the link. The payer pays from shielded ZEC, and the money can only go to your wallet.</p>
+        <form ref={form} noValidate onSubmit={submit} className="contents">
+          <div className="new-terms">
             {v.standing === 'above' && (
-              <Row>
+              <div className="new-standing">
                 <Standing id={why} simulated={simulated} deployed={null} />
-              </Row>
+              </div>
             )}
-            <Face crossed={v.fixed ? 'drawing' : 'no'}>
-              <Fields>
-                <Field kind="text" label="Reference" hint="What it is for. The payer reads it" placeholder={v.fixed ? 'No reference' : ''} {...field('reference')} />
-                <Field kind="amount" label="Amount" hint={`${usdt(LIMITS.minRequest)} to ${usdt(LIMITS.maxRequest)}`} placeholder="0.00" unit="USDT" on="on BNB Chain" {...field('amount')} />
-              </Fields>
-            </Face>
-            <Row>
-              <Fields>
-                <div>
-                  <Field kind="address" label="Your wallet on BNB Chain" hint={v.payeeHint} placeholder="0x" {...field('payee')} />
-                  {v.careful && <p className="mt-1 text-small">{v.careful}</p>}
-                </div>
-                {/* Before the script runs there is no moment yet, and the browser would write its own kind of date there. */}
-                <div className={snapshot.typed.expiry === '' && snapshot.check === null ? '[&_.field-input]:text-transparent' : undefined}>
-                  <Field kind="moment" label={v.fixed ? 'Expires' : 'Expires, in UTC'} {...(v.local !== null && { hint: v.local })} {...field('expiry')} />
-                  <InPlace room={<Days />}>{v.fixed ? <p className="text-small text-ink-2">{v.local}</p> : <Days expireIn={actions.expireIn} />}</InPlace>
-                </div>
-              </Fields>
-            </Row>
-            <RequestAddress address={v.address} />
-            <Action note={v.note}>
-              {v.action.at === 'fix' ? (
-                <Button submit wide busy={v.action.busy} busyWord={BUSY} offBy={v.action.off ? why : undefined}>
-                  {v.action.label}
-                </Button>
-              ) : (
-                <Copy text={v.created?.payLink ?? ''} copy={copyText} kind="ink" wide>
-                  Copy the link
-                </Copy>
+            <Plain>
+              <Face crossed={v.fixed ? 'drawing' : 'no'}>
+                <Fields>
+                  <Field kind="text" label="Reference" hint="What it is for. The payer reads it" placeholder={v.fixed ? 'No reference' : ''} {...field('reference')} />
+                  <Field kind="amount" label="Amount" hint={`${usdt(LIMITS.minRequest)} to ${usdt(LIMITS.maxRequest)}`} placeholder="0.00" unit="USDT" on="on BNB Chain" {...field('amount')} />
+                </Fields>
+              </Face>
+              <Row>
+                <Fields>
+                  <div>
+                    <Field kind="address" label="Your wallet on BNB Chain" hint={v.payeeHint} placeholder="0x" {...field('payee')} />
+                    {v.careful && <p className="new-under mt-1 text-small">{v.careful}</p>}
+                  </div>
+                  {/* Before the script runs there is no moment yet, and the browser would write its own kind of date there. */}
+                  <div className={snapshot.typed.expiry === '' && snapshot.check === null ? '[&_.field-input]:text-transparent' : undefined}>
+                    <Field kind="moment" label={v.fixed ? 'Expires' : 'Expires, in UTC'} {...(v.local !== null && { hint: v.local })} {...field('expiry')} />
+                    <div className="new-under">
+                      <InPlace room={<Days />}>{v.fixed ? <p className="text-small text-ink-2">{v.local}</p> : <Days expireIn={actions.expireIn} />}</InPlace>
+                    </div>
+                  </div>
+                </Fields>
+              </Row>
+            </Plain>
+          </div>
+          <div className="new-sheet">
+            <Sheet
+              title={v.title}
+              state={v.state && <Mark state={v.state.mark}>{v.state.word}</Mark>}
+              band={<NothingPublic title="Everyone can see: nothing yet.">This request is written on no chain.</NothingPublic>}
+            >
+              <PaymentPath view="card" address={v.address.at === 'missing' ? null : v.address.address} className="path-on-sheet new-path" />
+              <RequestAddress address={v.address} />
+              <Action note={v.note}>
+                {v.action.at === 'fix' ? (
+                  <Button kind="gold" submit wide busy={v.action.busy} busyWord={BUSY} offBy={v.action.off ? why : undefined}>
+                    {v.action.label}
+                  </Button>
+                ) : (
+                  <Copy text={v.created?.payLink ?? ''} copy={copyText} kind="gold" wide>
+                    Copy the link
+                  </Copy>
+                )}
+                {v.standing === 'action' && <Standing simulated={simulated} deployed="" />}
+                {v.notice && (
+                  <div className="reason max-w-none">
+                    <Notice mark={v.notice.mark} word={v.notice.word}>
+                      {v.notice.text}
+                    </Notice>
+                  </div>
+                )}
+              </Action>
+              {v.created && (
+                <Row name="When the USDT has arrived">
+                  <p className="max-w-text">It waits at the address of this request. To settle it to your wallet, you or anybody else with this link needs a little BNB for the network fee.</p>
+                </Row>
               )}
-              {v.standing === 'action' && <Standing simulated={simulated} deployed="" />}
-              {v.notice && (
-                <div className="reason max-w-none">
-                  <Notice mark={v.notice.mark} word={v.notice.word}>
-                    {v.notice.text}
-                  </Notice>
-                </div>
-              )}
-            </Action>
-          </form>
-          {v.created && <Made link={v.created.payLink} simulated={simulated} another={actions.another} />}
-        </Sheet>
-      </Beside>
+            </Sheet>
+          </div>
+        </form>
+        {v.created && <Made link={v.created.payLink} simulated={simulated} another={actions.another} />}
+        {beside && <div className="new-beside">{beside}</div>}
+        <Next />
+      </div>
     </PageFrame>
   );
 }

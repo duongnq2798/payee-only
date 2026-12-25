@@ -44,7 +44,7 @@ const cost = (several: boolean): string => `Your wallet needs a little BNB for t
 const noWallet = (on: 'requests' | 'r'): string =>
   `Anyone with a wallet for BNB Chain can settle. ${on === 'r' ? 'Open this receipt in the browser of your wallet.' : 'Add the request from its link in the browser of your wallet.'}`;
 
-function Said({ says, simulated, onLeave }: { says: Says; simulated: boolean; onLeave: () => void }): ReactNode {
+function Said({ says, simulated, told, onLeave }: { says: Says; simulated: boolean; told: boolean; onLeave: () => void }): ReactNode {
   switch (says.at) {
     case 'cost':
       return (
@@ -90,7 +90,8 @@ function Said({ says, simulated, onLeave }: { says: Says; simulated: boolean; on
       if (!says.several) {
         return (
           <p>
-            {only && only.swept !== null ? `${inUsdt(only.swept)} moved to the payee.` : 'Nothing was left to settle here.'} {by}
+            {!told && (only && only.swept !== null ? `${inUsdt(only.swept)} moved to the payee. ` : 'Nothing was left to settle here. ')}
+            {by}
           </p>
         );
       }
@@ -120,7 +121,7 @@ function Said({ says, simulated, onLeave }: { says: Says; simulated: boolean; on
 }
 
 type SettleProps = { at: Settling | null } & SettleWhat;
-type Kind = 'public' | 'outline';
+type Kind = 'gold' | 'outline';
 
 /** Whether `Settle` has anything to show there: money waits, or has just been settled. If not, the place is free for another action. */
 export const settlesHere = ({ at, ...what }: SettleProps): boolean => settlePlace(at, what) !== null;
@@ -167,9 +168,10 @@ export const settlesAll = ({ at, requests }: { at: Settling | null; requests: re
 /**
  * The place of the main action where money waits: a row of a sheet for one request, and for all that wait a block over the
  * list. Everything that changes stands under the button, so the button stays where it is from the press to the end.
- * `kind`: beside the button for all that wait, the one for a single request steps back.
+ * `kind`: beside the button for all that wait, the one for a single request steps back. `told`: the sum that moved stands on
+ * the page already.
  */
-export function Settle({ at, kind = 'public', ...what }: SettleProps & { kind?: Kind }) {
+export function Settle({ at, kind = 'gold', told = false, ...what }: SettleProps & { kind?: Kind; told?: boolean }) {
   const group = useId();
   const place = settlePlace(at, what);
   if (at === null || place === null) return null;
@@ -207,7 +209,7 @@ export function Settle({ at, kind = 'public', ...what }: SettleProps & { kind?: 
         {says && (
           // As high as the sentence that stands here before the press.
           <InPlace room={<p>{cost(several)}</p>}>
-            <Said says={says} simulated={simulated} onLeave={at.reset} />
+            <Said says={says} simulated={simulated} told={told} onLeave={at.reset} />
           </InPlace>
         )}
       </div>

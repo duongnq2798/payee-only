@@ -13,8 +13,6 @@ export interface StageSnapshot {
   page: PageName;
   /** The site as a wallet names it. */
   site: string;
-  /** Something stands behind the # of the address. */
-  opened: boolean;
   /** What the wallet is asked now. */
   question: Question | null;
   /** How many requests this browser has made in the simulation. */
@@ -178,7 +176,6 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
     return {
       page,
       site: around.site,
-      opened: around.hash().length > 1,
       question: desk.question(),
       requests: requests.length,
       request: requests.at(-1) ?? null,

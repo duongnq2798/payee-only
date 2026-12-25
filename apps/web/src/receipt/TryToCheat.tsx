@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { inUsdt, moment, usdt } from '../ground/format.ts';
 import { Address, Button, Field, type MarkState } from '../kit/index.ts';
+import { CHECK_GATES, PaymentPath } from '../path/index.ts';
+import { gatesOf } from '../shared/index.ts';
 import { tenTimes, type Forged, type Original, type Wanted } from './cheat.ts';
 import { Said } from './VerdictRow.tsx';
 import { BEING_CHECKED, receiptView } from './view.ts';
@@ -22,7 +24,8 @@ export interface TryToCheatProps {
   onPress: (wanted: Wanted) => void;
 }
 
-const isPressed = (a: Wanted, b: Wanted): boolean => a.change === b.change && (a.change !== 'amount' || b.change !== 'amount' || a.typed === b.typed);
+/** Before the press the picture shows only where the block has gone to. */
+const UNCHECKED = gatesOf(null);
 
 function outcomeOf(forged: Forged, result: TryToCheatProps['result']): { mark: MarkState; word: string; check: ReactNode } {
   if (forged.at !== 'changed') return { mark: 'waiting', word: 'Nothing is changed yet', check: <p>A changed receipt goes through the same six checks as the real one.</p> };
@@ -77,7 +80,7 @@ export function TryToCheat({ original, wanted, forged, problem, result, onType, 
     ['A later expiry', { change: 'expiry' }],
   ];
   return (
-    <section aria-labelledby={ID} className="mt-16 grid items-start gap-x-12 gap-y-8 min-[60rem]:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] print:hidden">
+    <section aria-labelledby={ID} className="cheat">
       <div className="grid gap-6">
         <div className="grid gap-3">
           <h2 id={ID} tabIndex={-1} className="scroll-mt-24 text-section">
@@ -111,13 +114,15 @@ export function TryToCheat({ original, wanted, forged, problem, result, onType, 
           </div>
         </div>
       </div>
-      <div className="@container rounded-sheet bg-sheet">
+      <div className="@container overflow-clip rounded-sheet bg-sheet shadow-light">
         {/* From the press on there is room for the answer, so that nothing moves when it comes. */}
         <div className={`p-4 min-[30rem]:p-6 ${result ? 'min-h-[17rem] min-[30rem]:min-h-[11rem]' : ''}`}>
           <Said size={outcome.mark === 'waiting' ? 'text-title' : 'text-section'} mark={outcome.mark} headline={outcome.word} heading="p">
             {outcome.check}
           </Said>
         </div>
+        {/* The block that the changed terms give, and the one that was paid. The light stops where the receipt is refused. */}
+        <PaymentPath view="card" checks={result ? gatesOf(result.receipt) : UNCHECKED} address={changed?.invoiceAddress ?? invoiceAddress} paidTo={invoiceAddress} className="path-on-sheet" />
         <table className="w-full table-fixed text-left">
           <thead className="@max-[16rem]:hidden border-t border-line-sheet text-small text-ink-2">
             <tr>

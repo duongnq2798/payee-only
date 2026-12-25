@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useAnnounce } from '../../ground/announce.tsx';
 import { copyText } from '../../ground/copy.ts';
-import { Action, Address, Amount, Band, Body, Button, Checks, Code, Copy, Face, Facts, Field, Fields, Machine, Mark, NothingPublic, Row, Sheet, Split, Steps, Terms, Tick } from '../index.ts';
+import { Action, Address, Amount, Band, Body, Button, Checks, Code, Copy, Face, Facts, Field, Fields, Machine, Mark, NothingPublic, Row, Sheet, Steps, Terms, Tick } from '../index.ts';
 import type { Crossed, MarkState, PublicFact, Step } from '../index.ts';
 import { AMOUNT, EXPIRES, PAYEE, PAY_LINK, RECEIPT_LINK, REFERENCE, REFUND, REQUEST } from './data.ts';
 
@@ -41,13 +41,13 @@ export function NewRequest({ from }: { from: Crossed }) {
         <Row name="Address of this request">
           <Address address={REQUEST} whole />
         </Row>
-        <Action note="Contracts not deployed yet, not audited.">
+        <Action note="Tested, not audited.">
           {fixed ? (
-            <Copy text={PAY_LINK} copy={copyText} kind="ink" wide>
+            <Copy text={PAY_LINK} copy={copyText} kind="gold" wide>
               Copy the link
             </Copy>
           ) : (
-            <Button wide onPress={() => (wrong ? setProblem(wrong) : setCrossed('drawing'))}>
+            <Button kind="gold" wide onPress={() => (wrong ? setProblem(wrong) : setCrossed('drawing'))}>
               Fix the terms
             </Button>
           )}
@@ -176,13 +176,13 @@ export function Payment({ from }: { from: number | null }) {
           {now ? <Steps name="The five steps of the payment" steps={now.steps} /> : quote}
         </Body>
         {stays}
-        <Action note={now ? 'Anyone can check it, without a wallet.' : 'Contracts not deployed yet, not audited.'}>
+        <Action note={now ? 'Anyone can check it, without a wallet.' : 'Tested, not audited.'}>
           {now ? (
             <Copy text={RECEIPT_LINK} copy={copyText} kind="ink" wide>
               Copy the receipt link
             </Copy>
           ) : (
-            <Button kind="public" wide onPress={() => setAt(0)} off={accepted ? null : 'Accept the terms of use first. The exact amount in ZEC is asked for after that.'}>
+            <Button kind="gold" wide onPress={() => setAt(0)} off={accepted ? null : 'Accept the terms of use first. The exact amount in ZEC is asked for after that.'}>
               Pay from shielded ZEC
             </Button>
           )}
@@ -200,56 +200,49 @@ export function Payment({ from }: { from: number | null }) {
   );
 }
 
-const HEADS = { word: 'Result', what: 'Check', seen: 'Expected and found', expected: 'Expected', found: 'Found', source: 'Source' };
+const HEADS = { expected: 'Expected', found: 'Found', source: 'Source' };
 
 export const Receipt = () => (
   <Sheet title="Receipt" state={<Mark state="done">6 of 6 pass</Mark>} band={<Band title="Everyone can see" facts={everyone(4)} />}>
     <Row>
       <p className="text-section">Paid on time from shielded funds</p>
     </Row>
-    <Split
-      side={
-        <>
-          {terms}
-          <Row>
-            <Facts
-              facts={[
-                { name: 'Arrived', value: '3 Jan 2027, 10:42 UTC' },
-                { name: 'Settled', value: '3 Jan 2027, 10:43 UTC' },
-              ]}
-            />
-          </Row>
-          <Row>
-            <div className="flex flex-wrap gap-3">
-              <Copy text={RECEIPT_LINK} copy={copyText}>
-                Copy the link
-              </Copy>
-              <Button kind="outline">Check again</Button>
-            </div>
-          </Row>
-        </>
-      }
-    >
-      <Checks
-        name="Six checks on public data"
-        heads={HEADS}
-        checks={[
-          {
-            mark: 'done',
-            word: 'Pass',
-            what: 'The terms, ids and address are recomputed on this device',
-            expected: 'the address that this receipt names',
-            // The part and not a short text: on paper it is whole.
-            found: <Address address={REQUEST} name="The address of this request" copy={copyText} />,
-            sources: [{ text: 'This device' }],
-          },
-          { mark: 'done', word: 'Pass', what: "The route's record names this deposit, this address and this amount", expected: '48.50 USDT, status SUCCESS', found: 'status SUCCESS, all three match', sources: [{ text: 'NEAR Intents', href: '#main' }] },
-          { mark: 'done', word: 'Pass', what: 'First Zcash source: mined, no transparent input, pays the deposit address', expected: 'at least 0.0692 ZEC', found: '0.0692 ZEC, no transparent input', sources: [{ text: 'ZecBlock', href: '#main' }] },
-          { mark: 'done', word: 'Pass', what: 'A second, independent Zcash source reports the same', expected: 'the same as the first source', found: 'the same as the first source', sources: [{ text: 'Blockchair', href: '#main' }] },
-          { mark: 'done', word: 'Pass', what: 'The USDT reached the address of the request, in full and before the expiry', expected: '48.50 USDT by 5 Jan 2027, 12:00 UTC', found: '48.50 USDT on 3 Jan 2027, 10:42 UTC', sources: [{ text: 'BNB Chain', href: '#main' }] },
-          { mark: 'done', word: 'Pass', what: "The money was moved to the payee, and the contract's record says so", expected: '48.50 USDT to the payee', found: '48.50 USDT, settled 3 Jan 2027, 10:43 UTC', sources: [{ text: 'BNB Chain', href: '#main' }] },
+    {terms}
+    <Row>
+      <Facts
+        facts={[
+          { name: 'Arrived', value: '3 Jan 2027, 10:42 UTC' },
+          { name: 'Settled', value: '3 Jan 2027, 10:43 UTC' },
         ]}
       />
-    </Split>
+    </Row>
+    <Row>
+      <div className="flex flex-wrap gap-3">
+        <Copy text={RECEIPT_LINK} copy={copyText}>
+          Copy the link
+        </Copy>
+        <Button kind="outline">Check again</Button>
+      </div>
+    </Row>
+    <Checks
+      name="Six checks on public data"
+      heads={HEADS}
+      checks={[
+        {
+          mark: 'done',
+          word: 'Pass',
+          what: 'The terms, ids and address are recomputed on this device',
+          expected: 'the address that this receipt names',
+          // The part and not a short text: on paper it is whole.
+          found: <Address address={REQUEST} name="The address of this request" copy={copyText} />,
+          sources: [{ text: 'This device' }],
+        },
+        { mark: 'done', word: 'Pass', what: "The route's record names this deposit, this address and this amount", expected: '48.50 USDT, status SUCCESS', found: 'status SUCCESS, all three match', sources: [{ text: 'NEAR Intents', href: '#main' }] },
+        { mark: 'done', word: 'Pass', what: 'First Zcash source: mined, no transparent input, pays the deposit address', expected: 'at least 0.0692 ZEC', found: '0.0692 ZEC, no transparent input', sources: [{ text: 'ZecBlock', href: '#main' }] },
+        { mark: 'done', word: 'Pass', what: 'A second, independent Zcash source reports the same', expected: 'the same as the first source', found: 'the same as the first source', sources: [{ text: 'Blockchair', href: '#main' }] },
+        { mark: 'done', word: 'Pass', what: 'The USDT reached the address of the request, in full and before the expiry', expected: '48.50 USDT by 5 Jan 2027, 12:00 UTC', found: '48.50 USDT on 3 Jan 2027, 10:42 UTC', sources: [{ text: 'BNB Chain', href: '#main' }] },
+        { mark: 'done', word: 'Pass', what: "The money was moved to the payee, and the contract's record says so", expected: '48.50 USDT to the payee', found: '48.50 USDT, settled 3 Jan 2027, 10:43 UTC', sources: [{ text: 'BNB Chain', href: '#main' }] },
+      ]}
+    />
   </Sheet>
 );

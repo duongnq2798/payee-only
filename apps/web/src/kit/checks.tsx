@@ -14,7 +14,7 @@ export interface Check {
   /** "Pass", "Failed", "Could not check", "Waiting" */
   word: string;
   what: string;
-  /** Both have their place from the start, a line for each. What takes more is a Holding while it is being read. */
+  /** What takes more than a line is a Holding while it is being read. */
   expected?: ReactNode;
   found?: ReactNode;
   sources: readonly CheckSource[];
@@ -22,72 +22,88 @@ export interface Check {
 
 interface ChecksProps {
   name: string;
-  heads: { word: string; what: string; seen: string; expected: string; found: string; source: string };
+  /** What stands before the values of a row that is unfolded. */
+  heads: { expected: string; found: string; source: string };
   checks: readonly Check[];
 }
 
-/** The checks of a receipt, as rows of the sheet: they stand in it directly, not in a Row. A table where there is room,
- *  and where there is not, what is checked and under it what came out. The roles are written out, because a table that is
- *  laid out in another way loses them in some browsers. */
+const Sources = ({ sources, links }: { sources: readonly CheckSource[]; links: boolean }) =>
+  sources.map((s) => (
+    <span key={s.text}>
+      {links && s.href ? (
+        <a href={s.href} target="_blank" rel="noreferrer">
+          {s.text}
+        </a>
+      ) : (
+        s.text
+      )}
+      {s.took && (
+        <>
+          {' '}
+          <small>{s.took}</small>
+        </>
+      )}
+    </span>
+  ));
+
+/** What is checked, who was asked, and what came out. All of it can be seen without a press. */
+const Line = ({ check: { mark, word, what, sources }, more }: { check: Check; more: boolean }) => (
+  <>
+    <Drawing state={mark} />
+    <span className="check-what">{what}</span>{' '}
+    <span className="check-asked">
+      <Sources sources={sources} links={false} />
+    </span>{' '}
+    <span className="check-word">{word}</span>
+    <svg className="check-more" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+      {more && <path d="M4.5 6.75 9 11.25l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />}
+    </svg>
+  </>
+);
+
+/** The checks of a receipt, as rows of the sheet: they stand in it directly, not in a Row. A press unfolds what was expected,
+ *  what was found, and the way to the same record. A check that did not pass is unfolded from the start, and on paper all are. */
 export const Checks = ({ name, heads, checks }: ChecksProps) => (
   <div className="checks-place">
-    <div role="table" aria-label={name} className="checks">
-      <div role="row" className="checks-head">
-        <span role="columnheader" className="check-what">
-          {heads.what}
-        </span>
-        <span role="columnheader" className="check-word">
-          {heads.word}
-        </span>
-        <span role="columnheader" className="sr-only">
-          {heads.seen}
-        </span>
-        <span role="columnheader" className="check-sources">
-          {heads.source}
-        </span>
-      </div>
-      {checks.map((c) => (
-        <div role="row" key={c.what} className="check" data-mark={c.mark}>
-          <span role="cell" className="check-what">
-            {c.what}
-          </span>{' '}
-          <span role="cell" className="check-word">
-            <Drawing state={c.mark} />
-            <span>{c.word}</span>
-          </span>{' '}
-          <span role="cell" className="check-seen">
-            {c.expected && (
-              <span className="check-expected">
-                {heads.expected} {c.expected}
-              </span>
-            )}{' '}
-            {c.found && (
-              <span>
-                {heads.found} {c.found}
-              </span>
+    <ul aria-label={name} role="list" className="checks">
+      {checks.map((c) => {
+        const linked = c.sources.some((s) => s.href);
+        return (
+          <li key={c.what} className="check" data-mark={c.mark}>
+            {c.expected || c.found || linked ? (
+              <details open={c.mark === 'refused' || c.mark === 'unknown'}>
+                <summary>
+                  <Line check={c} more />
+                </summary>
+                <dl className="check-seen">
+                  {c.expected && (
+                    <div>
+                      <dt>{heads.expected}</dt> <dd>{c.expected}</dd>
+                    </div>
+                  )}{' '}
+                  {c.found && (
+                    <div>
+                      <dt>{heads.found}</dt> <dd>{c.found}</dd>
+                    </div>
+                  )}{' '}
+                  {linked && (
+                    <div className="check-sources">
+                      <dt>{heads.source}</dt>{' '}
+                      <dd>
+                        <Sources sources={c.sources} links />
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </details>
+            ) : (
+              <div className="check-line">
+                <Line check={c} more={false} />
+              </div>
             )}
-          </span>{' '}
-          <span role="cell" className="check-sources">
-            {c.sources.map((s) => (
-              <span key={s.text}>
-                {s.href ? (
-                  <a href={s.href} target="_blank" rel="noreferrer">
-                    {s.text}
-                  </a>
-                ) : (
-                  s.text
-                )}
-                {s.took && (
-                  <>
-                    {' '}
-                    <small>{s.took}</small>
-                  </>
-                )}
-              </span>
-            ))}
-          </span>
-        </div>
-      ))}
-    </div>
+          </li>
+        );
+      })}
+    </ul>
   </div>
 );

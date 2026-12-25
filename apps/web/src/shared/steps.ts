@@ -3,6 +3,7 @@ import type { PayView, TrackView } from '@payeeonly/session';
 import { clock, day, moment } from '../ground/format.ts';
 import type { MarkState } from '../kit/mark.tsx';
 import type { Step } from '../kit/steps.tsx';
+import type { Reach, StepId } from '../path/index.ts';
 
 export type Sent = Extract<PayView, { at: 'sent' }>;
 
@@ -30,6 +31,14 @@ const ENDS: Partial<Record<Stage, { at: number; text: string; head: string }>> =
   short: { at: 2, text: 'Not taken by the route', head: 'Too little ZEC' },
 };
 const happened = (stage: Stage): number => EVENTS.findIndex((e) => e.stage === stage) + 1;
+
+/** How far the money has come, for the picture: an end without the money leaves it where it was seen last. */
+export const reachOf = ({ track }: Sent): Reach => (ENDS[track.stage]?.at ?? happened(track.stage)) as Reach;
+/** What the picture says at the gate where a payment has ended, in the word of the head. */
+export const endAt = ({ track }: Sent): { gate: StepId; word: string } | null => {
+  const end = ENDS[track.stage];
+  return end ? { gate: EVENTS[end.at]?.stage as StepId, word: end.head } : null;
+};
 
 /** The ring turns only while this page looks. Money that has arrived waits for a person, who has to settle it. */
 const ringOf = ({ stage, polling }: TrackView): MarkState => (polling && stage !== 'delivered' ? 'now' : 'partway');

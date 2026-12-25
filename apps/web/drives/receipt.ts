@@ -42,7 +42,7 @@ async function prints(page: Page, name: string): Promise<void> {
   }
 }
 
-const headline = (page: Page, text: string): Promise<void> => page.locator('.sheet h2', { hasText: text }).first().waitFor();
+const headline = (page: Page, text: string): Promise<void> => page.locator('#verdict h2', { hasText: text }).first().waitFor();
 const again = (page: Page): Promise<void> => page.getByRole('button', { name: 'Check again' }).click();
 
 interface Payments {
@@ -113,7 +113,7 @@ const PARTS: Parts = {
     for (const view of [PHONE, DESKTOP]) {
       const { page, problems } = await made.open(made.links.paid, view);
       await headline(page, 'Paid on time from shielded funds');
-      see('the checks', await page.locator('.check > .check-word').allInnerTexts(), Array(6).fill('Pass'));
+      see('the checks', await page.locator('.check .check-word').allInnerTexts(), Array(6).fill('Pass'));
       const press = page.getByRole('button', { name: 'Try to cheat' });
       const { y = 0, height = 0 } = (await press.boundingBox()) ?? {};
       if (view === PHONE) see('the way to "Try to cheat" stands within a screen and a half', y > 0 && y + height <= view.height * 1.5, true);
@@ -136,7 +136,7 @@ const PARTS: Parts = {
     const { page, problems } = await made.open(made.links.sent, PHONE);
     await headline(page, 'In progress');
     see('it says when it looks again', await page.getByText(/^The page looks again by itself in \d+ seconds?\.$/).count(), 1);
-    for (let i = 0; i < 20 && (await page.locator('.sheet h2').first().innerText()).startsWith('In progress'); i++) {
+    for (let i = 0; i < 20 && (await page.locator('#verdict h2').first().innerText()).startsWith('In progress'); i++) {
       await page.evaluate(() => window.simulation?.advance(31_000));
       await page.waitForTimeout(150);
     }
@@ -157,7 +157,7 @@ const PARTS: Parts = {
     await page.evaluate(() => window.simulation?.set('zcash-second-down'));
     await again(page);
     await headline(page, 'shielded funding seen by one Zcash source only');
-    see('the second source', await page.locator('.check > .check-word').nth(3).innerText(), 'Could not check');
+    see('the second source', await page.locator('.check .check-word').nth(2).innerText(), 'Could not check');
     await page.evaluate(() => (window.simulation?.clear('zcash-second-down'), window.simulation?.set('zcash-down')));
     await again(page);
     await headline(page, 'Not verifiable');
@@ -201,7 +201,7 @@ const PARTS: Parts = {
       await cheat.getByText(/^Type an amount/).waitFor();
       await field.fill('48.50');
       await cheat.getByText('Nothing is changed yet').waitFor();
-      see('the original', await page.locator('.sheet h2').first().innerText(), 'Paid on time from shielded funds');
+      see('the original', await page.locator('#verdict h2').first().innerText(), 'Paid on time from shielded funds');
       see('its address in the browser', page.url(), made.links.paid);
       see('sideways', await sideways(page), 0);
       see('what went wrong', problems, []);
@@ -302,7 +302,7 @@ const PARTS: Parts = {
         await show(page, name);
         return page.$$eval(what, (all) => all.map((e) => Math.round(e.getBoundingClientRect().top + window.scrollY)));
       };
-      const CHECKS = '.sheet h2, .check, .band';
+      const CHECKS = '#verdict h2, .check, .band';
       const waits = await at('asked', CHECKS);
       for (const name of ['answers', 'paid']) see(`the headline, the checks and the band of ${name} at ${view.width}`, await at(name, CHECKS), waits);
       see(`a check of the result that stands there at ${view.width}`, (await at('again', CHECKS)).slice(0, 2), (await at('one-source', CHECKS)).slice(0, 2));

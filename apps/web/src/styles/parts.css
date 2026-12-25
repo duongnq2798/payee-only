@@ -27,6 +27,11 @@
 }
 
 @layer components {
+  /* The edge of what can be typed in or pressed: at least 3:1 on every plane, and quieter than the second text. */
+  :root {
+    --edge: color-mix(in srgb, var(--color-ink-2) 63%, var(--color-ground));
+  }
+
   /* ---- Marks ---- */
 
   /* As high as one line of the text beside it, so it stands in the middle of the first line however many follow. */
@@ -37,6 +42,11 @@
     margin-block: calc((1lh - 1.125rem) / 2);
     /* In the size of a headline its height is no whole number of pixels, and the edge would be cut flat. */
     overflow: visible;
+  }
+  /* The disc with the tick is gold where it says something of this payment. */
+  :is(.steps, .checks) .mark[data-state='done'],
+  .mark[data-gold] {
+    color: var(--color-gold);
   }
   .mark-word {
     display: inline-flex;
@@ -77,7 +87,7 @@
   .crossing {
     position: absolute;
     inset: 0;
-    overflow: clip;
+    clip-path: inset(0 -1rem 0 0);
     pointer-events: none;
     stroke: currentColor;
     stroke-width: 1.5px;
@@ -86,6 +96,16 @@
     > svg {
       position: absolute;
       inset: 0;
+      overflow: visible;
+
+      /* Where a high face makes the second one longer than the sheet is wide, both start a little further left, as far as
+         the texts leave room. */
+      .sheet & {
+        transform: translateX(clamp(-0.5rem, 4.25rem - 40cqh, 0rem));
+      }
+    }
+    .sheet & {
+      clip-path: inset(0);
     }
     text {
       fill: currentColor;
@@ -119,8 +139,8 @@
     padding: var(--spacing-2) min(var(--spacing-6), 8cqi);
     /* Seen where the system draws the colours itself. */
     border: 1px solid transparent;
-    /* Full for one line, and no circle where very large text makes four of it. */
-    border-radius: calc(var(--spacing-11) / 2);
+    border-radius: var(--radius-field);
+    letter-spacing: -0.01em;
     font-weight: var(--font-weight-medium);
     text-align: center;
     text-decoration: none;
@@ -131,37 +151,35 @@
       display: grid;
       inline-size: 100%;
     }
-    &[data-kind='ink'] {
-      background: var(--color-ink);
-      color: var(--color-sheet);
+    &[data-kind='gold'] {
+      background: var(--color-gold);
+      color: var(--color-on-gold);
     }
-    &[data-kind='public'] {
-      background: var(--color-public);
-      color: var(--color-on-public);
+    &[data-kind='ink'] {
+      border-color: var(--edge);
+      background: var(--color-field);
+      box-shadow: var(--shadow-light);
     }
     &[data-kind='outline'] {
-      border-color: var(--color-ink-2);
+      border-color: var(--edge);
     }
     &[data-kind='text'] {
       border: 0;
-      border-radius: var(--radius-sheet);
       padding-inline: 0;
-      text-decoration: underline 1px;
-      text-underline-offset: 0.25em;
+      text-decoration: underline 1px var(--edge);
+      text-underline-offset: 0.3em;
     }
     @media (hover: hover) {
-      &[data-kind='ink']:hover {
-        background: color-mix(in srgb, var(--color-ink), var(--color-sheet) 18%);
+      &[data-kind='gold']:hover {
+        background: color-mix(in srgb, var(--color-gold), var(--color-ink) 45%);
       }
-      &[data-kind='public']:hover {
-        background: color-mix(in srgb, var(--color-public), var(--color-ink) 14%);
-      }
+      &[data-kind='ink']:hover,
       &[data-kind='outline']:hover {
-        border-color: var(--color-ink);
-        background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+        border-color: var(--color-ink-2);
+        background: color-mix(in srgb, var(--color-ink) 9%, var(--color-field));
       }
       &[data-kind='text']:hover {
-        text-decoration-thickness: 2px;
+        text-decoration-color: currentColor;
       }
     }
     &:active {
@@ -171,10 +189,16 @@
       cursor: default;
       transform: none;
     }
+    /* Off: it lies in the plane instead of on it. */
     &[aria-disabled]:not([aria-busy]) {
-      border-color: var(--color-line);
-      background: var(--color-ground);
+      border-color: var(--color-line-sheet);
+      background: transparent;
+      box-shadow: none;
       color: var(--color-ink-2);
+    }
+    /* The ring of the focus stands in the place of the light. */
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--color-ground);
     }
   }
   .labels {
@@ -204,7 +228,7 @@
   .link {
     position: relative;
     display: inline-block;
-    text-decoration: underline 1px;
+    text-decoration: underline 1px var(--edge);
     text-underline-offset: 0.25em;
     cursor: pointer;
 
@@ -212,6 +236,11 @@
       content: '';
       position: absolute;
       inset: calc(-1 * var(--spacing-3)) calc(-1 * var(--spacing-2));
+    }
+    @media (hover: hover) {
+      &:hover {
+        text-decoration-color: currentColor;
+      }
     }
   }
   /* In a row of buttons it takes a line of its own under all of them, so that none of them has to move. */
@@ -238,8 +267,8 @@
     position: relative;
     font-family: var(--font-mono);
     white-space: nowrap;
-    text-decoration: underline dotted 1px;
-    text-underline-offset: 0.25em;
+    text-decoration: underline dotted 1px var(--color-ink-2);
+    text-underline-offset: 0.3em;
     cursor: pointer;
 
     &::after {
@@ -266,10 +295,10 @@
     margin-inline-end: 0.6em;
   }
   .slip {
-    border: 1px solid var(--color-ink);
-    border-radius: var(--radius-sheet);
+    border: 0;
+    border-radius: var(--radius-plane);
     padding: var(--spacing-4);
-    background: var(--color-sheet);
+    background: var(--color-field);
     color: var(--color-ink);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
@@ -320,6 +349,7 @@
 
     &[data-size='lead'] {
       display: flex;
+      font-weight: var(--font-weight-medium);
       font-size: var(--text-lead);
       line-height: var(--text-lead--line-height);
     }
@@ -342,29 +372,35 @@
       --beside: calc(2 * var(--inset, var(--reach, 0rem)) + var(--clear, 0rem) + 3.25rem);
     }
   }
-  /* The width of the number in em, by its characters: a digit is 0.585 wide, the point 0.23. Up to five it is 2.57. */
+  [data-kind='amount'] .field-value {
+    margin-block-start: var(--spacing-1);
+  }
+  /* The width of the number in em, by its characters: a digit is 0.61 wide with its tracking, the point 0.184. Up to five it
+     is 2.63. */
   [data-chars='6'] {
-    --wide: 3.15;
+    --wide: 3.24;
   }
   [data-chars='7'] {
-    --wide: 3.74;
+    --wide: 3.85;
   }
   [data-chars='8'] {
-    --wide: 4.32;
+    --wide: 4.46;
   }
   [data-chars='9'] {
-    --wide: 4.91;
+    --wide: 5.07;
   }
   [data-chars='10'] {
-    --wide: 5.49;
+    --wide: 5.68;
   }
-  /* The line is written so that a smaller number has as much room under it as the usual one: the unit stays where it is. */
+  /* The line is written so that a smaller number has as much room under it as the usual one: the unit stays where it is.
+     It is a little lower than its row, so that a browser that rounds it up does not make the row higher. */
   .amount-number,
   [data-kind='amount'] .field-place {
     min-inline-size: max-content;
-    font-size: min(var(--text-amount), calc((100cqi - var(--beside)) / var(--wide, 2.57)));
-    line-height: calc(0.69em + 0.31 * var(--text-amount) + 0.25rem);
+    font-size: min(var(--text-amount), calc((100cqi - var(--beside)) / var(--wide, 2.63)));
+    line-height: calc(0.7em + 0.3 * var(--text-amount) + 0.125rem);
     letter-spacing: var(--text-amount--letter-spacing);
+    font-weight: var(--text-amount--font-weight);
   }
   /* In as many lines as it takes, beside the unit and not beside the network. */
   [data-chars='long'] .field-value,
@@ -381,12 +417,14 @@
   .amount-unit {
     display: grid;
     font-size: var(--text-lead);
-    line-height: 1.5rem;
+    line-height: 1.375rem;
+    font-weight: var(--font-weight-medium);
     white-space: nowrap;
 
     > small {
       font-size: var(--text-mark);
       line-height: var(--text-mark--line-height);
+      font-weight: var(--font-weight-normal);
       color: var(--color-ink-2);
     }
     @container (max-width: 21.25rem) {
@@ -394,6 +432,7 @@
 
       > small {
         grid-column: 1 / -1;
+        margin-block-start: 0.125rem;
       }
     }
   }
@@ -409,11 +448,8 @@
       flex-wrap: wrap;
       gap: 0 var(--spacing-4);
       padding-block: var(--spacing-3);
-      border-block-start: 1px solid var(--color-line);
+      border-block-start: 1px solid var(--rule, var(--color-line));
 
-      .sheet & {
-        border-color: var(--color-line-sheet);
-      }
       /* The row of the sheet has a line and a margin already. */
       .row > .facts > &:first-child {
         border: 0;
@@ -476,25 +512,18 @@
     }
   }
 
-  /* ---- The sheet and its ground ---- */
+  /* ---- The sheet and the plane it lies on ---- */
 
   .sheet-place,
-  .sheet {
+  .sheet,
+  .plain {
     container-type: inline-size;
   }
-  /* What stands in one of its columns has to ask for the sheet by name. */
-  .sheet {
-    container-name: sheet;
-  }
+  /* Lower than the sheet and as wide: it is seen under it, where the band stands. */
   .sheet-ground {
     border-radius: var(--radius-ground);
-    padding: var(--spacing-2);
-    background: var(--color-public);
-    color: var(--color-on-public);
-
-    @container (min-width: 29rem) {
-      padding: var(--spacing-6);
-    }
+    background: var(--color-ground-2);
+    box-shadow: 0 0 0 1px var(--color-line);
   }
   /* A sentence can name a transaction, 66 characters without a space, and it can stand in any part. */
   .sheet-ground,
@@ -503,17 +532,44 @@
     overflow-wrap: anywhere;
   }
   .sheet {
+    --rule: var(--color-line-sheet);
     border-radius: var(--radius-sheet);
+    padding-block-end: var(--spacing-2);
     background: var(--color-sheet);
     color: var(--color-ink);
+    box-shadow: var(--shadow-light);
+  }
+  /* Two lines run down a sheet. Texts stand on the inner one, `--inset` from the edge. What has a plane of its own, a field
+     or the main action, reaches to the outer one, `--reach` before it: so the text in a field stands under every other text. */
+  .sheet > *,
+  .band {
+    --inset: var(--spacing-4);
+    --reach: var(--spacing-2);
+    --clear: 6.75rem;
+
+    @container (min-width: 29rem) {
+      --inset: var(--spacing-6);
+      --reach: var(--spacing-3);
+      --clear: 7.5rem;
+    }
+    @container (min-width: 35rem) {
+      --inset: var(--spacing-8);
+      --reach: var(--spacing-4);
+    }
+  }
+  .plain > * {
+    --clear: 7.5rem;
   }
   .sheet-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0 var(--spacing-4);
-    padding: var(--spacing-3) var(--inset);
+    padding: var(--spacing-4) var(--inset) var(--spacing-3);
 
+    @container (min-width: 29rem) {
+      padding-block-start: var(--spacing-6);
+    }
     /* It breaks between its words before the mark beside it has to go under it. */
     > :first-child {
       flex: 1 1 min-content;
@@ -527,24 +583,37 @@
       font-size: var(--text-small);
       line-height: var(--text-body--line-height);
     }
-  }
-  .sheet > * {
-    --inset: var(--spacing-4);
-    --clear: 6.75rem;
-
-    @container (min-width: 29rem) {
-      --inset: var(--spacing-6);
-      --clear: 7.5rem;
+    > .chip:not(:first-child) {
+      border-radius: var(--radius-field);
+      padding-inline: 0.625rem;
+      background: var(--color-field);
+      color: var(--color-ink);
+      font-size: var(--text-mark);
+      font-weight: var(--font-weight-medium);
     }
   }
+  /* The line over a row is as long as its text. */
   .row {
-    padding: var(--spacing-4) var(--inset);
-    border-block-start: 1px solid var(--color-line-sheet);
+    margin-inline: var(--inset, 0rem);
+    padding-block: var(--spacing-4);
+    border-block-start: 1px solid var(--rule, var(--color-line));
+
+    @container (min-width: 29rem) {
+      padding-block: 1.25rem;
+    }
+  }
+  .sheet-head + .row {
+    border-color: transparent;
+    padding-block-start: var(--spacing-1);
+  }
+  /* The planes of the fields part them well enough. The line comes when the terms are fixed. */
+  .row:has(> .fields > .field:not([data-fixed])) {
+    border-color: transparent;
   }
   .row[data-named] {
     @container (min-width: 29rem) {
       display: grid;
-      grid-template-columns: 8rem 1fr;
+      grid-template-columns: 8rem minmax(0, 1fr);
       align-items: first baseline;
       gap: var(--spacing-4);
     }
@@ -555,46 +624,35 @@
     line-height: var(--text-small--line-height);
     padding-block: 0.125rem;
   }
+  /* In the machine voice from the start: a line with two fonts in it is a little higher. */
+  .terms-reference {
+    margin-block-start: var(--spacing-1);
+    font-family: var(--font-mono);
+    font-size: var(--text-lead);
+    line-height: var(--text-lead--line-height);
+  }
+  .terms-amount {
+    margin-block: var(--spacing-3) var(--spacing-3);
+  }
   .fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-2);
   }
   /* Two columns of a wide sheet. Each is a sheet of its own width for what stands in it. */
-  .split {
-    > * {
-      container-type: inline-size;
-    }
-    > :first-child {
-      display: flex;
-      flex-direction: column;
-
-      /* What can be done stands at the foot of the first column, however long the second is. */
-      > :last-child:not(:first-child) {
-        margin-block-start: auto;
-      }
-    }
-    /* From here on the table of the checks has its full form in the second column. The buttons are as high as its last row:
-       the line over them goes on in the other column. */
-    @container sheet (min-width: 66.0625rem) {
-      display: grid;
-      grid-template-columns: 26rem 1fr;
-
-      > :last-child {
-        border-inline-start: 1px solid var(--color-line-sheet);
-      }
-      > :first-child > :last-child:not(:first-child) {
-        min-block-size: 5.5625rem;
-
-        /* Where the table has the least room the last check takes a second line. */
-        @container sheet (max-width: 72.2rem) {
-          min-block-size: 6.8125rem;
-        }
-      }
-    }
-  }
+  /* The strokes run to the edges of the sheet, so this row does too, and its line stands inside it. */
   .face {
     position: relative;
+    margin-inline: 0;
+    border-color: transparent;
+    padding-inline: var(--inset, 0rem);
+
+    :not(.sheet-head, .plain) + &::before {
+      content: '';
+      position: absolute;
+      inset: -1px var(--inset, 0rem) auto;
+      border-block-start: 1px solid var(--rule, var(--color-line));
+    }
 
     > :not(.crossing, .fields) {
       padding-inline-end: var(--clear);
@@ -617,16 +675,16 @@
      takes two lines, on the narrowest four of them. */
   .body {
     display: grid;
-    min-block-size: 16.5rem;
+    min-block-size: 17.0625rem;
 
     @container (min-width: 29rem) {
-      min-block-size: 13.3125rem;
+      min-block-size: 15.0625rem;
     }
     @container (max-width: 20rem) {
-      min-block-size: 17.5rem;
+      min-block-size: 18rem;
     }
     @container (max-width: 19rem) {
-      min-block-size: 23.5rem;
+      min-block-size: 24rem;
     }
   }
   .body-view {
@@ -642,15 +700,24 @@
       animation: appear 160ms var(--ease-move) 80ms backwards;
     }
   }
+  /* No line over it: it is what the rows above it lead to. */
   .action {
     display: grid;
     gap: var(--spacing-2);
+    border-color: transparent;
+    padding-block-start: var(--spacing-1);
+
+    > .button[data-wide] {
+      justify-self: center;
+      inline-size: calc(100% + 2 * var(--reach, 0rem));
+      min-block-size: 3.25rem;
+    }
 
     /* As high as the button that it stands for, and at the edge of every other text of the sheet. */
     .action-text {
       display: grid;
       align-content: center;
-      min-block-size: var(--spacing-11);
+      min-block-size: 3.25rem;
       font-weight: var(--font-weight-medium);
     }
     .action-note {
@@ -671,10 +738,18 @@
   /* ---- What everyone can see ---- */
 
   .band {
-    padding: var(--spacing-3) var(--spacing-2) var(--spacing-2);
+    padding: var(--spacing-4) var(--inset) var(--spacing-6);
 
     @container (min-width: 29rem) {
-      padding: var(--spacing-6) 0 0;
+      padding-block: var(--spacing-6);
+    }
+  }
+  .band-nothing {
+    color: var(--color-ink-2);
+
+    > strong {
+      color: var(--color-ink);
+      font-weight: var(--font-weight-medium);
     }
   }
   .band-head {
@@ -684,53 +759,64 @@
     justify-content: space-between;
     gap: 0 var(--spacing-4);
   }
+  .band-count {
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-variant-numeric: tabular-nums;
+  }
   .band-facts {
+    --between: var(--spacing-3);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(max(7rem, (100% - var(--spacing-4)) / 2), 1fr));
-    gap: var(--spacing-4);
+    grid-template-columns: repeat(auto-fit, minmax(max(7rem, (100% - var(--between)) / 2), 1fr));
+    gap: var(--spacing-4) var(--between);
     margin-block-start: var(--spacing-3);
 
+    @container (min-width: 29rem) {
+      --between: var(--spacing-6);
+    }
     /* Four in a row where each has room for an amount in ZEC with its eight decimals. */
-    @container (min-width: 38.5rem) {
+    @container (min-width: 56rem) {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
   .fact {
     position: relative;
     padding-block-start: var(--spacing-3);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-    font-weight: var(--font-weight-medium);
+    border-block-start: 1px solid var(--color-line-sheet);
 
-    /* The rule: 1 px, and 3 px once the fact is public. A border and no ground, because paper has no ground. */
+    /* The line over it is drawn in ivory once the fact is public. */
     &::before {
       content: '';
       position: absolute;
-      inset: 0 0 auto;
-      border-block-start: 3px solid;
-      transform: scaleY(0.3333);
-      transform-origin: top;
+      inset: -1px 0 auto;
+      border-block-start: 1px solid;
+      transform: scaleX(0);
+      transform-origin: left;
       transition: transform 240ms var(--ease-move);
     }
     &[data-public]::before {
       transform: none;
     }
+    dt {
+      color: var(--color-ink-2);
+      font-size: var(--text-mark);
+      line-height: var(--text-mark--line-height);
+    }
     dd {
+      position: relative;
       display: grid;
-      overflow: clip;
-      overflow-clip-margin: 4px;
+      margin-block-start: 0.125rem;
       overflow-wrap: anywhere;
       text-wrap: balance;
-      font-size: var(--text-body);
-      line-height: var(--text-body--line-height);
 
-      > * {
+      > :not(.gather) {
         grid-area: 1 / 1;
       }
     }
   }
   .fact-when {
-    font-weight: var(--font-weight-normal);
+    color: var(--color-ink-2);
     transition:
       opacity 80ms linear,
       visibility 80ms;
@@ -745,30 +831,41 @@
     display: grid;
     align-content: start;
     min-block-size: calc(2 * var(--text-body--line-height));
-    transform: translateY(-100%);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.01em;
     opacity: 0;
-    /* It comes when the words before it have gone. */
-    transition:
-      transform 160ms var(--ease-move) 80ms,
-      opacity 160ms var(--ease-move) 80ms;
+    /* It comes under the points that have gathered in its letters (gather.ts). */
+    transition: opacity 160ms var(--ease-move) 320ms;
 
-    /* A time with its year is up to 9.4rem wide. A narrower cell writes the day and the hour under each other. */
-    @container (max-width: 21.85rem) or ((min-width: 38.5rem) and (max-width: 43.7rem)) {
+    /* A time with its year is up to 9.8rem wide. A narrower cell writes the day and the hour under each other. */
+    @container (max-width: 23rem) {
       min-block-size: calc(var(--text-body--line-height) + 2 * var(--text-mark--line-height));
     }
-
+    @container (min-width: 29rem) {
+      min-block-size: calc(2 * var(--text-title--line-height));
+      font-size: var(--text-title);
+      line-height: var(--text-title--line-height);
+    }
     [data-public] & {
-      transform: none;
       opacity: 1;
     }
   }
   .fact-time {
+    color: var(--color-ink-2);
     font-size: var(--text-mark);
     line-height: var(--text-mark--line-height);
+    font-weight: var(--font-weight-normal);
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
   }
-  /* The movement cuts what stands over the value. Its room to be pressed goes down, over the time. */
+  /* Between the name over it and the end of its cell. */
   .fact .address::after {
     inset-block: -4px calc(-1 * var(--spacing-4));
+  }
+  .gather {
+    position: absolute;
+    max-inline-size: none;
+    pointer-events: none;
   }
 
   /* ---- Fields ---- */
@@ -778,31 +875,30 @@
     container-type: inline-size;
   }
   .field-box {
-    --reach: var(--spacing-2);
     position: relative;
-    padding: var(--spacing-2) var(--reach);
+    padding: 0.625rem var(--reach, var(--spacing-3));
+    /* The plane lies behind the text and before the sheet. */
+    isolation: isolate;
 
-    @container (min-width: 29rem) {
-      --reach: var(--spacing-3);
-    }
     .sheet & {
-      margin-inline: calc(-1 * var(--reach));
+      margin-inline: calc(-1 * var(--reach, 0rem));
     }
-    /* Without a sheet it is as far from its box as on the sheet beside it, however narrow the field is. */
-    @media (min-width: 33rem) {
-      .field:not(.sheet *) > & {
-        --reach: var(--spacing-3);
-      }
-    }
-    /* The box is a layer of its own: it goes when the terms are fixed, and the text under it stays. */
+    /* The plane is a layer of its own: it goes when the terms are fixed, and the text over it stays. */
     &::before {
       content: '';
       position: absolute;
       inset: 0;
-      border: 1px solid var(--color-ink-2);
-      border-radius: var(--radius-sheet);
+      z-index: -1;
+      border: 1px solid var(--edge);
+      border-radius: var(--radius-field);
+      background: var(--color-field);
       pointer-events: none;
       transition: opacity 160ms var(--ease-move);
+    }
+    @media (hover: hover) {
+      &:hover::before {
+        border-color: var(--color-ink-2);
+      }
     }
     [data-wrong] > &::before {
       border: 2px solid var(--color-ink);
@@ -811,9 +907,9 @@
       opacity: 0;
     }
     &:focus-within {
-      border-radius: var(--radius-sheet);
+      border-radius: var(--radius-field);
       outline: 2px solid var(--color-ink);
-      outline-offset: 2px;
+      outline-offset: 0;
     }
   }
   .field-names {
@@ -905,7 +1001,7 @@
     &::-webkit-datetime-edit-minute-field:focus-within,
     &::-webkit-datetime-edit-ampm-field:focus-within {
       background: var(--color-ink);
-      color: var(--color-sheet);
+      color: var(--color-ground);
     }
   }
   /* The browser writes 01/05/2027 and leaves open which is the month, and an address is compared in groups. Our own text
@@ -925,7 +1021,13 @@
     }
   }
   .field-problem {
-    margin-block-start: var(--spacing-1);
+    display: flex;
+    gap: var(--spacing-2);
+    margin-block: var(--spacing-2) var(--spacing-1);
+
+    > span {
+      min-inline-size: 0;
+    }
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
   }
@@ -937,13 +1039,26 @@
     display: flex;
     flex-wrap: wrap;
     column-gap: var(--spacing-3);
-    padding: 0.625rem 0 0.625rem 1.875rem;
+    padding: 0.625rem 0 0.625rem var(--spacing-8);
     color: var(--color-ink);
 
     @container (min-width: 29rem) {
-      padding-block: 0.375rem;
+      padding-block: 0.5rem;
     }
+    /* The way from one step to the next. Gold that rests, once the payment has gone it. */
+    &:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      inset: 2.1875rem auto -0.3125rem 0.5rem;
+      border-inline-start: 2px solid var(--color-line-sheet);
 
+      @container (min-width: 29rem) {
+        inset-block: 2.0625rem -0.1875rem;
+      }
+    }
+    &[data-mark='done']:not(:last-child)::before {
+      border-color: var(--color-gold-deep);
+    }
     > .mark {
       position: absolute;
       inset-inline-start: 0;
@@ -989,6 +1104,9 @@
       max-inline-size: var(--container-text);
     }
   }
+  .notice-word {
+    font-weight: var(--font-weight-strong);
+  }
   .notice-text {
     max-inline-size: var(--container-text);
 
@@ -999,7 +1117,7 @@
   .notice-action {
     margin-block-start: var(--spacing-3);
 
-    /* Its room to be pressed is white already. */
+    /* Its room to be pressed is empty already. */
     > [data-kind='text']:first-child {
       margin-block: calc(-1 * var(--spacing-3)) calc(-1 * var(--spacing-2));
     }
@@ -1020,6 +1138,7 @@
       margin-block: 0.125rem;
       border: 1px solid var(--color-ink-2);
       border-radius: var(--spacing-1);
+      background: var(--color-field);
       cursor: pointer;
 
       &:checked {
@@ -1030,7 +1149,7 @@
         content: '';
         display: block;
         block-size: 100%;
-        background: var(--color-sheet);
+        background: var(--color-ground);
         clip-path: polygon(23% 48%, 42% 67%, 77% 28%, 85% 36%, 42% 83%, 15% 56%);
         opacity: 0;
       }
@@ -1054,6 +1173,8 @@
       }
       > svg {
         flex: none;
+        color: var(--color-ink-2);
+        transition: transform 160ms var(--ease-move);
       }
     }
     &[open] > summary > svg {
@@ -1063,37 +1184,61 @@
   .tabs-place {
     container-type: inline-size;
   }
+  /* A row in a plane of its own where it is narrow, a list where there is room. The chosen one is the plane that is pressed. */
   .tabs {
     display: grid;
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
-    gap: 0 var(--spacing-3);
+    border-radius: var(--radius-plane);
+    padding: var(--spacing-1);
+    background: var(--color-ground-2);
+    box-shadow: 0 0 0 1px var(--color-line);
 
     @container (min-width: 29rem) {
       display: block;
+      padding: 0;
+      background: none;
+      box-shadow: none;
     }
     > [role='tab'] {
       position: relative;
+      isolation: isolate;
       display: block;
       inline-size: 100%;
       min-block-size: var(--spacing-11);
-      padding-block: var(--spacing-3);
-      text-align: start;
+      border-radius: var(--radius-field);
+      padding: var(--spacing-2) var(--spacing-1);
+      color: var(--color-ink-2);
+      text-align: center;
       cursor: pointer;
 
-      /* The rule of the band again: 1 px, and 3 px for the one that is chosen. */
+      @container (min-width: 29rem) {
+        border-radius: var(--radius-plane);
+        padding: var(--spacing-4);
+        text-align: start;
+      }
       &::before {
         content: '';
         position: absolute;
-        inset: 0 0 auto;
-        border-block-start: 3px solid var(--color-line);
-        transform: scaleY(0.3333);
-        transform-origin: top;
-        transition: transform 160ms var(--ease-move);
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--color-field);
+        box-shadow: var(--shadow-light);
+        opacity: 0;
+        transition: opacity 160ms var(--ease-move);
       }
-      &[aria-selected='true']::before {
-        border-color: var(--color-ink);
-        transform: none;
+      &[aria-selected='true'] {
+        color: var(--color-ink);
+
+        &::before {
+          opacity: 1;
+        }
+      }
+      @media (hover: hover) {
+        &:hover {
+          color: var(--color-ink);
+        }
       }
     }
   }
@@ -1122,89 +1267,140 @@
   .checks-place {
     container-type: inline-size;
   }
-  .checks {
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-  }
-  .checks-head,
   .check {
-    padding: var(--spacing-3) var(--inset, 0px);
-    border-block-start: 1px solid var(--color-line-sheet);
+    margin-inline: var(--inset, 0rem);
+
+    + .check {
+      border-block-start: 1px solid var(--rule, var(--color-line));
+    }
+    > details > summary {
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+      @media (hover: hover) {
+        &:hover > .check-more {
+          color: var(--color-ink);
+        }
+      }
+    }
   }
-  .checks-head {
-    display: none;
-    color: var(--color-ink-2);
+  .row + .checks-place .check:first-child {
+    border-block-start: 1px solid var(--rule, var(--color-line));
   }
-  /* Narrow: beside the mark one under the other what is checked, the word with who said it, and what was found. */
-  .check {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
+  /* The mark, then what is checked over who was asked, then the word. Narrow: the word goes under the text, before who was
+     asked, because it is as long as "Could not check". */
+  .check > .check-line,
+  .check > details > summary {
+    display: grid;
+    grid-template: 'mark what more' auto 'mark asked more' auto / auto minmax(0, 1fr) auto;
     column-gap: var(--spacing-3);
-    padding-inline-start: calc(var(--inset, 0px) + 1.875rem);
+    padding-block: var(--spacing-3);
+
+    > .mark {
+      grid-area: mark;
+    }
+    @container (max-width: 29.99rem) {
+      grid-template: 'mark what what more' auto 'mark word asked more' auto / auto auto minmax(0, 1fr) auto;
+    }
+    @container (min-width: 30rem) {
+      grid-template: 'mark what word more' auto 'mark asked word more' auto / auto minmax(0, 1fr) auto auto;
+      column-gap: var(--spacing-4);
+    }
   }
   .check-what {
     grid-area: what;
-    flex: 0 0 100%;
-    text-wrap: balance;
+    text-wrap: pretty;
+    font-weight: var(--font-weight-medium);
+  }
+  .check-asked {
+    grid-area: asked;
+    min-block-size: 1lh;
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
 
-    .check > & {
-      margin-block-end: var(--spacing-1);
-      font-weight: var(--font-weight-medium);
+    > span:not(:last-child)::after {
+      content: ', ';
+    }
+    /* The time that an answer took comes later than the row, which is as high without it. */
+    small {
+      font-size: var(--text-mark);
+      line-height: 1;
+      white-space: nowrap;
     }
   }
   .check-word {
     grid-area: word;
-    overflow-wrap: normal;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-weight: var(--font-weight-medium);
 
-    .check > & {
-      font-weight: var(--font-weight-medium);
-    }
-
-    > .mark {
-      position: absolute;
-      inset: var(--spacing-3) auto auto var(--inset, 0px);
-      margin-block: 0.0625rem;
+    /* As wide as the longest of them: when the answer comes, the text beside it does not break anew. */
+    @container (min-width: 30rem) {
+      min-inline-size: 6.75rem;
+      line-height: var(--text-body--line-height);
+      text-align: end;
     }
   }
-  /* It has its lines from the start: an answer that arrives moves nothing. */
-  .check-seen {
-    grid-area: seen;
-    flex: 0 0 100%;
-    order: 1;
-    min-block-size: 1lh;
-    text-wrap: pretty;
+  .check-more {
+    grid-area: more;
+    align-self: start;
+    margin-block: 0.1875rem;
+    color: var(--color-ink-2);
+    transition: transform 160ms var(--ease-move);
 
-    > span {
-      display: block;
+    details[open] > summary > & {
+      transform: rotate(180deg);
     }
-    /* What was expected is worth its line there only when something else was found. */
-    > .check-expected {
+  }
+  .check-seen {
+    display: grid;
+    gap: var(--spacing-1);
+    padding: 0 0 var(--spacing-4) calc(1.125rem + var(--spacing-3));
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    overflow-wrap: anywhere;
+
+    @container (min-width: 30rem) {
+      padding-inline-start: calc(1.125rem + var(--spacing-4));
+    }
+    > div {
+      display: grid;
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+      gap: var(--spacing-3);
+
+      @container (max-width: 17rem) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+    }
+    dt {
       color: var(--color-ink-2);
-    }
-    .check[data-mark='done'] > & > .check-expected {
-      display: none;
     }
   }
   .check-sources {
-    grid-area: source;
-    color: var(--color-ink-2);
-    font-variant-numeric: tabular-nums;
-
-    > span {
-      margin-inline-end: var(--spacing-3);
+    dd {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--spacing-4);
     }
     small {
+      color: var(--color-ink-2);
       font-size: inherit;
       white-space: nowrap;
     }
     a {
       position: relative;
       display: inline-block;
-      color: var(--color-ink);
-      text-decoration: underline 1px;
+      text-decoration: underline 1px var(--edge);
       text-underline-offset: 0.25em;
 
+      &:hover {
+        text-decoration-color: currentColor;
+      }
       &::after {
         content: '';
         position: absolute;
@@ -1212,52 +1408,22 @@
       }
     }
   }
-  /* Wide: the result, a column of text and the source. What was found stands right under what was expected. */
-  @container (min-width: 40rem) {
-    .checks-head,
-    .check {
-      display: grid;
-      grid-template: 'word what source' auto 'word seen source' 1fr / 6rem minmax(0, 1fr) 6rem;
-      column-gap: var(--spacing-4);
-      padding-inline-start: var(--inset, 0px);
-    }
-    .check-word {
-      display: flex;
-      gap: var(--spacing-2);
-
-      > .mark {
-        position: static;
-      }
-    }
-    .check-seen {
-      min-block-size: 2lh;
-    }
-    .check[data-mark] > .check-seen > .check-expected {
-      display: block;
-    }
-    .check-sources {
-      > span,
-      small {
-        display: block;
-        margin: 0;
-      }
-    }
-  }
 
   /* ---- The rest ---- */
 
-  /* Its white margin hangs in the margin of the sheet, so that the first dark module stands where the text starts. */
   .code {
     flex: none;
-    max-inline-size: calc(100% + 1.5rem);
+    max-inline-size: 100%;
     block-size: auto;
-    margin: -0.75rem;
+    border-radius: var(--radius-plane);
+    overflow: hidden;
     forced-color-adjust: none;
-
-    &[data-small] {
-      max-inline-size: calc(100% + 1.25rem);
-      margin: -0.625rem;
-    }
+  }
+  .code-tile {
+    fill: var(--color-ink);
+  }
+  .code-dark {
+    fill: var(--color-ground);
   }
   /* A bar through every line of a text that nobody can read or select. It is drawn as a line through the text, because only
      that follows the text wherever it breaks. */
@@ -1271,18 +1437,24 @@
       color: transparent;
       text-decoration-line: line-through;
       text-decoration-thickness: 0.9em;
-      text-decoration-color: var(--color-ground-2);
+      /* Pressed into a sheet. On the page itself that would not be seen: there it is one plane higher. */
+      text-decoration-color: var(--color-sheet);
       user-select: none;
       forced-color-adjust: none;
+
+      .sheet & {
+        text-decoration-color: var(--color-ground);
+      }
     }
   }
   .by-hand {
     display: block;
     inline-size: 100%;
     margin-block-start: var(--spacing-1);
-    border: 1px solid var(--color-ink-2);
-    border-radius: var(--radius-sheet);
-    padding: var(--spacing-2);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-field);
+    padding: var(--spacing-3);
+    background: var(--color-field);
     font-family: var(--font-mono);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
@@ -1305,10 +1477,10 @@
     position: fixed;
     inset: var(--spacing-2) auto auto var(--spacing-2);
     z-index: 3;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-field);
     padding: 0.625rem var(--spacing-6);
     background: var(--color-ink);
-    color: var(--color-sheet);
+    color: var(--color-ground);
     font-weight: var(--font-weight-medium);
 
     &:not(:focus) {
@@ -1321,7 +1493,7 @@
     z-index: 2;
     padding-block: var(--spacing-2);
     background: var(--color-ink);
-    color: var(--color-sheet);
+    color: var(--color-ground);
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
     font-weight: var(--font-weight-medium);
@@ -1347,7 +1519,8 @@
   }
   .frame-links {
     display: none;
-    margin-inline-start: auto;
+    font-size: var(--text-small);
+    line-height: var(--text-body--line-height);
     font-weight: var(--font-weight-medium);
 
     > ul {
@@ -1355,45 +1528,48 @@
       gap: var(--spacing-8);
     }
     a {
+      position: relative;
       display: grid;
       align-content: center;
-      min-block-size: var(--spacing-11);
-      text-underline-offset: 0.4em;
+      min-block-size: 4.5rem;
+      color: var(--color-ink-2);
 
-      &:hover {
-        text-decoration: underline 1px;
-      }
+      &:hover,
       &[aria-current] {
-        text-decoration: underline 2px;
+        color: var(--color-ink);
+      }
+      /* On the line of the head. */
+      &[aria-current]::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 -1px;
+        border-block-end: 2px solid;
       }
     }
   }
   .frame-action {
     display: none;
+    margin-inline-start: auto;
   }
   .frame-menu {
     min-block-size: var(--spacing-11);
     margin-inline-start: auto;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-field);
+    padding-inline: var(--spacing-4);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
     font-weight: var(--font-weight-medium);
-    text-decoration: underline 1px;
-    text-underline-offset: 0.25em;
     cursor: pointer;
   }
   @media (min-width: 60rem) {
     .frame-head {
+      gap: var(--spacing-12);
       min-block-size: 4.5rem;
-
-      &:has(> .frame-action) {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-      }
     }
     .frame-links,
     .frame-action {
       display: block;
-    }
-    .frame-action {
-      justify-self: end;
     }
     .frame-menu,
     .menu {
@@ -1406,8 +1582,7 @@
     inset: 0 0 auto;
     inline-size: 100%;
     max-inline-size: none;
-    border-block-end: 1px solid var(--color-ink);
-    background: var(--color-ground);
+    background: var(--color-field);
     color: var(--color-ink);
     box-shadow: var(--shadow-float);
 
@@ -1415,7 +1590,7 @@
       inset-block-start: anchor(--frame-head bottom);
     }
     li + li {
-      border-block-start: 1px solid var(--color-line);
+      border-block-start: 1px solid var(--color-line-sheet);
     }
     a {
       display: block;
@@ -1456,8 +1631,12 @@
       }
     }
     @media (min-width: 60rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) clamp(26rem, 41vw, 36rem);
       gap: var(--spacing-12);
+
+      @media (min-width: 80rem) {
+        gap: var(--spacing-16);
+      }
 
       > :first-child {
         order: 0;
@@ -1466,23 +1645,42 @@
   }
   .frame-foot {
     border-block-start: 1px solid var(--color-line);
-    padding-block: var(--spacing-6);
+    padding-block: var(--spacing-8);
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
     color: var(--color-ink-2);
 
+    @media (min-width: 60rem) {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--spacing-12);
+    }
     > ul {
       display: flex;
+      flex: none;
       flex-wrap: wrap;
       gap: 0 var(--spacing-6);
+    }
+    > p {
+      max-inline-size: 38rem;
+      margin-block-start: var(--spacing-3);
+
+      @media (min-width: 60rem) {
+        margin: 0;
+      }
     }
     a {
       display: grid;
       align-content: center;
       min-block-size: var(--spacing-11);
       color: var(--color-ink);
-      text-decoration: underline 1px;
-      text-underline-offset: 0.25em;
+
+      &:hover {
+        text-decoration: underline 1px;
+        text-underline-offset: 0.25em;
+      }
     }
   }
 }
@@ -1496,8 +1694,13 @@
   .sheet,
   .sheet-ground,
   .slip,
-  .frame-band {
+  .frame-band,
+  .chip,
+  [role='tab'][aria-selected='true'] {
     outline: 1px solid CanvasText;
+  }
+  .gather {
+    display: none;
   }
   .holding > :first-child {
     text-decoration-color: GrayText;
@@ -1508,11 +1711,26 @@
   }
 }
 
-/* Paper has no grounds either: what stood on one is written in ink. Nobody can press there, so the whole address takes the
-   place of the short one, and no button is left. A break through the strokes would leave every page of Chrome empty. */
+/* Paper is white and has no planes: every colour becomes black, or a grey that a printer can draw. Nobody can press there, so
+   the whole address takes the place of the short one, no button is left, and every check is unfolded. A break through the
+   strokes would leave every page of Chrome empty. */
 @media print {
-  /* Paper is read from nearer than a screen. In this size a receipt is one page A4, with its checks as the whole table. */
+  /* Paper is read from nearer than a screen. In this size a receipt is one page A4, with its checks unfolded. */
   :root {
+    color-scheme: light;
+    --color-ground: white;
+    --color-ground-2: white;
+    --color-sheet: white;
+    --color-field: white;
+    --color-ink: black;
+    --color-ink-2: color-mix(in srgb, black 70%, white);
+    --color-line: color-mix(in srgb, black 25%, white);
+    --color-line-sheet: color-mix(in srgb, black 25%, white);
+    --color-gold: black;
+    --color-on-gold: white;
+    --color-gold-deep: color-mix(in srgb, black 45%, white);
+    --shadow-light: none;
+    --shadow-float: none;
     --spacing-page: 0rem;
     font-size: 75%;
   }
@@ -1520,20 +1738,60 @@
   .frame {
     min-block-size: 0;
   }
-  .frame-main {
+  .frame-head {
+    min-block-size: var(--spacing-12);
+  }
+  .frame-main,
+  .frame-foot {
     padding-block: var(--spacing-3);
   }
-  .sheet-ground,
-  .frame-band {
-    background: none;
-    color: var(--color-ink);
-  }
   .sheet-ground {
-    padding: 0;
+    box-shadow: none;
+  }
+  .sheet > *,
+  .band {
+    --inset: 0rem;
+    --reach: 0rem;
+  }
+  /* The rows stand closer. The checks name their sources once. */
+  .row {
+    padding-block: var(--spacing-2);
+  }
+  .band {
+    padding-block: var(--spacing-4) var(--spacing-2);
+  }
+  .check > .check-line,
+  .check > details > summary {
+    padding-block: var(--spacing-2) 0;
+  }
+  .check > details:has(.check-sources) > summary > .check-asked {
+    display: none;
+  }
+  /* To the edge: the sign beside it that says that a row unfolds is not printed. */
+  .check-word {
+    margin-inline-end: calc(-1 * var(--spacing-4));
+  }
+  .check-seen {
+    gap: 0;
+    padding-block-end: var(--spacing-2);
   }
   .frame-band {
     position: static;
     border: 1px solid;
+    background: none;
+    color: var(--color-ink);
+  }
+  .check > details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+  .check > details > summary > .check-more,
+  .gather {
+    display: none;
+  }
+  /* The code is dark on white already, and the tile needs no edge. */
+  .code-dark {
+    fill: black;
   }
   .row,
   .check,
@@ -1562,6 +1820,10 @@
   }
   .slip > .groups {
     font-family: var(--font-mono);
+  }
+  .fact .slip {
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
   }
 }
 @media print, (forced-colors: active) {

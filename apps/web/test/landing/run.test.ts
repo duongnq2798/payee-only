@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { EXAMPLE, makeRequest } from '../../src/example/example.ts';
 import { WRONG_CHARACTER } from '../../src/landing/first.ts';
-import { TYPED, heroView, saidOf, type HeroSnapshot } from '../../src/landing/hero.ts';
+import { TYPED, runView, saidOf, type RunSnapshot } from '../../src/landing/run.ts';
 import { SALT, START, draftOf, look } from '../../src/landing/look.ts';
-import { HEROES } from '../../src/landing/stages.ts';
+import { RUNS } from '../../src/landing/stages.ts';
 import { stagedWorld } from '../../src/shared/stages.ts';
 
-const made = new Map<string, HeroSnapshot>(await Promise.all(HEROES.map(async ({ name, make }) => [name, await make()] as const)));
-const of = (name: string): HeroSnapshot => {
+const made = new Map<string, RunSnapshot>(await Promise.all(RUNS.map(async ({ name, make }) => [name, await make()] as const)));
+const of = (name: string): RunSnapshot => {
   const s = made.get(name);
   if (!s) throw new Error(name);
   return s;
@@ -15,19 +15,19 @@ const of = (name: string): HeroSnapshot => {
 
 // name, title, state, the button, what it does, its kind, and its word while it is busy
 const TABLE: ReadonlyArray<[string, string, string | null, string, string, string, string | null]> = [
-  ['request', 'New request', null, 'Fix the terms', 'fix', 'ink', null],
-  ['request-typed', 'New request', null, 'Fix the terms', 'fix', 'ink', null],
-  ['request-loading', 'New request', null, 'Fix the terms', 'fix', 'ink', 'Checking'],
-  ['request-wrong', 'New request', null, 'Fix the terms', 'fix', 'ink', null],
-  ['request-fixed', 'Request', 'Terms fixed', 'Pay from shielded ZEC', 'pay', 'public', null],
-  ['payment-loading', 'Request', null, 'Pay from shielded ZEC', 'pay', 'public', null],
-  ['payment-ready', 'Request', null, 'Pay from shielded ZEC', 'pay', 'public', null],
-  ['payment-wallet', 'Request', 'At the wallet', 'Pay from shielded ZEC', 'pay', 'public', 'Paying'],
-  ['payment-sent', 'Request', 'Sent', 'Pay from shielded ZEC', 'pay', 'public', 'Paying'],
-  ['payment-seen', 'Request', 'Seen on Zcash', 'Pay from shielded ZEC', 'pay', 'public', 'Paying'],
-  ['payment-converting', 'Request', 'Converting', 'Pay from shielded ZEC', 'pay', 'public', 'Paying'],
-  ['payment-arrived', 'Request', 'Arrived', 'Pay from shielded ZEC', 'pay', 'public', 'Paying'],
-  ['payment-settled', 'Request', 'Settled', 'Check the receipt', 'check', 'ink', null],
+  ['request', 'New request', null, 'Fix the terms', 'fix', 'gold', null],
+  ['request-typed', 'New request', null, 'Fix the terms', 'fix', 'gold', null],
+  ['request-loading', 'New request', null, 'Fix the terms', 'fix', 'gold', 'Checking'],
+  ['request-wrong', 'New request', null, 'Fix the terms', 'fix', 'gold', null],
+  ['request-fixed', 'Request', 'Terms fixed', 'Pay from shielded ZEC', 'pay', 'gold', null],
+  ['payment-loading', 'Request', null, 'Pay from shielded ZEC', 'pay', 'gold', null],
+  ['payment-ready', 'Request', null, 'Pay from shielded ZEC', 'pay', 'gold', null],
+  ['payment-wallet', 'Request', 'At the wallet', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
+  ['payment-sent', 'Request', 'Sent', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
+  ['payment-seen', 'Request', 'Seen on Zcash', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
+  ['payment-converting', 'Request', 'Converting', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
+  ['payment-arrived', 'Request', 'Arrived', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
+  ['payment-settled', 'Request', 'Settled', 'Check the receipt', 'check', 'gold', null],
   ['receipt-checking', 'Receipt', 'Checking', 'Start again', 'again', 'outline', 'Checking'],
   ['receipt-done', 'Receipt', '6 of 6 pass', 'Start again', 'again', 'outline', null],
   ['failed', 'Request', 'Could not load', 'Try again', 'retry', 'ink', null],
@@ -36,7 +36,7 @@ const TABLE: ReadonlyArray<[string, string, string | null, string, string, strin
 describe('what stands on the sheet', () => {
   test('the table has every state', () => expect(TABLE.map(([name]) => name)).toEqual([...made.keys()]));
   test.each(TABLE)('%s', (name, title, state, text, press, kind, busy) => {
-    const view = heroView(of(name));
+    const view = runView(of(name));
     expect([view.title, view.state?.word ?? null, view.action.text, view.action.press, view.action.kind, view.action.busy]).toEqual([title, state, text, press, kind, busy]);
   });
 });
@@ -57,8 +57,8 @@ test.each(TABLE.map(([name]) => name))('what is read out: %s', (name) => expect(
 
 describe('what is wrong with the fields', () => {
   const wrong = { ...TYPED, amount: '0', payee: WRONG_CHARACTER.address };
-  test('is not said while somebody types', () => expect(heroView({ ...of('request'), typed: wrong, looked: look(wrong) }).problems).toEqual({}));
-  test('is said when the field is left', () => expect(Object.keys(heroView(of('request-wrong')).problems).sort()).toEqual(['amount', 'payee']));
+  test('is not said while somebody types', () => expect(runView({ ...of('request'), typed: wrong, looked: look(wrong) }).problems).toEqual({}));
+  test('is said when the field is left', () => expect(Object.keys(runView(of('request-wrong')).problems).sort()).toEqual(['amount', 'payee']));
   test('leaves no address', () => expect(of('request-wrong').looked?.address).toBeNull());
 });
 

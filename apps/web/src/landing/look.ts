@@ -4,12 +4,13 @@ import { checkDraft, type Draft } from '@payeeonly/session';
 import { invoiceAddress } from '@zecpay/core';
 import type { Hex } from 'viem';
 import { DEPLOYMENT } from '../ground/deployment.ts';
-import type { Looked, Typed } from './hero.ts';
+import type { Looked, Typed } from './run.ts';
 
 /** The clock of the example. The static HTML and the simulation start from the same moment, whenever somebody looks. */
 export const START = Date.UTC(2027, 0, 4, 9);
-/** Real requests get 32 random bytes. The example keeps one salt, so the address on the first view is the one that is paid. */
-export const SALT: Hex = `0x${'51'.repeat(32)}`;
+/** Real requests get 32 random bytes. The example keeps one salt, so the address on the first view is the one that is paid.
+ *  This one, because the addresses of the nearest changed terms get places in the picture that no gate covers. */
+export const SALT: Hex = `0x${'e4'.repeat(32)}`;
 
 export const draftOf = ({ expiry, ...rest }: Typed): Draft => ({ ...rest, expiry: Date.parse(`${expiry}Z`) / 1000 });
 

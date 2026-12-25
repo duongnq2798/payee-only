@@ -2,7 +2,7 @@
 import { LIMITS } from '@payeeonly/session';
 import { describe, expect, test } from 'vitest';
 import { fileName } from '../../src/payee/file.ts';
-import { listOf, rowOf, sheetOf, wordOf, type Entry, type ListView } from '../../src/payee/requests.ts';
+import { listOf, rowOf, sheetOf, trackOf, wordOf, type Entry, type ListView, type TrackView } from '../../src/payee/requests.ts';
 import { REQUESTS, type RequestsStage } from '../../src/payee/stages.ts';
 import { START } from '../../src/shared/stages.ts';
 import { plain } from './plain.ts';
@@ -36,8 +36,8 @@ describe('an entry', () => {
     ['requests-list', 'Arrived', 'partway', '0.00 USDT', '48.50 USDT', 'Nothing waits to be settled', 'no'],
     ['requests-paid', 'Paid', 'done', '120.00 USDT', '0.00 USDT', 'Settled', 'quietly'],
     ['requests-overpaid', 'Overpaid', 'done', '45.00 USDT', '0.00 USDT', 'Settled', 'quietly'],
-    ['requests-expired', 'Open', 'waiting', '0.00 USDT', '0.00 USDT', 'Nothing waits to be settled', 'warn'],
-    ['requests-over', 'Open', 'waiting', '0.00 USDT', '0.00 USDT', 'Nothing waits to be settled', 'quietly'],
+    ['requests-expired', 'Open, expired', 'waiting', '0.00 USDT', '0.00 USDT', 'Nothing waits to be settled', 'warn'],
+    ['requests-over', 'Open, expired', 'waiting', '0.00 USDT', '0.00 USDT', 'Nothing waits to be settled', 'quietly'],
     ['requests-not-read', 'Could not check', 'unknown', 'Not known', 'Not known', 'check', 'warn'],
   ];
   test.each(ROWS)('%s', async (name, word, mark, settled, waits, action, remove) => {
@@ -143,4 +143,42 @@ describe('the list', () => {
 test('the file has its date in the name, and a simulated one says so', () => {
   expect(fileName(START, false)).toBe('payee-only-requests-2027-01-03.csv');
   expect(fileName(START, true)).toBe('payee-only-simulated-requests-2027-01-03.csv');
+});
+
+describe('the track of a request', () => {
+  const TRACKS: Array<[name: string, track: TrackView]> = [
+    ['requests-open', { at: 'read', reach: 'start', address: 'empty', payee: 0 }],
+    ['requests-part', { at: 'read', reach: 'address', address: 25, payee: 0 }],
+    ['requests-list', { at: 'read', reach: 'address', address: 100, payee: 0 }],
+    // Of the address it says how much has come in all: 25 of 100 are settled, and 40 more are here.
+    ['requests-part-settled', { at: 'read', reach: 'payee', address: 65, payee: 25 }],
+    ['requests-paid', { at: 'read', reach: 'payee', address: 'passed', payee: 100 }],
+    ['requests-overpaid', { at: 'read', reach: 'payee', address: 'passed', payee: 100 }],
+    ['requests-not-read', { at: 'unknown', reach: 'start', address: 'empty', payee: 0 }],
+    // What was read before still counts when the next reading fails.
+    ['requests-later-reading-failed', { at: 'read', reach: 'address', address: 100, payee: 0 }],
+  ];
+  test.each(TRACKS)('%s', async (name, track) => {
+    expect(trackOf((await openIn(name)).entry, false)).toEqual(track);
+  });
+
+  test('before the first answer there is a track without places', async () => {
+    const { entry } = await openIn('requests-list');
+    expect(trackOf({ ...entry, state: null, error: null }, false)).toEqual({ at: 'unread', reach: 'start', address: 'empty', payee: 0 });
+  });
+
+  test('a transaction that is sent brings the line between the strokes, and only where money waits', async () => {
+    const waits = (await openIn('requests-list')).entry;
+    expect(trackOf(waits, true)).toEqual({ ...trackOf(waits, false), reach: 'crossing' });
+    const open = (await openIn('requests-open')).entry;
+    expect(trackOf(open, true)).toEqual(trackOf(open, false));
+  });
+
+  test('a share is never drawn as none or as all of it when it is neither', async () => {
+    const { entry } = await openIn('requests-part');
+    const { state } = entry;
+    if (!state) throw new Error('not read');
+    const addressWith = (pending: bigint) => trackOf({ ...entry, state: { ...state, pending } }, false).address;
+    expect([addressWith(1n), addressWith(state.amount - 1n), addressWith(state.amount)]).toEqual([1, 99, 100]);
+  });
 });

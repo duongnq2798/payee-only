@@ -1,28 +1,30 @@
-// Every state of the hero, for /_states and the tests: what the sessions made themselves over a simulated world, and what a
+// Every state of the running sheet and of the instrument, for /_states and the tests: what the sessions made themselves over a simulated world, and what a
 // visitor did with the sheet. No page loads this file.
-import { whatIf, type PaySnapshot, type ReceiptSnapshot } from '@payeeonly/session';
+import { checkDraft, whatIf, type PaySnapshot } from '@payeeonly/session';
+import type { Address } from 'viem';
 import { once } from '../shared/staged.tsx';
 import { checked, paid, type Stage } from '../shared/stages.ts';
-import type { CheatSnapshot } from './cheat.ts';
-import { TYPED, type HeroSnapshot } from './hero.ts';
+import type { CheatSnapshot, Verdict } from './cheat.ts';
+import { OTHER_PAYEE } from './first.ts';
+import { TYPED, type RunSnapshot, type Typed } from './run.ts';
 import { START, draftOf, look } from './look.ts';
-import { shownPay, shownReceipt } from './shown.ts';
-import { UNTOUCHED } from './Cheat.tsx';
-import { FIRST_VIEW } from './useHero.ts';
+import { shownPay, shownReceipt, shownVerdict } from './shown.ts';
+import { UNCHANGED } from './useCheat.ts';
+import { FIRST_VIEW } from './useRun.ts';
 
 const example = once(() => paid({ startsAt: START, draft: draftOf(TYPED) }));
 const receipts = once(async () => checked(await example()));
 
-const hero = (x: Partial<HeroSnapshot> = {}): HeroSnapshot => ({ ...FIRST_VIEW, looked: look(x.typed ?? TYPED), ...x });
-const payment = (of: 'ready' | 'wallet' | Stage) => async (): Promise<HeroSnapshot> => {
+const run = (x: Partial<RunSnapshot> = {}): RunSnapshot => ({ ...FIRST_VIEW, looked: look(x.typed ?? TYPED), ...x });
+const payment = (of: 'ready' | 'wallet' | Stage) => async (): Promise<RunSnapshot> => {
   const p = await example();
   const pay: PaySnapshot | undefined = of === 'ready' || of === 'wallet' ? p[of] : p.stages.get(of);
   if (!pay) throw new Error(`the simulation did not come to ${of}`);
-  return hero({ view: 'payer', crossed: 'drawn', paying: of !== 'ready', pay: shownPay(pay) });
+  return run({ view: 'payer', crossed: 'drawn', paying: of !== 'ready', pay: shownPay(pay) });
 };
-const now = (x?: Partial<HeroSnapshot>) => async (): Promise<HeroSnapshot> => hero(x);
+const now = (x?: Partial<RunSnapshot>) => async (): Promise<RunSnapshot> => run(x);
 
-export const HEROES: ReadonlyArray<{ name: string; make: () => Promise<HeroSnapshot> }> = [
+export const RUNS: ReadonlyArray<{ name: string; make: () => Promise<RunSnapshot> }> = [
   { name: 'request', make: now() },
   { name: 'request-typed', make: now({ typed: { ...TYPED, reference: 'Logo files, second half', amount: '120' } }) },
   { name: 'request-loading', make: now({ typed: { ...TYPED, amount: '120' }, looked: null }) },
@@ -43,27 +45,47 @@ export const HEROES: ReadonlyArray<{ name: string; make: () => Promise<HeroSnaps
       const pay = (await example()).stages.get('settled');
       const receipt = (await receipts()).at(-1);
       if (!pay || !receipt) throw new Error('the simulation did not come to a receipt');
-      return hero({ view: 'anyone', crossed: 'drawn', paying: true, pay: shownPay(pay), receipt: shownReceipt(receipt) });
+      return run({ view: 'anyone', crossed: 'drawn', paying: true, pay: shownPay(pay), receipt: shownReceipt(receipt) });
     },
   },
   { name: 'failed', make: now({ view: 'payer', crossed: 'drawn', paying: true, failed: true }) },
 ];
 
-/** The receipt of the example with ten times the amount in it. */
-async function forged(): Promise<ReceiptSnapshot> {
+/** The receipt of the example with other terms in it, as the checks of the app see it. */
+async function forged(change: Partial<Typed>): Promise<CheatSnapshot> {
+  const typed = { ...TYPED, ...change };
   const { at } = await example();
   const link = (await receipts()).at(-1)?.link;
   if (link?.at !== 'ok') throw new Error('the example has no receipt');
-  const { receiptLink } = whatIf(link, { amount: link.terms.amount * 10n }, { deployment: at.deployment, origin: at.ports.page.origin });
+  const { terms } = checkDraft(draftOf(typed), { now: START, deployment: at.deployment, simulated: true });
+  if (!terms) throw new Error('these terms are not right');
+  const { amount, payee, expiry } = terms;
+  const { receiptLink } = whatIf(link, { amount, payee, expiry }, { deployment: at.deployment, origin: at.ports.page.origin });
   const last = (await checked({ at, receiptLink })).at(-1);
   if (!last) throw new Error('the changed receipt was not checked');
-  return last;
+  // The address of the page has a salt of its own, and the simulated one another.
+  return { ...UNCHANGED, typed, looked: { ...look(typed), address: shownVerdict(last).address as Address }, verdict: shownVerdict(last) };
 }
+/** The verdict on the example itself, from the checks. */
+export const paidVerdict = async (): Promise<Verdict> => {
+  const last = (await receipts()).at(-1);
+  if (!last) throw new Error('the simulation did not come to a receipt');
+  return shownVerdict(last);
+};
+const changed = (change: Partial<Typed>, x: Partial<CheatSnapshot> = {}): CheatSnapshot => {
+  const typed = { ...TYPED, ...change };
+  return { ...UNCHANGED, typed, looked: look(typed), ...x };
+};
 export const CHEATS: ReadonlyArray<{ name: string; make: () => Promise<CheatSnapshot> }> = [
-  { name: 'cheat', make: async () => UNTOUCHED },
-  { name: 'cheat-same', make: async () => ({ ...UNTOUCHED, typed: TYPED.amount, looked: look(TYPED) }) },
-  { name: 'cheat-wrong', make: async () => ({ ...UNTOUCHED, typed: 'much', looked: look({ ...TYPED, amount: 'much' }), said: true }) },
-  { name: 'cheat-checking', make: async () => ({ ...UNTOUCHED, said: true, at: 'checking' }) },
-  { name: 'cheat-refused', make: async () => ({ ...UNTOUCHED, said: true, at: 'done', receipt: await forged() }) },
-  { name: 'cheat-failed', make: async () => ({ ...UNTOUCHED, said: true, at: 'failed' }) },
+  { name: 'cheat', make: async () => UNCHANGED },
+  { name: 'cheat-same', make: async () => changed({ amount: '48.5' }) },
+  { name: 'cheat-loading', make: async () => changed({ amount: '48.51' }, { looked: null }) },
+  { name: 'cheat-checking', make: async () => changed({ amount: '48.51' }) },
+  { name: 'cheat-amount', make: () => forged({ amount: '48.51' }) },
+  { name: 'cheat-payee', make: () => forged({ payee: OTHER_PAYEE }) },
+  { name: 'cheat-expiry', make: () => forged({ expiry: '2027-01-06T12:00' }) },
+  { name: 'cheat-again', make: async () => ({ ...(await forged({ amount: '48.51' })), typed: { ...TYPED, amount: '48.52' }, looked: look({ ...TYPED, amount: '48.52' }) }) },
+  { name: 'cheat-wrong', make: async () => changed({ amount: 'much' }) },
+  { name: 'cheat-early', make: async () => changed({ expiry: '2027-01-03T12:00' }) },
+  { name: 'cheat-failed', make: async () => changed({ amount: '48.51' }, { failed: true }) },
 ];

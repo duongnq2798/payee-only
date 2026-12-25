@@ -25,11 +25,17 @@ describe.each([...pages])('%s', (name, html) => {
   test('at most one main action on the sheet', () => {
     const actions = html.match(/<div class="row action[\s\S]*?<\/button>/g) ?? [];
     expect(actions).toHaveLength(html.includes('class="sheet') ? 1 : 0);
-    expect((html.match(/data-kind="public"/g) ?? []).length).toBeLessThanOrEqual(1);
+    const sheet = html.match(/<div class="sheet[\s\S]*?<\/section>/)?.[0] ?? '';
+    expect((sheet.match(/data-kind="gold"/g) ?? []).length).toBeLessThanOrEqual(1);
+  });
+  test('at most one gold press in a part of the page', () => {
+    const parts = html.split(/(?=<section)/).slice(1).map((part) => (part.match(/data-kind="gold"/g) ?? []).length);
+    expect(parts.length).toBeGreaterThanOrEqual(html.includes('class="hero') ? 8 : 0);
+    expect(parts.filter((n) => n > 1)).toEqual([]);
   });
   test('no forbidden word', () => expect(texts(html).match(FORBIDDEN)).toBeNull());
   test('no style attribute', () => expect(html).not.toMatch(/<[^>]+ style=/));
-  test('the example says once that it is one', () => expect((html.match(/Example\. Nothing is sent\./g) ?? []).length).toBe(/^(?:request|payment|receipt)/.test(name) ? 1 : 0));
+  test('the example says once that it is one', () => expect((html.match(/Example\. Nothing is sent\./g) ?? []).length).toBe(/^(?:request|payment|receipt|cheat)/.test(name) ? 1 : 0));
 });
 
 describe('the page before anything is pressed', () => {
@@ -54,10 +60,26 @@ describe('the page before anything is pressed', () => {
   });
   test('says that the reviews were made by AI agents', () => expect(words).toContain('Eight hostile reviews by AI agents'));
   test('names no folder of a repository that nobody can open', () => expect(words.includes('packages/')).toBe(REPOSITORY !== null));
-  test('the dark button of the hero leads to what works today', () => {
-    const hero = tags.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? '')).slice(-2);
-    expect(hero.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual(DEPLOYED === null ? [['/demo/new', 'ink'], ['/new', 'outline']] : [['/new', 'ink'], ['/demo/new', 'outline']]);
+  test('the gold button of the hero leads to what works today, and the last button of the page too', () => {
+    const ways = tags.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? ''));
+    const [now, other] = DEPLOYED === null ? ['/demo/new', '/new'] : ['/new', '/demo/new'];
+    // The first is in the head of the page.
+    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([[now, 'outline'], [now, 'gold'], [other, 'outline'], [now, 'gold']]);
   });
+  test('shows the verdict on the example before a script runs', () => {
+    expect(words).toContain('Paid on time from shielded funds');
+    expect(words).toContain('All six checks pass.');
+  });
+  test('says in the first part, and with a way to the evidence, that nothing is on BNB Chain yet', () => {
+    const first = html.slice(html.indexOf('class="hero'), html.indexOf('id="three"'));
+    expect(first.includes('<a class="link" href="#evidence">The contracts are not on BNB Chain yet</a>')).toBe(DEPLOYED === null);
+    expect(html).toContain('id="evidence"');
+  });
+  test('draws one point for each payment that was counted, in both of its fields', () => {
+    const fields = html.match(/<svg class="points [\s\S]*?<\/svg>/g) ?? [];
+    expect(fields.map((f) => [(f.match(/h0/g) ?? []).length, (f.match(/<circle/g) ?? []).length])).toEqual([[472, 1], [472, 1]]);
+  });
+  test('says once what the name means', () => expect(words.match(/Two strokes across a cheque/g)).toHaveLength(1));
   test('its headings go down by one level at a time', () => {
     const levels = [...html.matchAll(/<h([1-6])/g)].map((m) => Number(m[1]));
     levels.forEach((level, i) => expect(level - (levels[i - 1] ?? 0)).toBeLessThanOrEqual(1));

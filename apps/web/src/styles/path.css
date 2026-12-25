@@ -1,0 +1,185 @@
+/* The picture of a payment (src/path). Its colours are the tokens of app.css. In the layer of the components, so that a
+   class of a page (another height) wins. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .path {
+    /* What the picture stands on. On a sheet: the class path-on-sheet. */
+    --path-plane: var(--color-ground);
+    --path-ink: var(--color-ink);
+    --path-gold: var(--color-gold);
+    --path-deep: var(--color-gold-deep);
+    --path-top: var(--color-block-top);
+    --path-front: var(--color-block-front);
+    --path-side: var(--color-block-side);
+    position: relative;
+    container-type: inline-size;
+    overflow: clip;
+  }
+  .path-on-sheet {
+    --path-plane: var(--color-sheet);
+  }
+
+  /* The place has its height before the script runs. */
+  .path-hero {
+    height: 19rem;
+  }
+  .path-strip {
+    height: 13rem;
+  }
+  .path-card {
+    height: 18rem;
+  }
+  .path-pool {
+    height: 20rem;
+  }
+  @media (width >= 40rem) {
+    .path-hero {
+      height: 26rem;
+    }
+    .path-strip,
+    .path-card {
+      height: 24rem;
+    }
+    .path-pool {
+      height: 28rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .path-strip {
+      height: 22rem;
+    }
+  }
+  /* The headline and the instrument stand over the picture. */
+  @media (width >= 75rem) {
+    .path-hero {
+      height: 50rem;
+    }
+  }
+
+  .path > canvas,
+  .path-still {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .path > canvas {
+    pointer-events: none;
+  }
+
+  /* The still picture of the same scene, until the first drawing. The numbers are those of formOf() in path/model.ts. */
+  .path-still {
+    background: url('../path/stills/tall.svg') center / contain no-repeat;
+  }
+  .path-strip > .path-still {
+    background-image: url('../path/stills/flat.svg');
+  }
+  /* Without a script the landing page shows the example, paid. */
+  @media (scripting: none) {
+    .path-hero > .path-still {
+      background-image: url('../path/stills/tall-paid.svg');
+    }
+  }
+  @container (width >= 700px) {
+    .path > .path-still {
+      background-image: url('../path/stills/low.svg');
+    }
+    @media (scripting: none) {
+      .path-hero > .path-still {
+        background-image: url('../path/stills/low-paid.svg');
+      }
+    }
+  }
+  @container (width >= 1160px) {
+    .path-hero > .path-still {
+      background-image: url('../path/stills/hero.svg');
+    }
+    @media (scripting: none) {
+      .path-hero > .path-still {
+        background-image: url('../path/stills/hero-paid.svg');
+      }
+    }
+  }
+  .path-pool > .path-still {
+    background-image: url('../path/stills/pool.svg');
+  }
+  .path[data-drawn] > .path-still {
+    display: none;
+  }
+
+  .path-labels {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+  }
+  .path-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    width: max-content;
+    color: var(--color-ink);
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    visibility: hidden;
+    opacity: 0;
+  }
+  .path-label[data-shown] {
+    pointer-events: auto;
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 240ms var(--ease-move);
+  }
+  .path-label[data-before] {
+    text-align: right;
+  }
+  .path-name {
+    font-weight: 500;
+  }
+  /* Second text that may stand over a block: ink-2 would have less than 4.5:1 there. */
+  .path-word {
+    color: color-mix(in srgb, var(--color-ink) 84%, var(--color-ground));
+  }
+  .path-label:is([data-label='home'], [data-label='other']) > .path-word {
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+  }
+  .path-label[data-state='fail'] > .path-word {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .path-lead {
+    position: absolute;
+    width: 1px;
+    background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  }
+  /* The names of the two chains are places, not things that say something. */
+  .path-label[data-label='zcash'] > .path-name,
+  .path-label[data-label='bnb'] > .path-name {
+    color: color-mix(in srgb, var(--color-ink) 84%, var(--color-ground));
+    font-weight: 400;
+  }
+  @container (width >= 1200px) {
+    .path-label {
+      font-size: 0.875rem;
+      line-height: 1.1875rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .path-label[data-shown] {
+      transition: none;
+    }
+  }
+  /* On paper a receipt has its rows. */
+  @media print {
+    .path {
+      display: none;
+    }
+  }
+}

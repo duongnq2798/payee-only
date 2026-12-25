@@ -16,7 +16,7 @@ export const Notice = ({ mark, word, children, action }: NoticeProps) => (
   <div className="notice">
     <Drawing state={mark} />
     <div>
-      <p className="font-medium">{word}</p>
+      <p className="notice-word">{word}</p>
       <div className="notice-text">{children}</div>
       {action && <div className="notice-action">{action}</div>}
     </div>

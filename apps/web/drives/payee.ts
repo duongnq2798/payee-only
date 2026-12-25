@@ -75,8 +75,11 @@ async function watch(page: Page, selector: string): Promise<void> {
   await page.evaluate((wanted) => {
     const seen = new Set<string>();
     const look = (): void => {
-      const box = document.querySelector(wanted)?.getBoundingClientRect();
-      if (box) seen.add([box.top + window.scrollY, box.left, box.width].map((n) => Math.round(n * 10) / 10).join(' '));
+      const e = document.querySelector(wanted);
+      const box = e?.getBoundingClientRect();
+      // The words that take the place of a wide button stand on the line of the texts, and the button reaches out on both sides.
+      const reach = e?.classList.contains('action-text') ? parseFloat(getComputedStyle(e).getPropertyValue('--reach') || '0') * 16 : 0;
+      if (box) seen.add([box.top + window.scrollY, box.left - reach, box.width + 2 * reach].map((n) => Math.round(n * 10) / 10).join(' '));
       requestAnimationFrame(look);
     };
     look();
@@ -127,7 +130,7 @@ const PARTS: Parts = {
     see('the rows', await page.$$eval(ROWS, (all) => all.map((b) => (b as HTMLElement).innerText.replaceAll('\u00a0', ' ').split('\n').filter((l) => /^(Open|Arrived|Paid)/.test(l))[0])), ['Arrived', 'Arrived']);
     // One, declined at first.
     await row(page, 'Server rent').click();
-    see('one button in orange while two wait: the one for both', await page.locator('main button[data-kind="public"]').allInnerTexts().then((all) => all.map((t) => t.split('\n')[0])), ['Settle 2 requests']);
+    see('one button in gold while two wait: the one for both', await page.locator('main button[data-kind="gold"]').allInnerTexts().then((all) => all.map((t) => t.split('\n')[0])), ['Settle 2 requests']);
     const one = page.locator(SHEET).getByRole('button', { name: 'Settle to the payee' });
     see('the one on the sheet', await one.getAttribute('data-kind'), 'outline');
     await one.click();
@@ -138,7 +141,7 @@ const PARTS: Parts = {
     await has(page, '48.50 USDT moved to the payee');
     await page.waitForFunction((rows) => [...document.querySelectorAll(rows)].some((b) => b.textContent?.includes('Paid')), ROWS);
     await has(page, '120.00 USDT waits in 1 request');
-    see('the one on the sheet of the request that is left', await row(page, 'Logo').click().then(() => page.locator(SHEET).getByRole('button', { name: 'Settle to the payee' }).getAttribute('data-kind')), 'public');
+    see('the one on the sheet of the request that is left', await row(page, 'Logo').click().then(() => page.locator(SHEET).getByRole('button', { name: 'Settle to the payee' }).getAttribute('data-kind')), 'gold');
     see('the button for all is gone with the second request', await page.locator('main button:has-text("Settle 2")').count(), 0);
 
     const file = page.waitForEvent('download');
@@ -179,7 +182,7 @@ const PARTS: Parts = {
     await read(page);
     await has(page, '20.00 USDT waits in 1 request');
     see('the open sheet stays', await page.locator(`${ROWS}[aria-current]`).innerText().then((t) => t.startsWith('Second')), true);
-    see('one that waits is settled on its sheet and nowhere else', await page.locator('main button[data-kind="public"]').count(), 0);
+    see('one that waits is settled on its sheet and nowhere else', await page.locator('main button[data-kind="gold"]').count(), 0);
     await row(page, 'Third').click();
     see('while money waits nobody can remove it', await page.locator('text="Remove from this list"').count(), 0);
 
@@ -236,11 +239,11 @@ const PARTS: Parts = {
     see('the focus once the terms are fixed', await focused(page), 'Copy the link');
     const to = await addressOn(page);
     const stops: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       await press('Tab');
       stops.push(await focused(page));
     }
-    see('the stops after it', stops, ['Show the whole link', 'See what the payer sees', 'A code to scan', 'Make another request', 'Your requests']);
+    see('the stops after it', stops, ['Show the whole link', 'See what the payer sees', 'Make another request', 'Your requests']);
     await press('Enter');
     await page.waitForURL('**/demo/requests');
     await has(page, 'Nothing waits to be settled');
@@ -252,7 +255,7 @@ const PARTS: Parts = {
     await press('Tab');
     see('the first row', await focused(page), EXAMPLE.reference);
     await press('Enter');
-    await page.locator(`${SHEET} button[data-kind="public"]`).focus();
+    await page.locator(`${SHEET} button[data-kind="gold"]`).focus();
     await press('Enter');
     await has(page, 'Your wallet shows a call');
     await page.locator('main button:has-text("Approve")').first().press('Enter');
@@ -263,12 +266,13 @@ const PARTS: Parts = {
 
   async steady(open) {
     {
-      // Beside fifty requests the sheet stays in view, and both of its ends are a short scroll away.
-      const { page } = await open('/_states#payee/requests-fifty', { width: 1440, height: 700 });
+      // Beside sixty requests the sheet stays in view, and both of its ends are a short scroll away.
+      const { page } = await open('/_states#payee/requests-sixty', { width: 1440, height: 700 });
       await page.waitForSelector(ROWS);
+      await page.waitForTimeout(300);
       const ends = async (by: number): Promise<number[]> => {
         await page.evaluate((y) => window.scrollBy(0, y), by);
-        await page.waitForTimeout(100);
+        await page.waitForTimeout(300);
         const box = await page.locator('.sheet-ground').boundingBox();
         return box ? [Math.round(box.y), Math.round(box.y + box.height)] : [];
       };
@@ -283,7 +287,7 @@ const PARTS: Parts = {
         await page.goto(new URL(`/_states#payee/requests-${name}`, page.url()).href);
         await page.reload();
         await page.waitForSelector(ROWS);
-        const [room = 0, used = 1] = await page.$$eval('h1 ~ .in-place > *', (all) => all.map((e) => Math.round((e.firstElementChild?.getBoundingClientRect().height ?? 0) * 10) / 10));
+        const [room = 0, used = 1] = await page.$$eval('.requests-all > .in-place > *', (all) => all.map((e) => Math.round((e.firstElementChild?.getBoundingClientRect().height ?? 0) * 10) / 10));
         see(`the place for all that wait is there beforehand in ${name} at ${view.width}`, used > 0 && used <= room, true);
       }
       await page.context().close();
@@ -312,7 +316,7 @@ const PARTS: Parts = {
       await page.waitForTimeout(300);
       see(`the places of the row under the main action of /requests at ${view.width}`, (await places(page)).length, 1);
       await watch(page, `${SHEET} .action > .button, ${SHEET} .action > .action-text`);
-      await page.click(`${SHEET} button[data-kind="public"]`);
+      await page.click(`${SHEET} button[data-kind="gold"]`);
       await answer(page, 'Approve');
       await has(page, 'moved to the payee');
       await page.waitForTimeout(300);

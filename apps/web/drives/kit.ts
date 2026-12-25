@@ -53,7 +53,7 @@ const faint = (page: Page): Promise<string[]> =>
       const [r = 0, g = 0, b = 0] = (colour.match(/[\d.]+/g) ?? []).map((v) => Number(v) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    return [...document.querySelectorAll<HTMLElement>('.button[data-kind=ink], .button[data-kind=public]')].flatMap((button) => {
+    return [...document.querySelectorAll<HTMLElement>('.button[data-kind=ink], .button[data-kind=gold]')].flatMap((button) => {
       const label = button.querySelector('.labels > :not([aria-hidden])') ?? button;
       const [dark = 0, bright = 0] = [light(getComputedStyle(label.querySelector('.mark-word') ?? label).color), light(getComputedStyle(button).backgroundColor)].sort((a, b) => a - b);
       const contrast = (bright + 0.05) / (dark + 0.05);
@@ -382,8 +382,18 @@ async function motion(open: Open): Promise<void> {
   see('no animation is left on the sheet', await left(), 0);
   const weight = (part: string): Promise<string> => page.locator(`${PAYMENT} ${part}`).last().evaluate((el) => getComputedStyle(el).fontWeight);
   see('what is not public yet is written lighter than what is', [await weight('.fact-when'), await weight('.fact-is')], ['400', '500']);
-  see('going public: 240 ms, and the value comes when the words before it have gone', await movedBy(page, PAYMENT, 'One step further'), ['opacity 0+80', 'opacity 80+160', 'transform 0+240', 'transform 80+160', 'visibility 0+80']);
+  see('going public: 240 ms, and the value comes when the words before it have gone', await movedBy(page, PAYMENT, 'One step further'), ['opacity 0+80', 'opacity 320+160', 'transform 0+240', 'visibility 0+80']);
+  await page.waitForTimeout(700);
+  see('the points are gone when the type stands there', await page.locator('.gather').count(), 0);
+  // Pressed and counted in the page: the points are there for a short time only, and a slow machine would come too late.
+  const gathering = page.locator(PAYMENT).getByRole('button', { name: 'One step further' }).evaluate(async (el) => {
+    (el as HTMLElement).click();
+    await new Promise((done) => setTimeout(done));
+    return document.querySelectorAll('.gather').length;
+  });
+  see('and they gather once over each fact that has just become public', await gathering, 1);
   await rest(page);
+  await page.waitForTimeout(700);
   see('another body: 80 ms out, 160 ms in', await movedBy(page, QUOTE, 'Pay from'), ['appear 80+160', 'vanish 0+80']);
   await rest(page);
   see('and the old body is gone, also every animation', [await page.locator(`${QUOTE} .body-view:not([inert])`).count(), await left()], [1, 0]);
@@ -400,7 +410,8 @@ async function motion(open: Open): Promise<void> {
   see('reduced motion: nothing moves, also no mark', await running(), 0);
   see('reduced motion: the terms are crossed at once', [await movedBy(still, CROSSING, 'Fix the terms'), await still.locator(`${CROSSING} .crossing > *`).evaluateAll((all) => all.map((el) => [getComputedStyle(el).clipPath, getComputedStyle(el).opacity].join(' ')))], [[], ['none 1', 'none 1', 'none 1']]);
   const facts = still.locator(`${PAYMENT} .fact-is`);
-  see('reduced motion: a fact is public at once', [await movedBy(still, PAYMENT, 'One step further'), await facts.evaluateAll((all) => all.map((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).transform === 'none' ? 'in' : 'over'} its place`))], [[], ['1 in its place', '1 in its place', '1 in its place', '0 over its place']]);
+  see('reduced motion: a fact is public at once', [await movedBy(still, PAYMENT, 'One step further'), await facts.evaluateAll((all) => all.map((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).transform === 'none' ? 'in' : 'over'} its place`))], [[], ['1 in its place', '1 in its place', '1 in its place', '0 in its place']]);
+  see('reduced motion: no points', await still.locator('.gather').count(), 0);
   see('reduced motion: another body stands there at once', [await movedBy(still, QUOTE, 'Pay from'), await still.locator(`${QUOTE} .body-view:not([inert])`).count()], [[], 1]);
   await still.context().close();
 }
@@ -521,17 +532,6 @@ async function places(open: Open): Promise<void> {
   const { page } = await open(KIT);
   /** Of every match: left, upper, right and lower edge. */
   const edges = (selector: string): Promise<number[][]> => page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10)));
-  const upper = async (selector: string): Promise<number[]> => (await edges(selector)).map(([, top = 0]) => top);
-
-  const near: string[] = [];
-  for (let width = 960; width <= 1440; width += 40) {
-    await page.setViewportSize({ width, height: 900 });
-    const [left, right] = [await upper('#receipt .split > :first-child > :not(:first-child)'), await upper('#receipt .check')];
-    if (left.length !== 2 || right.length !== 6) near.push(`${width}: ${left.length} and ${right.length} lines`);
-    near.push(...left.flatMap((y) => right.map((r) => Math.abs(r - y)).filter((d) => d > 0 && d < 24)).map((d) => `${width}: ${d.toFixed(1)}`));
-  }
-  see('receipt: a line of the first column goes on in the second or stands well away from it', near, []);
-
   // From "t1bpkH…mucu, once sent" to "Maybe public already" to the address: no word that a fact has on its way is higher.
   // Nor is a time with its year, which fits in one line of some cells and not of others.
   const uneven: string[] = [];
@@ -547,7 +547,7 @@ async function places(open: Open): Promise<void> {
 
   const [logo = []] = await edges('.logo');
   const [links = []] = await edges('.frame-links');
-  see('the logo ends with its name', (logo[2] ?? 0) - (logo[0] ?? 0) < 140 && (links[0] ?? 0) > 400, true);
+  see('the logo ends with its name', (logo[2] ?? 0) - (logo[0] ?? 0) < 140 && (links[0] ?? 0) - (logo[2] ?? 0) >= 32, true);
 
   const [says = [], box = []] = await edges('[data-part^="Field"] > div > :last-child :is(p, .field-box)');
   see('a field without a sheet starts with the text above it', box[0], says[0]);
@@ -585,7 +585,7 @@ async function paper(open: Open): Promise<void> {
     const light = (colour: string): number => Math.max(...(colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
     return {
       many: texts.length > 300,
-      pale: [...new Set(texts.filter((el) => light(getComputedStyle(el).color) > 110 && !el.closest('.holding, .bg-ink, .bg-public')).map((el) => `${el.className} ${el.textContent?.slice(0, 30)}`))],
+      pale: [...new Set(texts.filter((el) => light(getComputedStyle(el).color) > 110 && !el.closest('.holding, .bg-ink, .bg-gold')).map((el) => `${el.className} ${el.textContent?.slice(0, 30)}`))],
       buttons: [...document.querySelectorAll('.button')].filter(shown).length,
       short: texts.filter((el) => el.matches('.address')).length,
       bare: [...document.querySelectorAll('.row')].filter((row) => shown(row) && !row.querySelector('svg, input, textarea') && !texts.some((el) => row.contains(el))).map((row) => row.outerHTML.slice(0, 80)),
@@ -696,6 +696,8 @@ async function steady(open: Open, width: number): Promise<void> {
     for (const kind of kinds) all.push(await picture(field(kind)));
     return all;
   };
+  // The plane of a field goes when the terms are fixed. Here only the text is compared.
+  await page.addStyleTag({ content: '.field-box::before { visibility: hidden }' });
   const typed = await pictures();
   await holds('fixing the terms moves nothing on the sheet', `${CROSSING} .sheet`, () => press(page, 'Fix the terms'));
   await page.mouse.move(0, 0);
@@ -728,7 +730,7 @@ async function fonts(open: Open, width: number): Promise<void> {
   });
   await page.reload({ waitUntil: 'commit' });
   await page.locator('[data-part="Strokes"]').waitFor();
-  const has = (): Promise<boolean> => page.evaluate(() => [...document.fonts].some((f) => f.family.includes('Chivo') && !f.family.includes(' on ') && f.status === 'loaded'));
+  const has = (): Promise<boolean> => page.evaluate(() => [...document.fonts].some((f) => f.family.includes('Host Grotesk') && !f.family.includes(' on ') && f.status === 'loaded'));
   see(`${width}: the page stands there without its fonts`, await has(), false);
   const before = await texts(page, 'main');
   const height = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight);

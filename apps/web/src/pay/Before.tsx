@@ -32,18 +32,27 @@ export function Before({ snapshot: s, view }: { snapshot: PaySnapshot | null; vi
   const wallet = s?.wallet;
   const notice = wallet?.at === 'found' && wallet.notice?.code !== view?.notice?.code ? wallet.notice : null;
   return (
-    <div className="grid gap-6">
+    <div className="grid h-full grid-rows-[auto_1fr] gap-6">
       <Estimate route={s?.route ?? null} amount={s?.link.at === 'ok' ? s.link.terms.amount : null} />
-      <div className="border-t border-line-sheet pt-4">
+      <div className="grid border-t border-line-sheet pt-4">
         {notice ? (
           <NoticeOf note={notice} />
         ) : wallet?.at === 'wrong-network' ? (
           <p>Noir Wallet is on another network. This payment needs Zcash mainnet: change the network in the wallet, then connect it again.</p>
         ) : (
-          <div className="grid gap-2">
+          // They take the room that the quote will need, so that the button stands where it stays.
+          <div className="grid grid-rows-[auto_1fr] gap-2">
             <p className="font-medium">What the wallet will ask you</p>
-            <p>First, whether this page may see your addresses. That pays nothing, and only the transparent one is used, for refunds.</p>
-            <p>Then, once, whether to send the exact amount. Nothing leaves the wallet before you approve it there.</p>
+            <ol className="pay-asks">
+              <li>
+                <p className="font-medium">Whether this page may see your addresses</p>
+                <p className="text-ink-2">That pays nothing, and only the transparent one is used, for refunds.</p>
+              </li>
+              <li>
+                <p className="font-medium">Whether to send the exact amount, once</p>
+                <p className="text-ink-2">Nothing leaves the wallet before you approve it there.</p>
+              </li>
+            </ol>
           </div>
         )}
       </div>

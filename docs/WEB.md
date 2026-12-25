@@ -1,6 +1,6 @@
 # The web app
 
-Status: draft 6, 2026-12-24 (in line with `docs/SESSION.md` draft 6; the ground and the kit are built, three pages were tried on them, and a cold reader held every row against the code). Folder `apps/web`. How it looks, what things are called and how they move: `design/v2/DIRECTION.md`; everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
+Status: draft 8, 2026-12-25 (in line with `docs/SESSION.md` draft 6; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
 
 A screen shows a snapshot of a session and calls its actions. It holds no rule of its own, and no number that `LIMITS` already holds.
 
@@ -10,7 +10,7 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 
 | Address | File | For | Session |
 |---|---|---|---|
-| `/` | `index.html` | Everybody: what it is, one real interaction, two ways in. While no contract is deployed the simulation is the first and dark one (`WAYS_IN`) | none before the first press (computes an address with `@zecpay/core`); then the sessions over a simulation in memory |
+| `/` | `index.html` | Everybody: what it is, one real interaction, two ways in. While no contract is deployed the simulation is the first and the gold one (`WAYS_IN`) | none before the first press (computes an address with `@zecpay/core`); then the sessions over a simulation in memory |
 | `/new` | `new.html` | Payee: create a request, get the link | `checkDraft`, `createRequest`, `createBook` |
 | `/requests` | `requests.html` | Payee: list, state, settle one or many, CSV | `createBook`, `createSettleSession` |
 | `/pay#…` | `pay.html` | Payer | `createPaySession` |
@@ -23,6 +23,7 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 - One request, one page, one session. The page creates it and hands it down; no part of a page creates its own, but "Try to cheat".
 - What stands behind `#` is the data of a request. So no link on `/pay` and `/r` leads to a place on the page: it would throw the request away.
 - Settling is offered on `/requests` and on `/r`. `/pay` holds no code for it: its reader has no wallet for BNB Chain. Where money waits there, it says that the payee settles it from the list of requests and anyone from the receipt, and links to the receipt when there is one.
+- `/` has eight sections: the picture with the receipt that anybody can try to change; one request, three people; what everyone sees and what stays shielded; what a request adds and what is refused; for developers; what is proven; costs and limits; the close. No two sections in a row are composed alike. While no contract is deployed a line under the two ways in says so and leads to the evidence. The text that nobody can change is in the document only and in no script (`Kept`).
 - Without a deployment on chain the real pages say so (`DEPLOYED` is null, `NO_FACTORY`); nothing is hidden and nothing is simulated in its place.
 - The pinned deployment comes from `contracts/deployments/56.json`, before that from `predicted.json`, at build time. Once both exist the build compares them and stops when they differ.
 
@@ -32,13 +33,13 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 - A band at the top of every simulated page: "Simulation. No wallet, no money, no network." It does not scroll away and cannot be closed. The entry of the page hands it in (section 8), so it stands in the static HTML already. The page title starts with "Simulation:".
 - Every snapshot says `simulated`. A screen looks at that field where a hash would become a link: in the simulation it is text.
 - A request made in the simulation carries the reference prefix `[simulation] `. The real payment page refuses a request with it: otherwise a link copied out of the demo would be a real request, payable with real money. `/r` refuses a receipt with it, asks no service, and leads to `/demo/r`. On a simulated page, where the band says the same, the reference is shown without it (`shownReference`).
-- The simulated wallet window is drawn by the page inside a frame that says "Simulated wallet". It does not imitate the look of Noir Wallet. It asks: every connection, payment and settlement waits there for Approve or Decline (`src/demo/desk.ts`). While it asks, its question is the one card of it: the resting card keeps its place unseen. The question stands at the lower edge of the window, on a wide one over the column beside the sheet, and on `/demo/r` no wider than the first column of the sheet: the six checks stay in sight. The page has room at its end as high as the question, so that the focus never stands under it.
-- Once the payment on `/demo/pay` has come to its end, "Anyone checks" in the band is the one light place of it: the next press of the tour, to the receipt, where the settle waits. While the money waits, "Settle it as the payee" beside the sheet leads to the list.
+- The simulated wallet window is drawn by the page inside a frame that says "Simulated wallet". It does not imitate the look of Noir Wallet. It asks: every connection, payment and settlement waits there for Approve or Decline (`src/demo/desk.ts`). While it asks, its question is the one card of it: the resting card keeps its place unseen. The question stands at the lower edge of the window, on a wide one over the column beside the sheet, and on `/demo/r` no wider than the left column: the six checks stay in sight. The page has room at its end as high as the question, so that the focus never stands under it.
+- Once the payment on `/demo/pay` has come to its end, "Anyone checks" in the band is the one place of it that stands out: the next press of the tour, to the receipt, where the settle waits. While the money waits, "Settle it as the payee" beside the sheet leads to the list.
 - `/demo/new` opens with an example in its empty fields (`src/demo/hand.ts`), so that nobody needs an address at hand. What a person typed stays.
 - The simulated time runs at its own pace, eight minutes for a payment. `control.advance(ms)` moves it on and takes the timers of the sessions along (`src/ground/lapse.ts`), so a payment can be watched in seconds and every time on the screen still fits every other one.
 - A small control panel lets a judge choose what goes wrong (the price moves, the payer declines, the answer is lost, the bridge stands still, a refund). Each choice says in one line which rule it shows.
 - A page hears the storage of this browser from other tabs only. So whatever the stage itself puts there or takes away (a list of examples, a new start) ends with a new load of the page.
-- What the stage offers on an empty page (an example to open, a list to fill) stands in `beside`. The page keeps its own empty state.
+- What the stage offers on an empty page (an example to open, a list to fill) goes in as `offer` (section 8, "A page") and is the first thing to press there, in gold. The page keeps its own empty state, and its own main action is an outline button then. On `/demo/r` without a receipt the simulated wallet stands after the six checks.
 - The pages under `/demo` put the control of the simulation on `window.simulation`, in every build, for the drives. It reaches nothing but the simulation.
 
 ## 3. What each state shows
@@ -47,7 +48,7 @@ The words come from the notes of the sessions. The place of the main action hold
 
 ### `/pay`
 
-The terms are on the screen from the first moment, because they are in the link: amount, payee, reference, expiry. They, the row "Stays shielded" and the band stand there in every state but a refused link. Over the reference stands "Reference, written by the payee": it is the one text that a stranger wrote, and it can sound like the app.
+The terms are on the screen from the first moment, because they are in the link: amount, payee, reference, expiry. They, the row "Stays shielded" and the band stand there in every state but a refused link. That one gets a page of its own: what the page is for, why there is nothing to pay, and the picture of the pool without a claim about a payment. Over the reference stands "Reference, written by the payee": it is the one text that a stranger wrote, and it can sound like the app.
 
 Several rows of the table can be true at once: after a reload, a request that BNB Chain calls paid can have its payment on the screen. The first of these that applies gives the body and the main action:
 
@@ -101,7 +102,7 @@ Above the body stand, in this order, those that are there: `earlier`, the text o
 | `storage` is set, `pay: idle` | Its text | `STORAGE_OFF`, `STORAGE_WRITE`, `STORAGE_CHANGE`: **Try again** (`retry`). `STORAGE_UNREADABLE`, `TABS_OFF`: "Nothing can be paid from this browser" |
 | `storage` is set, any other `pay` | Its text above the payment; `STORAGE_COPY` beside the receipt link | unchanged |
 
-**The line under the main action.** An orange button is off as long as `blockers` is not empty. The line under it then says in a few words what the first one asks for; its whole text stands in the body, at the question it belongs to. For `TERMS`, `HISTORY_ACCEPT` and `BRIDGE_STILL` the line can be pressed and leads to the open tick. Without a blocker the line holds `Standing` (section 8).
+**The line under the main action.** The button that pays is off as long as `blockers` is not empty. The line under it then says in a few words what the first one asks for; its whole text stands in the body, at the question it belongs to. For `TERMS`, `HISTORY_ACCEPT` and `BRIDGE_STILL` the line can be pressed and leads to the open tick. Without a blocker the line holds `Standing` (section 8).
 
 | First blocker | Line |
 |---|---|
@@ -169,9 +170,9 @@ With `ownWindowOnly` the sentence `OWN_WINDOW.before` has a row of its own above
 | no state yet | its place, held | |
 | no state, and an `error` | Could not check | unknown |
 
-- "Expired" stands as a word beside the state once the expiry has passed. An entry shows when its state was read, and says so when a later reading failed.
+- Once the expiry has passed, the state says it with it: "Open, expired", "Part of it came, expired". An entry shows when its state was read, and says so when a later reading failed.
 - `error` of the list stands above it, also without entries, and then the page does not say that the list is empty. `unreadable`: its text, and the raw text to copy when there is one. When the list was read last stands above it in small type, with "Check again" (`refresh`).
-- Empty: what will stand here in one sentence, the way to `/new`, and the field of the next point, open, beside it or on a phone under it. No sheet: it would be louder than the list, and there is no request yet.
+- Empty: what will stand here in one sentence, the way to `/new`, and the field of the next point, open, beside it or on a phone under it. No sheet: it would be louder than the list, and there is no request yet. While `DEPLOYED` is null `Standing` stands under the way to `/new`, so that nobody learns it one page later.
 - "Add a request from its link", folded under the list: a field and a press (`addLink`), its note under the field. A payee needs it in the browser that has the wallet, and when the data of this one was cleared.
 - The sheet of the open request shows what was asked, what was settled, what waits, when it expires, since when it is in this list, the address of the request with "Valid on BNB Chain only", and the link with Copy. It stands in the document once, under its row on a phone and at the right on a desktop.
 - "Remove from this list" (`remove`) asks once more, and is not there while money waits. Unless the request is paid, or expired for longer than `LIMITS.bookAfterExpiryMs` with nothing received, the question says: "Whoever has the link can still pay this request. Keep the link: with it you can add the request again.", with "Copy the link" beside it.
@@ -193,7 +194,7 @@ On `/requests` and `/r`, by the part `Settle` of section 8. Money waits when `pe
 | `unclear` | The text; with a hash its link | **Settle to the payee** |
 
 - `settling` names the requests that the view is about: only these show it. Every other request shows `idle`, off while the view is `preparing`, `wallet` or `confirming`: "Another request is being settled".
-- The button for all stands above the list on `/requests` only when money waits in two requests or more. It takes the oldest `LIMITS.settleBatchMax`, and it is the one orange button outside the place of the main action. While it is there it is the main action of the page, and **Settle to the payee** on the open sheet is an outline button.
+- The button for all stands above the list on `/requests` only when money waits in two requests or more. It takes the oldest `LIMITS.settleBatchMax`, and it is the one gold button outside the place of the main action. While it is there it is the main action of the page, and **Settle to the payee** on the open sheet is an outline button.
 - From two requests in the list on, the place of that button is there before the money, with a sentence that says what it is for: no row moves when a reading finds something.
 - After `done`, `unclear` and every notice `/requests` calls `refresh()` and `/r` calls `check()`.
 
@@ -206,6 +207,7 @@ On `/requests` and `/r`, by the part `Settle` of section 8. Money waits when `pe
 - The mark of the headline: done for the four verdicts of a request that was paid in full, with "4 of 6 checks pass" under it when not all do; half full for `AWAITING_SETTLEMENT` and `PARTIALLY_PAID`; turning for `IN_PROGRESS` while the page looks again; refused for `REFUNDED`; for `NOT_VERIFIABLE` refused when the check in `why` failed, else "Could not check".
 - As long as `nextCheckAt` is set, the page looks again by itself: when, or "Looking now" once that time has come. The last result and its time stay until the new one is there. `IN_PROGRESS` without `nextCheckAt`: "This page has stopped looking", and the mark is the half full ring.
 - The state of the request on BNB Chain stands next to the verdict, also when the route no longer keeps its record. One exception: when all of the money waits and none was settled, the headline of `AWAITING_SETTLEMENT` says so, and the button is there for it. Then neither `why` nor the state stands beside the headline. The last check says what it found, as always.
+- The tick of the verdict is gold only when all six checks pass and nothing waits. Once the state on BNB Chain names the sum that moved, the part `Settle` does not repeat it and shows only its transaction.
 - The place of the main action is right under the terms, there only for settling, when money waits, and for `failed`. "Check again", "Copy the link", "Print or save as PDF" and "Try to cheat" are outline buttons. They stand above the checks on a narrow sheet, so that a phone has all of them before the six rows; the last one leads to the part under the sheet, without a change of the address.
 - "Try to cheat": change the amount in this receipt and check it again; the page runs the same checks on the changed receipt and shows which one refuses it. For this one part a page has a second session.
 
@@ -245,12 +247,14 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 
 - A press counts once: the second of a double click and a key that is held do nothing.
 - One main action. It keeps its place and its size through every state; the text around it changes.
-- Orange is a press after which a wallet is asked for something that becomes public: Pay from shielded ZEC, Pay 0.0701 ZEC, Ask the wallet anyway, Settle to the payee, and settling all that wait. Every other button is ink or outline, also those that lead back to the amount: Give this payment up, Back to the amount.
-- One thing, one word, on every page: the lists of section 3 and of `DIRECTION.md` section 2.
+- Gold is the main action that moves this payment on: Fix the terms, Connect Noir Wallet, Pay from shielded ZEC, Pay 0.0701 ZEC, Ask the wallet anyway, Copy the receipt link, Settle to the payee, Check the receipt. So is the way on where a page has nothing to act on yet: Get Noir Wallet, Copy the link, Request a payment, What this is, Take the example receipt, Fill the list with examples. At most one on a screen. A main action that only tries again or leads back is ivory on the plane of a field (`ink`): Try again, Give this payment up, Back to the amount. Every other button is an outline or plain. An error is never gold.
+- In the picture (`src/path`) light is what was verified. It stops at the first gate that has not passed, it leaves the pool only once a Zcash source (on `/pay`: the wallet) has said so, and nothing is lit on BNB Chain before the USDT is there. A gate that passed behind that point is gold by itself, without light between. On the landing page the picture of the example follows the view that is open.
+- The picture of the payment (`src/path`) shows what the page knows and nothing more: a gate opens when its check has passed or its step has happened. Its gates have the order of the picture, and the table of the six checks has the same order (`CHECK_GATES`). It is hidden from a screen reader, which hears one sentence instead.
+- One thing, one word, on every page: the lists of section 3 and of `design/v2/DIRECTION.md` section 2.
 - No layout shift: a value that is being read has its final width and height from the start. The route sends amounts with eight decimals, so 0.06920417 ZEC has to fit wherever 0.0692 ZEC does, from a window of 340 pixels on.
 - Every amount says its currency. Every time says its zone: "12:00 UTC" in the steps, with its day once that is another one, and "5 Jan 2027, 12:00 UTC" everywhere else. Every address is shown shortened with the whole one on request, except where a person must compare it: there it is whole, in groups.
 - Text that came with a link (the reference) is shown in the machine voice, never as a link or as markup.
-- "Not audited" and the state of the deployment stand where somebody commits money: at the main action of `/new` and `/pay`, once (`Standing`, section 8).
+- "Not audited" and the state of the deployment stand where somebody commits money: at the main action of `/new` and `/pay`, once (`Standing`, section 8). Whoever only arrives learns the state of the deployment in one line: under the ways in on `/`, on the empty `/requests`, and at the example of `/r`.
 - Colour is never the only carrier of a state. Keyboard path and focus are visible. A state change is announced once in a polite live region, in the word at the head of the sheet; a clock is not announced. The wallet step moves the focus to its text and brings it to the top of the window.
 - Reduced motion: nothing moves, every end state is reached at once.
 - On paper: a receipt is one page, on A4 also without margins and on Letter, and at most two across; black on white, with every address and the Zcash transaction id whole, and without buttons. What is only for the screen ("Try to cheat", what is folded, the navigation) is not printed.
@@ -260,10 +264,10 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 
 | Topic | Decision |
 |---|---|
-| Stack | React 19 and Vite 8, TypeScript, Tailwind v4 with our own tokens only (`--color-*: initial` and the same for type, radius, shadow). Motion is CSS. Dialogs, popovers and folded parts are the browser's own elements. The few drawings are our own, `uqr` makes the code, the fonts are self-hosted. No component library, no icon library, no motion library, no toasts: nothing in `DIRECTION.md` needs one. A library enters only with a use on a screen |
-| Bundles | One entry per page. At most 120 kB of JavaScript (gzip) before the first press on the landing page and 230 kB in total (raised from 200 on 2026-12-24: the example on that page is the whole receipt check, which is loaded only when somebody presses); at most 220 kB on any other real page; at most 270 kB, 275 in total, on a page of the simulation, which also holds the simulated wallet, route and chains (raised from 220 on 2026-12-24, when the finished pages were measured). Of the real pages only `/pay` holds the wallet adapter. The simulation is in `/demo/*` and, loaded at the first press, in the landing page; it runs the real adapter against a simulated wallet, and the policy keeps it from asking anyone. Pages of one world that ask the same services are built together, no others: so the code of a page does not even name a service that it may not ask. React alone is 68 kB (`spikes/09-ui-under-strict-policy`) |
+| Stack | React 19 and Vite 8, TypeScript, Tailwind v4 with our own tokens only (`--color-*: initial` and the same for type, radius, shadow). Motion is CSS. Dialogs, popovers and folded parts are the browser's own elements. The few drawings are our own, `uqr` makes the code, the fonts are self-hosted. No component library, no icon library, no motion library, no toasts: nothing in the direction needs one. A library enters only with a use on a screen |
+| Bundles | One entry per page. At most 120 kB of JavaScript (gzip) before the first press on the landing page and 230 kB in total (raised from 200 on 2026-12-24: the example on that page is the whole receipt check, which is loaded only when somebody presses; the arithmetic of `viem` that finds a public key again is left out there, because nothing on that page calls it); at most 220 kB on any other real page; at most 270 kB, 275 in total, on a page of the simulation, which also holds the simulated wallet, route and chains (raised from 220 on 2026-12-24, when the finished pages were measured). Of the real pages only `/pay` holds the wallet adapter. The simulation is in `/demo/*` and, loaded at the first press, in the landing page; it runs the real adapter against a simulated wallet, and the policy keeps it from asking anyone. Pages of one world that ask the same services are built together, no others: so the code of a page does not even name a service that it may not ask. React alone is 68 kB (`spikes/09-ui-under-strict-policy`) |
 | Static HTML | Every document is rendered at build time, so that the first paint needs no script. A page with a session is rendered in its neutral state: the frame, and places of the final size where values will stand. Classes only, no `style` prop: the policy refuses a `style` attribute in a document, and hydration does not put it back. A `style` prop set after hydration works |
-| Without its script | A page with a session says so in a `<noscript>` line, and when its script has not started after ten seconds, in a line that asks for a reload (`src/ground/late.css`). When the code of a page fails, a screen without any part of the kit stands in its place; on `/pay` it says to look at the wallet's activity before paying again |
+| Without its script | A page with a session says so in a `<noscript>` line, and when its script has not started after ten seconds, in a line that asks for a reload (`src/ground/late.css`). Before `start()` nothing changes gradually: Chrome would fade out over the first picture what is hidden from the start. When the code of a page fails, a screen without any part of the kit stands in its place; on `/pay` it says to look at the wallet's activity before paying again |
 | Translation | A browser may not translate a page that shows a session (`translate="no"`): a translation puts its own elements in place of the texts, React goes on changing the old ones, and the page would name an old amount. Every other page may be translated; the example on `/` carries the mark itself |
 | Between pages | A cross-document fade where the browser has it; nothing depends on it. Its one rule stands in a style element of the document, allowed by its SHA-256, because Chrome looks for it before it has read a style sheet |
 | Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts and images from the own origin only, and the one style element above; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `trusted-types 'none'`, `frame-ancestors 'none'` (header only); and `connect-src` for each page only what it asks (below). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
@@ -294,6 +298,7 @@ Who may be asked, by page. The browser enforces it, and the terms page prints it
 |---|---|---|---|
 | W1a | Ground: build, static HTML, policy, test server, session hooks, formats (section 8) | `apps/web/{vite.config.ts,vitest.config.ts,scripts,drives,test/ground}`, `src/{pages.ts,services.ts,render.tsx,entries,ground}` | the skeleton |
 | W1b | Kit: tokens, fonts, the parts of section 9, the page `/_kit` | `src/kit`, `src/styles`, `src/entries/kit.tsx`, `public`, `test/kit` | the skeleton |
+| W1d | The picture of a payment: model, drawing, labels, stills | `src/path`, `test/path`, `drives/path.ts` | W1b |
 | W1c | What two or more pages share (section 8, "Shared") | `src/shared`, `test/shared` | W1a, W1b |
 | W2 | Payee: `/new`, `/requests` | `src/payee` | W1 |
 | W3 | Payer: `/pay` | `src/pay` | W1 |
@@ -326,6 +331,7 @@ src/ground/
   late.css          the lines for a page whose script does not start
   deployment.ts     DEPLOYMENT, DEPLOYED (from contracts/deployments/56.json, before that predicted.json, at build time)
   links.ts          every address the app links to, inside and outside; navigationOf(page). REPOSITORY is null until the repository is public
+src/path/           <PaymentPath>: the picture of a payment, on a canvas; model.ts holds the scene, stills/ what stands there without a script
 src/example/        makeRequest, payRequest, settleRequests: examples made by the sessions over a simulated world
 src/demo/world.ts   demoWorld(): simulatedWorld() with wallets that ask; useDesk(): what they ask now
 scripts/
@@ -341,7 +347,7 @@ scripts/
 drives/
   harness.ts        devSite(), distSite(folder?), inChrome(), shot(); VITE_CACHE=<folder> for whoever drives next to others
   look.ts           pictures of a page
-  ground.ts, kit.ts what holds for every page, and for every part
+  ground.ts, kit.ts what holds for every page, and for every part; path.ts for the picture
 ```
 
 ```ts
@@ -376,6 +382,7 @@ interface PageProps {
   name: PageName;       // which document this is: navigation, title, simulated or not
   band?: ReactNode;     // the band of the simulation, over the head
   beside?: ReactNode;   // what a simulated page shows next to the sheet: the simulated wallet, the control panel
+  offer?: ReactNode;    // what a simulated page offers while this one is empty: an example, a list to fill
 }
 ```
 
@@ -386,7 +393,7 @@ The entry of `/demo/pay` gives the same `<PayPage>` a simulated world, the band 
 | Part | What it is | Used by |
 |---|---|---|
 | `PageFrame` | The kit's `Frame` with the navigation, the foot and the note of a page, from its name | every page |
-| `Standing` | The sentence about the contracts: not on BNB Chain yet and the way to the simulation (`DEPLOYED` is null), or not audited. Nothing in a simulated world. Left out on `/pay` where the reason is `NO_FACTORY`, which says the same | `/new`, `/pay` |
+| `Standing` | The sentence about the contracts: not on BNB Chain yet and the way to the simulation (`DEPLOYED` is null), or not audited. Nothing in a simulated world. Left out on `/pay` where the reason is `NO_FACTORY`, which says the same | `/new`, `/pay`, the empty `/requests` |
 | `Everyone` | The band of section 3 from `PublicFacts` | `/pay`, `/r`, `/` |
 | `stepsOf`, `headOf` | The five steps and the word at the head of the sheet, from the `sent` view of `pay` | `/pay`, `/` |
 | `SixChecks` | The checks of a receipt, running or done, with the exact words folded | `/r`, `/` |
@@ -401,24 +408,25 @@ The entry of `/demo/pay` gives the same `<PayPage>` a simulated world, the band 
 
 ## 9. The kit
 
-Look and motion: `design/v2/DIRECTION.md`. The list of parts is `src/kit/index.ts`, and `/_kit` shows each in every state. A part takes its words from the caller. The exceptions are words that belong to a part and would be repeated by every page: "Copied" and the sentence for copying by hand, "Copy the address", "Show the whole address", "Skip to content", "Menu", the name in the logo and "payee only" between the strokes.
+Look and motion: `design/v3/DIRECTION.md`. The list of parts is `src/kit/index.ts`, and `/_kit` shows each in every state. A part takes its words from the caller. The exceptions are words that belong to a part and would be repeated by every page: "Copied" and the sentence for copying by hand, "Copy the address", "Show the whole address", "Skip to content", "Menu", the name in the logo and "payee only" between the strokes.
 
 | Part | What it is |
 |---|---|
 | `Frame` | Skip link, head with logo and navigation, main, foot, the band of the simulation. Takes the items of the navigation |
 | `Beside` | Two columns: text or a list at the left, the sheet at the right. In a narrow window the sheet stands first |
 | `Sheet` | The sheet on its ground: title, mark or state, rows as children, the band under it |
-| `Row`, `Split` | One row of a sheet, parted by hairlines; two columns of a wide sheet, from a window of 1241 pixels on. A verdict stands above the two. Their rows meet or stand well apart for the titles of the checks: `drives/kit.ts places` measures it |
+| `Plain` | The same rows on the page itself, without a sheet around them: the terms beside the sheet that asks for something |
+| `Row` | One row, parted from the next by a hairline |
 | `Terms`, `Face` | The block with reference, amount, payee and expiry, the same in every view; the row the strokes run across, for any content. `crossed`: no, drawn, or being drawn |
 | `Fields`, `Field` | Label, hint, problem, one input: text, amount, address, date and time. `fixed` turns it into text in the same place. What `onLeave` does waits until the press that took the focus is over, so a problem never moves the button away from under it |
 | `Body` | The part of a sheet that changes with `view`. It keeps the focus inside, `takesFocus` gives it the focus, `room` gives it the height of the highest view |
 | `Action` | The place of the main action: one button, or a sentence. Under it one line; a reason why the button is off stands in its place |
-| `Band`, `NothingPublic` | The four public facts, each public (value) or not yet (when); the band of a request that nobody has paid |
+| `Band`, `NothingPublic` | The four public facts, each public (value) or not yet (when). One that becomes public while the page is open gathers out of points (`gather.ts`); the band of a request that nobody has paid |
 | `Strokes` | The two strokes, for the logo and for a request |
-| `Mark` | waiting, now (turns: this page waits for an answer), partway (stands still: it waits for a person), done, refused, unknown |
+| `Mark` | In ivory; the tick in gold when it is this payment. waiting, now (turns: this page waits for an answer), partway (stands still: it waits for a person), done, refused, unknown |
 | `Steps` | A list of steps with mark, word and time. The current one says its state in its own text, and the word of its mark is only heard |
-| `Checks` | The checks of a receipt: mark, what, expected, found, sources |
-| `Button` | ink, outline, text, public. As a link when it has an address. `busy` keeps the width, `off` says why, `offBy` names the text on the page that says it already |
+| `Checks` | The checks of a receipt, one row each: mark, what, who was asked, the word. It unfolds to expected, found and sources |
+| `Button` | gold, ink, outline, text (section 4). As a link when it has an address. `busy` keeps the width, `off` says why, `offBy` names the text on the page that says it already |
 | `Tick` | A checkbox with its sentence |
 | `Tabs`, `TabPanel` | Two to four views, with the keyboard behaviour of the ARIA pattern |
 | `Notice` | Mark, word, what happened, at most one action. For notes of the sessions |
@@ -429,6 +437,6 @@ Look and motion: `design/v2/DIRECTION.md`. The list of parts is `src/kit/index.t
 | `Code` | The QR code of a link, as one SVG path, with a text alternative |
 | `Holding` | The place of a value that is being read, in its final size: it takes a value of the same length, or the part that will show it |
 | `Facts` | A list of names and values: rows, columns, or one line |
-| `Token` | The marks of ZEC, USDT and BNB Chain: our own simple drawings, in ink |
+| `Token` | The marks of ZEC, USDT and BNB Chain: our own simple drawings, in ivory |
 
 A reason under a button stays under about 45 characters where it can: a longer one takes a second line on a phone. `/_kit` and `/_states` exist in the dev server only.

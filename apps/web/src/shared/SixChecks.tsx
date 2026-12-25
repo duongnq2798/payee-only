@@ -8,7 +8,8 @@ import { Folded } from '../kit/folded.tsx';
 import { Holding } from '../kit/holding.tsx';
 import { Machine } from '../kit/machine.tsx';
 import type { MarkState } from '../kit/mark.tsx';
-import { Row, Split } from '../kit/sheet.tsx';
+import { Row } from '../kit/sheet.tsx';
+import { CHECK_GATES } from '../path/model.ts';
 
 type Id = CheckWords['id'];
 interface Known {
@@ -16,7 +17,7 @@ interface Known {
   name: string;
 }
 
-const HEADS = { word: 'Result', what: 'Check', seen: 'Expected and found', expected: 'Expected:', found: 'Found:', source: 'Source' };
+const HEADS = { expected: 'Expected', found: 'Found', source: 'Source' };
 const RESULTS: Record<CheckWords['status'], [MarkState, string]> = {
   pass: ['done', 'Pass'],
   fail: ['refused', 'Failed'],
@@ -65,7 +66,7 @@ const named = (source: string): string => source.charAt(0).toUpperCase() + sourc
 const blank = (length: number): string => 'retina on a train in rain '.repeat(Math.ceil(length / 26)).slice(0, length).trim();
 const held = (length: number): ReactNode => <Holding name="Being checked" like={blank(length)} />;
 /** The place of a time, while an answer is waited for. */
-const NO_TIME = '\u00a0'.repeat(23);
+const NO_TIME = '\u00a0'.repeat(14);
 
 /** While they run. An answer is no result yet: the row says that it is there, and how long it took. */
 function runningOf(id: Id, asked: readonly Asked[]): Check {
@@ -93,26 +94,23 @@ function resultOf({ status, title, expected, found, sources }: CheckWords, known
   };
 }
 
+/** In the order in which the money comes through the gates of the picture (src/path): the picture and the rows say the same. */
+const inOrder = <T extends { id: Id }>(checks: readonly T[]): T[] => CHECK_GATES.flatMap((id) => checks.filter((c) => c.id === id));
+
 /** The six rows, whatever the check has come to. `null`: there is no snapshot yet, as in the static HTML. */
 export function checksOf(receipt: ReceiptSnapshot | null): Check[] {
-  const ids = Object.keys(CHECK_TITLES) as Id[];
   const check = receipt?.check;
   if (check?.at === 'done') {
     const known = receipt?.link.at === 'ok' ? [{ address: receipt.link.invoiceAddress, name: 'Address of this request' }, { address: receipt.link.terms.payee, name: "The payee's wallet" }] : [];
-    return check.words.checks.map((c) => resultOf(c, known));
+    return inOrder(check.words.checks).map((c) => resultOf(c, known));
   }
-  if (check?.at === 'failed') return ids.map((id) => ({ mark: 'unknown', word: 'Could not check', what: CHECK_TITLES[id], sources: [] }));
-  return ids.map((id) => runningOf(id, check?.at === 'running' ? check.asked : []));
+  if (check?.at === 'failed') return CHECK_GATES.map((id) => ({ mark: 'unknown', word: 'Could not check', what: CHECK_TITLES[id], sources: [] }));
+  return CHECK_GATES.map((id) => runningOf(id, check?.at === 'running' ? check.asked : []));
 }
-
-/** On a narrow sheet the source has a line of its own from the start: beside the word it would move with the length of both. */
-const PLACES = '@max-[40rem]:[&_.check-sources]:min-h-[1lh] @max-[40rem]:[&_.check-sources]:basis-full';
-/** There a check that passed says only what was found, so only that has its place while it is being checked. */
-const UNREAD = '@max-[40rem]:[&_.check-expected]:hidden';
 
 const Exact = ({ checks }: { checks: readonly CheckWords[] }) => (
   <ol className="grid gap-4 pb-2 text-small">
-    {checks.map((c) => (
+    {inOrder(checks).map((c) => (
       <li key={c.id}>
         <p className="font-medium">{c.title}</p>
         <Machine>{`Expected: ${c.exact.expected}`}</Machine>
@@ -122,27 +120,24 @@ const Exact = ({ checks }: { checks: readonly CheckWords[] }) => (
   </ol>
 );
 
-interface SixChecksProps {
-  receipt: ReceiptSnapshot | null;
-  /** The rows at the left of the checks, on a sheet as wide as the page. */
-  side?: ReactNode;
+/** The state of each gate of the picture. `waiting`: this check has no result yet. */
+export function gatesOf(receipt: ReceiptSnapshot | null): Record<Id, CheckWords['status'] | 'waiting'> {
+  const check = receipt?.check;
+  const status = (id: Id): CheckWords['status'] | 'waiting' =>
+    check?.at === 'done' ? (check.words.checks.find((c) => c.id === id)?.status ?? 'waiting') : check?.at === 'failed' ? 'unavailable' : 'waiting';
+  return Object.fromEntries(CHECK_GATES.map((id) => [id, status(id)])) as Record<Id, CheckWords['status'] | 'waiting'>;
 }
 
 /** The checks of a receipt as rows of its sheet, with whom the reader trusts under them, and folded the library's own words. */
-export function SixChecks({ receipt, side }: SixChecksProps) {
+export function SixChecks({ receipt }: { receipt: ReceiptSnapshot | null }) {
   const check = receipt?.check;
   const done = check?.at === 'done' ? check : null;
-  const checks = (
-    <div className={`${PLACES} ${done || check?.at === 'failed' ? '' : UNREAD}`}>
-      <Checks name="Six checks on public data" heads={HEADS} checks={checksOf(receipt)} />
-    </div>
-  );
   return (
     <>
-      {side ? <Split side={side}>{checks}</Split> : checks}
+      <Checks name="Six checks on public data" heads={HEADS} checks={checksOf(receipt)} />
       {check?.at !== 'failed' && (
         <Row>
-          <p className="max-w-text text-small text-ink-2">{done ? done.result.trust.statement : <Holding name="Being checked" like={blank(receipt?.simulated ? 152 : 175)} />}</p>
+          <p className="max-w-text text-small text-ink-2">{done ? done.result.trust.statement : <Holding name="Being checked" like={blank(receipt?.simulated ? 165 : 190)} />}</p>
           <div className="min-h-11">
             {done && (
               <Folded title="The exact words of the check">

@@ -90,7 +90,7 @@ function Cheating({ original, world }: { original: Original; world: WorldValue }
   );
 }
 
-export function ReceiptPage({ name, band, beside }: PageProps) {
+export function ReceiptPage({ name, band, beside, offer }: PageProps) {
   const world = useWorld();
   const hash = useHash();
   const refused = useMemo(() => {
@@ -113,6 +113,7 @@ export function ReceiptPage({ name, band, beside }: PageProps) {
       name={name}
       band={band}
       beside={beside}
+      offer={offer}
       receipt={receipt}
       paste={pasting ? paste : null}
       last={last}

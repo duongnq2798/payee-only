@@ -1,28 +1,33 @@
 import type { ReactNode } from 'react';
-import { Holding, InPlace, Mark, Row, type MarkState } from '../kit/index.ts';
+import { Holding, InPlace, Mark, type MarkState } from '../kit/index.ts';
 import { Drawing } from '../kit/mark.tsx';
 import type { ReceiptView } from './view.ts';
 
 /** As long as the verdict of a receipt that passes. Its own words would stand in the document before anything is known. */
 const USUAL = 'The payment is being checked now';
 
+/** The verdict of the page is its largest type. */
+const LARGE = 'text-section min-[40rem]:text-headline print:text-section';
+
 interface SaidProps {
   mark: MarkState;
   headline: ReactNode;
   /** The step of the type scale. What is no result yet speaks more quietly. */
-  size?: 'text-section' | 'text-title';
+  size?: typeof LARGE | 'text-section' | 'text-title';
+  /** The tick is gold only where nothing is left open: with 4 of 6 checks it is ivory. */
+  gold?: boolean;
   /** No heading where it only keeps the place of the one that is read. */
   heading: 'h2' | 'p';
   children?: ReactNode;
 }
 
-/** A verdict in the size of a section, with its mark, and under it what it rests on. */
-export const Said = ({ mark, headline, size = 'text-section', heading: Heading, children }: SaidProps) => (
-  <div className={`flex gap-3 ${size} [&>.mark]:my-[calc((1lh-0.8em)/2)] [&>.mark]:block-[0.8em] [&>.mark]:inline-[0.8em]`}>
-    <Drawing state={mark} />
+/** A verdict with its mark, and under it what it rests on. */
+export const Said = ({ mark, headline, size = 'text-section', gold = mark === 'done', heading: Heading, children }: SaidProps) => (
+  <div className={`flex gap-3 max-[19.99rem]:block ${size} [&>.mark]:my-[calc((1lh-0.7em)/2)] [&>.mark]:block-[0.7em] [&>.mark]:inline-[0.7em]`}>
+    <Drawing state={mark} gold={gold} />
     <div className="min-w-0 flex-1">
       <Heading>{headline}</Heading>
-      <div className="grid gap-1 pt-1 text-body [letter-spacing:0]">{children}</div>
+      <div className="grid gap-1 pt-2 text-body [letter-spacing:0]">{children}</div>
     </div>
   </div>
 );
@@ -39,57 +44,54 @@ const Reasons = ({ view: { verdict, next } }: { view: ReceiptView }) => (
   </>
 );
 
-/** The headline with its mark and its reason, and beside it what BNB Chain says about the request, unless the headline says that. */
+/** The headline with its mark and its reason. While the page checks again, the place of the last one is kept. */
 export function VerdictRow({ view, before }: { view: ReceiptView; before: ReceiptView | null }) {
   const { verdict, head } = view;
-  const isOver = verdict !== null && head.word !== 'Checking';
-  // While the page checks again, nothing comes that the last result did without.
-  const chain = head.word === 'Checking' && before?.chain === 'said' ? 'said' : view.chain;
   const said = (
-    <Said mark={verdict?.mark ?? 'waiting'} headline={verdict?.headline ?? <Holding name="Not checked yet" like={USUAL} />} heading="h2">
+    <Said size={LARGE} mark={verdict?.mark ?? 'waiting'} gold={verdict?.mark === 'done' && !verdict.tally} headline={verdict?.headline ?? <Holding name="Not checked yet" like={USUAL} />} heading="h2">
       <Reasons view={view} />
     </Said>
   );
+  if (verdict !== null && head.word !== 'Checking') return said;
   return (
-    <Row>
-      <div className={`grid gap-x-12 gap-y-4 @min-[56rem]/sheet:grid-cols-[minmax(0,1fr)_16rem] ${chain === 'said' ? 'print:grid-cols-1' : ''}`}>
-        {isOver ? (
-          said
-        ) : (
-          <InPlace
-            room={
-              <Said mark="done" headline={before?.verdict?.headline ?? USUAL} heading="p">
-                {before && <Reasons view={before} />}
-              </Said>
-            }
-          >
-            {said}
-          </InPlace>
-        )}
-        {chain !== 'said' && (
-          <div className="grid content-start gap-1 text-small print:gap-0 @min-[56rem]/sheet:pt-3">
-            <p className="text-ink-2">This request on BNB Chain</p>
-            {chain ? (
-              <>
-                <p>
-                  <Mark state={chain.mark}>{chain.word}</Mark>
-                </p>
-                <p>{chain.text}</p>
-                {chain.limit && <p className="text-ink-2">{chain.limit}</p>}
-              </>
-            ) : (
-              <>
-                <p>
-                  <Holding name="Being read" like="Being read" />
-                </p>
-                <p>
-                  <Holding name="Being read" like="The state of it is being read" />
-                </p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </Row>
+    <InPlace
+      room={
+        <Said size={LARGE} mark="done" headline={before?.verdict?.headline ?? USUAL} heading="p">
+          {before && <Reasons view={before} />}
+        </Said>
+      }
+    >
+      {said}
+    </InPlace>
+  );
+}
+
+/** What BNB Chain says about the request, unless the headline says that. It is no part of the verdict. */
+export function ChainRow({ view, before }: { view: ReceiptView; before: ReceiptView | null }) {
+  // While the page checks again, nothing comes that the last result did without.
+  const chain = view.head.word === 'Checking' && before?.chain === 'said' ? 'said' : view.chain;
+  if (chain === 'said') return null;
+  return (
+    <div className="receipt-chain">
+      <p className="text-ink-2">This request on BNB Chain</p>
+      {chain ? (
+        <>
+          <p>
+            <Mark state={chain.mark}>{chain.word}</Mark>
+          </p>
+          <p>{chain.text}</p>
+          {chain.limit && <p className="text-ink-2">{chain.limit}</p>}
+        </>
+      ) : (
+        <>
+          <p>
+            <Holding name="Being read" like="Being read" />
+          </p>
+          <p>
+            <Holding name="Being read" like="The state of it is being read" />
+          </p>
+        </>
+      )}
+    </div>
   );
 }

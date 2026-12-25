@@ -1,5 +1,5 @@
 // The numbers of the landing page are written once more in the files of the repository. Both have to say the same.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { LIMITS } from '@payeeonly/session';
 import { expect, test } from 'vitest';
 import * as facts from '../../src/landing/facts.ts';
@@ -35,6 +35,16 @@ test('the code is the code of the examples and of the command', () => {
   const cli = file('packages/verify-cli/README.md');
   for (const line of [...facts.BUILD, facts.VERIFY]) expect(cli).toContain(line);
   for (const [code, meaning] of facts.EXIT_CODES) expect(cli).toMatch(new RegExp(`\\| ${code} \\| ${meaning.split(/[:,]/)[0]}`));
+});
+
+test('every payment on the page passed our verifier, and README.md names it', () => {
+  const verified = readdirSync(new URL('../../../../evidence/g1', import.meta.url)).filter((name) => name.startsWith('verify-'));
+  expect(verified.toSorted()).toEqual(facts.PAYMENTS.map((p) => `verify-${p.zcashTxid}.json`).toSorted());
+  for (const p of facts.PAYMENTS) {
+    const evidence = file(`evidence/g1/verify-${p.zcashTxid}.json`);
+    for (const said of ['PAID_ON_TIME_SHIELDED', p.settledIn]) expect(evidence).toContain(said);
+    for (const id of [p.zcashTxid, p.settledIn]) expect(README).toContain(id);
+  }
 });
 
 test('the method of the survey is where the page says', () => expect(existsSync(new URL(`../../../../${facts.SURVEY.method}`, import.meta.url))).toBe(true));

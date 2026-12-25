@@ -1,47 +1,97 @@
 // What a request adds to what wallets do already. Nothing beyond research/evidence/wallet-payments-2026-12-23.md.
+import type { ReactNode } from 'react';
+import { inUsdt, shortHex, usdt } from '../ground/format.ts';
+import { Strokes } from '../kit/index.ts';
+import { Drawing } from '../kit/mark.tsx';
+import { CHECKS, FIRST, PAID } from './first.ts';
+import { TYPED } from './run.ts';
 import { Section } from './Section.tsx';
 
-const HALVES: ReadonlyArray<{ title: string; who: string; rows: ReadonlyArray<[name: string, text: string]> }> = [
+/** The three things of the example: its terms, what `invoices(id)` of the contract answers, and its verdict. A function: Kept.tsx. */
+const adds = (): ReadonlyArray<{ name: string; text: string; thing: ReactNode }> => [
   {
-    title: 'The wallet',
-    who: "The payer's half",
-    rows: [
-      ['Shielded ZEC to pay from', 'Zodl and Noir Wallet hold it, and swap from it.'],
-      ['An exact amount', 'In Zodl the payer types it, and the address it goes to.'],
-      ['A line in a list', 'Zodl shows the payer each payment, with a note.'],
-    ],
+    name: 'Terms that nobody can change',
+    text: 'Amount, payee, expiry and reference make the address. One cent more is another address.',
+    thing: (
+      <>
+        <p className="chain-name">
+          Request <Strokes />
+        </p>
+        <p className="font-mono text-small">{TYPED.reference}</p>
+        <p className="chain-large">
+          {usdt(FIRST.amount)} <small>USDT</small>
+        </p>
+        <p className="font-mono text-small">
+          <span aria-hidden="true">→ </span>
+          {shortHex(FIRST.address)}
+        </p>
+      </>
+    ),
   },
   {
-    title: 'The request',
-    who: "The payee's half",
-    rows: [
-      ['Terms that nobody can change', 'Amount, payee, expiry and reference make the address. One cent more is another address.'],
-      ['A record that a contract can read', 'BNB Chain keeps what was paid for which request.'],
-      ['A receipt that a third person can check', 'It rests on public data, not on our word.'],
-    ],
+    name: 'A record that a contract can read',
+    text: 'BNB Chain keeps what was paid for which request.',
+    thing: (
+      <>
+        <p className="chain-name">Record on BNB Chain</p>
+        <dl className="chain-record">
+          <div>
+            <dt>totalPaid</dt>
+            <dd>{inUsdt(FIRST.amount)}</dd>
+          </div>
+          <div>
+            <dt>settlements</dt>
+            <dd>1</dd>
+          </div>
+        </dl>
+      </>
+    ),
+  },
+  {
+    name: 'A receipt that a third person can check',
+    text: 'It rests on public data, not on our word.',
+    thing: (
+      <>
+        <p className="chain-name">Receipt</p>
+        <p className="chain-verdict">{PAID.headline}</p>
+        <p className="chain-checks">
+          {CHECKS.map((check) => (
+            <Drawing key={check} state="done" gold />
+          ))}
+          <span>
+            {CHECKS.length} of {CHECKS.length} pass
+          </span>
+        </p>
+      </>
+    ),
   },
 ];
 
 export const Adds = () => (
-  <Section title="What a request adds" lead="Zodl and Noir Wallet already let a payer pay from shielded ZEC, exact amounts included. A request brings the other half.">
-    <div className="grid rounded-sheet bg-sheet min-[48rem]:grid-cols-2 min-[48rem]:grid-rows-[repeat(4,auto)]">
-      {HALVES.map(({ title, who, rows }, half) => (
-        <div key={title} className={`p-4 min-[29rem]:p-6 min-[48rem]:row-span-4 min-[48rem]:grid min-[48rem]:grid-rows-subgrid ${half === 1 ? 'border-t border-line-sheet min-[48rem]:border-t-0 min-[48rem]:border-l' : ''}`}>
-          <div className="pb-4">
-            <p className="text-small text-ink-2">{who}</p>
-            <h3 className="text-title">{title}</h3>
+  <Section
+    id="adds"
+    className="stacked"
+    title="What a request adds"
+    lead={
+      <>
+        <p>Zodl and Noir Wallet already let a payer pay from shielded ZEC, exact amounts included. A request brings the payee's half.</p>
+        <p className="mt-2 text-small text-ink-2">What the wallets do was read on their public pages on 23 December 2026.</p>
+      </>
+    }
+  >
+    <p className="chain-example">
+      <span className="instrument-chip">Example</span>
+    </p>
+    <ol className="chain">
+      {adds().map(({ name, text, thing }) => (
+        <li key={name}>
+          <div className="chain-thing" translate="no">
+            {thing}
           </div>
-          <dl className="min-[48rem]:row-span-3 min-[48rem]:grid min-[48rem]:grid-rows-subgrid">
-            {rows.map(([name, text]) => (
-              <div key={name} className="border-t border-line-sheet py-3">
-                <dt className="font-medium">{name}</dt>
-                <dd className="text-ink-2">{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+          <h3>{name}</h3>
+          <p className="text-ink-2">{text}</p>
+        </li>
       ))}
-    </div>
-    <p className="mt-3 text-small text-ink-2">What the wallets do was read on their public pages on 23 December 2026.</p>
+    </ol>
   </Section>
 );

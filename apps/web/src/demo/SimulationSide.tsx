@@ -10,7 +10,7 @@ import { sideOf, type SideView } from './view.ts';
 import { Wallet } from './Wallet.tsx';
 import { useStage } from './world.ts';
 
-type Actions = Pick<Stage, 'trouble' | 'goOn' | 'example' | 'startOver'> & { answer: (approved: boolean) => void };
+type Actions = Pick<Stage, 'trouble' | 'goOn' | 'startOver'> & { answer: (approved: boolean) => void };
 
 interface SideProps {
   view: SideView;
@@ -20,20 +20,10 @@ interface SideProps {
 
 const toPage = passesOn(() => document.getElementById('main'));
 
-export function SideScreen({ view: { wallet, wait, settle, offer, troubles, on }, actions }: SideProps) {
+export function SideScreen({ view: { wallet, wait, settle, troubles, on }, actions }: SideProps) {
   const does = (act: (a: Actions) => void) => () => void (actions && act(actions));
   return (
-    <div className="grid gap-6">
-      {offer && (
-        <div className="grid gap-3">
-          <p className="max-w-text">{offer.failed ?? offer.says}</p>
-          <p>
-            <Button kind="outline" busy={offer.busy} busyWord="Making it" onPress={does((a) => void a.example())}>
-              {offer.press}
-            </Button>
-          </p>
-        </div>
-      )}
+    <div className="simulation">
       <Wallet view={wallet} answer={(approved) => actions?.answer(approved)} />
       {wait && (
         <div ref={toPage} className="grid gap-3">

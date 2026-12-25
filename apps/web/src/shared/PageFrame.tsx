@@ -27,10 +27,11 @@ export const PageFrame = ({ name, band, bleed, children }: PageFrameProps) => (
   <Frame
     home={pathOf('index')}
     navigation={navigationOf(name)}
-    action={name === 'index' && <Button href={WAYS_IN[0].href}>{WAYS_IN[0].text}</Button>}
+    action={name === 'index' && <Button kind="outline" href={WAYS_IN[0].href}>{WAYS_IN[0].text}</Button>}
     band={band}
     foot={footOf(name)}
-    note={NAME}
+    // The landing page ends with this sentence, under the strokes themselves.
+    note={name !== 'index' && NAME}
     bleed={bleed}
   >
     {children}

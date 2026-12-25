@@ -43,7 +43,8 @@ function useWindow(asks: boolean) {
   return place;
 }
 
-const Title = () => <p className="text-small text-ink-2">{TITLE}</p>;
+/** Dark on ivory, as the band over the page: what is ivory belongs to the simulation and not to the page. */
+const Title = () => <p className="simulated-name">{TITLE}</p>;
 
 /**
  * The place of the question: in the window, wherever the page stands, because a sheet can be longer than the window. In a
@@ -51,7 +52,7 @@ const Title = () => <p className="text-small text-ink-2">{TITLE}</p>;
  * over the first column of the sheet, so that the six checks beside it stay in sight.
  */
 const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-1 min-[60rem]:bottom-4 min-[60rem]:px-frame';
-const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-3 [@media(max-height:30rem)]:max-h-[calc(100dvh-7rem)] min-[60rem]:rounded-sheet min-[60rem]:border min-[60rem]:px-4';
+const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-4 [@media(max-height:30rem)]:max-h-[calc(100dvh-7rem)] min-[60rem]:rounded-plane min-[60rem]:border min-[60rem]:px-6';
 const HALF = 'min-[60rem]:max-h-[80dvh] min-[60rem]:max-w-[calc(50%-1.5rem)]';
 const SLIM = 'min-[60rem]:max-w-[27rem]';
 const RISES = 'transition-transform duration-240 starting:translate-y-[calc(100%+1rem)]';
@@ -63,16 +64,16 @@ export function Wallet({ view, answer }: { view: WalletView; answer: (approved: 
   return (
     <section aria-label={TITLE}>
       {/* While it asks, the question is the wallet. The place of this card is kept, so that nothing moves. */}
-      <div className={`rounded-sheet border border-dashed border-ink p-4 ${asks ? 'invisible' : ''}`}>
+      <div className={`rounded-plane border border-dashed border-ink-2 p-4 ${asks ? 'invisible' : ''}`}>
         <Title />
-        <p>{view.says}</p>
+        <p className="pt-2">{view.says}</p>
       </div>
       {asks && (
         <div className={PLACE}>
-          <div ref={place} tabIndex={-1} className={`${CARD} ${view.slim ? SLIM : HALF} ${RISES}`}>
+          <div ref={place} tabIndex={-1} className={`simulated ${CARD} ${view.slim ? SLIM : HALF} ${RISES}`}>
             <div>
               <Title />
-              <h2 className="text-title">{view.asks}</h2>
+              <h2 className="pt-2 text-title">{view.asks}</h2>
             </div>
             {/* The name over the value: an address then breaks into the same rows as on the sheet. */}
             {view.facts.length > 0 && (

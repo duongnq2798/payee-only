@@ -1,5 +1,5 @@
-// The sheet of the hero as rules: from what the visitor typed and what the example has come to, to what stands on the sheet
-// and what its one button does. Hero.tsx draws it, useHero.ts keeps it. Nothing here knows the sessions: look.ts and play.ts
+// The running sheet as rules: from what the visitor typed and what the example has come to, to what stands on the sheet
+// and what its one button does. Example.tsx draws it, useRun.ts keeps it. Nothing here knows the sessions: look.ts and play.ts
 // do, and both come later.
 import type { Address } from 'viem';
 import type { Cell } from '../shared/Everyone.tsx';
@@ -55,7 +55,7 @@ export interface Played {
   receipt: ShownReceipt | null;
 }
 
-export interface HeroSnapshot extends Played {
+export interface RunSnapshot extends Played {
   view: ViewId;
   typed: Typed;
   /** Null: something was typed, and the rules are still on their way to this page. */
@@ -70,7 +70,7 @@ export interface HeroSnapshot extends Played {
 }
 
 export type Press = 'fix' | 'pay' | 'check' | 'again' | 'retry';
-export interface HeroView {
+export interface RunView {
   title: string;
   state: Shown | null;
   /** Under each field, once it may be said. */
@@ -80,15 +80,15 @@ export interface HeroView {
 
 const settled = ({ pay }: Played): boolean => pay?.sent?.settled === true;
 
-function actionOf(s: HeroSnapshot): HeroView['action'] {
+function actionOf(s: RunSnapshot): RunView['action'] {
   if (s.failed) return { press: 'retry', text: 'Try again', kind: 'ink', busy: null };
-  if (s.crossed === 'no') return { press: 'fix', text: 'Fix the terms', kind: 'ink', busy: s.looked === null ? 'Checking' : null };
+  if (s.crossed === 'no') return { press: 'fix', text: 'Fix the terms', kind: 'gold', busy: s.looked === null ? 'Checking' : null };
   if (s.view === 'anyone') return { press: 'again', text: 'Start again', kind: 'outline', busy: s.receipt?.done ? null : 'Checking' };
-  if (settled(s)) return { press: 'check', text: 'Check the receipt', kind: 'ink', busy: null };
-  return { press: 'pay', text: 'Pay from shielded ZEC', kind: 'public', busy: s.paying ? 'Paying' : null };
+  if (settled(s)) return { press: 'check', text: 'Check the receipt', kind: 'gold', busy: null };
+  return { press: 'pay', text: 'Pay from shielded ZEC', kind: 'gold', busy: s.paying ? 'Paying' : null };
 }
 
-function headOf(s: HeroSnapshot): Pick<HeroView, 'title' | 'state'> {
+function headOf(s: RunSnapshot): Pick<RunView, 'title' | 'state'> {
   const title = s.view === 'anyone' ? 'Receipt' : s.crossed === 'no' ? 'New request' : 'Request';
   if (s.failed) return { title, state: { mark: 'unknown', word: 'Could not load' } };
   if (s.view === 'payee') return { title, state: s.crossed === 'no' ? null : { mark: 'done', word: 'Terms fixed' } };
@@ -99,7 +99,7 @@ function headOf(s: HeroSnapshot): Pick<HeroView, 'title' | 'state'> {
 }
 
 /** What is read out when it changes: the word at the head of the sheet, and with the receipt its verdict. */
-export function saidOf(s: HeroSnapshot): string | null {
+export function saidOf(s: RunSnapshot): string | null {
   const word = headOf(s).state?.word ?? null;
   if (s.failed) return word;
   if (s.view === 'payee') return s.crossed === 'drawing' ? word : null;
@@ -107,7 +107,7 @@ export function saidOf(s: HeroSnapshot): string | null {
   return s.receipt?.done ? `${word}. ${s.receipt.done.headline}` : null;
 }
 
-export const heroView = (s: HeroSnapshot): HeroView => ({
+export const runView = (s: RunSnapshot): RunView => ({
   ...headOf(s),
   problems: s.said && s.crossed === 'no' && s.looked ? s.looked.problems : {},
   action: actionOf(s),

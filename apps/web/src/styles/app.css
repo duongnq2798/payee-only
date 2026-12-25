@@ -1,8 +1,13 @@
 /* Tailwind with our own tokens only: a class for a colour, a size, a space or a radius that is not in this file does not
-   exist. What each token is for: design/v2/DIRECTION.md section 3. */
+   exist. What each token is for: design/v3/DIRECTION.md section 2. */
 @import 'tailwindcss' source('../');
 @import './fonts.css';
 @import './parts.css';
+@import './path.css';
+@import './landing.css';
+@import './pay.css';
+@import './receipt.css';
+@import './payee.css';
 
 @theme static {
   --color-*: initial;
@@ -24,35 +29,42 @@
   --spacing-*: initial;
   --spacing: initial;
 
-  --color-ground: #eeeeeb;
-  --color-ground-2: #e1e1dd;
-  --color-sheet: #ffffff;
-  --color-ink: #1c1d1f;
-  --color-ink-2: #5c5e62;
-  --color-line: #d4d4cf;
-  --color-line-sheet: #e2e2df;
-  --color-public: #c2501b;
-  --color-on-public: #ffffff;
+  --color-ground: #0b0b09;
+  --color-ground-2: #12120f;
+  --color-sheet: #181815;
+  --color-field: #22221d;
+  --color-ink: #f4f2ea;
+  --color-ink-2: #aaa79c;
+  --color-line: #2b2b25;
+  --color-line-sheet: #34342d;
+  --color-gold: #efdb8a;
+  --color-on-gold: #0b0b09;
+  --color-gold-deep: #54491f;
+  /* The modules of BNB Chain in the picture of the path: upper side, front, side. */
+  --color-block-top: #57574b;
+  --color-block-front: #38382f;
+  --color-block-side: #282822;
 
-  --font-sans: 'Chivo', 'Chivo on Arial', 'Chivo on Roboto', system-ui, sans-serif;
-  --font-mono: 'Chivo Mono', 'Chivo Mono on Consolas', 'Chivo Mono on Menlo', 'Chivo Mono on Courier', monospace;
+  --font-sans: 'Host Grotesk', 'Host Grotesk on Arial', 'Host Grotesk on Roboto', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'JetBrains Mono on Consolas', 'JetBrains Mono on Menlo', 'JetBrains Mono on Courier', monospace;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
+  --font-weight-strong: 600;
 
   /* The steps grow in a straight line between a window of 390 and one of 1440 pixels. In rem, so that the reader's own
      text size counts. */
-  --text-headline: clamp(2.375rem, 1.8179rem + 2.2857vw, 3.875rem);
-  --text-headline--line-height: calc(1em + 0.25rem);
-  --text-headline--letter-spacing: -0.035em;
-  --text-headline--font-weight: 400;
-  --text-section: clamp(1.875rem, 1.5036rem + 1.5238vw, 2.875rem);
-  --text-section--line-height: calc(1em + 0.375rem);
-  --text-section--letter-spacing: -0.03em;
-  --text-section--font-weight: 400;
-  --text-amount: clamp(2.25rem, 1.9714rem + 1.1429vw, 3rem);
+  --text-headline: clamp(2.5rem, 1.6643rem + 3.4286vw, 4.75rem);
+  --text-headline--line-height: calc(1em + 0.125rem);
+  --text-headline--letter-spacing: -0.045em;
+  --text-headline--font-weight: 500;
+  --text-section: clamp(2rem, 1.5357rem + 1.9048vw, 3.25rem);
+  --text-section--line-height: calc(1em + 0.25rem);
+  --text-section--letter-spacing: -0.04em;
+  --text-section--font-weight: 500;
+  --text-amount: clamp(2.5rem, 1.9429rem + 2.2857vw, 4rem);
   --text-amount--line-height: calc(1em + 0.25rem);
-  --text-amount--letter-spacing: -0.03em;
-  --text-amount--font-weight: 400;
+  --text-amount--letter-spacing: -0.04em;
+  --text-amount--font-weight: 500;
   --text-lead: clamp(1.125rem, 1.0786rem + 0.1905vw, 1.25rem);
   --text-lead--line-height: 1.5;
   --text-lead--font-weight: 400;
@@ -86,12 +98,17 @@
   --container-page: 80rem;
   --container-text: 32rem;
 
-  --radius-sheet: 0.375rem;
-  --radius-ground: 0.625rem;
+  /* A field and a button, a plane inside a sheet, a sheet, and the plane that a sheet lies on. */
+  --radius-field: 0.5rem;
+  --radius-plane: 0.75rem;
+  --radius-sheet: 1.25rem;
+  --radius-ground: 1.25rem;
   --radius-full: 624rem;
 
-  /* The one flat edge under something that floats. */
-  --shadow-float: 0 3px 0 0 var(--color-ink);
+  /* Light from above: a hairline on the upper edge. What floats also has an edge all around, and keeps the light from what
+     lies under it. */
+  --shadow-light: inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 8%, transparent);
+  --shadow-float: 0 0 0 1px var(--color-line-sheet), inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 8%, transparent), 0 1rem 3rem 0 color-mix(in srgb, var(--color-ground) 85%, transparent);
 
   --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
   --default-transition-timing-function: var(--ease-move);
@@ -105,8 +122,10 @@
 
 @layer base {
   html {
-    color-scheme: light;
+    color-scheme: dark;
     accent-color: var(--color-ink);
+    /* Otherwise the type draws the 0x of an address, with a digit behind it, as a sign of multiplication. */
+    font-variant-ligatures: no-contextual;
     background: var(--color-ground);
     /* What a sticky band covers is not where a link or the focus should end. */
     scroll-padding-top: 5rem;
@@ -132,15 +151,15 @@
 
   ::selection {
     background: var(--color-ink);
-    color: var(--color-sheet);
+    color: var(--color-ground);
   }
 
-  /* Two rings, white inside ink: one of them is seen on every colour we have. The radius is for what has none itself. */
+  /* Two rings, dark inside ivory: one of them is seen on every colour we have. The radius is for what has none itself. */
   :focus-visible {
-    border-radius: var(--radius-sheet);
+    border-radius: var(--radius-field);
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--color-sheet);
+    box-shadow: 0 0 0 2px var(--color-ground);
   }
   /* A text that a script gives the focus, so that it is read next, is no control and must not look like a field. */
   [tabindex='-1']:not([role='tab']):focus-visible {

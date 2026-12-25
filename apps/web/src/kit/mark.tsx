@@ -1,4 +1,4 @@
-// The marks of the states (design/v2/DIRECTION.md section 5). Each is one shape in one colour with its tick or bar cut out,
+// The marks of the states (design/v3/DIRECTION.md section 5). Each is one shape in one colour with its tick or bar cut out,
 // so it stands on every ground.
 import type { ReactNode } from 'react';
 
@@ -30,17 +30,18 @@ const SHAPES: Record<MarkState, ReactNode> = {
   ),
 };
 
-/** Only the drawing: for a part of the kit that writes the word elsewhere in its row. `name` says it where it is not written. */
-export const Drawing = ({ state, name }: { state: MarkState; name?: string }) => (
-  <svg className="mark" viewBox="0 0 18 18" width="18" height="18" {...(name === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })}>
+/** Only the drawing: for a part of the kit that writes the word elsewhere in its row. `name` says it where it is not written.
+ *  `gold` is for the disc with a tick that says something of this payment; in Steps and Checks it is gold by itself. */
+export const Drawing = ({ state, name, gold }: { state: MarkState; name?: string; gold?: boolean }) => (
+  <svg className="mark" data-state={state} data-gold={gold || undefined} viewBox="0 0 18 18" width="18" height="18" {...(name === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })}>
     {SHAPES[state]}
   </svg>
 );
 
 /** A mark with its word. */
-export const Mark = ({ state, children }: { state: MarkState; children: ReactNode }) => (
+export const Mark = ({ state, gold, children }: { state: MarkState; gold?: boolean; children: ReactNode }) => (
   <span className="mark-word">
-    <Drawing state={state} />
+    <Drawing state={state} {...(gold && { gold })} />
     <span>{children}</span>
   </span>
 );

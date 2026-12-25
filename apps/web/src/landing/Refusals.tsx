@@ -1,28 +1,12 @@
-// Four refusals in the words of the app. The sentences come from the sessions, so they are the ones that a person meets.
-import { LINK_REFUSED, TEXTS } from '@payeeonly/session';
-import { useState, type ReactNode } from 'react';
+// What is refused, in the words of the app. The first can be tried, the others stand beside it (Others.tsx).
+import { useState } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { Button, Field, InPlace, Mark } from '../kit/index.ts';
 import { WRONG_CHARACTER } from './first.ts';
-import { TYPED } from './hero.ts';
-import { Section } from './Section.tsx';
+import { Kept, Written } from './Kept.tsx';
+import { Others } from './Others.tsx';
+import { TYPED } from './run.ts';
 import { useLook } from './useLook.ts';
-
-const REFUSED: ReadonlyArray<{ title: string; when: string; text: string }> = [
-  { title: 'The price moved', when: 'Between looking and paying, ZEC lost value.', text: TEXTS.PRICE_MOVED() },
-  { title: 'The wallet was asked already', when: 'The page was closed in the middle, and somebody presses Pay again.', text: TEXTS.NOT_NOW(false, false) },
-  { title: 'The link hides a character', when: 'The reference looks right on the screen, and is another one.', text: LINK_REFUSED.REFERENCE_HIDDEN_CHARACTER },
-];
-
-const Row = ({ title, when, children }: { title: string; when: string; children: ReactNode }) => (
-  <li className="grid gap-x-12 gap-y-4 border-t border-line py-6 min-[60rem]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-    <div>
-      <h3 className="text-title">{title}</h3>
-      <p className="mt-1 max-w-text">{when}</p>
-    </div>
-    <div className="rounded-sheet bg-sheet p-4 min-[29rem]:p-6">{children}</div>
-  </li>
-);
 
 const Refused = ({ children }: { children: string }) => (
   <>
@@ -68,17 +52,24 @@ function TryAnAddress() {
   );
 }
 
+/** The second half of "What a request adds": it stands right under it. */
 export const Refusals = () => (
-  <Section dark title="What is wrong is refused before anything is sent" lead="Four examples, in the words that the app shows.">
-    <ul className="border-b border-line">
-      <Row title="One character of the address is wrong" when="Capital and small letters of an address check each other. Try it.">
+  <section aria-labelledby="refused" className="px-frame refusals">
+    <h2 id="refused" className="text-title">
+      What is wrong is refused before anything is sent
+    </h2>
+    <div className="refusals-sides">
+      <div className="refusals-plane">
+        <h3 className="mb-4 font-medium">One character of the address is wrong</h3>
         <TryAnAddress />
-      </Row>
-      {REFUSED.map(({ title, when, text }) => (
-        <Row key={title} title={title} when={when}>
-          <Refused>{text}</Refused>
-        </Row>
-      ))}
-    </ul>
-  </Section>
+      </div>
+      {import.meta.env.SSR || import.meta.env.DEV ? (
+        <Written id="refusals">
+          <Others />
+        </Written>
+      ) : (
+        <Kept id="refusals" />
+      )}
+    </div>
+  </section>
 );

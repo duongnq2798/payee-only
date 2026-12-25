@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { FIRST } from './first.ts';
-import { TYPED, saidOf, sameTerms, type FieldName, type HeroSnapshot, type Played, type Press, type ViewId } from './hero.ts';
+import { TYPED, saidOf, sameTerms, type FieldName, type RunSnapshot, type Played, type Press, type ViewId } from './run.ts';
 import type { Play } from './play.ts';
 import { useLook } from './useLook.ts';
 
-export interface HeroActions {
+export interface RunActions {
   /** Somebody goes to a field. */
   touch(): void;
   type(field: FieldName, value: string): void;
@@ -14,18 +14,18 @@ export interface HeroActions {
   press(press: Press): void;
 }
 
-type Kept = Omit<HeroSnapshot, 'looked'>;
+type Kept = Omit<RunSnapshot, 'looked'>;
 const NOTHING_PLAYED: Played = { pay: null, receipt: null };
 export const FIRST_VIEW: Kept = { ...NOTHING_PLAYED, view: 'payee', typed: TYPED, said: false, crossed: 'no', paying: false, failed: false };
 
 /** What the visitor did with the example, and the example itself once somebody has pressed something. */
-export function useHero(): { snapshot: HeroSnapshot; actions: HeroActions } {
+export function useRun(): { snapshot: RunSnapshot; actions: RunActions } {
   const [kept, setKept] = useState(FIRST_VIEW);
   const { look, failed, ask } = useLook();
   const playing = useRef<Promise<Play> | null>(null);
   const change = (x: Partial<Kept>): void => setKept((k) => ({ ...k, ...x }));
   const looked = sameTerms(kept.typed, TYPED) ? FIRST : (look?.(kept.typed) ?? null);
-  const snapshot: HeroSnapshot = { ...kept, looked, failed: kept.failed || (failed && looked === null) };
+  const snapshot: RunSnapshot = { ...kept, looked, failed: kept.failed || (failed && looked === null) };
 
   const stop = (): void => {
     void playing.current?.then((p) => p.stop(), () => {});

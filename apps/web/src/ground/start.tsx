@@ -24,6 +24,8 @@ export function start(tree: ReactElement): void {
   const app = <StrictMode>{whole(tree, root.dataset['page'])}</StrictMode>;
   if (root.hasChildNodes()) hydrateRoot(root, app);
   else createRoot(root).render(app);
+  // Until now nothing on the page moved (late.css). The first pictures of the running page are drawn before anything may.
+  requestAnimationFrame(() => requestAnimationFrame(() => void (root.dataset['started'] = '')));
   // The line for a page that does not start (scripts/document.ts).
   document.getElementById('late')?.remove();
 }

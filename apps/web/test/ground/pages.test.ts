@@ -98,9 +98,11 @@ describe('the font that is asked for at once', () => {
     expect(firstFonts(css)).toEqual(['/assets/latin.woff2']);
   });
   test('in the forms in which a range is written', () => {
-    for (const range of ['U+0000-00FF', 'U+0-FF', 'u+??', 'U+0-7F']) expect(firstFonts(face('Chivo', 'latin', range)), range).toEqual(['/assets/latin.woff2']);
-    for (const range of ['U+100-17F', 'U+1??', 'U+0100-02BA']) expect(firstFonts(face('Chivo', 'ext', range)), range).toEqual([]);
+    for (const range of ['U+0000-00FF', 'U+0-FF', 'u+??', 'U+0-7F', 'U+20-7E,U+A0-AC', 'U+0020-007E, U+00A0']) expect(firstFonts(face('Chivo', 'latin', range)), range).toEqual(['/assets/latin.woff2']);
+    for (const range of ['U+100-17F', 'U+1??', 'U+0100-02BA', 'U+20', 'U+30-39']) expect(firstFonts(face('Chivo', 'ext', range)), range).toEqual([]);
     expect(firstFonts('@font-face { font-family: Chivo; src: url("/assets/all.woff2") format("woff2"); }')).toEqual(['/assets/all.woff2']);
     expect(firstFonts('body{color:red}')).toEqual([]);
   });
+  // A page without it reads the same, only later and after a second layout: nobody would see that the line is gone.
+  test('finds the font of the app in its own style sheet', () => expect(firstFonts(readFileSync(source('styles/fonts.css'), 'utf8'))).toEqual(['./fonts/host-grotesk.woff2']));
 });

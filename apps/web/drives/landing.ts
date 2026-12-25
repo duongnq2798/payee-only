@@ -100,6 +100,17 @@ const PARTS: Parts = {
   async path(open) {
     for (const view of [DESKTOP, PHONE]) {
       const { page, problems } = await open('/', view);
+      if (view === DESKTOP) {
+        // On a window of half the height the example is far away. Its picture is made when it comes near, with its labels.
+        await page.setViewportSize({ width: 1440, height: 450 });
+        await page.reload();
+        await page.waitForSelector('.hero .path[data-drawn]');
+        const beside = page.locator('.example .path');
+        see('the picture of the example waits', await beside.getAttribute('data-drawn'), null);
+        await beside.scrollIntoViewIfNeeded();
+        await page.waitForSelector('.example .path[data-drawn] .path-label[data-shown]');
+        await page.setViewportSize({ width: view.width, height: view.height });
+      }
       const first = await addressOf(page);
       await field(page, 'Amount').fill('120');
       see('another amount is another address', (await addressOf(page)) !== first && /^0x[\da-f]{40}$/i.test(await addressOf(page)), true);

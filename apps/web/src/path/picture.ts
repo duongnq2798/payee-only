@@ -63,6 +63,8 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
   let state: PathState | null = null;
   let scene: Scene | null = null;
   let seen = false;
+  /** It is in sight or will be soon. Until then the still picture stands for it, and nothing is worked out. */
+  let near = false;
   /** The first run is still to come. */
   let waits = false;
   let frame = 0;
@@ -96,12 +98,13 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
   };
   /** The first run, once the picture is seen. */
   const start = (): void => {
-    if (!waits || !seen) return;
+    if (!waits || !seen || !light) return;
     waits = false;
     go(RUN, REST);
   };
 
   const fit = (): void => {
+    if (!near) return;
     const [width, height] = [host.clientWidth, host.clientHeight];
     if (!width || !height) return;
     const form = formOf(view, width);
@@ -125,10 +128,21 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
       draw();
     }
     hang(host, camera, scene);
+    start();
   };
 
-  const sizes = new ResizeObserver(fit);
+  // It tells the first size too, before the first paint: this is where the picture is made, once, and not while React works.
+  const sizes = new ResizeObserver(() => {
+    near ||= host.getBoundingClientRect().top < innerHeight * 1.5;
+    fit();
+  });
   sizes.observe(host);
+  const coming = new IntersectionObserver((all) => {
+    if (near || !all.some((e) => e.isIntersecting)) return;
+    near = true;
+    fit();
+  }, { rootMargin: '50%' });
+  coming.observe(host);
   const sight = new IntersectionObserver((all) => {
     seen = all.at(-1)?.isIntersecting ?? false;
     if (seen) start();
@@ -143,13 +157,8 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
     show(next, run) {
       const first = !state;
       state = next;
-      if (first) {
-        waits = run && !still.matches;
-        fit();
-        start();
-        return;
-      }
-      if (!camera) return;
+      if (first) waits = run && !still.matches;
+      if (first || !camera) return;
       scene = sceneOf(next, camera.world);
       hang(host, camera, scene);
       if (!waits) go(ANSWER);
@@ -157,6 +166,7 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
     end() {
       camera = null;
       sizes.disconnect();
+      coming.disconnect();
       sight.disconnect();
       cancelAnimationFrame(frame);
     },

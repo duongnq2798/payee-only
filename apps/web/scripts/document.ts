@@ -62,6 +62,9 @@ export function documentOf(o: DocumentParts): string {
   return `<!doctype html>\n<html lang="en"${fixed}>\n<head>\n${head.filter(Boolean).join('\n')}\n</head>\n<body>\n${body.filter(Boolean).join('\n')}\n</body>\n</html>\n`;
 }
 
+/** Whether a range of CSS, `U+20-7E` or `U+??`, holds the letter A. */
+const holdsA = (from: string, to = from.replaceAll('?', 'f')): boolean => parseInt(from.replaceAll('?', '0'), 16) <= 0x41 && parseInt(to, 16) >= 0x41;
+
 /**
  * The files of a style sheet that every first screen needs: the upright text font with the basic Latin letters. The font
  * for machine text is fetched when such a text is there. Not every page has one.
@@ -70,6 +73,7 @@ export const firstFonts = (css: string): string[] =>
   [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].flatMap(([, face = '']) => {
     const upright = !/font-style:\s*(italic|oblique)/.test(face);
     const forPeople = !/font-family:[^;]*mono/i.test(face);
-    const latin = !/unicode-range:/.test(face) || /unicode-range:[^;]*U\+0*(-|\?\?)/i.test(face);
+    const ranges = /unicode-range:([^;]*)/i.exec(face)?.[1];
+    const latin = !ranges || [...ranges.matchAll(/U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/gi)].some(([, from = '', to]) => holdsA(from, to));
     return upright && forPeople && latin ? (/url\(["']?([^"')]+\.woff2)/.exec(face)?.slice(1, 2) ?? []) : [];
   });

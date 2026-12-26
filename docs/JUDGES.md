@@ -4,7 +4,7 @@
 
 An address on BNB Chain is computed from the payee's terms. The payer approves one payment. A public cross-chain route, NEAR Intents, turns the ZEC into USDT and delivers it to that address. One call, `settle`, which anyone can send, then moves it to the payee and to nobody else. [Picture](architecture.svg)
 
-**Status, 2026-12-26.** The path below is a labelled simulation. The contracts are on BNB Chain, and we have made [three real payments](../README.md#what-is-proven-today) between our own wallets, through our own test pages. Nothing is audited.
+**Status, 2026-12-26.** The path below is a labelled simulation. The contracts are on BNB Chain, and we have made [four real payments](../README.md#what-is-proven-today) between our own wallets, the last one through the public app. Nothing is audited.
 
 ## Three minutes
 
@@ -17,13 +17,13 @@ No wallet, no money: [payeeonly.vercel.app](https://payeeonly.vercel.app). Or [r
 
 **With trouble:** press "Start over", confirm, and make a request again. Before you pay, choose "The answer of the wallet gets lost" under "Make something go wrong". The page then says "Do not pay again yet".
 
-**A real receipt:** 1.50 USDT, paid from shielded ZEC on 2026-12-26 between our own wallets. [Sent on Zcash](https://blockchair.com/zcash/transaction/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133), [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) and [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) on BNB Chain. Check it yourself: [in the browser](https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNTMzODMsInIiOiJHMSBydW4gMiIsInMiOiIweGJiZmE3OWJhYTg4MjBiYWNhYzEwNzRlYjU3NzY5ZTA1ZTY2ODAzNzZkYWJiMGRiYThjYmQwYTFkMzI3YWFhNmEifQ.t1JrGGKstqoXSyeG1kAtZsBnX9VHzPUbsme.f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133), or [on the command line](../packages/verify-cli/README.md).
+**A real receipt:** 1.50 USDT, requested, paid from shielded ZEC and settled on the public app on 2026-12-26, between our own wallets. [Sent on Zcash](https://blockchair.com/zcash/transaction/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90), [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) and [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) on BNB Chain. Check it yourself: [in the browser](https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90), or [on the command line](../packages/verify-cli/README.md).
 
 ## The five criteria
 
 | Criterion | Short answer | Proof |
 |---|---|---|
-| **Functionality** | Mainnet: three payments from shielded ZEC, all settled to the payee, each in under 5 minutes ([ids](../README.md#what-is-proven-today)). In the path above wallets, route and chains are simulated; adapter, address, payment rules and the six checks are the code of the real pages. 121 contract tests pass, 7 on a mainnet fork with the real USDT contract | [What is simulated](WEB.md#2-the-simulation), [tests](../README.md#what-is-proven-today) |
+| **Functionality** | Mainnet: four payments from shielded ZEC, all settled to the payee, one of them through the public app. Each reached BNB Chain in under 5 minutes ([ids](../README.md#what-is-proven-today)). In the path above wallets, route and chains are simulated; adapter, address, payment rules and the six checks are the code of the real pages. 121 contract tests pass, 7 on a mainnet fork with the real USDT contract | [What is simulated](WEB.md#2-the-simulation), [tests](../README.md#what-is-proven-today) |
 | **ZEC adoption** | A holder pays a USDT bill straight from shielded ZEC: no exchange, no BNB, no move to a transparent address of their own first. Native ZEC, through Noir Wallet's Zcash Wallet Adapter | [The call](../packages/session/src/browser/wallet.ts), [does the route take it?](../spikes/06-shielded-deposit-survey/README.md) |
 | **BNB Chain value** | People without BNB can pay sellers on BNB Chain, and the USDT arrives there. Any contract can wait for the public record: our example sale hands over an NFT when it says paid, and has done so on mainnet, paid from shielded ZEC (seller and buyer were ourselves) | [The handover](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), [evidence](../evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json), [Locked sale](../examples/locked-sale/README.md) |
 | **User experience** | Easy: open a link, approve one payment, no account. Secure: the page says before what becomes public, asks the wallet once per deposit address, and warns when the bridge for ZEC stands still. Weak point: somebody needs a little BNB to settle | "With trouble" above, [rules](SESSION.md#2-rules-that-never-bend) |
@@ -43,8 +43,8 @@ Paying USDT from shielded ZEC is not new. Wallets have swaps, Zodl's CrossPay [d
 
 ## Not done or not proven
 
-- No real wallet has been used with the web app yet. The real payments went through our two local test pages, which use the same library.
-- 8 to 15 minutes per payment is our estimate. The three payments that we measured took under 5 minutes each, which is too few to change it.
+- With real wallets the web app has been used once, by us: Noir Wallet for the payment and MetaMask for the settle. The three payments before went through our two local test pages, which use the same library. Nobody else has paid with it yet.
+- 8 to 15 minutes per payment is our estimate. The four payments that we measured took under 5 minutes each, which is too few to change it.
 - The route is a third party: it can delay, hold, refuse or refund, and stops at times.
 - Paying needs Noir Wallet in desktop Chrome.
 - AI agents made the reviews; there was no outside audit. [All limits](../README.md#limits)

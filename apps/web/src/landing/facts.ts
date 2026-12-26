@@ -24,7 +24,7 @@ export const MARGIN_PERCENT = 1;
 export const ASKED_AGAIN_PERCENT = 2;
 /** docs/TERMS.md section 5; `QUOTE_MAX_PERCENT_OF_INDICATIVE` of the library. */
 export const REFUSED_PERCENT = 10;
-/** docs/TERMS.md section 4. An estimate: three payments of ours have been measured, and all were faster. */
+/** docs/TERMS.md section 4. An estimate: four payments of ours have been measured, and all were faster. */
 export const MINUTES = { from: 8, to: 15 } as const;
 
 /** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
@@ -57,6 +57,12 @@ export interface MainnetPayment {
 export const HANDED_OVER = '0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67';
 /** Real payments, newest first. All of them are between wallets of our own, and the page says so. */
 export const PAYMENTS: readonly MainnetPayment[] = [
+  {
+    checkedIn: 'app/verify-31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90.json',
+    what: '1.50 USDT on this site, 26 Dec 2026',
+    zcashTxid: '31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90',
+    settledIn: '0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46',
+  },
   {
     checkedIn: 'sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json',
     what: '1.50 USDT for an NFT, 26 Dec 2026',

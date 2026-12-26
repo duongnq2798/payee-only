@@ -38,7 +38,7 @@ test('the code is the code of the examples and of the command', () => {
 });
 
 test('every payment on the page passed our verifier, and README.md names it', () => {
-  const verified = ['g1/verify-', 'sale/sale-'].flatMap((start) => {
+  const verified = ['app/verify-', 'g1/verify-', 'sale/sale-'].flatMap((start) => {
     const [folder, name] = start.split('/') as [string, string];
     return readdirSync(new URL(`../../../../evidence/${folder}`, import.meta.url)).filter((f) => f.startsWith(name)).map((f) => `${folder}/${f}`);
   });

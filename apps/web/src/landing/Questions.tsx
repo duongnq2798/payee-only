@@ -10,7 +10,7 @@ import { Section } from './Section.tsx';
 const short = (): ReadonlyArray<{ question: string; answer: string; text: string }> => [
   { question: 'What do you charge?', answer: 'No fee', text: 'We take no fee. The route and the two networks take theirs.' },
   { question: 'What does the payer need?', answer: 'Noir Wallet', text: 'In Chrome on a computer, with shielded ZEC in it. No BNB, no wallet for BNB Chain, no account.' },
-  { question: 'How long does it take?', answer: `${MINUTES.from} to ${MINUTES.to} minutes`, text: 'Our estimate, not a promise. The three payments that we measured took under 5 minutes each.' },
+  { question: 'How long does it take?', answer: `${MINUTES.from} to ${MINUTES.to} minutes`, text: 'Our estimate, not a promise. The four payments that we measured took under 5 minutes each.' },
 ];
 
 const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [

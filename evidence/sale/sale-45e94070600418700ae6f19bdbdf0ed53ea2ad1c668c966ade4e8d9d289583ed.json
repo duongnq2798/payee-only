@@ -1,0 +1,132 @@
+{
+  "simulated": false,
+  "whatIsReal": "Everything named here happened on public chains: the payment from shielded ZEC, the USDT on BNB Chain, and the handover of the item by the contract.",
+  "declaredByTheOwner": "Seller, payer and buyer are the same person, the owner of this project. The 1.5 USDT went to an address of the owner. The item was made for this run and has no value.",
+  "readAt": "2026-12-26T04:52:57.485Z",
+  "chainId": 56,
+  "receiptLink": "http://localhost:5176/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg0MTYwMDAsInIiOiJMb2NrZWQgc2FsZSBvZiBpdGVtIDEgb2YgMHhkQjY3MjQ1MjRCMTRBMkU0NDk4RTQ2NkYzNmE4NTlmRjdmM0U4MTlEIiwicyI6IjB4MjA4MjlhZjc4YWY0NjFkMWE3OGVkYzQ5NTM0NDg2MGY0ZGM5YjczNDliY2ZhNjQ0ZTcyZTg3NDRmMjc2ZWJjNyJ9.t1UbhAk3JBBr8bi93GAbJu5UM6x477TbdPu.45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed",
+  "payment": {
+    "simulated": false,
+    "zcashTransaction": "45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed",
+    "depositAddress": "t1UbhAk3JBBr8bi93GAbJu5UM6x477TbdPu",
+    "verdict": {
+      "code": "PAID_ON_TIME_SHIELDED",
+      "label": "Paid on time from shielded funds",
+      "reason": null,
+      "flags": []
+    },
+    "checks": [
+      {
+        "id": "terms",
+        "status": "pass",
+        "found": "refHash 0x2e1068cb058cf11553ec1e19b93f329ccf1c1a61683c31e00b21261a60f43654, invoiceId 0x55108084f9c0eb40fd7936dd509fb343eaa705fca75d92b61652d66b0f932320, invoice address 0x2DfF93dD8A2397A3134F75A52F68cb6B29a3F869",
+        "source": "local",
+        "url": null
+      },
+      {
+        "id": "route",
+        "status": "pass",
+        "found": "status SUCCESS; the route lists no Zcash transaction; this one is tied to the record by the one-time deposit address and the exact amount: it pays that address exactly what the record names as deposited, and is the first payment to it (blockchair and zecblock)"
+      },
+      {
+        "id": "zcash-a",
+        "status": "pass",
+        "found": "height 3716262; 0 transparent input(s); 1 output(s) to the deposit address, largest 192604 zatoshi",
+        "source": "zecblock",
+        "url": "https://api.zecblock.com/v1/transactions/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed/verbose"
+      },
+      {
+        "id": "zcash-b",
+        "status": "pass",
+        "found": "height 3716262; 0 transparent input(s); 1 output(s) to the deposit address, largest 192604 zatoshi; the same as zecblock",
+        "source": "blockchair",
+        "url": "https://blockchair.com/zcash/transaction/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed"
+      },
+      {
+        "id": "bnb-transfer",
+        "status": "pass",
+        "found": "received 1500000000000000000 in 1 transaction(s); amount reached at 1798259861 (on time); Zcash block time 1798259688 in order",
+        "source": "BNB Chain RPC",
+        "url": "https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e"
+      },
+      {
+        "id": "settlement",
+        "status": "pass",
+        "found": "totalPaid 1500000000000000000 of 1500000000000000000 in 1 settlement(s); last settle in block 141539396, at or after the last transfer of this receipt (block 141537726); 0 waiting at the invoice address; history complete: 1 of 1 event(s) read",
+        "source": "BNB Chain RPC (eth_call on the pinned factory)",
+        "url": "https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67"
+      }
+    ],
+    "sources": "Zcash details on this page come from ZecBlock, Blockchair and lightwalletd at zec.rocks:443, public services run by others; the page compared their answers and did not check the Zcash chain itself."
+  },
+  "contracts": {
+    "factory": "0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97",
+    "vaultImplementation": "0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4",
+    "sale": "0xa0510c00C9A577289C1D08111A04bb0a7FF83108",
+    "item": "0xdB6724524B14A2E4498E466F36a859fF7f3E819D",
+    "collection": 1
+  },
+  "request": {
+    "invoiceId": "0x55108084f9c0eb40fd7936dd509fb343eaa705fca75d92b61652d66b0f932320",
+    "invoiceAddress": "0x2DfF93dD8A2397A3134F75A52F68cb6B29a3F869",
+    "payee": "0x336C216EC1e1af8fFa4a9bee5F2768c4b8b89e4c",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "1500000000000000000",
+    "expiry": "2026-12-28T00:00:00.000Z",
+    "reference": "Locked sale of item 1 of 0xdB6724524B14A2E4498E466F36a859fF7f3E819D"
+  },
+  "parties": {
+    "seller": "0x336C216EC1e1af8fFa4a9bee5F2768c4b8b89e4c",
+    "buyer": "0x0F6505D1C4422B0114cb90fEb6f1349F1D05BBf3"
+  },
+  "deployments": {
+    "sale": {
+      "tx": "0x5faa3f3893b9e5b77997160920780e136cd14c849a6e8436dedd62dbeebcd5c7",
+      "from": "0x336c216ec1e1af8ffa4a9bee5f2768c4b8b89e4c",
+      "block": "141535086",
+      "time": "2026-12-26T04:17:52.000Z",
+      "gasUsed": "1294466"
+    },
+    "item": {
+      "tx": "0xf740e0d390b4b020c097d0c5ec457615a8b7ce474e4b276812d546833ef63726",
+      "from": "0x336c216ec1e1af8ffa4a9bee5f2768c4b8b89e4c",
+      "block": "141535382",
+      "time": "2026-12-26T04:20:05.000Z",
+      "gasUsed": "1199071"
+    }
+  },
+  "opened": {
+    "tx": "0xf0963a0d5e7b68fa118725984e4ccf21dfba0c7841e74703fc7c0d1dca4a751f",
+    "from": "0x336c216ec1e1af8ffa4a9bee5f2768c4b8b89e4c",
+    "block": "141536959",
+    "time": "2026-12-26T04:31:56.000Z",
+    "gasUsed": "358866"
+  },
+  "paid": [
+    {
+      "tx": "0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e",
+      "block": "141537726",
+      "time": "2026-12-26T04:37:41.000Z",
+      "amount": "1500000000000000000"
+    }
+  ],
+  "settled": [
+    {
+      "tx": "0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67",
+      "block": "141539396",
+      "amount": "1500000000000000000",
+      "inTheHandover": true
+    }
+  ],
+  "handedOver": {
+    "tx": "0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67",
+    "from": "0x336c216ec1e1af8ffa4a9bee5f2768c4b8b89e4c",
+    "block": "141539396",
+    "time": "2026-12-26T04:50:13.000Z",
+    "gasUsed": "197758"
+  },
+  "record": {
+    "totalPaid": "1500000000000000000",
+    "settlements": "1"
+  }
+}

@@ -24,7 +24,7 @@ export const MARGIN_PERCENT = 1;
 export const ASKED_AGAIN_PERCENT = 2;
 /** docs/TERMS.md section 5; `QUOTE_MAX_PERCENT_OF_INDICATIVE` of the library. */
 export const REFUSED_PERCENT = 10;
-/** docs/TERMS.md section 4. An estimate: two payments of ours have been measured, and both were faster. */
+/** docs/TERMS.md section 4. An estimate: three payments of ours have been measured, and all were faster. */
 export const MINUTES = { from: 8, to: 15 } as const;
 
 /** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
@@ -45,20 +45,32 @@ export const SOLIDITY = `function isPaid(uint64 expiry, bytes32 refHash) public 
 }`;
 
 export interface MainnetPayment {
+  /** The file with the checks of this payment, in evidence/. */
+  checkedIn: string;
   /** "5.00 USDT, 28 Dec 2026" */
   what: string;
   zcashTxid: string;
   /** The transaction that moved the USDT to the payee. */
   settledIn: string;
 }
-/** Real payments, newest first, from evidence/g1. All of them are between wallets of our own, and the page says so. */
+/** evidence/sale: the sale in which the contract of examples/locked-sale gave an NFT to its buyer on BNB Chain mainnet. */
+export const HANDED_OVER = '0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67';
+/** Real payments, newest first. All of them are between wallets of our own, and the page says so. */
 export const PAYMENTS: readonly MainnetPayment[] = [
   {
+    checkedIn: 'sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json',
+    what: '1.50 USDT for an NFT, 26 Dec 2026',
+    zcashTxid: '45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed',
+    settledIn: HANDED_OVER,
+  },
+  {
+    checkedIn: 'g1/verify-f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133.json',
     what: '1.50 USDT, 26 Dec 2026',
     zcashTxid: 'f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133',
     settledIn: '0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07',
   },
   {
+    checkedIn: 'g1/verify-1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b.json',
     what: '1.50 USDT, 25 Dec 2026',
     zcashTxid: '1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b',
     settledIn: '0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd',

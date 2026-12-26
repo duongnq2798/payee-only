@@ -23,9 +23,9 @@ No wallet, no money: [LINK: site]. Or [run it yourself](../README.md#try-it); th
 
 | Criterion | Short answer | Proof |
 |---|---|---|
-| **Functionality** | Mainnet: two payments from shielded ZEC, both settled to the payee, 2 minutes and 2 minutes 24 seconds on the route ([ids](../README.md#what-is-proven-today)). In the path above wallets, route and chains are simulated; adapter, address, payment rules and the six checks are the code of the real pages. 121 contract tests pass, 7 on a mainnet fork with the real USDT contract | [What is simulated](WEB.md#2-the-simulation), [tests](../README.md#what-is-proven-today) |
+| **Functionality** | Mainnet: three payments from shielded ZEC, all settled to the payee, each in under 5 minutes ([ids](../README.md#what-is-proven-today)). In the path above wallets, route and chains are simulated; adapter, address, payment rules and the six checks are the code of the real pages. 121 contract tests pass, 7 on a mainnet fork with the real USDT contract | [What is simulated](WEB.md#2-the-simulation), [tests](../README.md#what-is-proven-today) |
 | **ZEC adoption** | A holder pays a USDT bill straight from shielded ZEC: no exchange, no BNB, no move to a transparent address of their own first. Native ZEC, through Noir Wallet's Zcash Wallet Adapter | [The call](../packages/session/src/browser/wallet.ts), [does the route take it?](../spikes/06-shielded-deposit-survey/README.md) |
-| **BNB Chain value** | People without BNB can pay sellers on BNB Chain, and the USDT arrives there. Any contract can wait for the public record: our example sale hands over an NFT when it says paid. Its tests leave out the ZEC side | [Locked sale](../examples/locked-sale/README.md) |
+| **BNB Chain value** | People without BNB can pay sellers on BNB Chain, and the USDT arrives there. Any contract can wait for the public record: our example sale hands over an NFT when it says paid, and has done so on mainnet, paid from shielded ZEC (seller and buyer were ourselves) | [The handover](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), [evidence](../evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json), [Locked sale](../examples/locked-sale/README.md) |
 | **User experience** | Easy: open a link, approve one payment, no account. Secure: the page says before what becomes public, asks the wallet once per deposit address, and warns when the bridge for ZEC stands still. Weak point: somebody needs a little BNB to settle | "With trouble" above, [rules](SESSION.md#2-rules-that-never-bend) |
 | **Adoption potential** | Who: a freelancer or shop that bills in USDT, and the bookkeeper who must see which bill was paid. Why it can last: no server of ours stores anything, the contracts have no owner, the whole request is in its link. No users yet | [For developers](../README.md#for-developers) |
 
@@ -43,8 +43,8 @@ Paying USDT from shielded ZEC is not new. Wallets have swaps, Zodl's CrossPay [d
 
 ## Not done or not proven
 
-- No real wallet has been used with the web app yet. The real payments went through our test page, which uses the same library.
-- 8 to 15 minutes per payment is our estimate. The two payments that we measured took under 3 minutes each, which is too few to change it.
+- No real wallet has been used with the web app yet. The real payments went through our two local test pages, which use the same library.
+- 8 to 15 minutes per payment is our estimate. The three payments that we measured took under 5 minutes each, which is too few to change it.
 - The route is a third party: it can delay, hold, refuse or refund, and stops at times.
 - Paying needs Noir Wallet in desktop Chrome.
 - AI agents made the reviews; there was no outside audit. [All limits](../README.md#limits)

@@ -1,7 +1,8 @@
-import { REPOSITORY } from '../ground/links.ts';
+import type { ReactNode } from 'react';
+import { REPOSITORY, bnbTx } from '../ground/links.ts';
 import { Button, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
-import { BUILD, EXIT_CODES, SALE_TESTS, SHOP_TESTS, SOLIDITY, VERIFY } from './facts.ts';
+import { BUILD, EXIT_CODES, HANDED_OVER, SALE_TESTS, SHOP_TESTS, SOLIDITY, VERIFY } from './facts.ts';
 import { Gate } from './Gate.tsx';
 
 /** The words of the language stand out by their weight, and by nothing else. */
@@ -28,8 +29,13 @@ const CodeBlock = ({ code, solidity }: { code: string; solidity?: boolean }) => 
   </pre>
 );
 
-const examples = (): ReadonlyArray<[name: string, text: string]> => [
-  ['Locked sale', `A contract hands an NFT to its buyer once the record says that the price is paid. ${SALE_TESTS} tests.`],
+const examples = (): ReadonlyArray<[name: string, text: ReactNode]> => [
+  [
+    'Locked sale',
+    <>
+      A contract hands an NFT to its buyer once the record says that the price is paid. {SALE_TESTS} tests, and <Link away href={bnbTx(HANDED_OVER)}>one real sale on BNB Chain</Link> between our own wallets.
+    </>,
+  ],
   ['Shop server', `A shop ships when the record says paid. No key, no webhook, no account. ${SHOP_TESTS} tests.`],
 ];
 

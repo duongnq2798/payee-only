@@ -38,13 +38,22 @@ test('the code is the code of the examples and of the command', () => {
 });
 
 test('every payment on the page passed our verifier, and README.md names it', () => {
-  const verified = readdirSync(new URL('../../../../evidence/g1', import.meta.url)).filter((name) => name.startsWith('verify-'));
-  expect(verified.toSorted()).toEqual(facts.PAYMENTS.map((p) => `verify-${p.zcashTxid}.json`).toSorted());
+  const verified = ['g1/verify-', 'sale/sale-'].flatMap((start) => {
+    const [folder, name] = start.split('/') as [string, string];
+    return readdirSync(new URL(`../../../../evidence/${folder}`, import.meta.url)).filter((f) => f.startsWith(name)).map((f) => `${folder}/${f}`);
+  });
+  expect(facts.PAYMENTS.map((p) => p.checkedIn).toSorted()).toEqual(verified.toSorted());
   for (const p of facts.PAYMENTS) {
-    const evidence = file(`evidence/g1/verify-${p.zcashTxid}.json`);
-    for (const said of ['PAID_ON_TIME_SHIELDED', p.settledIn]) expect(evidence).toContain(said);
+    const evidence = file(`evidence/${p.checkedIn}`);
+    for (const said of ['PAID_ON_TIME_SHIELDED', p.zcashTxid, p.settledIn]) expect(evidence).toContain(said);
     for (const id of [p.zcashTxid, p.settledIn]) expect(README).toContain(id);
   }
+});
+
+test('the real sale was handed over by the contract, in the transaction that the page links', () => {
+  const sale = JSON.parse(file(`evidence/${facts.PAYMENTS.find((p) => p.checkedIn.startsWith('sale/'))?.checkedIn}`)) as { simulated: boolean; handedOver: { tx: string } };
+  expect(sale.simulated).toBe(false);
+  expect(sale.handedOver.tx).toBe(facts.HANDED_OVER);
 });
 
 test('the method of the survey is where the page says', () => expect(existsSync(new URL(`../../../../${facts.SURVEY.method}`, import.meta.url))).toBe(true));

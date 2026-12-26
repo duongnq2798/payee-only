@@ -45,7 +45,7 @@ function isPaid(uint64 expiry, bytes32 refHash) public view returns (bool) {
 }
 ```
 
-The record does not say who paid. Deliver once per id, to a recipient you stored before the payment, as `LockedSale` does. `locked-sale/run/` prepares one real sale through it, which has not happened yet.
+The record does not say who paid. Deliver once per id, to a recipient you stored before the payment, as `LockedSale` does. One real sale went through it on BNB Chain mainnet on 2026-12-26, paid from shielded ZEC: [evidence](../evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json).
 
 ## Four mistakes to avoid
 

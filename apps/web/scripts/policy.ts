@@ -41,10 +41,12 @@ const ownHeaders = (page: PageInfo): Headers => ({ 'Content-Security-Policy': `$
 
 export const headersOf = (page: PageInfo): Headers => ({ ...EVERYWHERE, ...ownHeaders(page) });
 
-/** The file `_headers`, in the form that Cloudflare Pages and Netlify read. No header stands in two rules that fit one address: the host would join them. */
+/** What a host has to send, for every address first. No header stands in two rules that fit one address: the host would join them. */
+export const rulesOf = (): Array<[address: string, headers: Headers]> => [['/*', EVERYWHERE], ['/assets/*', ASSETS], ...PAGES.map((page): [string, Headers] => [page.path, ownHeaders(page)])];
+
+/** The file `_headers`, in the form that Cloudflare Pages and Netlify read. */
 export function headersFile(): string {
-  const rules: Array<[address: string, headers: Headers]> = [['/*', EVERYWHERE], ['/assets/*', ASSETS], ...PAGES.map((page): [string, Headers] => [page.path, ownHeaders(page)])];
-  return rules.map(([address, headers]) => `${address}\n${Object.entries(headers).map(([name, value]) => `  ${name}: ${value}\n`).join('')}`).join('\n');
+  return rulesOf().map(([address, headers]) => `${address}\n${Object.entries(headers).map(([name, value]) => `  ${name}: ${value}\n`).join('')}`).join('\n');
 }
 
 /** What a host sends with an address by that file: the headers of every rule that fits. */

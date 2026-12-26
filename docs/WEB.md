@@ -272,7 +272,7 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 | Between pages | A cross-document fade where the browser has it; nothing depends on it. Its one rule stands in a style element of the document, allowed by its SHA-256, because Chrome looks for it before it has read a style sheet |
 | Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts and images from the own origin only, and the one style element above; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `trusted-types 'none'`, `frame-ancestors 'none'` (header only); and `connect-src` for each page only what it asks (below). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
 | Other headers | `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy` without camera, microphone, location |
-| Host | Any static host that serves `/pay` from `pay.html` at the root of a domain, sends the headers of the file `_headers`, and does not let a browser keep the answer for an unknown address. That answer gets only the general headers; its policy stands in the document, and it has no action to misuse. The choice, the account and the domain are the owner's |
+| Host | Any static host that serves `/pay` from `pay.html` at the root of a domain, sends the headers of the file `_headers`, and does not let a browser keep the answer for an unknown address. That answer gets only the general headers; its policy stands in the document, and it has no action to misuse. The choice, the account and the domain are the owner's. Since 2026-12-26 it is Vercel, which does not read `_headers`: `scripts/vercel.ts` packs the same rules in its form, and `scripts/check-live.ts` compares the public address with `dist/`, file by file and header by header |
 
 Who may be asked, by page. The browser enforces it, and the terms page prints its table of services from the same record (`src/services.ts`):
 
@@ -342,6 +342,8 @@ scripts/
   policy.ts         policyOf(page), headersOf(page), headersFile()
   dev.ts            the plugin that serves the documents in the dev server, without policy
   serve.ts          dist/ on http://localhost:5175 with clean addresses and the headers
+  vercel.ts         dist/ in the form that Vercel takes, into a folder outside the repository. There: `vercel deploy --prebuilt --prod`
+  check-live.ts     compares a public address with dist/
   built.ts          the built site as the checks read it: files, tags, the modules a page can load
   check-dist.ts     the rules below
 drives/

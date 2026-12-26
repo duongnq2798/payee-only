@@ -62,5 +62,5 @@ No business model is claimed. The route provider offers an integrator fee only t
 - The bridge that credits ZEC stands still at times: about two hours of planned maintenance on 2026-12-23, about 20 minutes on 2026-12-22. The app looks before the payer sends anything. What happens to ZEC that arrives meanwhile is not known to us; a day after the maintenance the bridge had registered no payment from that time.
 - It depends on a third-party route that can delay, hold, refuse or refund a transfer, and that excludes certain jurisdictions.
 - The contracts are small and tested but not audited.
-- The receipt check trusts its data sources for the link between a Zcash transaction id and its bytes; it uses two independent sources.
+- The receipt check trusts its data sources for the link between a Zcash transaction id and its bytes; it asks three services, and two independent ones have to agree for the best verdict.
 - Evidence from payments between the author's own wallets is labelled as such.

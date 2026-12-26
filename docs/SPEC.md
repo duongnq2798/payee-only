@@ -64,7 +64,7 @@ Product consequence: before the payer pays, the app looks up the public history 
 | Zcash data, browser, first | ZecBlock (formerly CipherScan) API: `https://api.zecblock.com/v1/transactions/<txid>/verbose` and `https://api.zecblock.com/v1/addresses/<t-address>` (CORS open, no key, 600 requests per 60 s in its response headers; spike 05) |
 | Zcash data, browser, second | Blockchair API `https://api.blockchair.com/zcash/dashboards/transaction/<txid>` and `.../dashboards/address/<address>` (CORS open; about 30 requests a minute per address, then HTTP 430). Measured on 2026-12-26 from an address that had asked too much: one question gets through, and those after it are refused for about a minute. A receipt whose route record lists no Zcash transaction needs two |
 | State of the bridge, browser | `https://near.api.pocket.network`, NEAR JSON-RPC (`block`, `query` for `ft_total_supply` of `zec.omft.near`); CORS open also in a browser (2026-12-23), no key; `spikes/08-bridge-pulse/`. It learns the IP address of the visitor and nothing about the payment |
-| Zcash data, browser, fallback | ChainSafe gRPC-web proxy `https://zcash-mainnet.chainsafe.dev` (`GetTransaction`, `GetBlock`, `GetTaddressTxids`). No documented terms or limits, and it appears to forward to zec.rocks: its operator is recorded as `zec.rocks`, so it never counts as independent of the Node source |
+| Zcash data, browser, third source | ChainSafe gRPC-web proxy `https://zcash-mainnet.chainsafe.dev` (`GetTransaction`, `GetBlock`, `GetTaddressTxids`). No documented terms or limits, and it appears to forward to zec.rocks: its operator is recorded as `zec.rocks`, so it never counts as independent of the Node source |
 | Zcash data, Node | lightwalletd gRPC `zec.rocks:443` (no CORS, not callable from a browser) |
 | Longest settlement history walk | 25 blocks (section 5, rule 9) |
 | Noir adapter | `@rhea-finance/zcash-wallet-adapter` pinned to exactly `0.2.13` |
@@ -202,10 +202,10 @@ Required tests: address prediction equals the deployed clone; exact, under and o
 
    The validation derives the invoice address itself from the terms and the pinned factory; it does not take it from the caller. Times are strict: the current time is given in milliseconds (a value below 10^12 is refused), and a deadline must be an ISO 8601 date and time with a zone (`YYYY-MM-DDTHH:MM:SS[.fff](Z|+hh:mm)`).
 6. Pre-flight with `getMaxTransfer({ to, fundingSource: 'shielded' })`. Then `signAndSendTransaction({ to: depositAddress, amount, fundingSource: 'shielded' })`. No memo. `fundingSource` is always passed explicitly. `amount` is the decimal string **formatted locally from the integer `amountIn`** (8 decimals, no trailing zeros), never the server's formatted string. **The wallet is asked at most once per deposit address.** The lock is taken and stored before the wallet is called. Only an explicit rejection by the user in the wallet releases it; after any other outcome (an error, an answer that is not a transaction id, a closed page) the app never asks again for that deposit address: the payer checks the wallet history and either supplies the transaction id or starts over with a new quote. A quote restored from the browser's storage is shown only and is never paid: paying needs a real quote validated in the same page load.
-7. Submit the transaction id to `/v0/deposit/submit` (the real app: once a public Zcash source has the transaction in a block, so that the route's answer is never an echo of an id that was never mined), and poll `/v0/status` (every 15 s, up to 60 minutes). Route states: `PENDING_DEPOSIT`, `KNOWN_DEPOSIT_TX`, `INCOMPLETE_DEPOSIT`, `PROCESSING`, `SUCCESS`, `REFUNDED`, `FAILED`.
+7. Submit the transaction id to `/v0/deposit/submit` (the real app: once a public Zcash source has the transaction in a block, so that the route's answer is never an echo of an id that was never mined), and poll `/v0/status` (every 15 s, up to 60 minutes; the app reads Zcash every 30 s). Route states: `PENDING_DEPOSIT`, `KNOWN_DEPOSIT_TX`, `INCOMPLETE_DEPOSIT`, `PROCESSING`, `SUCCESS`, `REFUNDED`, `FAILED`.
 8. Show the receipt link as soon as the Zcash transaction id exists. The page can be closed; the receipt link reconstructs the state from public data.
 
-A payer without Noir Wallet can pay the deposit address from any Zcash wallet (ZIP-321 URI and QR). That path is labelled "not verified by the wallet adapter", and the payer must supply a refund address.
+A payer without Noir Wallet could pay the deposit address from any Zcash wallet (ZIP-321 URI and QR). That path is planned and not built. It would be labelled "not verified by the wallet adapter", and the payer would have to supply a refund address.
 
 ## 7. Receipt verification (pure function over injected data sources)
 
@@ -276,7 +276,7 @@ packages/core/        TypeScript library: terms, links, invoice ids, route clien
 packages/session/     The app without its screens: request, pay, settle, check (docs/SESSION.md)
 packages/verify-cli/  Command-line verifier for a receipt link
 apps/gate/            Local-only page that runs one real payment end to end and writes evidence (Gate G1)
-apps/web/             The real app (after the design pick)
+apps/web/             The web app and its simulation
 examples/             Two worked integrations: a contract that hands over an NFT when a request is paid, a shop server
 design/               Design brief and concept rounds
 docs/                 This spec, the build plan, runbooks
@@ -296,7 +296,7 @@ Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN
 - How the route delivers native BNB (plain transfer or contract call, and with what gas limit). Decides whether native BNB joins the allow list.
 - Whether the route ever lists a transaction in `destinationChainTxHashes` that does not pay the recipient, other than the Zcash refund of a surplus. That one is known since 2026-12-24 and handled in section 7. Every other one on BNB Chain is refused by the verifier; to be confirmed on the first real completed swap.
 - A receipt can be re-verified only while the route keeps its record. Afterwards the settlement record on BNB Chain still shows the invoice as paid, but the Zcash side can no longer be linked. The real app must show the invoice status from the contract next to the receipt verdict.
-- The ChainSafe proxy has no documented terms or limits. It is a fallback only; ask ChainSafe or drop it before launch.
+- The ChainSafe proxy has no documented terms or limits. It is one of three sources, and the best verdict does not need it.
 - The route needs about 8 to 15 minutes by our estimate, about 8 by its own (460 s). Measured on payments of other people: from the Zcash block to the credit on NEAR 72 s (median; 136 s for the 90th percentile), from the credit to the first withdrawal 29 s (39 s). Two payments of our own (2026-12-25 and 2026-12-26 UTC, `evidence/g1`): 76 s and 80 s from the time of the Zcash block to the USDT at the invoice address, 2 min 24 s and 2 min 2 s from the transaction id to SUCCESS. The estimate stays until more runs are measured. An invoice whose expiry is nearer than that cannot be paid on time; the real app needs a rule for the shortest expiry it accepts.
 - Paying after the expiry. As specified, the app refuses an expired invoice and a quote whose deadline is after the expiry, so a payment made through the app is late only when the route itself is slow. A payee would usually rather be paid late than not at all. Proposal for the real app (to decide in the product phase, not needed for Gate G1): an explicit "pay anyway" step for an expired invoice, acknowledged by the payer, which passes an opt-in flag to the quote validation and whose receipt says "paid after the expiry". Evidence run 6 depends on it.
 - Blockchair's answer for a transaction has only been tested with simulated answers since the service started refusing this machine (HTTP 430).

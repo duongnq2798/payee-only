@@ -1,0 +1,9 @@
+{
+  "name": "payeeonly-diagrams",
+  "description": "Draws the pictures of README.md and docs/ARCHITECTURE.md. Standalone, not part of the pnpm workspace.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "build": "node src/build.js", "look": "node src/look.js" },
+  "dependencies": { "opentype.js": "2.0.2" }
+}

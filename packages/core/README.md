@@ -1,7 +1,7 @@
 # @zecpay/core
 
 Terms, links, invoice addresses, route client, Zcash readers, BNB Chain readers and receipt verification
-(docs/SPEC.md draft 5, sections 2 to 7). Entry `.` is browser-safe (no Node built-ins, checked by `pnpm check:browser`);
+(docs/SPEC.md, sections 2 to 7). Entry `.` is browser-safe (no Node built-ins, checked by `pnpm check:browser`);
 `./node` adds `lightwalletdSource` (gRPC).
 
 Commands: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm check:browser`.

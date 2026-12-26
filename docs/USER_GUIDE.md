@@ -1,0 +1,89 @@
+# User guide
+
+Four things you can do with Payee Only: ask for a payment, pay one, settle one, and check one. To try all of them without money, open the [simulation](https://payeeonly.vercel.app/demo/new).
+
+**Before real money:** the contracts are tested but not audited, and a payment cannot be taken back. Start small.
+
+## Ask for a payment
+
+You need an address on BNB Chain that is yours. To ask, no wallet has to be connected, and you need no Zcash software. To receive the money at the end you need a BNB Chain wallet with a little BNB, or somebody who presses Settle for you.
+
+1. Open [New request](https://payeeonly.vercel.app/new).
+2. Fill in the reference, the amount (1.50 to 500 USDT), your wallet and the expiry (1 hour to 90 days). Check the wallet twice: nobody can change it later.
+3. Press **Fix the terms**. Now the address of this request exists.
+4. Copy the link and send it, or let the payer scan the code.
+
+Choose an expiry that gives the payer time. The app starts no payment when less than 30 minutes are left, and after the expiry you need a new request.
+
+Keep the link. The whole request is in it, and only in it and in this browser. Without it nobody can settle. If the data of your browser was cleared, add the link again under [Your requests](https://payeeonly.vercel.app/requests).
+
+## Pay a request
+
+You need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) in desktop Chrome, with shielded ZEC. ZEC is the coin of Zcash. Shielded ZEC does not show its owner, balance or history on the chain; transparent ZEC does, and has to be shielded in the wallet first.
+
+Your ZEC goes to a service that we do not run, NEAR Intents. We call it the route. It gives every payment its own Zcash address, the deposit address, takes the ZEC through a bridge, and delivers USDT on BNB Chain.
+
+1. Open the link you got. Check the reference, the amount and the payee.
+2. Press **Connect Noir Wallet** and approve. The page uses your transparent address for refunds only.
+3. Read what the page says about your refund address, and what will be public. Accept the terms of use.
+4. Press **Pay from shielded ZEC**. Compare the amount and the address in the wallet's window with the page, then approve there.
+5. Wait. We tell you to expect 8 to 15 minutes. You may close the page; the same browser shows the payment again.
+6. Press **Copy the receipt link** and send it to the payee. They do not get it by themselves.
+
+The amount of ZEC you approve holds the route's fees and a margin of 1%. What is not needed goes back to your refund address, unless it is too small to send. The payee gets the exact USDT.
+
+## Settle
+
+When the USDT has arrived, it waits at the address of the request. Moving it to the payee is one transaction.
+
+1. Open [Your requests](https://payeeonly.vercel.app/requests) in the browser that made the request, or open the receipt.
+2. Connect a BNB Chain wallet, for example MetaMask, with a little BNB for the network fee.
+3. Press **Settle to the payee** and sign.
+
+Anyone who has the link or the receipt can do this. The money can only go to the payee. Up to 50 requests can be settled in one transaction.
+
+## Check a receipt
+
+The payer gets the receipt link after paying and can send it to anyone. It opens in any browser, on any device, without a wallet. Six checks run:
+
+1. The terms give this address, computed again on your device.
+2. The route's record names this payment, this address and this amount.
+3. A Zcash service shows the payment: in a block, from shielded funds only, to the deposit address.
+4. A second Zcash service says the same.
+5. The USDT arrived in full and before the expiry.
+6. It was moved on to the payee.
+
+One verdict stands at the top:
+
+| Verdict | What it means | What to do |
+|---|---|---|
+| Paid on time from shielded funds | All six checks pass | Nothing |
+| Paid on time; shielded funding seen by one Zcash source only | The same, but a second Zcash service did not answer | Check again later |
+| Delivered to the invoice address, not yet settled to the payee | The USDT is at the address of the request (the invoice address) and waits | Settle |
+| Payment in progress | It is on its way | Check again later |
+| Partially paid, Paid after the expiry | The amount or the time does not match the request | Payee and payer talk to each other |
+| Paid from transparent funds | The payment is fine, but the payer's address is visible | Nothing |
+| Refunded by the route | The ZEC went back to the payer | The payer can pay the same link again until it expires. After that, make a new request |
+| Not verifiable | Something contradicts the receipt, or a service gave no answer | Read which check says no. Do not ship |
+
+**Try to cheat** on the receipt page changes the amount, the payee or the expiry and shows which check notices.
+
+## When something goes wrong
+
+| What you see | Why | What to do |
+|---|---|---|
+| "Do not pay again yet" | The wallet's answer got lost. The ZEC may be on its way | Open the Activity of your wallet. If the payment is there, put its transaction id into the page, and the page follows it. If it is not there, open "The wallet did not send it" on the page, confirm what it asks and give the payment up. That can take a wait of 30 to 90 minutes. Pay again only after that |
+| The price has moved | The real price is more than 2% higher than the one you saw | Look at the new one and decide. Above 10% the page stops and sends nothing; look at the new amount, then press Pay again |
+| A warning about the bridge | The bridge that credits ZEC has not moved for 15 minutes or more | Better wait |
+| The wallet cannot confirm | Noir Wallet 2.3.0 cannot confirm a payment in its side panel | Close the side panel before you press Pay, so that the wallet opens in a window of its own |
+| Nothing arrives for a long time | The route can hold or delay a payment | Keep the receipt link. If the route cannot deliver, it refunds to your transparent address |
+| Another token was sent to the address of a request | `settle` moves USDT only | It is not lost: anyone can call `recover` in the contract, and it goes to the payee. The app has no button for that ([API](API.md#contract)) |
+| USDT was sent to the address on another network | The address is valid on BNB Chain only | It cannot be recovered |
+
+**Never send to the deposit address a second time.** It belongs to one payment and has a time limit.
+
+## What others can see
+
+> The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
+
+If your refund address has been used elsewhere, for example with an exchange, somebody could connect that use with this payment. The page says so before you pay.

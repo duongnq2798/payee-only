@@ -333,7 +333,7 @@ src/ground/
   links.ts          every address the app links to, inside and outside; navigationOf(page). REPOSITORY is null until the repository is public
 src/path/           <PaymentPath>: the picture of a payment, on a canvas; model.ts holds the scene, stills/ what stands there without a script
 src/example/        makeRequest, payRequest, settleRequests: examples made by the sessions over a simulated world
-src/demo/world.ts   demoWorld(): simulatedWorld() with wallets that ask; useDesk(): what they ask now
+src/demo/world.ts   demoWorld(): simulatedWorld() with wallets that ask; useStage(): the stage they stand on, with what they ask now
 scripts/
   pinned.ts         the deployment from contracts/deployments
   build.ts          client build, server build of render.tsx, documents, _headers, then check-dist; `--out <folder>/dist` for whoever builds next to others

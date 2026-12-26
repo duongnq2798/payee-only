@@ -6,7 +6,7 @@ Two contracts. No owner, no upgrade path, no fee, no pause, no batch function. S
 - `src/InvoiceVault.sol` is the implementation behind the EIP-1167 clones that serve as invoice addresses.
 - `src/Terms.sol` holds the `Terms` struct.
 
-The interface is the code block in `docs/SPEC.md` section 5 (draft 3). This file explains it in plain words.
+The interface is the code block in `docs/SPEC.md` section 5. This file explains it in plain words.
 
 ## What the contracts do
 
@@ -241,6 +241,8 @@ The build carries no metadata hash (`bytecode_hash = "none"` and `cbor_metadata 
 
 Nobody but the project owner runs the real deployment, with their own encrypted keystore (`cast wallet import <name> --interactive`). No key is stored in this repository and no script here reads one. The factory must be deployed before any real payment is sent to an invoice address.
 
+**Done on 2026-12-25**, block 141425721, at the predicted address. The owner signed one transaction to the deterministic deployer in their own browser wallet, from the page [apps/gate](../apps/gate/README.md), instead of step 1 below. The code on the chain equals this build. The steps stay here for whoever wants to repeat them on a fork.
+
 **1. Deploy.**
 
 ```
@@ -304,7 +306,7 @@ The public node keeps the state of a block for only a minute or two. A local for
 ## Files
 
 - `deployments/predicted.json`: the committed prediction (deployer, salt, init code hash, factory, implementation, compiler settings as recorded by the build).
-- `deployments/56.json`: written by `Pin.s.sol` after the real deployment. Absent until then.
+- `deployments/56.json`: written by `Pin.s.sol` after the real deployment of 2026-12-25.
 - `deployments/rehearsal-56.json`: written by a rehearsal, in a temporary copy only. Ignored by `.gitignore`.
 - `test-vectors/invoices.json`: 10 vectors computed by the real code on chain id 56 at the predicted factory address (terms, `refHash`, `invoiceId`, invoice address): native BNB, an empty reference, a 140-byte multi-byte reference, the maximum amount, a zero expiry, the same terms with different salts. `testVectorsMatchTheDeployedCode` checks the committed file against the code.
 - `abi/InvoiceFactory.json`, `abi/InvoiceVault.json`: ABI arrays from the build output. Besides the entries of SPEC section 5 they list the errors of the OpenZeppelin libraries in use: `ReentrancyGuardReentrantCall`, `FailedDeployment`, `InsufficientBalance` (factory) and `SafeERC20FailedOperation` (vault).

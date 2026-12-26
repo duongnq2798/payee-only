@@ -8,7 +8,7 @@ The payer's funds stay shielded: the payment reveals no balance, history or shie
 itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
 
 **State of the project:** the contract is on BNB Chain, and nothing here is audited. The page that opens
-a pay link is in [apps/web](../../apps/web) and is not online yet. The links lead to `http://localhost:5175`, where `pnpm --filter @payeeonly/web start` serves it.
+a pay link is in [apps/web](../../apps/web). The links lead to `http://localhost:5175`, where `pnpm --filter @payeeonly/web start` serves it. Set `PAY_ORIGIN=https://payeeonly.vercel.app` for links that others can open.
 
 ## The whole integration
 

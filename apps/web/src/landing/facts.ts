@@ -24,7 +24,7 @@ export const MARGIN_PERCENT = 1;
 export const ASKED_AGAIN_PERCENT = 2;
 /** docs/TERMS.md section 5; `QUOTE_MAX_PERCENT_OF_INDICATIVE` of the library. */
 export const REFUSED_PERCENT = 10;
-/** docs/TERMS.md section 4. An estimate: one payment of ours has been measured, and it was faster. */
+/** docs/TERMS.md section 4. An estimate: two payments of ours have been measured, and both were faster. */
 export const MINUTES = { from: 8, to: 15 } as const;
 
 /** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
@@ -53,6 +53,11 @@ export interface MainnetPayment {
 }
 /** Real payments, newest first, from evidence/g1. All of them are between wallets of our own, and the page says so. */
 export const PAYMENTS: readonly MainnetPayment[] = [
+  {
+    what: '1.50 USDT, 26 Dec 2026',
+    zcashTxid: 'f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133',
+    settledIn: '0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07',
+  },
   {
     what: '1.50 USDT, 25 Dec 2026',
     zcashTxid: '1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b',

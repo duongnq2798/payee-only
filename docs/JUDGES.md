@@ -8,7 +8,7 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 
 ## Three minutes
 
-No wallet, no money: [LINK: site]. Or [run it yourself](../README.md#try-it); that opens the form of step 1 directly.
+No wallet, no money: [payeeonly.vercel.app](https://payeeonly.vercel.app). Or [run it yourself](../README.md#try-it); that opens the form of step 1 directly.
 
 1. **The payee asks.** Press "Try it without a wallet". The form holds an example. Press "Fix the terms", then "See what the payer sees".
 2. **The payer pays.** Press "Connect Noir Wallet" and "Approve". Tick "I accept the terms of use". Press "Pay from shielded ZEC" and "Approve". Time then runs faster by itself.
@@ -17,7 +17,7 @@ No wallet, no money: [LINK: site]. Or [run it yourself](../README.md#try-it); th
 
 **With trouble:** press "Start over", confirm, and make a request again. Before you pay, choose "The answer of the wallet gets lost" under "Make something go wrong". The page then says "Do not pay again yet".
 
-**A real receipt:** 1.50 USDT, paid from shielded ZEC on 2026-12-26 between our own wallets. [Sent on Zcash](https://blockchair.com/zcash/transaction/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133), [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) and [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) on BNB Chain. Check it yourself: [LINK: site, with the receipt of run 2], or [on the command line](../packages/verify-cli/README.md).
+**A real receipt:** 1.50 USDT, paid from shielded ZEC on 2026-12-26 between our own wallets. [Sent on Zcash](https://blockchair.com/zcash/transaction/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133), [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) and [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) on BNB Chain. Check it yourself: [in the browser](https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNTMzODMsInIiOiJHMSBydW4gMiIsInMiOiIweGJiZmE3OWJhYTg4MjBiYWNhYzEwNzRlYjU3NzY5ZTA1ZTY2ODAzNzZkYWJiMGRiYThjYmQwYTFkMzI3YWFhNmEifQ.t1JrGGKstqoXSyeG1kAtZsBnX9VHzPUbsme.f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133), or [on the command line](../packages/verify-cli/README.md).
 
 ## The five criteria
 

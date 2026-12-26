@@ -3,6 +3,7 @@
 // those only: all states of a page at one width are up to a minute.
 //   --out <folder>    where pictures go
 //   --dist <folder>   a build, as a host serves it with its policy, in place of the dev server. It has no /_states.
+//   --at <origin>     a public address, in place of both
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -21,6 +22,7 @@ export const flag = (name: string): boolean => {
 const folder = option('--out');
 export const out = resolve(folder ?? resolve(APP, 'shots'));
 const dist = option('--dist');
+const at = option('--at');
 const isWidth = (a: string): boolean => /^\d+$/.test(a);
 export const widthsAsked = (): number[] => args.slice(1).filter(isWidth).map(Number);
 export const namesAsked = (): string[] => args.slice(1).filter((a) => !isWidth(a));
@@ -40,7 +42,7 @@ export async function run(parts: Parts, built: readonly string[] = []): Promise<
   const part = args[0] ?? Object.keys(parts)[0] ?? '';
   const work = parts[part];
   if (!work) throw new Error(`the parts are ${Object.keys(parts).join(', ')}`);
-  const site = dist !== undefined || built.includes(part) ? await distSite(dist && resolve(dist)) : await devSite();
+  const site = at !== undefined ? { origin: new URL(at).origin, close: async () => undefined } : dist !== undefined || built.includes(part) ? await distSite(dist && resolve(dist)) : await devSite();
   try {
     await inChrome(site, work);
   } finally {

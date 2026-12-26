@@ -6,6 +6,8 @@ Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone c
 
 Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
+**[Open the app](https://payeeonly.vercel.app)**, or [check a real receipt](https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNTMzODMsInIiOiJHMSBydW4gMiIsInMiOiIweGJiZmE3OWJhYTg4MjBiYWNhYzEwNzRlYjU3NzY5ZTA1ZTY2ODAzNzZkYWJiMGRiYThjYmQwYTFkMzI3YWFhNmEifQ.t1JrGGKstqoXSyeG1kAtZsBnX9VHzPUbsme.f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) without a wallet.
+
 For judges: [three minutes, five criteria, what is not proven](docs/JUDGES.md).
 
 ## What it does
@@ -53,6 +55,8 @@ That solves the payer's half. The seller gets a transfer from a bridge, and a US
 | Payments on mainnet | **Three**, between our own wallets. On 2026-12-25 (UTC), 1.50 USDT for 0.00190857 shielded ZEC: [sent on Zcash](https://blockchair.com/zcash/transaction/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b), [delivered](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) and [settled](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) on BNB Chain. On 2026-12-26, 1.50 USDT for 0.00187803 shielded ZEC: [sent](https://blockchair.com/zcash/transaction/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133), [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) and [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07). The same day, 1.50 USDT for 0.00192604 shielded ZEC, the price of the example sale above: [sent](https://blockchair.com/zcash/transaction/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed), [delivered](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) and [settled](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67). For all three our verifier says "Paid on time from shielded funds", with three Zcash sources | [evidence/g1/](evidence/g1/README.md) |
 
 ## Try it
+
+Online, without a wallet: [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). On your own computer:
 
 Node 24 or newer and pnpm 10.
 

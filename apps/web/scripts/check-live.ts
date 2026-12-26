@@ -9,7 +9,15 @@ if (!origin) throw new Error('Name the address to look at.');
 const site = readSite(DIST);
 const rules = textOf(site, '/_headers');
 const problems: string[] = [];
-const ask = (address: string): Promise<Response> => fetch(origin + address, { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
+/** A connection that does not come about says nothing about the site, so it is tried again. An answer of the site is taken as it is. */
+async function ask(address: string, left = 3): Promise<Response> {
+  try {
+    return await fetch(origin + address, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  } catch (e) {
+    if (left === 0) throw new Error(`${address} could not be asked`, { cause: e });
+    return ask(address, left - 1);
+  }
+}
 
 /** The headers of `answer` that differ from what this address shall send. */
 function compare(address: string, answer: Response, shall: Record<string, string>): void {
@@ -19,16 +27,20 @@ function compare(address: string, answer: Response, shall: Record<string, string
 }
 
 const files = [...site].filter(([file]) => file !== '/_headers');
-await Promise.all(
-  files.map(async ([file, body]) => {
+const waiting = [...files];
+async function look(): Promise<void> {
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    const [file, body] = next;
     const address = file === '/index.html' ? '/' : file.replace(/\.html$/, '');
     const answer = await ask(address);
     const got = Buffer.from(await answer.arrayBuffer());
-    if (answer.status !== 200) return void problems.push(`${address} answers ${answer.status}`);
+    if (answer.status !== 200) problems.push(`${address} answers ${answer.status}`);
     if (!got.equals(body)) problems.push(`${address} is not the built file (${got.length} bytes, built ${body.length})`);
     compare(address, answer, headersFor(address, rules));
-  }),
-);
+  }
+}
+// Four at a time.
+await Promise.all(Array.from({ length: 4 }, look));
 const unknown = ['/no/such/page', '/assets/no-such-file.js', '/_headers', '/pay.html'];
 for (const address of unknown) {
   const answer = await ask(address);

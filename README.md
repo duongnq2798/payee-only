@@ -67,7 +67,7 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 
 ## What is proven today
 
-**Four payments on mainnet**, 1.50 USDT each, all between our own wallets. For each one our verifier says "Paid on time from shielded funds". The four took under 5 minutes each until the USDT had arrived at the address of the request. The fourth went through the public app from the request to the settle.
+**Four payments on mainnet**, 1.50 USDT each, all between our own wallets. For each one our verifier says "Paid on time from shielded funds". In all four the USDT was at the address of the request less than 3 minutes after the Zcash block. The fourth went through the public app from the request to the settle.
 
 | Date (UTC) | From shielded ZEC | What for | On chain |
 |---|---|---|---|
@@ -84,12 +84,14 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet, 6 of these with the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,404 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 1,389 tests pass: create a request, pay it, settle it, check it. Eight adversarial reviews, made by AI agents, and long random runs found 99 defects, all fixed | [packages/session/](packages/session/README.md) |
+| App without its screens | 1,389 tests pass: create a request, pay it, settle it, check it. | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. Seller and buyer were ourselves. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
-| Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. Its code equals our build, compared on two public endpoints | [contracts/deployments/](contracts/deployments/56.json) |
+| Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
 | Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice, both times in real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
+
+Eight adversarial reviews of the logic of the app, made by AI agents, and long random runs found 99 defects, all fixed.
 
 ## Architecture
 
@@ -188,7 +190,7 @@ Exit code 0 means: paid on time from shielded funds.
 | [examples/](examples/README.md) | A link, a shop server and an NFT sale, all with code that runs |
 | [packages/verify-cli/](packages/verify-cli/README.md) | The command for receipts, with its exit codes |
 
-The packages are not on npm yet. `@zecpay/*` is a working title that changes to `@payeeonly/*`.
+Use the packages from this repository: [how to build and add them](docs/API.md#library).
 
 ## Who sees what
 
@@ -227,7 +229,7 @@ Found a weakness? Open an issue that says so without the details and ask for a p
 | Contracts | Solidity 0.8.27, OpenZeppelin 5.6.1, Foundry | Minimal clones make an address per request cheap. Fork tests run against the real USDT |
 | Library | TypeScript, viem, noble hashes | The same code in the browser, on a server and on the command line |
 | App | React 19, Vite 8, Tailwind CSS 4 | Every page is rendered at build time, so a static host is enough |
-| Payment | Noir Wallet through its Zcash Wallet Adapter | It can send from shielded funds only, and the app always asks for that |
+| Payment | Noir Wallet through its Zcash Wallet Adapter | It lets an app ask for shielded funds only, and ours always does |
 | Conversion | NEAR Intents, 1Click API | Takes native ZEC and delivers an exact amount of USDT on BNB Chain |
 | Reading | ZecBlock, Blockchair, lightwalletd, public BNB Chain nodes | More than one source, none of them ours |
 
@@ -261,10 +263,10 @@ spikes/               Small experiments made before building, with their results
 
 | Completed | In progress | Planned |
 |---|---|---|
-| Contracts on BNB Chain mainnet | The entry for the BNB Privacy Hackathon, with a demo film | First outside users |
-| Public web app and simulation | Source of the contracts on the explorers | Security audit, then a higher limit than 500 USDT |
-| Receipt check in browser and command line | | Packages on npm |
-| Four real payments, one real NFT sale | | More Zcash wallets; paying the other way, from USDT to ZEC |
+| Contracts on BNB Chain mainnet | The entry for the BNB Privacy Hackathon, with a demo film | Security audit, then a higher limit than 500 USDT |
+| Public web app and simulation | | Packages on npm |
+| Receipt check in browser and command line | | More Zcash wallets |
+| Four real payments between our own wallets, one of them for the NFT of the example sale | | Paying the other way, from USDT to ZEC |
 
 ## Contributing
 
@@ -274,4 +276,4 @@ Ideas and corrections are welcome. Keep a change small, add a test that fails wi
 
 [MIT](LICENSE). One developer wrote this for the hackathon with AI coding agents (Claude Code), which also reviewed each other's work. The first commit is of 22 December 2026, and no code of an earlier product is in it.
 
-[Noir Wallet](https://zknoir.com), [NEAR Intents](https://near-intents.org), [Zcash](https://z.cash) and [BNB Chain](https://www.bnbchain.org) are used as they are; we are not their partner. The site carries the licence of every package and font in it in `third-party.txt`.
+[Noir Wallet](https://zknoir.com), [NEAR Intents](https://near-intents.org), [Zcash](https://z.cash) and [BNB Chain](https://www.bnbchain.org) are used as they are; we are not their partner. The site carries the licence of every package and font in it in `third-party.txt`. In this repository forge-std (MIT or Apache-2.0), the fonts Host Grotesk and JetBrains Mono (SIL OFL 1.1) and `lightwalletd.proto` (MIT, The Zcash developers) keep their own licences, which are included with them.

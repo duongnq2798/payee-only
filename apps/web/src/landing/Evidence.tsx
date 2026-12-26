@@ -102,7 +102,7 @@ export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetP
             <Folded title="What they test">
               <div className="grid gap-3 pt-1 pb-4 text-ink-2">
                 <p>
-                  {CONTRACT_TESTS} are for the two contracts, and {FORK_TESTS} of these run on a copy of BNB Chain with the real USDT contract. {count(LIBRARY_TESTS)} are for the library and {count(APP_TESTS)} for the app without its screens.
+                  {CONTRACT_TESTS} are for the two contracts, and {FORK_TESTS} of these run on a copy of BNB Chain, {FORK_TESTS - 1} of them with the real USDT contract. {count(LIBRARY_TESTS)} are for the library and {count(APP_TESTS)} for the app without its screens.
                 </p>
                 <p>We put {CODE_CHANGES} mistakes into the contract code, one at a time. A test failed every time.</p>
               </div>

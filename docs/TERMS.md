@@ -2,8 +2,6 @@
 
 Draft 2, 2026-12-26. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and `research/notes/compliance-1click-tos.md`. This is an engineer's text, not reviewed by a lawyer.
 
-Open for the owner: the contact in section 10.
-
 ---
 
 # Terms of use

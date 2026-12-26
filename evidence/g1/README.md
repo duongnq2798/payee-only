@@ -37,7 +37,7 @@ For the payment, `pay.declined` means that Noir Wallet itself reported a decline
 - IP addresses.
 - Wallet balances or the maximum transferable amount (they are shown on screen only). The one balance in a file is `invoiceTokenBalance`, the public USDT balance of the invoice address.
 - Shielded addresses, in full or in part.
-- Raw route API responses (no prices, signatures or correlation ids), no text the route chose in verification results or in its transaction lists, and no deposit address sent in answer to an indicative (dry) request.
+- Raw route API responses (no signatures or correlation ids; of a quote only the fields named above), no text the route chose in verification results or in its transaction lists, and no deposit address sent in answer to an indicative (dry) request.
 - The full browser user agent string.
 
 Read a file before you publish it.

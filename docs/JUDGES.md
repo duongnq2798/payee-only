@@ -4,7 +4,7 @@
 
 An address on BNB Chain is computed from the payee's terms. The payer approves one payment. A public cross-chain route, NEAR Intents, turns the ZEC into USDT and delivers it to that address. One call, `settle`, which anyone can send, then moves it to the payee and to nobody else. [Picture](architecture.svg)
 
-**Status, 2026-12-26.** The path below is a labelled simulation. The contracts are on BNB Chain, and we have made [two real payments](../README.md#what-is-proven-today) between our own wallets, through our test page. Nothing is audited.
+**Status, 2026-12-26.** The path below is a labelled simulation. The contracts are on BNB Chain, and we have made [three real payments](../README.md#what-is-proven-today) between our own wallets, through our own test pages. Nothing is audited.
 
 ## Three minutes
 

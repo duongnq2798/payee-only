@@ -2,7 +2,7 @@
 
 Payment requests on BNB Chain that are paid from shielded ZEC, and that anyone can check without a wallet.
 
-**Status, 2026-12-26.** Contracts, library and web app are built and tested, and the whole path can be tried in a labelled simulation without a wallet. The contracts are on BNB Chain. One real payment has been made, between our own wallets and through our test page, not through the web app. Nothing here is audited. This line changes when that changes.
+**Status, 2026-12-26.** Contracts, library and web app are built and tested, and the whole path can be tried in a labelled simulation without a wallet. The contracts are on BNB Chain. Three [real payments](#what-is-proven-today) have been made, between our own wallets and through our own test pages, not through the web app. Nothing here is audited. This line changes when that changes.
 
 Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
@@ -140,7 +140,7 @@ Before a payer pays, the app looks up whether their refund address already has a
 | `docs/` | [Specification](docs/SPEC.md), [positioning](docs/PRODUCT.md), [plan](docs/PLAN.md) |
 | `research/`, `spikes/` | What was looked at before building, with sources and dates, and small experiments with their results |
 | `design/` | Brief and concept rounds for the web app |
-| `video/` | Script of the demo video and of the live demo |
+| `video/` | The demo film and the launch film: brief, storyboards and the program that draws them ([video/film/README.md](video/film/README.md)). Script of the live demo |
 
 ## Origin and licence
 

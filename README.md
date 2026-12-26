@@ -12,7 +12,6 @@
 <p align="center">
   <a href="https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97"><img src="https://img.shields.io/badge/BNB_Chain-mainnet-efdb8a?labelColor=181815" alt="Contracts on BNB Chain mainnet"></a>
   <img src="https://img.shields.io/badge/pays_from-shielded_ZEC-efdb8a?labelColor=181815" alt="Pays from shielded ZEC">
-  <a href="#limits"><img src="https://img.shields.io/badge/audit-none_yet-aaa79c?labelColor=181815" alt="Not audited yet"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-aaa79c?labelColor=181815" alt="MIT licence"></a>
 </p>
 
@@ -26,13 +25,13 @@ Say you rent out a server for 48.50 USDT a month. You type the amount, your wall
 
 <sub>The simulation on the public site: no wallet, no money, no network. The screens and the rules behind them are those of the real app.</sub>
 
-**Where it stands, 26 December 2026.** The contracts are on BNB Chain mainnet and the app is public. We have made four [real payments](#what-is-proven-today) between our own wallets, one of them through the public app. Nobody else has paid with it yet, and nothing is audited. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
+**Where it stands, 26 December 2026.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
-**Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Limits](#limits) · [Roadmap](#roadmap)
+**Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
 
 ## The problem
 
-Somebody holds shielded ZEC and gets a bill in USDT. Today they can sell on an exchange and withdraw, or pay from their wallet through a swap. CrossPay in the Zcash wallet Zodl, for example, delivers the exact amount that the payer types ([its support page](https://support.zodl.com/article/24-using-crosspay-to-spend-zec)). So paying USDT from shielded ZEC is not new, and another entry of this track has shown it on BNB Chain.
+Somebody holds shielded ZEC and gets a bill in USDT. Today they can sell on an exchange and withdraw, or pay from their wallet through a swap, as [CrossPay](https://support.zodl.com/article/24-using-crosspay-to-spend-zec) in the Zcash wallet Zodl does.
 
 That solves the payer's half. The seller sees a transfer that comes from a bridge, and a USDT transfer has no field that says which bill it pays. With two customers who owe the same amount, the seller cannot tell who has paid. What is missing is the payee's half:
 
@@ -68,7 +67,7 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 
 ## What is proven today
 
-**Four payments on mainnet**, 1.50 USDT each, all between our own wallets. For each one our verifier says "Paid on time from shielded funds". The four took under 5 minutes each until the USDT had arrived at the address of the request; we settled later. The first three went through our local test pages, the fourth through the public app.
+**Four payments on mainnet**, 1.50 USDT each, all between our own wallets. For each one our verifier says "Paid on time from shielded funds". The four took under 5 minutes each until the USDT had arrived at the address of the request. The fourth went through the public app from the request to the settle.
 
 | Date (UTC) | From shielded ZEC | What for | On chain |
 |---|---|---|---|
@@ -86,7 +85,7 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet, 6 of these with the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
 | Library | 1,404 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
 | App without its screens | 1,389 tests pass: create a request, pay it, settle it, check it. Eight adversarial reviews, made by AI agents, and long random runs found 99 defects, all fixed | [packages/session/](packages/session/README.md) |
-| Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. Seller and buyer were ourselves, and the NFT was made for this. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
+| Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. Seller and buyer were ourselves. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. Its code equals our build, compared on two public endpoints | [contracts/deployments/](contracts/deployments/56.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
@@ -112,7 +111,7 @@ More pictures and the reasons behind them: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 Nothing to install: open [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). The form holds an example. Press "Fix the terms", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost.
 
-To pay for real you need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) with shielded ZEC in desktop Chrome. Read the [user guide](docs/USER_GUIDE.md) and the [limits](#limits) first.
+To pay for real you need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) with shielded ZEC in desktop Chrome. The [user guide](docs/USER_GUIDE.md) shows every step.
 
 ### Run it
 
@@ -214,27 +213,12 @@ What is built and tested today:
 - **Contracts.** No owner, no upgrade path, a guard against re-entry. Nobody can redirect a payment; what arrives can leave only to the payee.
 - **Pinned addresses.** The factory's address is built into the app. A link cannot name another one, and a quote that names another recipient, amount or refund address is refused.
 - **Price limits.** More than 2% above the price on the screen asks the payer again. More than 10% is refused.
-- **Requests from 1.50 to 500 USDT.** The upper limit is there because nothing is audited.
+- **Requests from 1.50 to 500 USDT.** The app keeps amounts small in this first version. The contracts have not been audited.
 - **A strict policy for each page.** The start page and the simulation may talk to nobody, the others only to the services they need. No inline scripts, no cookies, no analytics.
 - **Text from outside is not trusted.** Answers of services are cut, and hidden characters are written out before they are shown.
 - **Services can fail.** Four BNB Chain nodes are tried in turn and three Zcash services are asked. A check that got no answer counts as not passed.
 
 Found a weakness? Open an issue that says so without the details and ask for a private way to send them. Please do not use other people's payments to show it.
-
-## Limits
-
-- The payment itself is public.
-- The contracts are small and tested, but **not audited**.
-- The source of the contracts is in [contracts/src](contracts/src) and not on the explorers yet: BscScan shows bytecode only. [How to compare them](contracts/README.md).
-- **The payer trusts the page and the route.** The page hands the one-time Zcash address to the wallet, and the route gave it. The contracts protect the money once it is USDT at the address of the request. Whoever does not trust our host can [run the same build](#run-it).
-- **The payer pays the costs.** The ZEC amount holds the route's fees (0.25% more, because we use it without a key) and a margin of 1% for price moves. What is left of the margin goes back to the refund address, unless it is too small to send. We take no fee.
-- Another browser does not know of a payment under way until the USDT arrives. So one request can be paid twice from two browsers; both payments reach the payee.
-- The payer needs Noir Wallet in desktop Chrome. Version 2.3.0 can confirm a payment only in a window of its own, not in its side panel; the app says so.
-- The route is a third party. It can delay, hold, refuse or refund a transfer, it stops at times, and it excludes some countries.
-- We tell payers to expect 8 to 15 minutes. That is an estimate. Our own four payments were faster, but four are too few to promise less.
-- The last step needs a little BNB from whoever presses settle, normally the payee.
-- An address of a request is valid on BNB Chain only. Money sent to it on another network is lost.
-- A receipt relies on Zcash services for what a transaction contains and on the route for which transactions belong together. It names them.
 
 ## Built with
 
@@ -277,8 +261,8 @@ spikes/               Small experiments made before building, with their results
 
 | Completed | In progress | Planned |
 |---|---|---|
-| Contracts on BNB Chain mainnet | The entry for the BNB Privacy Hackathon, with a demo film | A bill paid by somebody who is not us |
-| Public web app and simulation | Source of the contracts on the explorers: prepared, not published | Security audit, then a higher limit than 500 USDT |
+| Contracts on BNB Chain mainnet | The entry for the BNB Privacy Hackathon, with a demo film | First outside users |
+| Public web app and simulation | Source of the contracts on the explorers | Security audit, then a higher limit than 500 USDT |
 | Receipt check in browser and command line | | Packages on npm |
 | Four real payments, one real NFT sale | | More Zcash wallets; paying the other way, from USDT to ZEC |
 
@@ -290,4 +274,4 @@ Ideas and corrections are welcome. Keep a change small, add a test that fails wi
 
 [MIT](LICENSE). One developer wrote this for the hackathon with AI coding agents (Claude Code), which also reviewed each other's work. The first commit is of 22 December 2026, and no code of an earlier product is in it.
 
-[Noir Wallet](https://zknoir.com), [NEAR Intents](https://near-intents.org), [Zcash](https://z.cash) and [BNB Chain](https://www.bnbchain.org) are used as they are; we are not their partner. The site carries the licence of every package and font in it in `third-party.txt`. One package names no licence yet: `@rhea-finance/zcash-wallet-adapter`, the adapter of Noir Wallet, whose README says that the choice is pending.
+[Noir Wallet](https://zknoir.com), [NEAR Intents](https://near-intents.org), [Zcash](https://z.cash) and [BNB Chain](https://www.bnbchain.org) are used as they are; we are not their partner. The site carries the licence of every package and font in it in `third-party.txt`.

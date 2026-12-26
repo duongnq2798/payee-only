@@ -30,7 +30,18 @@ message CompactBlock {
     uint32 time = 5;
 }
 
+message BlockRange {
+    BlockID start = 1;
+    BlockID end = 2;
+}
+
+message TransparentAddressBlockFilter {
+    string address = 1;
+    BlockRange range = 2;
+}
+
 service CompactTxStreamer {
     rpc GetBlock(BlockID) returns (CompactBlock) {}
     rpc GetTransaction(TxFilter) returns (RawTransaction) {}
+    rpc GetTaddressTxids(TransparentAddressBlockFilter) returns (stream RawTransaction) {}
 }

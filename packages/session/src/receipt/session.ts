@@ -128,6 +128,16 @@ function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { source
               },
             }
           : {}),
+        ...(z.isFirstPaymentTo
+          ? {
+              async isFirstPaymentTo(address: string, txid: string) {
+                const is = await ask(() => (z.isFirstPaymentTo as NonNullable<ZcashSource['isFirstPaymentTo']>)(address, txid));
+                if (is === true && txid === zcashTxid) first.push(name.zcash(z));
+                first.sort();
+                return is;
+              },
+            }
+          : {}),
         ...(z.url ? { url: (txid) => z.url?.(txid) ?? '' } : {}),
       };
     }),

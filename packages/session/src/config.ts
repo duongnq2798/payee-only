@@ -119,7 +119,7 @@ export const SIMULATION_PREFIX = '[simulation] ';
 export const keyPrefix = (simulated: boolean): string => (simulated ? 'payeeonly.sim.v1.' : 'payeeonly.v1.');
 
 /** The version of the terms of use the payer accepts before any quote is asked for (docs/SPEC.md section 8). */
-export const TERMS_VERSION = '2026-12-24';
+export const TERMS_VERSION = '2026-12-26';
 
 /** The route operator's own page for incidents and maintenance. Linked, never read by the page: it sends no CORS header. */
 export const ROUTE_STATUS_PAGE = 'https://partners.near-intents.org/shield/status';

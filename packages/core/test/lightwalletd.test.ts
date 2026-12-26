@@ -33,6 +33,9 @@ function fake(answers: Record<string, { data: unknown; height: unknown } | { err
       if (block === 'throw') return cb({ code: 14, message: 'unavailable' } as never, undefined as never);
       cb(null, block as never);
     },
+    GetTaddressTxids() {
+      throw new Error('the address is not asked about here');
+    },
     close() {
       f.closed++;
     },

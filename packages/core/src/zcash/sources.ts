@@ -10,6 +10,7 @@ import {
 } from '../constants.js';
 import { errorText, own, remoteText } from '../errors.js';
 import { isMainnetTransparentAddress } from './address.js';
+import { isFirstToPay, type MinedTx } from './first.js';
 import { computeV4Txid, parseTransparentPrefix, shieldedTailProblem } from './tx.js';
 
 export interface ZcashTxOutput {
@@ -49,6 +50,12 @@ export interface ZcashSource {
    * (SPEC section 7, row route).
    */
   firstPaymentTo?(address: string): Promise<string | null>;
+  /**
+   * The same question for a source that lists the transactions of an address without their ids: whether this one was the
+   * first in a block that paid the address; null when the source does not know the transaction in a block. Throws when it
+   * cannot say. verifyReceipt asks it only of a source without `firstPaymentTo`.
+   */
+  isFirstPaymentTo?(address: string, txid: string): Promise<boolean | null>;
 }
 
 export class SourceError extends Error {
@@ -150,10 +157,34 @@ export function txInfoFromRaw(args: { source: string; txid: string; rawHex: stri
   return info;
 }
 
+/** The pause before a question is put once more, and how soon the first try must have failed for that. */
+const AGAIN_AFTER_MS = 1_000;
+const FAILED_SOON_MS = 5_000;
+/** Answers of a server or a gateway in trouble. "Too many questions" (429, 430) is not one: asking again makes that worse. */
+const PASSING_TROUBLE: readonly number[] = [500, 502, 503, 504];
+
+/**
+ * One question, put a second time after a pause when the connection failed or the server was in trouble, and only when
+ * that came soon. After a slow failure (a time limit, whoever set it) the reader has waited long enough, and other
+ * sources are asked as well.
+ */
+async function ask(fetchFn: FetchFn, url: string, init: RequestInit): Promise<Response> {
+  const since = performance.now();
+  const isSoon = (): boolean => performance.now() - since < FAILED_SOON_MS;
+  try {
+    const res = await fetchFn(url, init);
+    if (!PASSING_TROUBLE.includes(res.status) || !isSoon()) return res;
+  } catch (e) {
+    if (!isSoon() || (isRecord(e) && (e.name === 'TimeoutError' || e.name === 'AbortError'))) throw e;
+  }
+  await new Promise((done) => setTimeout(done, AGAIN_AFTER_MS));
+  return fetchFn(url, init);
+}
+
 async function getJson(name: string, fetchFn: FetchFn, url: string): Promise<{ status: number; json: unknown }> {
   let res: Response;
   try {
-    res = await fetchFn(url, { headers: { accept: 'application/json' } });
+    res = await ask(fetchFn, url, { headers: { accept: 'application/json' } });
   } catch (e) {
     throw sourceError(name, errText(e));
   }
@@ -437,22 +468,23 @@ const varintAsInt = (big: bigint): number => Number(big);
  * lightwalletd over gRPC-web, through the proxy that ChainSafe hosts (spike 05): GetTransaction for the bytes and the
  * height, then GetBlock for the time of the block at that height (the `time` field of CompactBlock), so that the
  * two-hour order rule of SPEC section 7 can be applied. When GetBlock fails or answers for another height the answer
- * keeps blockTime null. The proxy documents no limits and no terms, and it probably forwards to zec.rocks: its
+ * keeps blockTime null. GetTaddressTxids lists the transactions of an address, without their ids: isFirstPaymentTo
+ * compares their bytes with those of the transaction asked about. The proxy documents no limits and no terms, and it probably forwards to zec.rocks: its
  * operator label is the one of the Node lightwalletd source, so the two never count as two sources.
  */
 export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, baseUrl: string = CHAINSAFE_LIGHTWALLETD_URL): ZcashSource {
   const name = 'chainsafe-lightwalletd';
   const service = `${baseUrl.replace(/\/+$/, '')}/cash.z.wallet.sdk.rpc.CompactTxStreamer`;
 
-  /** One unary gRPC-web call. Resolves the fields of the single answer message, or null for NOT_FOUND. */
-  const call = async (method: 'GetTransaction' | 'GetBlock', message: Uint8Array): Promise<PbField[] | null> => {
+  /** One gRPC-web call. Resolves the fields of every answer message, or null for NOT_FOUND. */
+  const callAll = async (method: 'GetTransaction' | 'GetBlock' | 'GetTaddressTxids', message: Uint8Array): Promise<PbField[][] | null> => {
     const body = new Uint8Array(5 + message.length);
     new DataView(body.buffer).setUint32(1, message.length, false); // flag 0x00: one uncompressed message
     body.set(message, 5);
     let res: Response;
     let bytes: Uint8Array;
     try {
-      res = await fetchFn(`${service}/${method}`, { method: 'POST', headers: { 'content-type': 'application/grpc-web+proto', 'x-grpc-web': '1', accept: 'application/grpc-web+proto' }, body });
+      res = await ask(fetchFn, `${service}/${method}`, { method: 'POST', headers: { 'content-type': 'application/grpc-web+proto', 'x-grpc-web': '1', accept: 'application/grpc-web+proto' }, body });
       bytes = new Uint8Array(await res.arrayBuffer());
     } catch (e) {
       throw sourceError(name, errText(e));
@@ -472,12 +504,37 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
     const grpcStatus = fromTrailer ? fromTrailer[1] : res.headers.get('grpc-status');
     if (grpcStatus === '5') return null; // NOT_FOUND
     if (grpcStatus !== '0') throw sourceError(name, grpcStatus === null || grpcStatus === undefined ? 'no gRPC status in the answer' : `gRPC status ${remoteText(grpcStatus)}`);
-    if (frames.messages.length !== 1) throw sourceError(name, `expected one message, got ${frames.messages.length}`);
     try {
-      return readProtobuf(frames.messages[0] as Uint8Array);
+      return frames.messages.map(readProtobuf);
     } catch (e) {
       throw sourceError(name, `unreadable message: ${errText(e)}`);
     }
+  };
+  /** A call that is answered with one message. */
+  const call = async (method: 'GetTransaction' | 'GetBlock', message: Uint8Array): Promise<PbField[] | null> => {
+    const all = await callAll(method, message);
+    if (all !== null && all.length !== 1) throw sourceError(name, `expected one message, got ${all.length}`);
+    return all === null ? null : (all[0] as PbField[]);
+  };
+
+  /** RawTransaction { data = 1, height = 2 }. The height is null for a transaction that is not in a block of the main chain. */
+  const rawTx = (fields: PbField[]): { rawHex: string; height: number | null } => {
+    let raw: Uint8Array | undefined;
+    let big = 0n;
+    for (const f of fields) {
+      if (f.no === 1n && f.bytes) raw = f.bytes;
+      if (f.no === 2n && f.varint !== undefined) big = f.varint;
+    }
+    if (!raw || raw.length === 0) throw sourceError(name, 'the answer carries no transaction bytes');
+    // Height 0: not mined. Height 2^64-1: mined in a block that is not in the main chain.
+    if (big === 0n || big === MAX_UINT64) return { rawHex: toHex(raw), height: null };
+    if (big > 0x7fffffffn) throw sourceError(name, 'height is out of range');
+    return { rawHex: toHex(raw), height: Number(big) };
+  };
+  /** GetTransaction(TxFilter { hash = 3 }): the id in internal byte order (reversed). */
+  const txAt = async (txid: string): Promise<{ rawHex: string; height: number | null } | null> => {
+    const fields = await call('GetTransaction', Uint8Array.from([0x1a, 32, ...fromHex(txid).reverse()]));
+    return fields === null ? null : rawTx(fields);
   };
 
   /** GetBlock(BlockID { height = 1 }) -> CompactBlock { height = 2, time = 5 }. Null whenever the time cannot be had. */
@@ -505,26 +562,28 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
     label: 'a ChainSafe-hosted lightwalletd proxy',
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
       if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
-      // TxFilter { hash = 3 }: the id in internal byte order (reversed).
-      const fields = await call('GetTransaction', Uint8Array.from([0x1a, 32, ...fromHex(txid).reverse()]));
-      if (fields === null) return null;
-      let raw: Uint8Array | undefined;
-      let big = 0n;
-      for (const f of fields) {
-        if (f.no === 1n && f.bytes) raw = f.bytes;
-        if (f.no === 2n && f.varint !== undefined) big = f.varint;
-      }
-      if (!raw || raw.length === 0) throw sourceError(name, 'the answer carries no transaction bytes');
-      // Height 0: not mined. Height 2^64-1: mined in a block that is not in the main chain.
-      let height: number | null = null;
-      if (big !== 0n && big !== MAX_UINT64) {
-        if (big > 0x7fffffffn) throw sourceError(name, 'height is out of range');
-        height = Number(big);
-      }
+      const tx = await txAt(txid);
+      if (tx === null) return null;
       // Parse and, for version 4, check the id against the bytes before anything else is asked.
-      const info = txInfoFromRaw({ source: name, txid, rawHex: toHex(raw), height, blockTime: null });
-      if (height !== null) info.blockTime = await blockTimeAt(height);
+      const info = txInfoFromRaw({ source: name, txid, ...tx, blockTime: null });
+      if (tx.height !== null) info.blockTime = await blockTimeAt(tx.height);
       return info;
+    },
+    async isFirstPaymentTo(address: string, txid: string): Promise<boolean | null> {
+      if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
+      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
+      const tx = await txAt(txid);
+      if (tx === null || tx.height === null) return null;
+      const { rawHex, height } = tx;
+      txInfoFromRaw({ source: name, txid, rawHex, height, blockTime: null }); // the bytes are those of this id, as far as that can be told
+      // TransparentAddressBlockFilter { address = 1, range = 2: BlockRange { start = 1, end = 2: BlockID { height = 1 } } }
+      const field = (no: number, bytes: ArrayLike<number>): number[] => [no * 8 + 2, ...pbVarint(bytes.length), ...Array.from(bytes)];
+      const blockId = (h: number): number[] => [0x08, ...pbVarint(h)];
+      const range = [...field(1, blockId(1)), ...field(2, blockId(height))];
+      const all = await callAll('GetTaddressTxids', Uint8Array.from([...field(1, new TextEncoder().encode(address)), ...field(2, range)]));
+      if (all === null) throw sourceError(name, 'the address is not known');
+      const listed = all.map(rawTx).map((t): MinedTx => ({ rawHex: t.rawHex, height: t.height ?? 0 }));
+      return isFirstToPay(address, { rawHex, height }, listed, (detail) => sourceError(name, detail));
     },
   };
 }

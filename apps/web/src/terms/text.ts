@@ -111,7 +111,7 @@ const owners = (origins: readonly string[]): string => origins.map((o) => new UR
 export const TABLE: ReadonlyArray<[service: string, when: string, learns: string]> = [
   ['1Click Swap API', 'You look at a price, you pay, somebody checks a receipt', 'The amount, the address of the request, your refund address, the id of your transaction'],
   ['ZecBlock and Blockchair', 'Before you pay, while a payment is on its way, somebody checks a receipt', 'The refund address, the deposit address, the id of the transaction'],
-  ['A Zcash node of ChainSafe', 'A payment is on its way, somebody checks a receipt', 'The id of the transaction'],
+  ['A Zcash node of ChainSafe', 'A payment is on its way, somebody checks a receipt', 'The deposit address, the id of the transaction'],
   [`Public nodes of BNB Chain: ${owners(SERVICES.bnb)}`, 'Every page with a request', 'The address of the request and the payee'],
   [`A public node of NEAR: ${owners(SERVICES.near)}`, 'Before you pay, while a payment is on its way', 'That somebody asked whether the ZEC bridge moves. Nothing about your payment'],
   ['The host of this site', 'Always', 'Which page you open, not which request'],

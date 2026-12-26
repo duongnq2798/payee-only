@@ -496,6 +496,8 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   let untied: string | null = null;
   /** The sources that named this transaction as the first payment; empty while the record is not tied this way. */
   let firstSaidBy: string[] = [];
+  /** Why the others did not say which one it was. */
+  let firstNotSaid = '';
   const tieByDeposit = async (): Promise<{ status: CheckStatus; text: string }> => {
     const not = (status: CheckStatus, text: string): { status: CheckStatus; text: string } => ({ status, text: `${ROUTE_LISTS_NO_ZCASH_TX}, and ${text}` });
     const named: unknown = route?.swapDetails.depositedAmount;
@@ -511,11 +513,15 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     const mute: string[] = [];
     await Promise.all(
       zsources.map(async (z) => {
-        if (typeof z.firstPaymentTo !== 'function') return;
+        if (typeof z.firstPaymentTo !== 'function' && typeof z.isFirstPaymentTo !== 'function') return;
         try {
-          const first: unknown = await z.firstPaymentTo(depositAddress);
-          if (typeof first !== 'string' || !TXID_RE.test(first)) mute.push(`${z.name}: names no transaction`);
-          else (first === zcashTxid ? same : other).push(z.name);
+          let is: unknown;
+          if (typeof z.firstPaymentTo === 'function') {
+            const first: unknown = await z.firstPaymentTo(depositAddress);
+            if (typeof first === 'string' && TXID_RE.test(first)) is = first === zcashTxid;
+          } else is = await (z.isFirstPaymentTo as NonNullable<ZcashSource['isFirstPaymentTo']>)(depositAddress, zcashTxid);
+          if (typeof is !== 'boolean') mute.push(`${z.name}: names no transaction`);
+          else (is ? same : other).push(z.name);
         } catch (e) {
           mute.push(`${z.name}: ${msg(e)}`);
         }
@@ -524,6 +530,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     if (other.length > 0) return not('fail', `${listOf(other.sort())} ${other.length === 1 ? 'names' : 'name'} another transaction as the first payment to the deposit address`);
     if (same.length === 0) return not('unavailable', `no Zcash source could say which transaction paid the deposit address first${mute.length > 0 ? ` (${shownEntries(mute.sort())})` : ''}`);
     firstSaidBy = same;
+    if (mute.length > 0) firstNotSaid = ` (${shownEntries(mute.sort())})`;
     return {
       status: 'pass',
       text: `${ROUTE_LISTS_NO_ZCASH_TX}; this one is tied to the record by the one-time deposit address and the exact amount: it pays that address exactly what the record names as deposited, and is the first payment to it (${listOf(same.sort())})`,
@@ -538,7 +545,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   // Which payment was the first is a Zcash fact like the others: when one source alone states it, no second source
   // reports the same facts, although it may report the same transaction.
   const soleWitness = firstSaidBy.length === 1 ? zsources.findIndex((z) => z.name === firstSaidBy[0]) : -1;
-  if (soleWitness >= 0 && agreeing.length > 0) bCheck = { ...bCheck, status: bCheck.status === 'pass' ? 'unavailable' : bCheck.status, actual: `${bCheck.actual}; that ${FIRST_PAYMENT_BY_ONE_SOURCE} ${nameAt(soleWitness)} alone` };
+  if (soleWitness >= 0 && agreeing.length > 0) bCheck = { ...bCheck, status: bCheck.status === 'pass' ? 'unavailable' : bCheck.status, actual: `${bCheck.actual}; that ${FIRST_PAYMENT_BY_ONE_SOURCE} ${nameAt(soleWitness)} alone${firstNotSaid}` };
 
   // 5. BNB Chain transfer
   const nativeToken = terms.token === NATIVE_TOKEN;

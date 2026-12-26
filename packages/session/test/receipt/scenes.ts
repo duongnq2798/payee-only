@@ -155,11 +155,13 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
       };
     },
     url: (id) => `https://zcash.example/${name}/${id}`,
-    firstPaymentTo: async (to: string) => {
-      if (to !== DEPOSIT || s[name] === 'down' || s.route === 'unlisted-first-unread' || (s.route === 'unlisted-first-by-one' && name === 'b')) throw new Error('rate limited');
-      return s.route === 'unlisted-not-first' ? other : TXID;
-    },
+    // Source A names the first payment. Source B knows no ids of an address and says whether this one was the first.
+    ...(name === 'a' ? { firstPaymentTo: async (to: string) => firstTo(name, to) } : { isFirstPaymentTo: async (to: string, id: string) => firstTo(name, to) === id }),
   });
+  const firstTo = (name: 'a' | 'b', to: string): string => {
+    if (to !== DEPOSIT || s[name] === 'down' || s.route === 'unlisted-first-unread' || (s.route === 'unlisted-first-by-one' && name === 'b')) throw new Error('rate limited');
+    return s.route === 'unlisted-not-first' ? other : TXID;
+  };
   const session = createReceiptSession({
     link: encodeReceiptLink(ORIGIN, { terms: t, depositAddress: DEPOSIT, zcashTxid: TXID }, DEPLOYMENT),
     deployment: DEPLOYMENT,

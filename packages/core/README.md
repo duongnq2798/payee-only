@@ -108,7 +108,7 @@ its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what
   not end right behind its transparent part. Nothing shielded is decoded: only lengths are walked.
 - `computeV4Txid(rawHex)`: the id of a version 4 transaction (double SHA-256 of all its bytes). Throws for v5 and v6,
   whose id cannot be computed from the transparent part.
-- `ZcashSource { name, operator?, label?, getTx(txid), url?(txid), firstPaymentTo?(address) }`, `ZcashTxInfo { txid, version, height, blockTime,
+- `ZcashSource { name, operator?, label?, getTx(txid), url?(txid), firstPaymentTo?(address), isFirstPaymentTo?(address, txid) }`, `ZcashTxInfo { txid, version, height, blockTime,
   transparentInputs, outputs, idCheckedFromBytes? }`.
 - `zecblockSource(fetch?)`: ZecBlock (`api.zecblock.com`). Parses the returned bytes locally, checks the id, the
   network, the main-chain flag, and that the service's own decoding agrees with the bytes: version, number of inputs,
@@ -127,10 +127,12 @@ its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what
 - `chainsafeLightwalletdSource(fetch?, baseUrl?)`: lightwalletd through a gRPC-web proxy hosted by ChainSafe:
   `GetTransaction`, then `GetBlock` for the time of the block at the reported height. When `GetBlock` fails or answers
   for another height, `blockTime` stays null. An answer whose content type does not start with `application/grpc-web`
-  is refused. Its operator label is `zec.rocks`, because the proxy appears to forward there: it does not count as a
+  is refused. `isFirstPaymentTo(address, txid)` reads `GetTaddressTxids` up to the block of the transaction and compares
+  bytes, because that list carries no ids; it throws when the list does not decide it. Its operator label is `zec.rocks`, because the proxy appears to forward there: it does not count as a
   second source next to the Node lightwalletd source.
 - `browserZcashSources(fetch?)`: `[zecblock, blockchair, chainsafe-lightwalletd]`, the list to hand to `verifyReceipt`
-  in a browser.
+  in a browser. They put a question once more, after a second, when the connection failed or the server answered 500,
+  502, 503 or 504 within five seconds; never after 429, 430 or a time limit.
 - `txInfoFromRaw({ source, txid, rawHex, height, blockTime })`: builds a `ZcashTxInfo` from bytes; for v4 it recomputes
   the id and throws `SourceError` on a mismatch; bytes that fail `shieldedTailProblem` are refused.
   `txInfoProblem(info, txid)`: why an answer cannot be used, or null; an output address must be null or a valid mainnet
@@ -138,6 +140,7 @@ its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what
   outputs, compared pair by pair.
 - `@zecpay/core/node`: `lightwalletdSource({ host?, timeoutMs?, client? })` (Node only, gRPC). For a v4 transaction the
   id is recomputed from the bytes the server returned. A block answer that names its height must name the height asked.
+  It has `isFirstPaymentTo` as well.
 
 ### BNB Chain (`bnb`)
 All functions take a `BnbReader` (a viem public client, or any object with the same methods). `BnbReader` now includes
@@ -246,11 +249,11 @@ source becomes an `unavailable` check.
   `bnb-transfer` then names it. While an entry is not accounted for, that text gives what came and says what is open.
 - A `SUCCESS` record whose origin list has no entry is tied to the receipt by the one-time deposit address and the exact
   amount: the transaction pays that address exactly `swapDetails.depositedAmount`, and at least one source with
-  `firstPaymentTo` names it as the first payment there. The text of `route` then holds `ROUTE_LISTS_NO_ZCASH_TX` and says
+  `firstPaymentTo` or `isFirstPaymentTo` names it as the first payment there. The text of `route` then holds `ROUTE_LISTS_NO_ZCASH_TX` and says
   how it was tied. Another amount or another first payment is a `fail`; what cannot be read is `unavailable`. Without a
-  source that has `firstPaymentTo` such a record is never tied. When one source alone names it, `zcash-b` is `unavailable`
-  at best, its text holds `FIRST_PAYMENT_BY_ONE_SOURCE` and the name, and `trust.statement` ends with the same sentence.
-  `firstPaymentTo` is asked in this case only.
+  source that has one of the two such a record is never tied. When one source alone names it, `zcash-b` is `unavailable`
+  at best, its text holds `FIRST_PAYMENT_BY_ONE_SOURCE` and the name, followed by why the others gave no answer, and `trust.statement` ends with the same sentence.
+  Both methods are asked in this case only.
 - Every value of a remote answer that appears in `checks[].expected`, `checks[].actual`, `verdict.reason` or
   `trust.statement` went through `remoteText` (see "Values of a remote answer in a text").
 - `trust { zcashTxMapping, idRecomputedBy, statement, note }` names the sources the Zcash facts rest on; `statement` is

@@ -1,5 +1,5 @@
-// The numbers of the example, the same as everywhere (design/v2/DIRECTION.md section 8). Computed by the product's own code
-// from these terms (design/v3/shared/example-data.json). No payment stands behind them.
+// The numbers of the example, the same as everywhere. Computed by the product's own code
+// from these terms. No payment stands behind them.
 import { moment } from '../../ground/format.ts';
 
 export const REFERENCE = 'Server rent, January';

@@ -274,6 +274,6 @@ Ideas and corrections are welcome. Keep a change small, add a test that fails wi
 
 ## Licence and credits
 
-[MIT](LICENSE). One developer wrote this for the hackathon with AI coding agents (Claude Code), which also reviewed each other's work. The first commit is of 22 December 2026, and no code of an earlier product is in it.
+[MIT](LICENSE). One developer wrote this for the hackathon with AI coding agents (Claude Code), which also reviewed each other's work. The first commit is of 22 December 2026, and no code of an earlier product is in it. This repository is the public version of a private one: its commits keep their dates, and planning notes, design drafts and films are left out.
 
 [Noir Wallet](https://zknoir.com), [NEAR Intents](https://near-intents.org), [Zcash](https://z.cash) and [BNB Chain](https://www.bnbchain.org) are used as they are; we are not their partner. The site carries the licence of every package and font in it in `third-party.txt`. In this repository forge-std (MIT or Apache-2.0), the fonts Host Grotesk and JetBrains Mono (SIL OFL 1.1) and `lightwalletd.proto` (MIT, The Zcash developers) keep their own licences, which are included with them.

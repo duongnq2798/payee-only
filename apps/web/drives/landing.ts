@@ -276,7 +276,7 @@ const PARTS: Parts = {
       see('the console', problems, []);
       await page.context().close();
     }
-    // What a phone shows before anybody scrolls (design/v3/DIRECTION.md section 4).
+    // What a phone shows before anybody scrolls.
     const { page } = await open('/', PHONE);
     const bottoms = await page.evaluate(() => ['h1', '.hero .path', '.instrument-verdict', '[data-dial=dial-amount] .dial-box'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? Infinity));
     see(`headline, picture, verdict and amount are in the first screen: ${bottoms.map(Math.round).join(', ')}`, bottoms.every((b) => b <= PHONE.height), true);

@@ -12,7 +12,7 @@ import { FIELDS, draftOf, inDays, look, type FieldName, type NewSnapshot, type N
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** The hour of the example, everywhere the same (design/v2/DIRECTION.md section 8). */
+/** The hour of the example, everywhere the same. */
 const EXPIRY = '2027-01-05T12:00';
 const expiry = draftOf({ amount: '', reference: '', payee: '', expiry: EXPIRY }).expiry;
 

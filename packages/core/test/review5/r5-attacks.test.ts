@@ -339,7 +339,7 @@ describe('review 5, R4-F4: stale marks of the address lookups (the recorded real
     expect(staleBoth.asked).toEqual(['zecblock', 'blockchair']);
   });
 
-  // Draft 5 (docs/core-feedback-4.md, A5): this was ONE test, "CHARACTERISATION (beyond the SPEC list): other spellings
+  // Draft 5 (A5): this was ONE test, "CHARACTERISATION (beyond the SPEC list): other spellings
   // of "not current" are still read as current", with 13 cases that all gave NO_HISTORY_SEEN. SPEC draft 5 (section 7,
   // "Linkability") widens the list of stale marks by three rules. The 13 cases are split: the 7 that the three rules
   // cover now expect COULD_NOT_CHECK; the other 6 keep the outcome they had and are named as open points (SPEC

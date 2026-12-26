@@ -1,4 +1,4 @@
-// What a request adds to what wallets do already. Nothing beyond research/evidence/wallet-payments-2026-12-23.md.
+// What a request adds to what wallets do already. Read on the public pages of both wallets on 2026-12-23.
 import type { ReactNode } from 'react';
 import { inUsdt, shortHex, usdt } from '../ground/format.ts';
 import { Strokes } from '../kit/index.ts';

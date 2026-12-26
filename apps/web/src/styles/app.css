@@ -1,5 +1,5 @@
 /* Tailwind with our own tokens only: a class for a colour, a size, a space or a radius that is not in this file does not
-   exist. What each token is for: design/v3/DIRECTION.md section 2. */
+   exist. */
 @import 'tailwindcss' source('../');
 @import './fonts.css';
 @import './parts.css';

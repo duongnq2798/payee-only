@@ -1,5 +1,5 @@
 // src/rules.ts: the rules every session shares. The texts of Noir Wallet 2.3.0 are written out here once more, on purpose:
-// a change of a constant must fail a test (research/evidence/noir-wallet-2.3.0-source-facts.md).
+// a change of a constant must fail a test (github.com/NoirWallet/noir-wallet, tag v2.3.0).
 import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, QuoteValidationError, RouteError, TermsError, USDT_BNB, scriptToAddress, type QuoteRequest, type Terms } from '@zecpay/core';
 import { BaseError, UserRejectedRequestError, type Hex } from 'viem';
 import { describe, expect, test } from 'vitest';

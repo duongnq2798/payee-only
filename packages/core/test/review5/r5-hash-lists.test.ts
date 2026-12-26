@@ -273,7 +273,7 @@ describe('review 5, R4-F2: the route record handed to verifyReceipt directly (va
 });
 
 // Draft 5: the five tests below were the "R4-F2 CHARACTERISATION" of what SPEC draft 4 did not decide. SPEC draft 5
-// (sections 7 and 14, docs/core-feedback-4.md items A3 and A4) decides each point, so each test now states the rule.
+// (sections 7 and 14, items A3 and A4) decides each point, so each test now states the rule.
 // The describe keeps its name so that the history of the file can be followed.
 describe('review 5, R4-F2 CHARACTERISATION: what the SPEC does not decide (SIMULATED)', () => {
   // Draft 5 (A4 c, settled by A3 / R5-F2): was "CHARACTERISATION: a destination hash that is a TEXT but no transaction

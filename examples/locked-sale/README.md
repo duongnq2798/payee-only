@@ -56,8 +56,6 @@ pnpm --filter @payeeonly/example-locked-sale test
 pnpm --filter @payeeonly/example-locked-sale rehearse   # needs Foundry, Chrome and `forge build` in contracts/
 ```
 
-The step list for the owner, in Vietnamese: [docs/runbook-sale.vi.md](../../docs/runbook-sale.vi.md).
-
 Three things are special to this run. Do not copy them without a thought:
 
 - Seller, payer and buyer are the same person. The evidence says so.

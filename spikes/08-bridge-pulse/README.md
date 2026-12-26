@@ -22,7 +22,7 @@ Asked from a page in a real browser (Chromium, a page of another origin, 2026-12
 |---|---|---|
 | 2026-12-22, 10:55 UTC | standing still since 10:36:45 | One of our reviewers was refused quotes for this pair from 10:31 to 10:39 UTC. No announcement is known to us |
 | 2026-12-22, 15:56 UTC | moving | |
-| 2026-12-23, 09:00 UTC | standing still since 08:05:24 | Planned maintenance of the route, 08:00 to 10:00 UTC (`research/evidence/route-availability.md`) |
+| 2026-12-23, 09:00 UTC | standing still since 08:05:24 | Planned maintenance of the route, 08:00 to 10:00 UTC ([its status page](https://partners.near-intents.org/shield/status)) |
 | 2026-12-23, 10:00 UTC | standing still since 08:05:24 | The same |
 | 2026-12-23, 13:17 UTC | moving | |
 

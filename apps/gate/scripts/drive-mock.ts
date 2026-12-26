@@ -45,7 +45,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const PAYEE = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'; // anvil account 1: a public address, no key used
 const REFUND = 't1Jw86jw3LnYi49i7qW1f1zCuem7tZX1BEJ'; // public throwaway address from spike evidence, dry quote only
 const OTHER_T = 't1QB647tKsHkF5Y3L4eJyYuNz3TrSFmxPsM'; // public test address of scripts/synthetic-link.ts
-/** R1 (docs/gate-feedback-6.md): the real mode works at localhost only. */
+/** R1: the real mode works at localhost only. */
 const REAL_URL = 'http://localhost:5174/';
 const URL_ = mode === 'mock' ? `${REAL_URL}?mock=1` : REAL_URL;
 const SHOTS = resolve(root, 'apps/gate/evidence-of-build');
@@ -365,7 +365,7 @@ async function guards() {
   ok('quote older than 10 minutes needs a second tick');
 
   // W8: the deliberate decline of the first attempt, and what it means when the page does not recognise it.
-  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. The page should then say that nothing was sent and that you can press Pay again\. If a box with steps appears instead, follow it\.$/; // R3 (docs/gate-feedback-6.md)
+  const FIRST = /At your first Pay, decline once in the wallet on purpose before you approve\. The page should then say that nothing was sent and that you can press Pay again\. If a box with steps appears instead, follow it\.$/; // R3
   assert.match((await p.locator('#first-decline').innerText()).replace(/\s+/g, ' '), FIRST);
   assert.match(await p.locator('#side-panel').innerText(), /^Close the side panel of Noir Wallet first, or switch Sidebar off in the wallet's menu\./);
   await mockCall(p, `setFault('wallet-reject')`);
@@ -386,7 +386,7 @@ async function guards() {
   assert.equal(await payDisabled(p), true);
   ok('two synchronous pay() calls made one wallet call; unknown error leaves Pay disabled');
 
-  // R3 (docs/gate-feedback-6.md): the steps, with what decides before a run is discarded.
+  // R3: the steps, with what decides before a run is discarded.
   const STEPS = [
     /Open Activity in Noir Wallet and let the wallet finish syncing\. An entry marked Pending, Submitted or Confirming means that the payment may be on its way or has gone out: wait, and do not discard this run\. Wait at least 30 minutes after the attempt \(made .+\) before you conclude that nothing was sent\./,
     /If Activity shows a transaction id for this payment, or the route shows one, paste it below\./,
@@ -967,7 +967,7 @@ async function leaveWhileAsked() {
   await shut(c);
 }
 
-/** V10: each case of review/storage-faults.ts leaves a visible state, never a blank page. */
+/** V10: each fault of the storage leaves a visible state, never a blank page. */
 async function storageFaultCases() {
   const set = (p: Page, key: string, value: string) => p.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)})`);
   const withQuote = async () => {
@@ -1710,7 +1710,7 @@ async function pinAfterEntries() {
 async function hostileEvmWallet() {
   const NAME = `EVM\u202E${'wallet-name '.repeat(20)}\u0007`; // 245 characters, chosen by a SIMULATED wallet
   const SHOWN = `EVM\\u202E${'wallet-name '.repeat(20).slice(0, 76)}… (245 characters)`;
-  // R6 (docs/gate-feedback-6.md): the same sentence after every error of an EVM wallet that was asked to send.
+  // R6: the same sentence after every error of an EVM wallet that was asked to send.
   const ANSWER = /The EVM wallet reported an error: the wallet answered with something that is not a transaction hash \(simulated: \\u202E(wallet-text )+wallet-t… \(253 characters\)\)\. It may have sent the transaction all the same: look at its history before you try again\./;
   const c = await newContext({ wallets: [NAME, 'SIMULATED Wallet B'] });
   const p = await open(c);

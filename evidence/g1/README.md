@@ -5,6 +5,7 @@ Files written by the local gate page (`apps/gate`) and its verify script.
 ## File names
 
 - `run-<UTC timestamp>-<8 hex>.json`: a real run of the page. At most one file per page load, so a run that was reloaded or resumed has several; the first entry of a later file is `run.restored`, which names the request, deposit address, transaction id and the earlier files (`previousEvidenceFiles`). A file written after a discard starts with `run.previous-discarded` and keeps the discarded deposit address.
+  These files are not in this public repository, because they hold prices that the route quoted, and its terms do not allow keeping those. The proof of each payment is its `verify-` file.
 - `verify-<zcash txid>.json`: output of `pnpm --filter gate verify` (ZecBlock, Blockchair, lightwalletd and BNB Chain).
 - `sim-run-<UTC timestamp>-<8 hex>.json`: SIMULATIONS from mock mode (`?mock=1`). They contain `"simulated": true` and use a fake wallet, route and chain. They are NOT evidence of anything real. Never cite them as Gate G1 results. One sample is kept here to show the format; it is written with `pnpm --filter gate test:mock mock --write-sample` (the same run takes the two screenshots in `apps/gate/evidence-of-build/`), and the older sample is then removed by hand. A drive without that flag writes nothing here.
 

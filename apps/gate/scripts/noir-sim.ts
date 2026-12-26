@@ -1,4 +1,4 @@
-// SIMULATED Noir Wallet for the gate page (R10 of docs/gate-feedback-6.md). It is no wallet: it holds no key, builds no
+// SIMULATED Noir Wallet for the gate page (R10). It is no wallet: it holds no key, builds no
 // transaction and talks to no network. Its shape, codes, texts, events and time limits are those READ FROM THE SOURCE of
 // the extension (GitHub NoirWallet/noir-wallet, tag v2.3.0). Nothing here was observed at a running wallet.
 //
@@ -18,7 +18,7 @@
 //     authorized account any more (lines 2738 to 2740).
 //
 // Different from the source: zcash_getPublicKey is missing, and the wallet lives in the page, so a reload or a second tab
-// gets a new wallet. The SIMULATED wallet of review7/safety/_s.ts has both: one wallet for all tabs, alive across a reload.
+// gets a new wallet.
 export const NOIR_SIM_VERSION = 'SIMULATED (2.3.0, read from source)';
 export const NOIR_SIM_RDNS = 'simulated.noir.test';
 export const NOIR_DECLINE_TEXT = 'User rejected the transaction';

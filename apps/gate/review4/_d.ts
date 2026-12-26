@@ -8,7 +8,7 @@
 // every POST to /__gate/ and every request to a host other than localhost is aborted at the browser.
 //
 // REAL-MODE pages (no ?mock) are driven with a SIMULATED Noir provider, a SIMULATED EVM wallet (EIP-6963), a SIMULATED
-// route and a SIMULATED BNB Chain, all answered inside the page (the method of review3/real-attack.ts). Nothing leaves
+// route and a SIMULATED BNB Chain, all answered inside the page. Nothing leaves
 // this machine: not a dry quote, not an RPC read. The "transaction id" and the "transaction hash" they return are the
 // constants a1a1...a1 and d4d4...d4 of src/mock.ts; they are not real.
 import { readFileSync, readdirSync } from 'node:fs';
@@ -257,7 +257,7 @@ export async function guarded(browser: Browser, init: string): Promise<Guarded> 
   const aborted: string[] = [];
   await ctx.route('**/*', (r) => {
     const u = new URL(r.request().url());
-    // R1 (docs/gate-feedback-6.md): the page is opened at localhost.
+    // R1: the page is opened at localhost.
     if (u.hostname === 'localhost' && !(u.pathname.startsWith('/__gate/') && r.request().method() === 'POST')) return r.continue();
     aborted.push(`${r.request().method()} ${u.hostname}${u.pathname}`);
     return r.abort();

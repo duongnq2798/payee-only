@@ -477,7 +477,7 @@ Inputs that now give another result:
 - at the 25-block bound, a block named as first that holds no first settlement: the reason says so (it said that the
   first settlement was read).
 
-### Round 3b (SPEC draft 5, findings R5-F1 and R5-F2 and the points of `docs/core-feedback-4.md`, part A)
+### Round 3b (SPEC draft 5, findings R5-F1 and R5-F2, points A1 to A5)
 No verdict code, no flag, no function and no type was removed or renamed. No signature changed.
 
 | Before | After |

@@ -1,5 +1,5 @@
 // The two simulated wallets, as providers: the real adapter and the real EVM port stand in front of them. The simulated
-// Noir Wallet answers with the texts and codes of version 2.3.0 (research/evidence/noir-wallet-2.3.0-source-facts.md).
+// Noir Wallet answers with the texts and codes of version 2.3.0 (github.com/NoirWallet/noir-wallet, tag v2.3.0).
 import { NoirZcashWalletAdapter, type NoirZcashProvider } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
 import { BNB_CHAIN_ID } from '@zecpay/core';
 import { numberToHex, type Address, type Hex } from 'viem';

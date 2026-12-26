@@ -15,7 +15,7 @@ export default defineConfig({
   server: { host: 'localhost', port: 5175, strictPort: true, cors: false },
   build: {
     target: 'es2023',
-    // The policy allows files of the own origin only: no data: address and no helper that writes a script (spikes/09).
+    // The policy allows files of the own origin only: no data: address and no helper that writes a script.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     rolldownOptions: {

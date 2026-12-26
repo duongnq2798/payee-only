@@ -4,7 +4,7 @@
 import { resolve } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 
-/** R1 (docs/gate-feedback-6.md): the real mode works at localhost only. */
+/** R1: the real mode works at localhost only. */
 export const GATE = 'http://localhost:5174';
 export const MOCK_URL = `${GATE}/?mock=1`;
 export const PAYEE = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8'; // anvil account 1: a public address, no key used
@@ -72,7 +72,7 @@ export interface Captured {
 }
 /**
  * Answers the local write endpoints INSIDE THE PAGE: these scripts write NO file under evidence/ or contracts/.
- * X8 (docs/gate-feedback-5.md): until round 3b this was a route handler of the test. A request that is held by such a
+ * X8: until round 3b this was a route handler of the test. A request that is held by such a
  * handler is let through to the real endpoint when its page is closed, and a sim-run file appeared. Now the page's
  * `fetch` is replaced, so the request never exists on the network; what it held is handed to this script first. As a
  * second barrier a POST to these endpoints that is made in another way is aborted.

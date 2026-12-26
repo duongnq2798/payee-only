@@ -1,4 +1,4 @@
-// The marks of the states (design/v3/DIRECTION.md section 5). Each is one shape in one colour with its tick or bar cut out,
+// The marks of the states. Each is one shape in one colour with its tick or bar cut out,
 // so it stands on every ground.
 import type { ReactNode } from 'react';
 

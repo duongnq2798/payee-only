@@ -1,4 +1,4 @@
-// The styles hold what design/v3/DIRECTION.md sections 2 and 6 decide, and nothing beside it.
+// The styles hold what the design decides, and nothing beside it.
 import { LIMITS } from '@payeeonly/session';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

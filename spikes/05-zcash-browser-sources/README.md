@@ -2,6 +2,8 @@
 
 Probed 2026-12-22 from one machine. Read-only calls only. Every result below is what these services answered that day; none of them promises to keep answering.
 
+The recorded answers (`evidence/` and `fixtures/` below) are not in this repository; `node scripts/probe.mjs` makes them again. The ones that the tests of the library need, public Zcash transactions and address records, are in `packages/core/test/fixtures/`.
+
 ## Result
 
 | Hypothesis | Verdict |

@@ -1,4 +1,4 @@
-// Round 3b: the rules SPEC draft 5 adds or changes (docs/core-feedback-4.md, part A, items A2 to A5), and the range
+// Round 3b: the rules SPEC draft 5 adds or changes (items A2 to A5), and the range
 // rules behind the Blockchair tests of item A1.
 // One test (or more) per rule; each fails when its rule is switched off (the mutation check of this round).
 // Everything here is SIMULATED (fake sources, ./fake-chain.ts, ./review/harness.ts) or SYNTHETIC (the route fixture)

@@ -54,7 +54,7 @@ Read from `get_config` of `zcash-connector.bridge.near` (version 0.9.12) at the 
 
 | Stretch without any call of the connector | Minutes | What we know from elsewhere |
 |---|---|---|
-| 2026-12-23, 08:05:22 to 10:00:40 UTC | 115 | Planned maintenance of the route, 08:00 to 10:00 UTC, on its official status page; quotes were refused in that time (`research/evidence/route-availability.md`) |
+| 2026-12-23, 08:05:22 to 10:00:40 UTC | 115 | Planned maintenance of the route, 08:00 to 10:00 UTC, on its [official status page](https://partners.near-intents.org/shield/status); quotes were refused in that time |
 | 2026-12-22, 10:36:42 to 10:56:59 UTC | 20 | Quotes were refused to one of our reviewers from 10:31 to 10:39 UTC. No announcement is known to us |
 | 2026-12-22, 10:06:13 to 10:20:29 UTC | 14 | |
 

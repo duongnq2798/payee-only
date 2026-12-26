@@ -265,7 +265,7 @@ What it does not check: it does not read the input of the transaction. Any succe
 
 The receipt is read with `vm.rpc`. Its declared return type does not describe the answer for a JSON object, so `script/ReceiptData.sol` decodes the raw return data of the call. That layout was observed with forge 1.5.1; an answer of another layout makes the script stop without writing.
 
-**3. Publish the source.** An explorer shows the code of a contract only after somebody has sent it the source. That is a publication, so it waits for the owner's word, like the repository itself.
+**3. Publish the source.** An explorer shows the code of a contract only after somebody has sent it the source.
 
 ```
 forge verify-contract <factory> src/InvoiceFactory.sol:InvoiceFactory --chain 56 --verifier sourcify

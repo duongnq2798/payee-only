@@ -176,7 +176,7 @@ test.each(ANSWERS)('M1 M2 the wallet answers with %s: it was asked once, for the
 });
 
 describe('M12 the adapter speaks to the wallet by itself', () => {
-  // Noir Wallet 2.3.0 tells the page its account after every unlock (research/evidence/noir-wallet-2.3.0-source-facts.md).
+  // Noir Wallet 2.3.0 tells the page its account after every unlock (github.com/NoirWallet/noir-wallet, tag v2.3.0).
   test('nothing else reaches the wallet while it has the payment, and the question of the adapter follows the answer', async () => {
     let answer = (_: unknown): void => {};
     const { wallet, methods, tell } = setUp({ zcash_getAccounts: () => ACCOUNT, zcash_sendTransaction: () => new Promise((r) => (answer = r)) });

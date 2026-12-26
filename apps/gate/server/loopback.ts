@@ -1,4 +1,4 @@
-// R1 (docs/gate-feedback-6.md): the page is served on both loopback addresses, because Chrome resolves `localhost` to
+// R1: the page is served on both loopback addresses, because Chrome resolves `localhost` to
 // 127.0.0.1 and to [::1]. Vite listens on 127.0.0.1; this file adds [::1] with the same handlers, and makes sure before
 // the page is announced that neither address belongs to another program.
 //

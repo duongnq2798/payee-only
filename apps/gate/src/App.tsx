@@ -1640,9 +1640,9 @@ export function App() {
 
   const status = latest ? remoteText(latest.status) : '';
   const hint: Record<string, string> = {
-    INCOMPLETE_DEPOSIT: 'The route saw less than the quoted amount. Do not send more. See the runbook (INCOMPLETE_DEPOSIT).',
-    REFUNDED: 'The route refunded the deposit to your transparent refund address, minus fees. See the runbook.',
-    FAILED: 'The route failed. Do not retry blindly; see the runbook.',
+    INCOMPLETE_DEPOSIT: 'The route saw less than the quoted amount. Do not send more. See apps/gate/README.md (INCOMPLETE_DEPOSIT).',
+    REFUNDED: 'The route refunded the deposit to your transparent refund address, minus fees. See apps/gate/README.md.',
+    FAILED: 'The route failed. Do not retry blindly; see apps/gate/README.md.',
   };
 
   return (

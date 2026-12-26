@@ -1,5 +1,5 @@
 // Pure rules shared by the sessions. Taken over from the gate page (apps/gate/src/guards.ts), where they were reviewed
-// against the public source of Noir Wallet 2.3.0 (research/evidence/noir-wallet-2.3.0-source-facts.md).
+// against the public source of Noir Wallet 2.3.0 (github.com/NoirWallet/noir-wallet, tag v2.3.0).
 // No clock, no storage, no network in this file.
 import {
   ASSET_ID_ZEC,

@@ -1,4 +1,4 @@
-// A fact becomes public: points gather into its letters, and then the type stands there (design/v3/DIRECTION.md section 6).
+// A fact becomes public: points gather into its letters, and then the type stands there.
 // The canvas measures the real text and lies over it for as long as this takes. The text is in the page all the time, and
 // its own style lets it come up under the points: without this script, or with reduced motion, it is simply there.
 

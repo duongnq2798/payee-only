@@ -111,7 +111,7 @@ While the wallet prompt is open, the browser asks before the page is closed or r
 | The page was reloaded or closed | It restores the run ("Restored run from ..."). Connect the wallet again. A quote with nothing sent has to be created again. |
 | The saved run is gone (other browser or profile) | Paste the receipt link into "Resume from a receipt link" at the top: steps 7 to 9 only. |
 | `INCOMPLETE_DEPOSIT` | The route saw less than the quoted amount. Do not send more. Keep the evidence files and ask the route provider or the hackathon channel. It may be refunded. |
-| `REFUNDED` | The deposit came back to your transparent refund address minus fees (about 0.00032 ZEC). Nothing reached BNB Chain. A failed attempt; two in a row is a switch condition in `research/06-final-decision.md`. |
+| `REFUNDED` | The deposit came back to your transparent refund address minus fees (about 0.00032 ZEC). Nothing reached BNB Chain. A failed attempt. |
 | `FAILED` | Nothing is confirmed. Do not retry blindly. Keep the evidence files, check the transaction on an explorer, wait for a refund, look again later. |
 | Still `PENDING_DEPOSIT` | Wait for Zcash confirmations; "Poll now". After 60 minutes tracking stops; "Resume polling" continues. |
 | "cannot be read: entry ..." in the tracking table | The route's record holds an entry that is not a transaction hash. Nothing is concluded from that list; verify will say "Not verifiable" while it lasts. Poll again later. |
@@ -152,7 +152,7 @@ pnpm --filter gate drive:noir-sim    # after a build; real mode with a SIMULATED
 
 `drive:noir-sim` (`scripts/drive-noir-sim.ts`) opens the page in real mode at `http://localhost:PORT/` with the SIMULATED Noir Wallet of `scripts/noir-sim.ts`, whose shape, codes, texts and time limits were read from the source of Noir Wallet 2.3.0, and with a SIMULATED EVM wallet, route, BNB Chain and Zcash sources. No request leaves the computer and nothing is written inside the project. Its cases: the whole way to the verdict with a decline first, a window that closes by itself, no answer in time with a payment that goes out later, an uncertain broadcast, a failed send, a wallet locked before Pay, during the prompt and while the payment is built, two EVM wallets, the page at 127.0.0.1, both loopback addresses, and the port in use. Each case states how many payments the wallet was asked for. It ends within about two minutes.
 
-The folders `review4/` to `review7/` hold the scripts of the independent reviewers that are kept as checks; the first lines of each say what it needs. `review/`, `review2/` and `review3/` are records of the first three rounds: later rounds changed the page on purpose, so several of their scripts stop at a step that the page now refuses, for example a quote for a stored request that was edited.
+`review2/`, `review3/` and `review4/` each hold one helper of the review rounds that `scripts/drive-mock.ts` uses.
 
 What a drive of `test:mock` writes inside the project depends on its flag:
 

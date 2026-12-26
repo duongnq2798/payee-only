@@ -1,6 +1,5 @@
 // Headless drive of the page in REAL MODE (no ?mock=1) at http://localhost:PORT/, with the SIMULATED Noir Wallet of
-// noir-sim.ts, a SIMULATED EVM wallet, and a SIMULATED route, BNB Chain and pair of Zcash sources (R10 of
-// docs/gate-feedback-6.md).
+// noir-sim.ts, a SIMULATED EVM wallet, and a SIMULATED route, BNB Chain and pair of Zcash sources (R10).
 //
 //   cd apps/gate && node node_modules/vite/bin/vite.js build && node node_modules/tsx/dist/cli.mjs scripts/drive-noir-sim.ts [case,case]
 //
@@ -371,7 +370,7 @@ async function unclear(c: Case, text: string): Promise<void> {
 const criteria = async (c: Case) => (await c.p.locator('#step-9 table').last().locator('tr').allInnerTexts()).map(oneLine);
 
 const cases: Record<string, () => Promise<void>> = {
-  // The whole way of the runbook: deployment, 56.json, a decline on purpose, the payment, settle, verdict, criteria.
+  // The whole way: deployment, 56.json, a decline on purpose, the payment, settle, verdict, criteria.
   whole: () =>
     runCase('whole way, decline by button first', { code: 'absent' }, async (c) => {
       await says(c, 1, 'absent');

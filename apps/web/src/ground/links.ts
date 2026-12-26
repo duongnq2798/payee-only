@@ -15,8 +15,8 @@ export const zcashTx = (txid: string): string => `${BLOCKCHAIR}/zcash/transactio
 /** The countries and regions the route excludes, kept by its operator (docs/TERMS.md section 2). */
 export const JURISDICTIONS_PAGE = 'https://docs.near-intents.org/security-compliance/restricted-jurisdictions';
 
-/** The source code. Null: the repository is not public yet, and a link to it would lead nowhere. */
-export const REPOSITORY: string | null = null;
+/** The source code. Null would take every link to it off the pages. */
+export const REPOSITORY: string | null = 'https://github.com/duongnq2798/payee-only';
 
 /** Every origin above. An address of the app that is neither here nor in src/services.ts breaks a rule of scripts/check-dist.ts. */
 export const linkedOrigins = (): string[] => [BSCSCAN, BLOCKCHAIR, ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY].flatMap((url) => (url === null ? [] : [new URL(url).origin]));

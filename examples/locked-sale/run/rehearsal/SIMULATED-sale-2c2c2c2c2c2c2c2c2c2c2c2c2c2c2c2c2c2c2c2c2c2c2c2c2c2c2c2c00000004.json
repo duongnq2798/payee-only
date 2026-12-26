@@ -3,9 +3,9 @@
   "simulated": true,
   "whatIsReal": "Nothing. The contracts are the real code, run on a local chain. The payment was simulated.",
   "declaredByTheOwner": "Seller, payer and buyer are the same person, the owner of this project. The 1.5 USDT went to an address of the owner. The item was made for this run and has no value.",
-  "readAt": "2026-12-24T07:21:36.715Z",
+  "readAt": "2026-12-26T03:24:31.813Z",
   "chainId": 56,
-  "receiptLink": "http://localhost:5186/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweGE0RmQ3Mjk4MDg1YURhRWZDODU3ODZlNTE5RTk4RmYxZjFlMEM0YmYiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNDMyMDAsInIiOiJbc2ltdWxhdGlvbl0gTG9ja2VkIHNhbGUgb2YgaXRlbSAxIG9mIDB4MGM4QUIyRDQxZmI1Njc5ZDc2NmJlYTZDNTI2MzI4MTAxQjUyOWQ5MSIsInMiOiIweDc0ZjE2ZDI1MDA1YWRmNmQ5MGMzMDZkYjg3ZDdkY2EzZDVmNjE0MWNlZWY4MTZmYmFhZGU2ODQyZGZiZThkY2EifQ.t1SimuLatedDeposit111111114558kkCR8.2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c00000004",
+  "receiptLink": "http://localhost:5186/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweGE0RmQ3Mjk4MDg1YURhRWZDODU3ODZlNTE5RTk4RmYxZjFlMEM0YmYiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg0MTYwMDAsInIiOiJbc2ltdWxhdGlvbl0gTG9ja2VkIHNhbGUgb2YgaXRlbSAxIG9mIDB4MGM4QUIyRDQxZmI1Njc5ZDc2NmJlYTZDNTI2MzI4MTAxQjUyOWQ5MSIsInMiOiIweDc0ZjE2ZDI1MDA1YWRmNmQ5MGMzMDZkYjg3ZDdkY2EzZDVmNjE0MWNlZWY4MTZmYmFhZGU2ODQyZGZiZThkY2EifQ.t1SimuLatedDeposit111111114558kkCR8.2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c00000004",
   "payment": {
     "simulated": true,
     "note": "No ZEC was paid. The wallet, the route and the Zcash transaction were simulated, and the USDT were created on the local chain by a storage write. Nothing on the Zcash side was checked."
@@ -18,12 +18,12 @@
     "collection": 1
   },
   "request": {
-    "invoiceId": "0x5d3cceeca7e28b90e612504206aeea1e20619f01c550d21db3cfdd9bce3f069f",
-    "invoiceAddress": "0xD9fE3b65629BE5B85C2E8A472CE78c242c6cD6B2",
+    "invoiceId": "0x81a977784ba016c2a1e9edbc47a9c4ee58b1c3052aa18922e8fac0855f5f04f5",
+    "invoiceAddress": "0xa9d292bCaA5810c443DbaCd45f6eF82e4Bac406E",
     "payee": "0xa4Fd7298085aDaEfC85786e519E98Ff1f1e0C4bf",
     "token": "0x55d398326f99059fF775485246999027B3197955",
     "amount": "1500000000000000000",
-    "expiry": "2026-12-26T00:00:00.000Z",
+    "expiry": "2026-12-28T00:00:00.000Z",
     "reference": "[simulation] Locked sale of item 1 of 0x0c8AB2D41fb5679d766bea6C526328101B529d91"
   },
   "parties": {
@@ -34,46 +34,46 @@
     "sale": {
       "tx": "0xe990181354ad75574b91a69d926429b9916cbdfaa042e4bf651d21d9ae783adf",
       "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
-      "block": "141175488",
-      "time": "2026-12-24T07:19:55.000Z",
+      "block": "141527834",
+      "time": "2026-12-26T03:23:39.000Z",
       "gasUsed": "1294466"
     },
     "item": {
       "tx": "0x88e2de99b6eea1fcdc2527348caad80ccd10abaa563829c3f19a40b57dda3be2",
       "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
-      "block": "141175490",
-      "time": "2026-12-24T07:20:00.000Z",
+      "block": "141527835",
+      "time": "2026-12-26T03:23:42.000Z",
       "gasUsed": "1199071"
     }
   },
   "opened": {
-    "tx": "0x7c8d21230a68edf878cd40bf1c89b152f407c545de5b6ee38c4fce4fc261e1e2",
+    "tx": "0x7803ce7e37b0b44c8a74877fcdd379561e730b46f72c4c93fcafac8ddf66a9f6",
     "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
-    "block": "141175500",
-    "time": "2026-12-24T07:20:13.000Z",
+    "block": "141527842",
+    "time": "2026-12-26T03:23:49.000Z",
     "gasUsed": "215810"
   },
   "paid": [
     {
-      "tx": "0xd10b16939150847025f5af39eae47e58bbe768c020a329e931f12faa1610a85a",
-      "block": "141175507",
-      "time": "2026-12-24T07:20:20.000Z",
+      "tx": "0xc2afbd2dde55d82721bc2cfb4b59f7ce9a904d4ae15958750f65e559a79ec1f2",
+      "block": "141527849",
+      "time": "2026-12-26T03:23:56.000Z",
       "amount": "1500000000000000000"
     }
   ],
   "settled": [
     {
-      "tx": "0xab968dcada70dfd4735fe65575e74555e64ce9c6d2fd3898211f137a9329cb19",
-      "block": "141175521",
+      "tx": "0x0ef196865679dbe00f65c53afd121583e57aca77b36adc2ddda13a70e27a1567",
+      "block": "141527856",
       "amount": "1500000000000000000",
       "inTheHandover": true
     }
   ],
   "handedOver": {
-    "tx": "0xab968dcada70dfd4735fe65575e74555e64ce9c6d2fd3898211f137a9329cb19",
+    "tx": "0x0ef196865679dbe00f65c53afd121583e57aca77b36adc2ddda13a70e27a1567",
     "from": "0xa4fd7298085adaefc85786e519e98ff1f1e0c4bf",
-    "block": "141175521",
-    "time": "2026-12-24T07:20:40.000Z",
+    "block": "141527856",
+    "time": "2026-12-26T03:24:03.000Z",
     "gasUsed": "214858"
   },
   "record": {

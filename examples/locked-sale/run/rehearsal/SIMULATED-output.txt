@@ -1,6 +1,6 @@
 REHEARSAL on a local copy of BNB Chain. SIMULATED: both wallets, the route, the Zcash side, and the USDT (a storage write). Nothing was sent to a public network.
-local chain: anvil v1.9.0, copied at block 141175456
-  ok  the factory is not on BNB Chain yet: deployed on the local copy, at its predicted address
+local chain: anvil v1.9.0, copied at block 141527828
+factory: already on BNB Chain
   ok  local chain ready
 
 Case 1. The whole sale, with a reload at every step, and wrong presses on the way
@@ -76,4 +76,4 @@ Gas used, from the receipts of the local chain (at 0.05 gwei, the gas price of B
   hand-over, settled before       90535 gas   0.00000452675 BNB   0.000090535 BNB
   take-back                       88764 gas   0.0000044382 BNB   0.000088764 BNB
 
-52 checks passed.
+51 checks passed.

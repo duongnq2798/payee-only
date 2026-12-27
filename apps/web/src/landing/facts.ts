@@ -9,7 +9,7 @@ export const CODE_CHANGES = 49;
 /** README.md, "Library". */
 export const LIBRARY_TESTS = 1417;
 /** README.md, "App without its screens". */
-export const APP_TESTS = 1522;
+export const APP_TESTS = 1447;
 export const DEFECTS = 99;
 /** README.md, "Does the route take shielded ZEC?" (spikes/06-shielded-deposit-survey): payments of other people. */
 export const SURVEY = { credited: 472, of: 473, hours: 24, method: 'spikes/06-shielded-deposit-survey' } as const;

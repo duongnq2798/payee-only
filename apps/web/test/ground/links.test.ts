@@ -1,4 +1,4 @@
-import { blockchairSource } from '@zecpay/core';
+import { zecblockSource } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
 import { JURISDICTIONS_PAGE, NOIR_INSTALL_PAGE, REPOSITORY, ROUTE_STATUS_PAGE, bnbAddress, bnbTx, linkedOrigins, navigationOf, zcashTx } from '../../src/ground/links.ts';
 import { PAGES, type PageName } from '../../src/pages.ts';
@@ -6,7 +6,7 @@ import { PAGES, type PageName } from '../../src/pages.ts';
 describe('the public explorers', () => {
   test('a transaction of Zcash opens where the check of a receipt found it', () => {
     const txid = 'ab'.repeat(32);
-    expect(zcashTx(txid)).toBe(blockchairSource().url?.(txid));
+    expect(zcashTx(txid)).toBe(zecblockSource().url?.(txid));
   });
   test('BNB Chain', () => {
     expect(bnbTx('0xab')).toBe('https://bscscan.com/tx/0xab');

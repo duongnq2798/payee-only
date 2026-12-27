@@ -6,6 +6,7 @@
   <a href="https://payeeonly.vercel.app"><b>Open the app</b></a> ·
   <a href="https://payeeonly.vercel.app/demo/new"><b>Try it without a wallet</b></a> ·
   <a href="https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90"><b>Check a real receipt</b></a> ·
+  <a href="https://youtu.be/CtShNQ03FH4"><b>Watch the film</b></a> ·
   <a href="docs/JUDGES.md"><b>For judges</b></a>
 </p>
 
@@ -25,7 +26,7 @@ Say you rent out a server for 48.50 USDT a month. You type the amount, your wall
 
 <sub>The simulation on the public site: no wallet, no money, no network. The screens and the rules behind them are those of the real app.</sub>
 
-**Where it stands, 26 December 2026.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
+**Where it stands, 27 December 2026.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
 **Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
 
@@ -73,10 +74,10 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 
 | Date (UTC) | From shielded ZEC | What for | On chain |
 |---|---|---|---|
-| 25 Dec 2026 | 0.00190857 | First test | [sent](https://blockchair.com/zcash/transaction/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b) · [delivered](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) · [settled](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) |
-| 26 Dec 2026 | 0.00187803 | Second test | [sent](https://blockchair.com/zcash/transaction/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) · [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) · [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) |
-| 26 Dec 2026 | 0.00192604 | The NFT of the example sale | [sent](https://blockchair.com/zcash/transaction/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) · [delivered](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) · [settled](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) |
-| 26 Dec 2026 | 0.00189943 | Requested, paid and settled on the public app | [sent](https://blockchair.com/zcash/transaction/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90) · [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) · [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) |
+| 25 Dec 2026 | 0.00190857 | First test | [sent](https://zecblock.com/tx/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b) · [delivered](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) · [settled](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) |
+| 26 Dec 2026 | 0.00187803 | Second test | [sent](https://zecblock.com/tx/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) · [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) · [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) |
+| 26 Dec 2026 | 0.00192604 | The NFT of the example sale | [sent](https://zecblock.com/tx/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) · [delivered](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) · [settled](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) |
+| 26 Dec 2026 | 0.00189943 | Requested, paid and settled on the public app | [sent](https://zecblock.com/tx/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90) · [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) · [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) |
 
 Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence/sale), [evidence/app/](evidence/app/README.md).
 
@@ -91,7 +92,7 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
-| Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice, both times in real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
+| Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice: once during planned maintenance, and once in another hour of real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
 
 Eight adversarial reviews of the logic of the app, made by AI agents, and long random runs found 99 defects, all fixed.
 
@@ -265,10 +266,11 @@ spikes/               Small experiments made before building, with their results
 
 | Completed | In progress | Planned |
 |---|---|---|
-| Contracts on BNB Chain mainnet | The entry for the BNB Privacy Hackathon, with a demo film | Security audit, then a higher limit than 500 USDT |
+| Contracts on BNB Chain mainnet | | Security audit, then a higher limit than 500 USDT |
 | Public web app and simulation | | Packages on npm |
 | Receipt check in browser and command line | | More Zcash wallets |
 | Four real payments between our own wallets, one of them for the NFT of the example sale | | Paying the other way, from USDT to ZEC |
+| The entry for the BNB Privacy Hackathon, with [a film of every press](https://youtu.be/CtShNQ03FH4) | | |
 
 ## Contributing
 

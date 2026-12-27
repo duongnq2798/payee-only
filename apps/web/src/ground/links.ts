@@ -6,11 +6,13 @@ import { pathOf, type PageName } from '../pages.ts';
 export { NOIR_INSTALL_PAGE, ROUTE_STATUS_PAGE };
 
 const BSCSCAN = 'https://bscscan.com';
+const ZECBLOCK = 'https://zecblock.com';
+/** The second source of a receipt names its own page there. */
 const BLOCKCHAIR = 'https://blockchair.com';
-/** BNB Chain in BscScan, Zcash in Blockchair: the same pages that the checks of a receipt name as their sources. */
+/** BNB Chain in BscScan, Zcash in ZecBlock: the pages that the checks of a receipt name as their first sources. */
 export const bnbTx = (hash: string): string => `${BSCSCAN}/tx/${hash}`;
 export const bnbAddress = (address: string): string => `${BSCSCAN}/address/${address}`;
-export const zcashTx = (txid: string): string => `${BLOCKCHAIR}/zcash/transaction/${txid}`;
+export const zcashTx = (txid: string): string => `${ZECBLOCK}/tx/${txid}`;
 
 /** The countries and regions the route excludes, kept by its operator (docs/TERMS.md section 2). */
 export const JURISDICTIONS_PAGE = 'https://docs.near-intents.org/security-compliance/restricted-jurisdictions';
@@ -19,7 +21,7 @@ export const JURISDICTIONS_PAGE = 'https://docs.near-intents.org/security-compli
 export const REPOSITORY: string | null = 'https://github.com/duongnq2798/payee-only';
 
 /** Every origin above. An address of the app that is neither here nor in src/services.ts breaks a rule of scripts/check-dist.ts. */
-export const linkedOrigins = (): string[] => [BSCSCAN, BLOCKCHAIR, ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY].flatMap((url) => (url === null ? [] : [new URL(url).origin]));
+export const linkedOrigins = (): string[] => [BSCSCAN, ZECBLOCK, BLOCKCHAIR, ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY].flatMap((url) => (url === null ? [] : [new URL(url).origin]));
 
 export interface NavigationItem {
   href: string;

@@ -38,7 +38,7 @@ The pay link does not mention the NFT or the recipient. Read them from the contr
 | Step | Where |
 |---|---|
 | The NFT is locked in the sale contract [`0xa0510c00C9A577289C1D08111A04bb0a7FF83108`](https://bscscan.com/address/0xa0510c00C9A577289C1D08111A04bb0a7FF83108) | [04:31:56 UTC](https://bscscan.com/tx/0xf0963a0d5e7b68fa118725984e4ccf21dfba0c7841e74703fc7c0d1dca4a751f) |
-| 0.00192604 ZEC leave from shielded funds | [04:34:48 UTC](https://blockchair.com/zcash/transaction/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) |
+| 0.00192604 ZEC leave from shielded funds | [04:34:48 UTC](https://zecblock.com/tx/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) |
 | 1.5 USDT arrive at the address of the request | [04:37:41 UTC](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) |
 | The contract pays the seller and gives the NFT to the buyer, in one transaction | [04:50:13 UTC](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) |
 

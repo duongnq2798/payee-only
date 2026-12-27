@@ -316,7 +316,7 @@ export function zecblockSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
     name,
     operator: 'zecblock',
     label: 'ZecBlock',
-    url: (txid: string) => `${ZECBLOCK_API_URL}/transactions/${txid}/verbose`,
+    url: (txid: string) => `https://zecblock.com/tx/${txid}`,
     async firstPaymentTo(address: string): Promise<string | null> {
       if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
       const { status, json } = await getJson(name, fetchFn, `${ZECBLOCK_API_URL}/addresses/${address}`);

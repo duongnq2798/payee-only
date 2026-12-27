@@ -17,6 +17,7 @@
     "check:browser": "node scripts/check-browser-entry.mjs"
   },
   "dependencies": {
+    "@noble/curves": "1.9.1",
     "@noble/hashes": "2.5.1",
     "@scure/base": "2.5.1",
     "viem": "2.58.15",

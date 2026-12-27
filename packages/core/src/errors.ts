@@ -21,7 +21,8 @@ export type TermsErrorCode =
   | 'BAD_REFERENCE'
   | 'REFERENCE_HIDDEN_CHARACTER'
   | 'BAD_DEPOSIT_ADDRESS'
-  | 'BAD_TXID';
+  | 'BAD_TXID'
+  | 'BAD_PROOF';
 
 export class TermsError extends Error {
   readonly code: TermsErrorCode;

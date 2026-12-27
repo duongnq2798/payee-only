@@ -188,6 +188,9 @@ importers:
       '@grpc/proto-loader':
         specifier: 0.8.1
         version: 0.8.1
+      '@noble/curves':
+        specifier: 1.9.1
+        version: 1.9.1
       '@noble/hashes':
         specifier: 2.5.1
         version: 2.5.1
@@ -213,6 +216,9 @@ importers:
 
   packages/session:
     dependencies:
+      '@noble/curves':
+        specifier: 1.9.1
+        version: 1.9.1
       '@rhea-finance/zcash-wallet-adapter':
         specifier: 0.2.13
         version: 0.2.13(@types/react@19.3.4)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -2726,7 +2732,7 @@ snapshots:
 
   '@bitcoinerlab/secp256k1@1.2.0':
     dependencies:
-      '@noble/curves': 1.9.7
+      '@noble/curves': 1.9.1
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -3397,7 +3403,7 @@ snapshots:
 
   '@rhea-finance/confidential-swap@0.4.1':
     dependencies:
-      '@noble/curves': 1.9.7
+      '@noble/curves': 1.9.1
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
 
@@ -3576,7 +3582,7 @@ snapshots:
 
   '@scure/bip32@1.7.0':
     dependencies:
-      '@noble/curves': 1.9.7
+      '@noble/curves': 1.9.1
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
 
@@ -3693,7 +3699,7 @@ snapshots:
   '@solana/web3.js@1.98.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@babel/runtime': 7.29.20
-      '@noble/curves': 1.9.7
+      '@noble/curves': 1.9.1
       '@noble/hashes': 1.8.0
       '@solana/buffer-layout': 4.0.1
       agentkeepalive: 4.6.0

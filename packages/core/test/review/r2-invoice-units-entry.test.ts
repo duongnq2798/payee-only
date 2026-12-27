@@ -168,8 +168,8 @@ describe('R2 entry: "." is free of Node built-ins and of the Node-only entry', (
   };
   it('the module graph of src/index.ts stays out of src/node and imports only browser-safe packages', () => {
     const g = walk(join(srcDir, 'index.ts'));
-    expect(g.files).toEqual(['bnb.ts', 'constants.ts', 'errors.ts', 'index.ts', 'invoice.ts', 'linkability.ts', 'route.ts', 'terms.ts', 'verify.ts', 'zcash/address.ts', 'zcash/first.ts', 'zcash/sources.ts', 'zcash/tx.ts']);
-    expect([...g.bare].sort()).toEqual(['@noble/hashes/sha2.js', '@scure/base', 'viem']);
+    expect(g.files).toEqual(['bnb.ts', 'constants.ts', 'errors.ts', 'index.ts', 'invoice.ts', 'linkability.ts', 'proof.ts', 'route.ts', 'terms.ts', 'verify.ts', 'zcash/address.ts', 'zcash/first.ts', 'zcash/message.ts', 'zcash/sources.ts', 'zcash/tx.ts']);
+    expect([...g.bare].sort()).toEqual(['@noble/curves/secp256k1', '@noble/hashes/legacy.js', '@noble/hashes/sha2.js', '@noble/hashes/utils.js', '@scure/base', 'viem']);
     for (const f of g.files) {
       const text = readFileSync(join(srcDir, f), 'utf8');
       expect(/\bBuffer\b|\bprocess\.|__dirname|import\.meta\.url|node:/.test(text.replace(/\/\/.*$/gm, '')), f).toBe(false);

@@ -15,6 +15,8 @@ export { REMOTE_TEXT_MAX, remoteText } from './errors.js';
 export * from './bnb.js';
 export * from './verify.js';
 export * from './linkability.js';
+export * from './proof.js';
 export * from './zcash/address.js';
+export * from './zcash/message.js';
 export * from './zcash/tx.js';
 export * from './zcash/sources.js';

@@ -48,6 +48,16 @@ its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what
   fragment. `javascript:`, `data:` and plain `http` on another host are refused. A bare fragment (`#v1...` or `v1...`)
   has no origin and is still decoded.
 
+### The signature of the payer (`proof`)
+The rules are in SPEC section 7.1.
+- `payerProofMessage(receipt, note, factory)`: the text that the wallet signs with the key of the refund address.
+  `proofNoteProblem(note)` says why a note cannot be used (`BAD_TEXT`, `HIDDEN_CHARACTER`, `TOO_LONG`: over 140 bytes), or null.
+- `encodeProofLink(origin, receipt, { note, signature }, opts?)` and `decodeProofLink(link, opts)`, which returns
+  `{ receipt, proof }` for a signed link and `proof: null` for a plain one. A signature or a note that cannot be used is
+  `BAD_PROOF`. `decodeReceiptLink` refuses a signed link.
+- `checkPayerProof({ receipt, proof, factory, refundTo })`: `signed`, `other` or `unknown`. Take `refundTo` from the record
+  of the route, and only when the `route` check of `verifyReceipt` passed. It never throws. The curve is loaded at the first call.
+
 ### Invoice address (`invoice`)
 - `invoiceId(terms, factory)`, `invoiceAddress(terms, { factory, vaultImplementation })`, `implementationAddress(factory)`,
   `eip1167InitCode(implementation)`. Unchanged.

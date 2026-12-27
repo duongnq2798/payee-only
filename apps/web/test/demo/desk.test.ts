@@ -84,6 +84,51 @@ describe('the simulated wallets ask a person', () => {
     expect(at.control.faults()).toEqual([]);
   });
 
+  test('shield, then sign: declined first, approved after it, and the page goes on each time', async () => {
+    const { at, desk, session } = await payer();
+    const { getSnapshot: now } = session;
+    at.control.set('wallet-transparent-only');
+    void session.connect();
+    await asked(desk, 'connect');
+    desk.answer(true);
+    const enough = (): unknown => { const { wallet } = now(); return wallet.at === 'connected' && wallet.enough; };
+    await soon(() => now().blockers.length === 0 && enough() === 'after-shielding');
+
+    void session.shield();
+    await asked(desk, 'shield');
+    expect(now().shield.at).toBe('wallet');
+    desk.answer(false);
+    await soon(() => now().shield.at === 'idle');
+    expect(now().shield).toMatchObject({ notice: { code: 'SHIELD_DECLINED' } });
+    void session.shield();
+    await asked(desk, 'shield');
+    desk.answer(true);
+    await soon(() => now().shield.at === 'moving');
+    at.control.advance(75_000);
+    await soon(() => enough() === 'yes' && now().shield.at === 'idle' && now().blockers.length === 0);
+
+    void session.pay();
+    await asked(desk, 'pay');
+    desk.answer(true);
+    await soon(() => now().pay.at === 'sent');
+    at.control.advance(9 * 60_000);
+    await session.checkNow();
+    await soon(() => now().proof.at === 'ready');
+    void session.signReceipt('Order 4711');
+    await asked(desk, 'sign');
+    // The whole of what is signed can be read before it is.
+    expect(desk.question()).toMatchObject({ ask: 'sign', text: expect.stringMatching(/this payment was mine[\s\S]*Order 4711/) });
+    desk.answer(false);
+    await soon(() => now().proof.at === 'ready');
+    expect(now().proof).toMatchObject({ notice: { code: 'PROOF_DECLINED' } });
+    void session.signReceipt('Order 4711');
+    await asked(desk, 'sign');
+    desk.answer(true);
+    await soon(() => now().proof.at === 'signed');
+    session.stop();
+    expect(at.control.faults()).toEqual(['wallet-transparent-only']);
+  });
+
   test('a newer question ends an open one as declined, and a switch that was on stays on', async () => {
     const at: SimulatedWorld = world();
     const { ports, desk }: { ports: Ports; desk: Desk } = deskFor(at);

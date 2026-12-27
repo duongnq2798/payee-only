@@ -8,6 +8,7 @@
 // Over /demo/pay, a person who pays:
 //   good      from the link to the settled payment, with every place of the main action on the way
 //   keyboard  the same without a pointer and with reduced motion, and what a reader hears
+//   shield    ZEC that is still transparent: declined, shielded, paid, and the receipt signed and checked
 //   declined, price, lost, unsynced, expires, bridge, refund    the ways that end or turn elsewhere
 //   reload    in every state after the press
 //   tabs      two of them, the back button, and another link in the same tab
@@ -307,6 +308,49 @@ const PARTS: Parts = {
     see('the notice is gone', await page.locator('.notice').count(), 0);
     see('the console', problems, []);
     await page.context().close();
+  },
+
+  async shield(open) {
+    for (const view of viewsOf([PHONE, DESKTOP])) {
+      const { page, problems } = await arrive(open, view);
+      await set(page, 'wallet-transparent-only');
+      await connect(page);
+      await stands(page, 'Shield your ZEC first');
+      await says(page, 'Everyone can see that this address did so, and how much it was.');
+      await page.waitForSelector('.action > .button:not([aria-disabled])');
+      await mainButton(page).click();
+      await page.getByRole('heading', { name: 'Shield your ZEC?' }).waitFor();
+      await stands(page, 'Answer in the wallet window');
+      await button(page, 'Decline').click();
+      await says(page, 'You did not shield');
+      await stands(page, 'Shield your ZEC first');
+      await mainButton(page).click();
+      await button(page, 'Approve').click();
+      await stands(page, 'Pay from shielded ZEC');
+      await says(page, 'This page looks again by itself.');
+      await ready(page);
+      await pay(page);
+      await followed(page);
+      await word(page, 'Arrived');
+      await page.locator('summary', { hasText: 'Show that you paid' }).click();
+      await page.getByLabel('Your note').fill('Order 4711');
+      await button(page, 'Sign the receipt').click();
+      await page.getByRole('heading', { name: 'Sign this text?' }).waitFor();
+      see('the wallet shows the note', (await page.locator('section[aria-label="Simulated wallet"] dl dd').first().innerText()).endsWith('Note: Order 4711'), true);
+      await atRest(page);
+      await shot(page, resolve(out, `sign-${view.width}.png`), false);
+      await button(page, 'Approve').click();
+      await says(page, 'Signed with your refund address');
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await button(page, 'Copy the signed receipt link').click();
+      const signed = await page.evaluate(() => navigator.clipboard.readText());
+      await page.goto(signed);
+      await page.getByText('Signed by the payer').waitFor();
+      await says(page, 'Order 4711');
+      see('the page keeps the signature in its link', page.url(), signed);
+      see(`the console at ${view.width}`, problems, []);
+      await page.context().close();
+    }
   },
 
   async price(open) {

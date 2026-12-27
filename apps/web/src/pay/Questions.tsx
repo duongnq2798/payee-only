@@ -6,10 +6,11 @@ import { copyText } from '../ground/copy.ts';
 import { inUsdt, span, usdt, zec } from '../ground/format.ts';
 import { Address, Button, Field, Folded, Holding, Link, Mark, Tick } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
+import { Shielding } from './Shielding.tsx';
 import { StillBridge } from './StillBridge.tsx';
 import { Exchange, RouteStatus, Small } from './texts.tsx';
 
-export type Asked = Pick<PaySnapshot, 'terms' | 'refund' | 'quote' | 'bridge' | 'wallet' | 'route'>;
+export type Asked = Pick<PaySnapshot, 'terms' | 'refund' | 'quote' | 'bridge' | 'wallet' | 'shield' | 'route'>;
 export type Answered = Pick<PaySession, 'acceptTerms' | 'acceptHistory' | 'useRefundAddress' | 'acceptStill'>;
 
 interface QuestionsProps {
@@ -138,7 +139,7 @@ const Costs = ({ quote }: { quote: QuoteView }) => (
 );
 
 function Price({ asked, amount, actions }: { asked: Asked; amount: bigint; actions: Answered }) {
-  const { quote, bridge, wallet, terms, route } = asked;
+  const { quote, bridge, wallet, shield, terms, route } = asked;
   const still = bridge.at === 'still';
   /** What stood there before the wallet was connected, until there can be an exact amount. */
   const about = quote.at === 'none' && !terms.accepted ? route.estimate : null;
@@ -151,7 +152,7 @@ function Price({ asked, amount, actions }: { asked: Asked; amount: bigint; actio
         </p>
       )}
       {quote.at === 'shown' && quote.clock && <p>{quote.clock.text}</p>}
-      {wallet.at === 'connected' && wallet.enough === 'no' && <p>The wallet seems to hold less shielded ZEC than this.</p>}
+      <Shielding wallet={wallet} shield={shield} />
       {still && <StillBridge bridge={bridge} accept={actions.acceptStill} />}
       {quote.at === 'shown' && <p>Once you approve it in the wallet, nobody can take it back.</p>}
       {about && <Small>An estimate by the price list of the route, before its fees. The exact amount comes after the terms of use.</Small>}
@@ -183,6 +184,7 @@ const HIGHEST: Asked = {
   quote: { at: 'shown', zec: '0.06920417', zat: 0n, mostZec: '0.07058825', usd: null, estimateSeconds: null, askedAt: 0, clock: null },
   bridge: { at: 'none' },
   wallet: { at: 'looking' },
+  shield: { at: 'idle', notice: null },
   route: { state: 'answers', estimate: null },
 };
 export const Room = () => <Questions asked={HIGHEST} actions={NOTHING} amount={48_500_000_000_000_000_000n} />;

@@ -16,7 +16,7 @@ import { TryToCheat } from './TryToCheat.tsx';
 function useLast(receipt: ReceiptSnapshot | null): ReceiptSnapshot | null {
   const [last, setLast] = useState<ReceiptSnapshot | null>(null);
   if (receipt?.check.at === 'done' && last !== receipt) setLast(receipt);
-  const linkOf = (s: ReceiptSnapshot | null): string | null => (s?.link.at === 'ok' ? s.link.receiptLink : null);
+  const linkOf = (s: ReceiptSnapshot | null): string | null => (s?.link.at === 'ok' ? (s.link.proofLink ?? s.link.receiptLink) : null);
   return linkOf(last) === linkOf(receipt) ? last : null;
 }
 

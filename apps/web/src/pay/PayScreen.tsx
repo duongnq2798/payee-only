@@ -20,7 +20,7 @@ import { Refused, Unclear } from './Unclear.tsx';
 import { viewOf, type Browser, type View } from './view.ts';
 import { Way } from './Way.tsx';
 
-export type PayActions = Pick<PaySession, 'retry' | 'acceptTerms' | 'connect' | 'useRefundAddress' | 'acceptHistory' | 'acceptStill' | 'refreshQuote' | 'pay'>;
+export type PayActions = Pick<PaySession, 'retry' | 'acceptTerms' | 'connect' | 'useRefundAddress' | 'acceptHistory' | 'acceptStill' | 'refreshQuote' | 'pay' | 'shield' | 'signReceipt'>;
 
 interface PayScreenProps extends PageProps {
   /** Null in the static HTML, until the link is read. */
@@ -135,7 +135,7 @@ function Middle({ snapshot: s, session, browser, slip, slipActions, view, now }:
   if (pay.at === 'ask-maximum') return <AskMaximum {...question} />;
   if (pay.at === 'wallet') return <AtTheWallet pay={pay} ownWindowOnly={s.ownWindowOnly} now={now} />;
   if (pay.at === 'unclear') return <Unclear pay={pay} bridge={s.bridge} slip={slip} actions={slipActions} now={now} />;
-  if (pay.at === 'sent') return <Followed pay={pay} simulated={s.simulated} amount={amount} address={link.invoiceAddress} slip={slip} actions={slipActions} />;
+  if (pay.at === 'sent') return <Followed pay={pay} simulated={s.simulated} amount={amount} address={link.invoiceAddress} slip={slip} actions={slipActions} proof={s.proof} sign={(text) => void session.signReceipt(text)} />;
   return <Sentence snapshot={s} view={view} />;
 }
 

@@ -46,7 +46,7 @@ export function Before({ snapshot: s, view }: { snapshot: PaySnapshot | null; vi
             <ol className="pay-asks">
               <li>
                 <p className="font-medium">Whether this page may see your addresses</p>
-                <p className="text-ink-2">That pays nothing, and only the transparent one is used, for refunds.</p>
+                <p className="text-ink-2">That pays nothing. Only the transparent one is used, first of all for refunds.</p>
               </li>
               <li>
                 <p className="font-medium">Whether to send the exact amount, once</p>

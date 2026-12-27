@@ -13,7 +13,7 @@ export interface TermsSection {
   blocks: ReadonlyArray<Block | 'services'>;
 }
 
-export const INTRODUCTION = 'You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, and reads public data.';
+export const INTRODUCTION = 'You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.';
 
 export const SECTIONS: readonly TermsSection[] = [
   {

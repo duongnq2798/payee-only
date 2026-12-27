@@ -1,14 +1,14 @@
 # Text of the page `/terms`
 
-Draft 2, 2026-12-26. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
+Draft 3, 2026-12-27. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
 
 ---
 
 # Terms of use
 
-Version 2026-12-26
+Version 2026-12-27
 
-You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, and reads public data.
+You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.
 
 ## 1. What this is
 

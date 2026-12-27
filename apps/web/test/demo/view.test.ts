@@ -99,8 +99,8 @@ test('the links are those of this site', () => {
   expect([payer?.href, anyone?.href]).toEqual([expect.stringMatching(/^\/demo\/pay#v1\./), expect.stringMatching(/^\/demo\/r#v1\./)]);
 });
 
-test('every trouble has a place where it can be seen, and the page of the payer has nine of them', () => {
+test('every trouble has a place where it can be seen, and the page of the payer has ten of them', () => {
   expect(TROUBLES.filter((t) => t.on.length === 0)).toEqual([]);
-  expect(sideOf('demo/pay', pay.open).troubles.map((t) => t.id)).toEqual(['price', 'declines', 'lost', 'bridge', 'refund', 'unmined', 'part', 'sanctions', 'source']);
+  expect(sideOf('demo/pay', pay.open).troubles.map((t) => t.id)).toEqual(['transparent', 'price', 'declines', 'lost', 'bridge', 'refund', 'unmined', 'part', 'sanctions', 'source']);
   for (const t of TROUBLES) expect(t.rule, t.id).toMatch(/^[A-Z].*\.$/);
 });

@@ -82,6 +82,9 @@ interface Kept {
 const DECLINES_AFTER_MS = 1_500;
 /** Well above LIMITS.priceMovePercent, and small enough to be believed. */
 const PRICE_MOVES = 4;
+/** Shielded funds can be spent after three blocks, by the clock of the simulation; here the payer waits this long for them. */
+const SHIELDED_AFTER_MS = 2_000;
+const THREE_BLOCKS_MS = 75_000;
 
 export function stageFor(world: SimulatedWorld, page: PageName, around: Around): { world: WorldValue; stage: Stage } {
   const { control, deployment } = world;
@@ -260,6 +263,7 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
         answer(approved) {
           // A stop was meant for the payment before.
           if (approved && desk.question()?.ask === 'pay') keep({ held: false });
+          if (approved && desk.question()?.ask === 'shield') around.after(SHIELDED_AFTER_MS, () => control.advance(THREE_BLOCKS_MS));
           desk.answer(approved);
         },
       },

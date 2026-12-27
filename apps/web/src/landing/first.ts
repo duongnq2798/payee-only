@@ -53,7 +53,7 @@ export const REFUSED = {
 /** The four public facts of the receipt of the example, as `shownReceipt` gives them for its band. */
 export const SEEN: ReadonlyArray<{ name: string } & ({ value: string; time: string } | { address: string })> = [
   { name: 'Time, ZEC sent', value: '0.06532\u00a0ZEC', time: '4\u00a0Jan\u00a02027, 09:01\u00a0UTC' },
-  { name: 'Refund address', address: 't1SimuLatedPayerA1111111111551w2fSL' },
+  { name: 'Refund address', address: 't1SimMz9NMg3seGDkKkNGGvS9TPyJf5PnwP' },
   { name: 'USDT arrived', value: '48.50\u00a0USDT', time: '4\u00a0Jan\u00a02027, 09:07\u00a0UTC' },
   { name: 'Payee', address: '0xb0Ea289C81Dd4037Fb63Fd89324d11491297829d' },
 ];

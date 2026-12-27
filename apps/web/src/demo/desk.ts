@@ -7,6 +7,8 @@ export type Question =
   | { ask: 'connect' }
   /** `fee`: what the wallet names as the network fee, in ZEC. Null: it named none. */
   | { ask: 'pay'; to: string; amount: string; fee: string | null }
+  | { ask: 'sign'; text: string }
+  | { ask: 'shield' }
   | { ask: 'settle'; tx: EvmTx };
 
 export interface Desk {
@@ -53,6 +55,8 @@ export function deskFor({ ports, control }: { ports: Ports; control: SimulationC
         ...wallet,
         connect: () => pass({ ask: 'connect' }, 'wallet-connect-declined', () => wallet.connect()),
         send: async (a) => pass({ ask: 'pay', to: a.to, amount: a.amount, fee: await feeTo(a.to) }, 'wallet-declined', () => wallet.send(a)),
+        sign: (text) => pass({ ask: 'sign', text }, 'wallet-declined', () => wallet.sign(text)),
+        shield: () => pass({ ask: 'shield' }, 'wallet-declined', () => wallet.shield()),
       },
       evm: {
         ...evm,

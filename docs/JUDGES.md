@@ -4,7 +4,7 @@
 
 An address on BNB Chain is computed from the payee's terms. The payer approves one payment. A public cross-chain route, NEAR Intents, turns the ZEC into USDT and delivers it to that address. One call, `settle`, which anyone can send, then moves it to the payee and to nobody else. [Picture](diagrams/user-flow.svg)
 
-**Status, 2026-12-26.** The contracts are on BNB Chain, and we have made [four real payments](../README.md#what-is-proven-today) between our own wallets, the last one through the public app. The contracts are tested and have not been audited.
+**Status, 2026-12-27.** The contracts are on BNB Chain, and we have made [four real payments](../README.md#what-is-proven-today) between our own wallets, the last one through the public app. The contracts are tested and have not been audited.
 
 ## Three minutes
 
@@ -24,7 +24,7 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 | Criterion | Short answer | Proof |
 |---|---|---|
 | **Functionality** | Mainnet: four payments from shielded ZEC, all settled to the payee, one of them through the public app. Each reached BNB Chain less than 3 minutes after its Zcash block ([ids](../README.md#what-is-proven-today)). In the path above wallets, route and chains are simulated; adapter, address, payment rules and the six checks are the code of the real pages. 121 contract tests pass, 7 on a mainnet fork, 6 of these with the real USDT contract | [What is simulated](WEB.md#2-the-simulation), [tests](../README.md#what-is-proven-today) |
-| **ZEC adoption** | A holder pays a USDT bill straight from shielded ZEC: no exchange, no BNB, no move to a transparent address of their own first. Native ZEC, through Noir Wallet's Zcash Wallet Adapter | [The call](../packages/session/src/browser/wallet.ts), [does the route take it?](../spikes/06-shielded-deposit-survey/README.md) |
+| **ZEC adoption** | A holder pays a USDT bill straight from shielded ZEC: no exchange, no BNB, no move to a transparent address of their own first. Native ZEC, through Noir Wallet's Zcash Wallet Adapter, used for three things: to pay, to shield ZEC that is not shielded yet, and to let the payer sign the receipt | [The call](../packages/session/src/browser/wallet.ts), [does the route take it?](../spikes/06-shielded-deposit-survey/README.md) |
 | **BNB Chain value** | People without BNB can pay sellers on BNB Chain, and the USDT arrives there. Any contract can wait for the public record: our example sale hands over an NFT when it says paid, and has done so on mainnet, paid from shielded ZEC (seller and buyer were ourselves) | [The handover](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), [evidence](../evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json), [Locked sale](../examples/locked-sale/README.md) |
 | **User experience** | Easy: open a link, approve one payment, no account. Secure: the page says before what becomes public, asks the wallet once per deposit address (again only after a decline), and warns when the bridge for ZEC stands still. | "With trouble" above, [rules](SESSION.md#2-rules-that-never-bend) |
 | **Adoption potential** | Who: a freelancer or shop that bills in USDT, and the bookkeeper who must see which bill was paid. Why it can last: no server of ours stores anything, the contracts have no owner, the whole request is in its link. We take no fee | [For developers](../README.md#for-developers) |

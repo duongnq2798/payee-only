@@ -1,10 +1,12 @@
 // The way of a payment after its transaction id is known, and its ends.
+import type { ProofView } from '@payeeonly/session';
 import type { ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, shortHex } from '../ground/format.ts';
 import { zcashTx } from '../ground/links.ts';
 import { Button, Copy, Facts, Link, Steps } from '../kit/index.ts';
 import { stepsOf, type Sent } from '../shared/index.ts';
+import { Signed } from './Signed.tsx';
 import type { Slip, SlipActions } from './slip.ts';
 import { TransactionId } from './TransactionId.tsx';
 import { RouteStatus, Small } from './texts.tsx';
@@ -19,6 +21,8 @@ interface FollowedProps {
   address: string;
   slip: Slip;
   actions: SlipActions;
+  proof: ProofView;
+  sign: (note: string) => void;
 }
 
 const LOOK_FIRST = 'before you pay again.';
@@ -52,7 +56,7 @@ function besidesOf({ track }: Sent, slip: Slip): string[] {
   ].filter((text) => text !== null);
 }
 
-export function Followed({ pay, simulated, amount, address, slip, actions }: FollowedProps) {
+export function Followed({ pay, simulated, amount, address, slip, actions, proof, sign }: FollowedProps) {
   const { track } = pay;
   const end = endOf(pay);
   const settled = track.stage === 'settled';
@@ -60,9 +64,9 @@ export function Followed({ pay, simulated, amount, address, slip, actions }: Fol
   return (
     <div className="pay-followed">
       {settled && (
-        <div className="grid gap-2">
+        <div className="grid gap-1">
           <p className="text-section">Settled to the payee</p>
-          <p>{inUsdt(track.invoice?.totalPaid ?? amount)} reached the payee&apos;s wallet. Anyone can check it with the receipt.</p>
+          <p>{inUsdt(track.invoice?.totalPaid ?? amount)} reached the payee&apos;s wallet.</p>
         </div>
       )}
       {end !== null && <p className="text-lead">{end}</p>}
@@ -103,6 +107,7 @@ export function Followed({ pay, simulated, amount, address, slip, actions }: Fol
           <Small>Keep it. The button below removes this payment from this browser.</Small>
         </div>
       )}
+      <Signed proof={proof} sign={sign} note={slip.note} typeNote={actions.typeNote} />
       <WayInSheet pay={pay} address={address} />
     </div>
   );

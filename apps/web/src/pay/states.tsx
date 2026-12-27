@@ -8,8 +8,8 @@ import { SCENES, note } from './stages.ts';
 import type { Browser } from './view.ts';
 
 const later = async (): Promise<void> => {};
-const ACTIONS: PayActions = { retry() {}, acceptTerms() {}, connect: later, useRefundAddress() {}, acceptHistory() {}, acceptStill() {}, refreshQuote: later, pay: later };
-const SLIP_ACTIONS: SlipActions = { answer() {}, typeTxid() {}, useTxid() {}, giveUp() {}, forget() {}, checkNow() {} };
+const ACTIONS: PayActions = { retry() {}, acceptTerms() {}, connect: later, useRefundAddress() {}, acceptHistory() {}, acceptStill() {}, refreshQuote: later, pay: later, shield: later, signReceipt: later };
+const SLIP_ACTIONS: SlipActions = { answer() {}, typeNote() {}, typeTxid() {}, useTxid() {}, giveUp() {}, forget() {}, checkNow() {} };
 const CHROME: Browser = { wallet: true, share: false };
 
 export type SceneName = keyof typeof SCENES;
@@ -29,6 +29,7 @@ const MORE: Record<string, Shown> = {
   'unclear-give-up': { scene: 'unclear', slip: { answers: ALL } },
   'unclear-give-up-refused': { scene: 'unclear-over', slip: { answers: ALL, giveUpNote: note('GIVE_UP_ROUTE_UNREAD') } },
   'sent-again': { scene: 'seen', slip: { sentAgain: true } },
+  'settled-note': { scene: 'settled', slip: { note: 'Order 47' } },
   'refunded-kept': { scene: 'refunded', slip: { kept: true } },
 };
 export const SHOWN: Record<string, Shown> = { ...Object.fromEntries(Object.keys(SCENES).map((scene) => [scene, { scene: scene as SceneName }])), ...MORE };

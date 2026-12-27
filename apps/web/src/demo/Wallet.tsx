@@ -78,10 +78,10 @@ export function Wallet({ view, answer }: { view: WalletView; answer: (approved: 
             {/* The name over the value: an address then breaks into the same rows as on the sheet. */}
             {view.facts.length > 0 && (
               <dl className="grid gap-2 border-y border-line py-3">
-                {view.facts.map(({ name, value, address }) => (
+                {view.facts.map(({ name, value, address, lines }) => (
                   <div key={name}>
                     <dt className="text-small text-ink-2">{name}</dt>
-                    <dd className="text-lead">{address ? <Address address={value} whole /> : value}</dd>
+                    <dd className={lines ? 'whitespace-pre-line [overflow-wrap:anywhere]' : 'text-lead'}>{address ? <Address address={value} whole /> : value}</dd>
                   </div>
                 ))}
               </dl>

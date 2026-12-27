@@ -50,3 +50,16 @@ test('the static document says nothing about a payment', () => {
   expect(words).not.toMatch(/Paid|Pass|Refused|\d\d:\d\d/);
   expect(html).not.toMatch(/ style=/);
 });
+
+test('the signature of the payer stands beside the verdict, and the link of the page keeps it', () => {
+  const words = (name: string): string => wordsIn(pages.get(name) ?? '').replaceAll('\u00a0', ' ');
+  expect(words('signed')).toContain('Signed by the payer');
+  expect(words('signed')).toContain('Order 4711, for Mara');
+  expect(words('signed-by-another')).toContain('Not signed by the payer');
+  // Whoever changed the note has said nothing that a reader should see as said by the payer.
+  expect(words('signed-by-another')).not.toContain('Order 4712');
+  expect(words('signed-unread')).toContain('could not find out whether the refund address');
+  expect(words('paid')).not.toContain('Who paid');
+  const verdict = (name: string): string | undefined => /<h2[^>]*>(.*?)<\/h2>/.exec((pages.get(name) ?? '').split('id="verdict"')[1] ?? pages.get(name) ?? '')?.[1];
+  expect(verdict('signed-by-another')).toBe(verdict('paid'));
+});

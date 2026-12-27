@@ -7,9 +7,9 @@ export const FORK_TESTS = 7;
 /** README.md, the same row: single changes to the code of the contracts, one at a time (contracts/README.md lists them). */
 export const CODE_CHANGES = 49;
 /** README.md, "Library". */
-export const LIBRARY_TESTS = 1404;
+export const LIBRARY_TESTS = 1417;
 /** README.md, "App without its screens". */
-export const APP_TESTS = 1389;
+export const APP_TESTS = 1522;
 export const DEFECTS = 99;
 /** README.md, "Does the route take shielded ZEC?" (spikes/06-shielded-deposit-survey): payments of other people. */
 export const SURVEY = { credited: 472, of: 473, hours: 24, method: 'spikes/06-shielded-deposit-survey' } as const;

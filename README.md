@@ -59,6 +59,8 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 | **One way out** | Two small contracts without owner, fee, pause or upgrade. Anyone may press settle, only the payee can receive | From there on you trust code that you can read, not us. A wrong token sent there can be moved too, and only to the payee |
 | **One payment, not two** | The wallet is asked once per deposit address, unless it said that the payer declined. After an unclear answer the request stays locked | A lost answer does not lead to a second payment by mistake in the same browser |
 | **A receipt that does not overclaim** | Six checks in the reader's browser, nine verdicts | "Paid on time from shielded funds" is said only when the data supports it. With one Zcash source the verdict says so |
+| **The payer can say "that was me"** | A shielded payment names no sender. Noir Wallet signs the receipt with the key of the refund address, and anyone checks the signature in the browser | A payer can claim an order or answer a question about a payment, and tells only the person they choose |
+| **Shield, then pay, on one page** | ZEC that came from an exchange is transparent. The page has Noir Wallet shield it and goes on when it can be spent | Nobody has to leave the request to get ready for it |
 | **"Paid" is one read** | Any contract or server can read the settlement record | Ship an order or hand over an NFT without a webhook, key or account |
 
 ![A real receipt in the public app: 1.50 USDT, paid on time from shielded funds, six checks passed](docs/media/real-receipt.png)
@@ -83,8 +85,8 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 | What | Fact | Where |
 |---|---|---|
 | Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet, 6 of these with the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
-| Library | 1,404 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 1,389 tests pass: create a request, pay it, settle it, check it. | [packages/session/](packages/session/README.md) |
+| Library | 1,417 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
+| App without its screens | 1,522 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. Seller and buyer were ourselves. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json) |
@@ -111,7 +113,7 @@ More pictures and the reasons behind them: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 ### Try it
 
-Nothing to install: open [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). The form holds an example. Press "Fix the terms", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost.
+Nothing to install: open [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). The form holds an example. Press "Fix the terms", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost, or starts with ZEC that is not shielded yet.
 
 To pay for real you need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) with shielded ZEC in desktop Chrome. The [user guide](docs/USER_GUIDE.md) shows every step.
 
@@ -229,7 +231,7 @@ Found a weakness? Open an issue that says so without the details and ask for a p
 | Contracts | Solidity 0.8.27, OpenZeppelin 5.6.1, Foundry | Minimal clones make an address per request cheap. Fork tests run against the real USDT |
 | Library | TypeScript, viem, noble hashes | The same code in the browser, on a server and on the command line |
 | App | React 19, Vite 8, Tailwind CSS 4 | Every page is rendered at build time, so a static host is enough |
-| Payment | Noir Wallet through its Zcash Wallet Adapter | It lets an app ask for shielded funds only, and ours always does |
+| Payment | Noir Wallet through its Zcash Wallet Adapter | It lets an app ask for shielded funds only, and ours always does. The app also uses it to shield ZEC before a payment and to sign a receipt after it |
 | Conversion | NEAR Intents, 1Click API | Takes native ZEC and delivers an exact amount of USDT on BNB Chain |
 | Reading | ZecBlock, Blockchair, lightwalletd, public BNB Chain nodes | More than one source, none of them ours |
 

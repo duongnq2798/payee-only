@@ -56,3 +56,26 @@ test('what a service answered is folded', async () => {
   expect(await openly('unread')).not.toContain(chain.text);
   expect(htmlOf(screenOf(await SCENES.unread())).words).toContain(chain.text);
 });
+
+test('ZEC that is not shielded: what the press does stands there before it, and also what everyone can see of it', async () => {
+  const before = await openly('not-shielded');
+  expect(before).toContain('Shield it first, then pay from here');
+  expect(before).toContain('moves all transparent ZEC of this account');
+  expect(before).toContain('Everyone can see that this address did so, and how much it was');
+  expect(await openly('shield-declined')).toContain('nothing moved');
+  expect(await openly('shielding')).toContain('This page looks again by itself');
+  expect(await openly('ready')).not.toContain('Shield it');
+});
+
+test('a payer can sign once the payment has arrived, and the signed link is there after it', async () => {
+  const words = async (name: keyof typeof SCENES): Promise<string> => htmlOf(screenOf(await SCENES[name]())).words;
+  for (const name of ['sent', 'seen', 'converting', 'refunded', 'failed'] as const) expect(await words(name), name).not.toContain('Show that you paid');
+  for (const name of ['delivered', 'settled'] as const) expect(await words(name), name).toContain('Sign the receipt');
+  // The page is made anew when the payment is settled: what was typed stays, and the part stays open.
+  const typed = htmlOf(screenOf(await SCENES.settled(), SHOWN['settled-note'])).html;
+  expect(typed).toMatch(/<details[^>]*open[^>]*>\s*<summary>(?:(?!<\/summary>).)*Show that you paid/s);
+  expect(typed).toMatch(/(value="|>)Order 47["<]/);
+  expect(await words('sign-asked')).toContain('Answer in the wallet window');
+  expect(await words('signed')).toContain('Copy the signed receipt link');
+  expect(await words('signed')).not.toContain('Sign the receipt in your wallet');
+});

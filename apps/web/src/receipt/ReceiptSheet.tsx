@@ -7,6 +7,7 @@ import { Action, Address, Button, Copy, Facts, Holding, Link, Machine, Mark, Pla
 import { PaymentPath } from '../path/index.ts';
 import { Everyone, Settle, SixChecks, gatesOf, type Settling } from '../shared/index.ts';
 import type { Original } from './cheat.ts';
+import { PayerRow } from './PayerRow.tsx';
 import type { ReceiptView } from './view.ts';
 import { toCheat } from './TryToCheat.tsx';
 import { ChainRow, VerdictRow } from './VerdictRow.tsx';
@@ -25,6 +26,9 @@ export interface ReceiptSheetProps {
 
 /** Then the row of BNB Chain right above, or the verdict itself, names the sum that moved. */
 const isSettled = (r: ReceiptSnapshot | null): boolean => !!r?.invoice && r.invoice.totalPaid > 0n && r.invoice.pending === 0n;
+
+/** The link of this page: with the signature, when it came with one. */
+const linkHere = (link: Original): string => link.proofLink ?? link.receiptLink;
 
 const VERDICT = 'verdict';
 /** Brings a person to the one line that the page is for. */
@@ -103,6 +107,7 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
         <Plain>
           <Asked link={link} simulated={simulated} />
         </Plain>
+        <PayerRow receipt={receipt} />
         <ChainRow view={view} before={before} />
         {action !== null && (
           <div className="print:hidden">
@@ -115,7 +120,7 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
           <div className="receipt-presses">
             {action !== 'check' && again(false)}
             {link ? (
-              <Copy text={link.receiptLink} copy={copyText}>
+              <Copy text={linkHere(link)} copy={copyText}>
                 Copy the link
               </Copy>
             ) : (
@@ -149,7 +154,7 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
               <Row>
                 <div className="text-mark">
                   <p className="text-ink-2">Anyone can check this receipt again with its link</p>
-                  <Machine>{link.receiptLink}</Machine>
+                  <Machine>{linkHere(link)}</Machine>
                 </div>
               </Row>
             </div>

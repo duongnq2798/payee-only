@@ -19,16 +19,18 @@ Keep the link. The whole request is in it, and only in it and in this browser. W
 
 ## Pay a request
 
-You need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) in desktop Chrome, with shielded ZEC. ZEC is the coin of Zcash. Shielded ZEC does not show its owner, balance or history on the chain; transparent ZEC does, and has to be shielded in the wallet first.
+You need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) in desktop Chrome, with shielded ZEC. ZEC is the coin of Zcash. Shielded ZEC does not show its owner, balance or history on the chain; transparent ZEC does, and has to be shielded first. When your ZEC is still transparent, for example after a withdrawal from an exchange, the page offers **Shield your ZEC first**: Noir Wallet moves all transparent ZEC of the account into its own shielded funds, and after a few blocks you can pay. Everyone can see that your transparent address did so, and how much it was.
 
 Your ZEC goes to a service that we do not run, NEAR Intents. We call it the route. It gives every payment its own Zcash address, the deposit address, takes the ZEC through a bridge, and delivers USDT on BNB Chain.
 
 1. Open the link you got. Check the reference, the amount and the payee.
-2. Press **Connect Noir Wallet** and approve. The page uses your transparent address for refunds only.
+2. Press **Connect Noir Wallet** and approve. The page uses your transparent address for refunds and, only when you press for it, to shield ZEC that lies there or to sign a receipt.
 3. Read what the page says about your refund address, and what will be public. Accept the terms of use.
 4. Press **Pay from shielded ZEC**. Compare the amount and the address in the wallet's window with the page, then approve there.
 5. Wait. We tell you to expect 8 to 15 minutes. You may close the page; the same browser shows the payment again.
 6. Press **Copy the receipt link** and send it to the payee. They do not get it by themselves.
+
+**Show that you paid.** A shielded payment names no sender. If somebody has to know that it was you, open **Show that you paid** once the payment has arrived, write a note if you like (an order number, for example) and press **Sign the receipt**. Noir Wallet shows the text and signs it with your refund address; nothing is sent and it costs nothing. Give the signed link only to those who should know. Only the account with the refund address of the payment can sign. That is the one you paid from, unless you entered another refund address.
 
 The amount of ZEC you approve holds the route's fees and a margin of 1%. What is not needed goes back to your refund address, unless it is too small to send. The payee gets the exact USDT.
 
@@ -65,6 +67,8 @@ One verdict stands at the top:
 | Paid from transparent funds | The payment is fine, but the payer's address is visible | Nothing |
 | Refunded by the route | The ZEC went back to the payer | The payer can pay the same link again until it expires. After that, make a new request |
 | Not verifiable | Something contradicts the receipt, or a service gave no answer | Read which check says no. Do not ship |
+
+A receipt can also carry the signature of the payer. The page then says **Signed by the payer**, with their note, or **Not signed by the payer** when the signature belongs to somebody else. The verdict is the same with and without it.
 
 **Try to cheat** on the receipt page changes the amount, the payee or the expiry and shows which check notices.
 

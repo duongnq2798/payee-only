@@ -1,6 +1,6 @@
 // Every state of the receipt page, for /_states#receipt/<name>. The sessions made the snapshots, over the simulated world.
-import { type Ports, type ReceiptSnapshot, type SettleSnapshot } from '@payeeonly/session';
-import { RouteError } from '@zecpay/core';
+import { createPaySession, type Ports, type ReceiptSnapshot, type SettleSnapshot } from '@payeeonly/session';
+import { RouteError, decodeProofLink, encodeProofLink } from '@zecpay/core';
 import type { ReactNode } from 'react';
 import { settleRequests } from '../example/example.ts';
 import { zcashTx } from '../ground/links.ts';
@@ -108,6 +108,38 @@ const slowZcash = once(async () => {
   return checked(p, { zcash: p.at.ports.zcash.map((z) => ({ ...z, getTx: async (id: string) => late(await z.getTx(id)) })) });
 });
 
+/** The same payment, with a signature behind its link: that of the payer, or one that belongs to another account. */
+const signed = once(async () => {
+  const p = await payment();
+  const session = createPaySession({ link: p.facts.payLink, ...p.at });
+  session.start();
+  try {
+    for (let i = 0; i < 600 && session.getSnapshot().proof.at !== 'ready'; i++) await new Promise((done) => setTimeout(done, 5));
+    await session.signReceipt('Order 4711, for Mara');
+    const { proof } = session.getSnapshot();
+    if (proof.at !== 'signed') throw new Error('the receipt was not signed');
+    return { p, link: proof.link };
+  } finally {
+    session.stop();
+  }
+});
+/** The note was changed after the signature. */
+const altered = async (): Promise<Paid> => {
+  const { p, link } = await signed();
+  const { receipt, proof } = decodeProofLink(link, p.at.deployment);
+  if (proof === null) throw new Error('no signature');
+  return { ...p, receiptLink: encodeProofLink(p.at.ports.page.origin, receipt, { ...proof, note: 'Order 4712' }, p.at.deployment) };
+};
+const SIGNED = {
+  byPayer: once(async () => (({ p, link }) => checked({ ...p, receiptLink: link }))(await signed())),
+  byAnother: once(async () => checked(await altered())),
+  unread: once(async () => {
+    const { p, link } = await signed();
+    const status = (): Promise<never> => Promise.reject(new RouteError('HTTP', 'no answer', 503));
+    return checked({ ...p, receiptLink: link }, { route: Object.assign(Object.create(p.at.ports.route) as Ports['route'], { status }) });
+  }),
+};
+
 const failed = once(async (): Promise<ReceiptSnapshot> => {
   // Only a mistake of our own ends a check like this, so no simulation comes to it.
   const s = last(await RECEIPTS.paid());
@@ -186,6 +218,10 @@ export const STATES: State[] = [
   result('paid', RECEIPTS.paid),
   result('real', RECEIPTS.real),
   state('again', RECEIPTS.oneSource, (seen) => ({ receipt: asked(seen, 0), last: last(seen) })),
+  result('signed', SIGNED.byPayer),
+  state('signed-asked', SIGNED.byPayer, (seen) => ({ receipt: asked(seen, 0) })),
+  result('signed-by-another', SIGNED.byAnother),
+  result('signed-unread', SIGNED.unread, looking),
   result('one-source', RECEIPTS.oneSource),
   result('no-source', RECEIPTS.noSource, looking),
   result('transparent', RECEIPTS.transparent),

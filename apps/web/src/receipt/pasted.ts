@@ -25,7 +25,7 @@ export function readPasted(typed: string, { ports, deployment }: WorldValue): Pa
   const receipt = createReceiptSession({ link, deployment, ports }).getSnapshot().link;
   if (receipt.at === 'ok') {
     const simulated = isSimulated(receipt.terms);
-    return { at: 'receipt', href: hrefOf('r', simulated, receipt.receiptLink), simulated };
+    return { at: 'receipt', href: hrefOf('r', simulated, receipt.proofLink ?? receipt.receiptLink), simulated };
   }
   const pay = readPayLink(link, deployment, ports.page.origin);
   if (pay.at === 'ok') return { at: 'pay', href: hrefOf('pay', isSimulated(pay.terms), pay.payLink) };

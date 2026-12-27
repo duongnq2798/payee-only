@@ -6,6 +6,8 @@ import { NO_ANSWERS, type Answers } from './view.ts';
 
 export interface Slip {
   answers: Answers;
+  /** The note for a signed receipt. Null: nothing was typed yet. */
+  note: string | null;
   txid: string;
   /** Why the typed id was not taken. */
   txidNote: Note | null;
@@ -17,10 +19,11 @@ export interface Slip {
   sentAgain: boolean;
   atWork: 'txid' | 'give-up' | 'forget' | 'check' | null;
 }
-export const EMPTY: Slip = { answers: NO_ANSWERS, txid: '', txidNote: null, giveUpNote: null, kept: false, sentAgain: false, atWork: null };
+export const EMPTY: Slip = { answers: NO_ANSWERS, note: null, txid: '', txidNote: null, giveUpNote: null, kept: false, sentAgain: false, atWork: null };
 
 export interface SlipActions {
   answer(change: Partial<Answers>): void;
+  typeNote(text: string): void;
   typeTxid(text: string): void;
   useTxid(): void;
   giveUp(): void;
@@ -58,6 +61,7 @@ export function useSlip(session: PaySession | null, snapshot: PaySnapshot | null
     slip,
     slipActions: {
       answer: (x) => change({ answers: { ...slip.answers, ...x }, giveUpNote: null }),
+      typeNote: (text) => change({ note: text }),
       typeTxid: (text) => change({ txid: text, txidNote: null }),
       useTxid: () => press('txid', { txidNote: null }, async (s) => ({ txidNote: await s.useTxid(slip.txid) })),
       giveUp: () => press('give-up', { giveUpNote: null }, async (s) => ({ giveUpNote: await s.giveUp(slip.answers) })),

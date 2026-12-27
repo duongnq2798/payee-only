@@ -67,6 +67,40 @@ const pressed = (is: (s: PaySnapshot) => boolean, during: SimulatedFault[] = [],
     return p.until(is);
   }, o);
 
+/** The ZEC of the wallet is transparent, and the payer asks it to shield. */
+const shielding = (is: (s: PaySnapshot) => boolean, during: SimulatedFault[] = []) =>
+  scene(
+    async (p) => {
+      await answer(p);
+      await p.until((s) => s.wallet.at === 'connected' && s.wallet.enough === 'after-shielding');
+      for (const f of during) p.at.control.set(f);
+      void p.session.shield();
+      return p.until(is);
+    },
+    { faults: ['wallet-transparent-only'] },
+  );
+
+/** A payment that was settled, and what the wallet says to the question to sign its receipt. */
+const signing = (is: (s: PaySnapshot) => boolean, during: SimulatedFault[] = []) => async (): Promise<PaySnapshot> => {
+  const { at, facts } = await paid();
+  for (const f of during) at.control.set(f);
+  const session = createPaySession({ link: facts.payLink, ...at });
+  session.start();
+  try {
+    const until = async (there: (s: PaySnapshot) => boolean): Promise<PaySnapshot> => {
+      for (let i = 0; i < 600 && !there(session.getSnapshot()); i++) await new Promise((done) => setTimeout(done, 5));
+      return session.getSnapshot();
+    };
+    await until((s) => s.proof.at === 'ready');
+    void session.signReceipt('Order 4711');
+    const s = await until(is);
+    if (!is(s)) throw new Error(`the stage was not reached: ${s.proof.at}`);
+    return s;
+  } finally {
+    session.stop();
+  }
+};
+
 /** The wallet gave no usable answer, `minutes` ago. */
 const doubt = (minutes: number, faults: SimulatedFault[], then?: (p: Play) => Promise<void>) =>
   scene(async (p) => {
@@ -207,6 +241,10 @@ export const SCENES = {
     return p.until((x) => x.refund.problem !== null);
   }),
   'not-enough': changed(ready, (s) => (s.wallet.at === 'connected' ? { wallet: { ...s.wallet, enough: 'no' } } : {})),
+  'not-shielded': answered({ faults: ['wallet-transparent-only'] }),
+  'shield-asked': shielding((s) => s.shield.at === 'wallet', ['wallet-no-answer']),
+  'shield-declined': shielding((s) => s.shield.at === 'idle' && s.shield.notice !== null, ['wallet-declined']),
+  shielding: shielding((s) => s.shield.at === 'moving'),
   'clock-off': answered({ before: (at) => at.control.setClockSkew(20 * MINUTE) }),
   'too-small': answered({ before: (at) => at.control.setSmallestAmount(60n * 10n ** 18n) }),
   paused: answered({ faults: ['route-paused'] }),
@@ -292,6 +330,9 @@ export const SCENES = {
   'storage-copy': changed(stage(payment, 'seen'), () => ({ storage: note('STORAGE_COPY') })),
   delivered: stage(payment, 'delivered'),
   settled: stage(payment, 'settled'),
+  'sign-asked': signing((s) => s.proof.at === 'wallet' && s.walletBusy, ['wallet-no-answer']),
+  'sign-other-account': signing((s) => s.proof.at === 'ready' && s.proof.notice !== null, ['wallet-other-account']),
+  signed: signing((s) => s.proof.at === 'signed'),
   refunded: stage(ended.refunded, 'refunded'),
   failed: stage(ended.failed, 'failed'),
   'too-little': stage(ended.short, 'short'),

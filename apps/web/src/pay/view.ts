@@ -24,7 +24,7 @@ export type Row =
   | 'looking' | 'absent' | 'found' | 'connecting' | 'wrong-network' | 'connected'
   | 'preparing' | 'ask-price' | 'ask-maximum' | 'other-tab' | 'wallet' | 'unclear' | 'sent';
 
-export type Press = 'retry' | 'connect' | 'pay' | 'pay-price' | 'pay-anyway' | 'refresh' | 'forget' | 'give-up';
+export type Press = 'retry' | 'connect' | 'shield' | 'pay' | 'pay-price' | 'pay-anyway' | 'refresh' | 'forget' | 'give-up';
 
 /** The place of the main action holds one button, or one sentence. */
 export type Main =
@@ -86,7 +86,8 @@ export function rowOf(s: PaySnapshot, browser: Browser): Row {
   if (s.storage) return 'storage';
   if (s.chain.at !== 'ok') return s.chain.at;
   if (s.time?.state !== 'ok') return 'late';
-  if (s.blockers.some((b) => b.code === 'WALLET_BUSY')) return 'wallet-busy';
+  // While the wallet asks about shielding, the questions stay where they are.
+  if (s.shield.at !== 'wallet' && s.blockers.some((b) => b.code === 'WALLET_BUSY')) return 'wallet-busy';
   return walletOf(s, browser);
 }
 
@@ -96,6 +97,8 @@ const BEFORE: readonly Row[] = ['checking', 'looking', 'found', 'connecting', 'w
 const PAY = 'Pay from shielded ZEC';
 const words = (text: string): Main => ({ is: 'words', text });
 const TRY_AGAIN: Main = { is: 'press', press: 'retry', text: 'Try again' };
+/** Before the payer can pay from shielded funds, there have to be some. */
+const SHIELD = { is: 'press', press: 'shield', text: 'Shield your ZEC first', gold: true, busyWord: 'Answer in the wallet window' } as const satisfies Main;
 const NOT_HERE = ['STORAGE_UNREADABLE', 'TABS_OFF'];
 
 function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): Main {
@@ -127,6 +130,9 @@ function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): M
       return { is: 'press', press: 'connect', text: 'Connect Noir Wallet', gold: true, busyWord: 'Answer in the wallet window', busy: row === 'connecting' };
     case 'connected':
       if (s.quote.at === 'refused') return { is: 'press', press: 'refresh', text: 'Try again' };
+      if (s.shield.at === 'wallet') return { ...SHIELD, busy: true };
+      if (s.blockers.length === 0 && s.shield.at === 'moving') return { is: 'press', press: 'pay', text: PAY, gold: true, off: 'Your ZEC is being shielded' };
+      if (s.blockers.length === 0 && s.wallet.at === 'connected' && s.wallet.enough === 'after-shielding') return SHIELD;
       return { is: 'press', press: 'pay', text: PAY, gold: true, busyWord: 'Getting ready', ...offBy(s.blockers) };
     case 'preparing':
       return { is: 'press', press: 'pay', text: PAY, gold: true, busyWord: 'Getting ready', busy: true };
@@ -193,7 +199,9 @@ export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_A
   const head = headAt(row, s);
   const last = s.pay.at === 'idle' ? s.pay.notice : null;
   const notice = last && last.text !== bodyText(row, s) ? last : null;
-  const ready = row === 'connected' && s.blockers.length === 0 ? 'Ready to pay' : null;
+  const main = mainOf(row, s, browser, answers);
+  const open = row === 'connected' && main.is === 'press' && main.off === undefined && main.busy !== true;
+  const ready = !open ? null : main.press === 'pay' ? 'Ready to pay' : main.press === 'shield' ? 'Your ZEC is not shielded yet' : null;
   // A connection that failed is later than what the last payment ended with.
   const news = (row === 'found' && s.wallet.at === 'found' && s.wallet.notice) || notice;
   const settled = s.pay.at === 'sent' && s.pay.track.stage === 'settled';
@@ -201,7 +209,7 @@ export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_A
     row,
     body: BEFORE.includes(row) ? 'before' : settled ? 'settled' : row,
     head,
-    main: mainOf(row, s, browser, answers),
+    main,
     notice,
     said: head?.word ?? (news ? noticeHead(news).word : (SAID[row] ?? ready)),
   };

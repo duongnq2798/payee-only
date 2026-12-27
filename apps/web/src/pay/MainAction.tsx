@@ -7,7 +7,7 @@ import { Standing } from '../shared/index.ts';
 import type { Slip, SlipActions } from './slip.ts';
 import type { Press, View } from './view.ts';
 
-export type PressActions = Pick<PaySession, 'retry' | 'connect' | 'pay' | 'refreshQuote'>;
+export type PressActions = Pick<PaySession, 'retry' | 'connect' | 'pay' | 'shield' | 'refreshQuote'>;
 
 interface MainActionProps {
   view: View;
@@ -101,6 +101,7 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
     retry: () => session.retry(),
     connect: () => void session.connect(),
     pay: () => void session.pay(),
+    shield: () => void session.shield(),
     'pay-price': () => void (s.pay.at === 'ask-price' && session.pay({ acceptZat: s.pay.nowZat })),
     'pay-anyway': () => void session.pay({ acceptUnreadMaximum: true }),
     refresh: () => void session.refreshQuote(),

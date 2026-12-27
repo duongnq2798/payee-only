@@ -99,6 +99,9 @@ Anyone may send it, and the money can only go to the payee.
 | `invoiceAddress(terms, deployment)` | The address of the request |
 | `encodePayLink(origin, terms, opts?)`, `decodePayLink(link, deployment)` | A pay link, and the terms in one |
 | `encodeReceiptLink(origin, data, opts?)`, `decodeReceiptLink(link, deployment)` | A receipt link, and what is in one |
+| `payerProofMessage(receipt, note, factory)`, `encodeProofLink(origin, receipt, proof, opts?)` | The text for the payer's wallet to sign (`signMessage`), and the receipt link that carries the signature |
+| `decodeProofLink(link, deployment)` | A receipt link with or without a signature: `{ receipt, proof }` |
+| `checkPayerProof({ receipt, proof, factory, refundTo })` | Whether the refund address of the payment signed it: `signed`, `other` or `unknown` |
 | `chainIdProblem(client)` | `null`, or a sentence that says why this node is the wrong one |
 | `readSettlementRecord(client, { factory, terms })` | What the contract says about these terms |
 | `toContractTerms(terms)`, `invoiceFactoryAbi` | What a call of the contract needs |
@@ -150,6 +153,7 @@ Build the terms in your contract and compute the id from them. An id alone says 
 |---|---|
 | Pay link | `<origin>/pay#v1.<terms>` |
 | Receipt link | `<origin>/r#v1.<terms>.<one-time Zcash address>.<Zcash transaction id>` |
+| Receipt link signed by the payer | The same with `.<note>.<signature>` behind it, or `.<signature>` without a note. `decodeProofLink` reads both kinds |
 
 `<terms>` is JSON in base64url with a fixed order of keys, so the same terms always give the same link. The decoder refuses unknown keys, other encodings of the same content, hidden characters in the reference and any token but USDT. The factory is not in a link; a decoder has to be told.
 
@@ -197,6 +201,8 @@ console.log(trust.statement);
 ```
 
 `verdict.code` is one of `PAID_ON_TIME_SHIELDED`, `PAID_ON_TIME_SHIELDED_ONE_SOURCE`, `PAID_FROM_TRANSPARENT`, `PAID_LATE`, `PARTIALLY_PAID`, `AWAITING_SETTLEMENT`, `IN_PROGRESS`, `REFUNDED`, `NOT_VERIFIABLE`. A check is `pass`, `fail`, `pending` or `unavailable`.
+
+**Who paid.** A payer can sign the receipt with the refund address, with a note such as your order number. The command prints a line `Payer: …` for such a link, and `payer` with `--json`. In code, read the link with `decodeProofLink` and pass the refund address from the route's record for this deposit address (`quoteResponse.quoteRequest.refundTo`) to `checkPayerProof`, and only when the check `route` passed. The rules: [SPEC, section 7.1](SPEC.md#71-the-signature-of-the-payer).
 
 ## Services behind it
 

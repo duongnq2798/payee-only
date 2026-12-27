@@ -4,7 +4,7 @@ import { LIMITS } from '@payeeonly/session';
 import type { SimulatedFault } from '@payeeonly/session/sim';
 import type { PageName } from '../pages.ts';
 
-export type TroubleId = 'price' | 'declines' | 'lost' | 'bridge' | 'refund' | 'unmined' | 'part' | 'sanctions' | 'source' | 'overtaken';
+export type TroubleId = 'transparent' | 'price' | 'declines' | 'lost' | 'bridge' | 'refund' | 'unmined' | 'part' | 'sanctions' | 'source' | 'overtaken';
 
 export interface Trouble {
   id: TroubleId;
@@ -25,6 +25,7 @@ export interface Trouble {
 const PAY = ['demo/pay'] as const;
 
 export const TROUBLES: readonly Trouble[] = [
+  { id: 'transparent', title: 'The ZEC is not shielded yet', rule: 'The page asks the wallet to shield it first, and goes on by itself when it can be spent.', on: PAY, how: { switch: 'wallet-transparent-only' }, reloads: [] },
   { id: 'price', title: 'The price moves', rule: `Above ${LIMITS.priceMovePercent - 100n} percent more than the amount on the page, the payer is asked again.`, on: PAY, how: 'once', reloads: [] },
   { id: 'declines', title: 'The payer declines', rule: 'Nothing is sent, the page says so, and the payer can press again.', on: PAY, how: 'once', reloads: [] },
   { id: 'lost', title: 'The answer of the wallet gets lost', rule: 'The page asks for no second payment until it is known what became of the first.', on: PAY, how: { switch: 'wallet-answer-lost' }, reloads: [] },

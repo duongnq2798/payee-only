@@ -23,16 +23,16 @@ async function run(config: InlineConfig): Promise<Rolldown.OutputChunk[]> {
 }
 
 /**
- * viem can work out who signed something, and brings the curve for it: 10 kB. It asks for it when a transaction has a list of
- * authorizations and no address to go to. No page sends such a transaction, and the example of the landing page signs nothing
- * at all, so there the curve is left out. Whoever asks for it gets an error, not a wrong answer. The pages with a wallet keep it.
+ * The curve that says who signed something is 10 kB. The check of a payer's signature loads it, and so do the simulated wallet
+ * when it signs and viem for a kind of transaction that no page sends. The example of the landing page signs nothing at all, so
+ * there the curve is left out. Whoever asks for it gets an error, not a wrong answer.
  */
 const CURVE = '@noble/curves/secp256k1';
 const withoutCurve: Plugin = {
   name: 'without-curve',
   enforce: 'pre',
-  resolveId: (id, from) => (id === CURVE && from?.endsWith('recoverPublicKey.js') ? `\0${CURVE}` : null),
-  load: (id) => (id === `\0${CURVE}` ? "throw new Error('This page has no code for signatures.');" : null),
+  resolveId: (id) => (id === CURVE ? `\0${CURVE}` : null),
+  load: (id) => (id === `\0${CURVE}` ? "export const secp256k1 = null; throw new Error('This page has no code for signatures.');" : null),
 };
 
 interface Files {

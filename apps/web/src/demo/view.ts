@@ -55,11 +55,11 @@ export type WalletView =
   | { at: 'idle'; says: string }
   /** `facts`: what a person compares. `also`: what the wallet names besides. `slim`: beside the question stands what must stay
    *  in sight, the checks of a receipt. */
-  | { at: 'asks'; says: string; slim: boolean; asks: string; facts: Array<{ name: string; value: string; address?: true }>; also: Array<{ name: string; value: string }>; note: string };
+  | { at: 'asks'; says: string; slim: boolean; asks: string; facts: Array<{ name: string; value: string; address?: true; lines?: true }>; also: Array<{ name: string; value: string }>; note: string };
 
 const IDLE: Partial<Record<PageName, string>> = {
   'demo/new': 'This page opens with an example, and you can change it. A request needs no wallet.',
-  'demo/pay': 'Nothing to approve. It asks here when you connect and pay.',
+  'demo/pay': 'Nothing to approve. It asks here when you connect, pay or sign.',
 };
 
 export function walletOf(page: PageName, s: StageSnapshot | null): WalletView {
@@ -69,6 +69,9 @@ export function walletOf(page: PageName, s: StageSnapshot | null): WalletView {
   const asking = { at: 'asks', says, slim: page === 'demo/r' } as const;
   const site = { name: 'Site', value: s.site };
   if (q.ask === 'connect') return { ...asking, asks: 'Connect to this site?', facts: [], also: [site], note: 'The site may then ask for a payment. The wallet asks again before it sends one.' };
+  if (q.ask === 'sign') return { ...asking, asks: 'Sign this text?', facts: [{ name: 'Text', value: q.text, lines: true }], also: [site], note: 'It signs with the key of the transparent address. Nothing is sent.' };
+  if (q.ask === 'shield')
+    return { ...asking, asks: 'Shield your ZEC?', facts: [], also: [site, { name: 'From', value: 'transparent funds' }, { name: 'To', value: 'your own shielded funds' }], note: 'The ZEC stays in this wallet. The wait of a few blocks takes about two seconds here.' };
   if (q.ask === 'settle')
     return {
       ...asking,

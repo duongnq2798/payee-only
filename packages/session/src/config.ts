@@ -83,6 +83,11 @@ export const LIMITS = {
   /** From this long after the wallet was asked, the bridge matters to the payment: deposits were recorded within about 4 minutes of their block. */
   bridgeTrackAfterMs: 5 * MINUTE,
 
+  /** Shielded funds can be spent after a few blocks: how often the wallet is asked for its balance until then, and for
+   *  how long. A transaction of the wallet that is in no block after about 2 minutes never will be, so a longer wait helps nobody. */
+  shieldAgainMs: 10_000,
+  shieldWaitMs: 10 * MINUTE,
+
   /** How often the payee's list is read again while it is on the screen. */
   bookRefreshMs: 20_000,
   /** A request that expired longer ago than this is no longer read by itself: the route ends every payment well before. */
@@ -119,7 +124,7 @@ export const SIMULATION_PREFIX = '[simulation] ';
 export const keyPrefix = (simulated: boolean): string => (simulated ? 'payeeonly.sim.v1.' : 'payeeonly.v1.');
 
 /** The version of the terms of use the payer accepts before any quote is asked for (docs/SPEC.md section 8). */
-export const TERMS_VERSION = '2026-12-26';
+export const TERMS_VERSION = '2026-12-27';
 
 /** The route operator's own page for incidents and maintenance. Linked, never read by the page: it sends no CORS header. */
 export const ROUTE_STATUS_PAGE = 'https://partners.near-intents.org/shield/status';

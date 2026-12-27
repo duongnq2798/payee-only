@@ -203,3 +203,28 @@ describe('M12 the adapter speaks to the wallet by itself', () => {
     expect(methods().slice(2)).toEqual(['zcash_getAccounts', 'zcash_getPublicKey']);
   });
 });
+
+describe('to sign and to shield', () => {
+  it('signs with the current transparent address, and shields with the method of the wallet', async () => {
+    const { wallet, asked } = setUp({ zcash_signMessage: () => ({ signature: 'ab', pubkey: '02', address: 't1', signingMode: 'current' }), zcash_shieldFunds: () => TXID });
+    expect(await wallet.sign('a text')).toMatchObject({ signature: 'ab' });
+    expect(await wallet.shield()).toBe(TXID);
+    expect(asked).toEqual([{ method: 'zcash_signMessage', params: ['a text', { signingMode: 'current' }] }, { method: 'zcash_shieldFunds' }]);
+  });
+  it('M12 the questions of the adapter itself wait until the window is answered', async () => {
+    for (const [method, ask] of [['zcash_signMessage', 'sign'], ['zcash_shieldFunds', 'shield']] as const) {
+      let answer = (_: unknown): void => {};
+      const { wallet, methods, tell } = setUp({ zcash_getAccounts: () => ACCOUNT, [method]: () => new Promise((r) => (answer = r)) });
+      await wallet.account();
+      const asked = ask === 'sign' ? wallet.sign('a text') : wallet.shield();
+      await settled();
+      tell('accountsChanged', ACCOUNT);
+      await settled();
+      expect(methods()).toEqual(['zcash_getAccounts', method]);
+      answer(ask === 'sign' ? { signature: 'ab' } : TXID);
+      await asked;
+      await settled();
+      expect(methods().length).toBeGreaterThan(2);
+    }
+  });
+});

@@ -1,8 +1,8 @@
 // Every text of the payer's side, keyed by the code of its note (docs/SESSION.md section 10): what happened first, then
 // what to do. "Nothing was sent" stands only where it is certain. A remote value reaches a text cut and written out.
-import type { TermsErrorCode } from '@zecpay/core';
+import { MAX_REFERENCE_BYTES, type TermsErrorCode } from '@zecpay/core';
 import { LIMITS } from './config.js';
-import { inUsdt, withoutStop } from './format.js';
+import { inUsdt, shortHex, withoutStop } from './format.js';
 import type { Note, PayView, RefusalKind } from './types.js';
 
 const min = (ms: number): string => (ms === 60_000 ? '1 minute' : `${ms / 60_000} minutes`);
@@ -64,7 +64,7 @@ export const TEXTS = {
     !endedUnpaid ? 'Your wallet was already asked to pay this request. Follow that payment first.'
     : earlier ? 'This payment came to its end without reaching the payee. Remove it here: the payment you gave up before is followed after that.'
     : 'This payment came to its end without reaching the payee. Remove it here, then you can pay again.',
-  WALLET_BUSY: () => 'Your wallet still has an earlier request of this page to pay. Decline it there, then try again.',
+  WALLET_BUSY: () => 'Your wallet still has an earlier request of this page. Answer or decline it there, then try again.',
 
   // ---- How a press ended without a payment ----
   DEPOSIT_USED: () => 'The route offered a deposit address that this browser already used for a payment. Nothing was sent. Try again in a minute.',
@@ -87,6 +87,11 @@ export const TEXTS = {
   WALLET_SILENT: (words: string) => `The wallet did not name its account (${words}). Unlock it, then connect it.`,
   REFUND_ADDRESS: () => 'This is not a Zcash address that starts with t1 or t3. The address of your wallet is used instead.',
 
+  // ---- Shielding from this page ----
+  SHIELD_DECLINED: () => 'You did not shield, so nothing moved. You can ask again.',
+  SHIELD_FAILED: (words: string) => `The wallet did not shield (${words}). Look at its Activity, then try again.`,
+  SHIELD_UNKNOWN: () => 'It is not known whether the wallet shielded your ZEC. Look at its Activity before you try again.',
+
   // ---- After an unclear outcome ----
   TXID_FORM: () => 'This is not a transaction id. It has 64 characters, digits and the letters a to f. Copy it from the Activity of your wallet.',
   TXID_OTHER: () => 'This transaction does not pay the deposit address shown here. Look for the entry with this address in the Activity of your wallet.',
@@ -106,6 +111,19 @@ export const TEXTS = {
       ? 'Something was already seen for this payment, so it cannot be given up. Do not pay again.'
       : 'The route has a record for this payment that this page cannot read. The payment may have been sent, so it cannot be given up. Do not pay again.',
   GIVE_UP_ROUTE_UNREAD: () => 'It could not be checked whether this payment went out, so it cannot be given up now. Try again in a minute.',
+
+  // ---- The payer signs the receipt ----
+  PROOF_NOTE: (problem: 'BAD_TEXT' | 'HIDDEN_CHARACTER' | 'TOO_LONG') =>
+    problem === 'TOO_LONG' ? `This note is too long: ${MAX_REFERENCE_BYTES} bytes are the most. Shorten it. A letter with an accent takes 2 or 3 bytes.` : 'This note contains a character that a reader cannot see. Remove it. Some emoji contain one.',
+  PROOF_ROUTE_UNREAD: () => 'The refund address of this payment could not be read, so there is nothing to sign with yet. Try again in a minute.',
+  PROOF_NO_WALLET: () => 'Noir Wallet was not found in this browser. Open this page where you paid, then try again.',
+  PROOF_LOCKED: () => 'Noir Wallet is locked or not connected to this page. Unlock it, then try again.',
+  PROOF_CANNOT: () => 'The refund address of this payment starts with t3, and such an address cannot sign a receipt.',
+  PROOF_OTHER_ACCOUNT: (refundTo: string) => `Only ${shortHex(refundTo)} can sign, the refund address of this payment. Your wallet uses another account now. Select the one with this address, then try again.`,
+  PROOF_DECLINED: () => 'You did not sign. Your payment is not changed by that, and you can ask again.',
+  PROOF_FAILED: (words: string) => `The wallet did not sign (${words}). Your payment is not changed by that. Try again.`,
+  PROOF_UNCHECKED: () => 'The signature could not be checked here, so it is not used. Look at your connection, then try again.',
+  PROOF_UNUSABLE: () => 'The signature does not fit the refund address of this payment, so it is not used. Try again.',
 
   // ---- After the payment was sent ----
   TRACK_LIMIT: () => `The payment was followed for at least ${min(LIMITS.trackLimitMs)}. Press Check again for what is known now.`,
@@ -157,6 +175,7 @@ export const LINK_REFUSED: Record<TermsErrorCode | 'UNREADABLE', string> = {
   REFERENCE_HIDDEN_CHARACTER: 'The reference in this link contains a character that a reader cannot see, so the link is not used. Ask for a new link.',
   BAD_DEPOSIT_ADDRESS: WRONG_PAYMENT,
   BAD_TXID: WRONG_PAYMENT,
+  BAD_PROOF: 'The signature in this receipt link is not written correctly. Copy the whole link again, or ask for a new one.',
 };
 
 /** For a press that ended before the wallet was asked. */

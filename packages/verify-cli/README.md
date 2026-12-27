@@ -11,6 +11,8 @@ node packages/verify-cli/dist/main.js "<receipt link>" --json   # one JSON objec
 
 It recomputes the terms, the ids and the address on this computer, reads the route's record, up to three Zcash sources and BNB Chain, and prints what it expected, what it found and who said it.
 
+A link that the payer signed works as well. The last line then says whether the signature is that of the refund address of this payment; the exit code stays that of the verdict.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | Paid on time from shielded funds |

@@ -23,6 +23,8 @@ export interface PayContext {
   pressing: boolean;
   /** The payment this page's wallet was asked for and did not answer, unless the payer gave it up here (M12). Set by `setWalletAsked`. */
   walletAsked: Attempt | null;
+  /** The wallet has another question of this page before the payer: to sign a receipt, or to shield. It is asked nothing else until then (M12). Set by `setWalletWindow`. */
+  walletWindow: boolean;
   /** The stored record was looked at in this run: it is known whether the payment needs the wallet. */
   recordShown: boolean;
   /** Late transaction ids that are known and wait for the tab lock: nothing may be sent until all of them are stored. */
@@ -46,8 +48,13 @@ export function sameRun(c: PayContext): () => boolean {
 /** The screen sees it as `walletBusy`. */
 export function setWalletAsked(c: PayContext, a: Attempt | null): void {
   c.walletAsked = a;
-  c.live.set({ walletBusy: a !== null });
+  c.live.set({ walletBusy: isBusy(c) });
 }
+export function setWalletWindow(c: PayContext, open: boolean): void {
+  c.walletWindow = open;
+  c.live.set({ walletBusy: isBusy(c) });
+}
+const isBusy = (c: PayContext): boolean => c.walletAsked !== null || c.walletWindow;
 
 /** The answer of a port, or this when it fails in any way. */
 export async function orElse<T>(ask: () => Promise<T>, otherwise: T): Promise<T> {

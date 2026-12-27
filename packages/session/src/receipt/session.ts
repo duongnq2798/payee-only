@@ -1,8 +1,8 @@
 // The receipt page: runs the library's check of a receipt and shows what was asked, of whom, and for how long.
 // The checks and the verdict are the library's. words.ts puts them into words, and this file adds the label of a simulation.
 import {
-  RouteError, decodeReceiptLink, encodeReceiptLink, txInfoProblem, verifyReceipt,
-  type BnbReader, type Check, type CheckId, type ReceiptLinkData, type Terms, type VerifyResult, type ZcashSource, type ZcashTxInfo,
+  RouteError, checkPayerProof, decodeProofLink, encodeProofLink, encodeReceiptLink, txInfoProblem, verifyReceipt,
+  type BnbReader, type Check, type CheckId, type PayerProof, type ReceiptLinkData, type Terms, type VerifyResult, type ZcashSource, type ZcashTxInfo,
 } from '@zecpay/core';
 import type { Address, Hex } from 'viem';
 import { LIMITS, type Deployment } from '../config.js';
@@ -11,10 +11,10 @@ import { factsOf, linkRefusal } from '../links.js';
 import { createLive } from '../live.js';
 import { RECEIPT } from '../payee/texts.js';
 import type { Clock, Ports, Stop } from '../ports.js';
-import { publicFactsOfReceipt } from '../public.js';
+import { publicFactsOfReceipt, refundAddressOf } from '../public.js';
 import { errorText } from '../rules.js';
-import type { Asked, CheckWords, ReceiptSession, ReceiptSnapshot } from '../types.js';
-import { receiptWords, type Answers } from './words.js';
+import type { Asked, CheckWords, PayerSays, ReceiptSession, ReceiptSnapshot } from '../types.js';
+import { receiptWords, recordOf, type Answers } from './words.js';
 
 type ReceiptPorts = Pick<Ports, 'simulated' | 'route' | 'bnb' | 'zcash' | 'clock' | 'page'>;
 
@@ -174,21 +174,22 @@ function withLabel(result: VerifyResult): VerifyResult {
 
 // ---- The session ----
 
-function readLink(link: string, deployment: Deployment, origin: string): { data: ReceiptLinkData | null; view: ReceiptSnapshot['link'] } {
+function readLink(link: string, deployment: Deployment, origin: string): { data: ReceiptLinkData | null; proof: PayerProof | null; view: ReceiptSnapshot['link'] } {
   try {
-    const data = decodeReceiptLink(link, deployment);
+    const { receipt: data, proof } = decodeProofLink(link, deployment);
     const { depositAddress, zcashTxid } = data;
-    return { data, view: { at: 'ok', depositAddress, zcashTxid, receiptLink: encodeReceiptLink(origin, data, deployment), ...factsOf(data.terms, deployment, origin) } };
+    const proofLink = proof && encodeProofLink(origin, data, proof, deployment);
+    return { data, proof, view: { at: 'ok', depositAddress, zcashTxid, receiptLink: encodeReceiptLink(origin, data, deployment), proofLink, ...factsOf(data.terms, deployment, origin) } };
   } catch (e) {
-    return { data: null, view: linkRefusal(e) };
+    return { data: null, proof: null, view: linkRefusal(e) };
   }
 }
 
 export function createReceiptSession({ link, deployment, ports }: { link: string; deployment: Deployment; ports: ReceiptPorts }): ReceiptSession {
   const { clock, page } = ports;
-  const { data, view } = readLink(link, deployment, page.origin);
+  const { data, proof, view } = readLink(link, deployment, page.origin);
   const address = view.at === 'ok' ? view.invoiceAddress : null;
-  const live = createLive<ReceiptSnapshot>({ simulated: ports.simulated, link: view, check: { at: 'idle' }, invoice: null, nextCheckAt: null });
+  const live = createLive<ReceiptSnapshot>({ simulated: ports.simulated, link: view, check: { at: 'idle' }, payer: null, invoice: null, nextCheckAt: null });
   /** Changes with every stop: what was asked for before it is dropped. */
   let epoch = 0;
   /** The check under way. `quiet`: a repeat that nobody pressed leaves the last verdict on the screen until it has its own. */
@@ -216,7 +217,7 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
     const me = { quiet, done: Promise.resolve(), show: () => {} };
     const questions = createQuestions(clock, () => me.show());
     me.show = () => {
-      if (running === me && !me.quiet) live.set({ check: { at: 'running', asked: questions.asked() } });
+      if (running === me && !me.quiet) live.set({ check: { at: 'running', asked: questions.asked() }, payer: null });
     };
     running = me;
     me.show();
@@ -229,17 +230,30 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
       const { sources, answers } = watched(ports, receipt.zcashTxid, questions);
       const result = await verifyReceipt(receipt, { ...sources, ...deployment });
       if (!current() || address === null) return;
+      const payer = await payerSays(receipt, result, answers);
+      if (!current()) return;
       const asked = questions.asked();
       const checked = { ...receipt, address, result, answers };
       const words = receiptWords(checked, sourcesOf(ports, asked, answers.first));
       running = null;
-      live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, words, publicFacts: publicFactsOfReceipt(checked), asked, finishedAt: clock.now() } });
+      live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, words, publicFacts: publicFactsOfReceipt(checked), asked, finishedAt: clock.now() }, payer });
       repeatLater(repeatAfter(result));
     } catch (e) {
       if (!current()) return;
       running = null;
-      live.set({ check: { at: 'failed', text: RECEIPT.stopped(errorText(e)) }, nextCheckAt: null });
+      live.set({ check: { at: 'failed', text: RECEIPT.stopped(errorText(e)) }, payer: proof && { at: 'unknown', note: proof.note }, nextCheckAt: null });
     }
+  }
+
+  /**
+   * Whose signature the link carries. It changes no check and no verdict. The refund address counts only when the record of
+   * the route fits this receipt: another record would name the refund address of another payment.
+   */
+  async function payerSays(receipt: ReceiptLinkData, result: VerifyResult, answers: Answers): Promise<PayerSays | null> {
+    if (proof === null) return null;
+    const fits = result.checks.some((c) => c.id === 'route' && c.status === 'pass');
+    const refundTo = fits ? refundAddressOf(recordOf(answers.route)) : null;
+    return { ...(await checkPayerProof({ receipt, proof, factory: deployment.factory, refundTo })), note: proof.note };
   }
 
   /** Next to the check and not part of it: the state stays readable when the route no longer keeps its record. */

@@ -102,8 +102,30 @@ export type WalletView =
   | { at: 'found'; notice: Note | null }
   | { at: 'connecting' }
   | { at: 'wrong-network' }
-  /** `enough`: whether the wallet's own balance covers the amount on the screen. A hint; the wallet's maximum decides. */
-  | { at: 'connected'; transparent: string; enough: 'yes' | 'no' | 'unknown' };
+  /**
+   * `enough`: whether the wallet's own balance covers the amount on the screen. A hint; the wallet's maximum decides.
+   * `after-shielding`: it would, once the transparent funds of the wallet are shielded: `shield()` asks for that.
+   */
+  | { at: 'connected'; transparent: string; enough: 'yes' | 'no' | 'after-shielding' | 'unknown' };
+
+/** Moving the transparent funds of the wallet into its own shielded funds. */
+export type ShieldView =
+  /** `notice`: how the last try ended, when nothing is under way. */
+  | { at: 'idle'; notice: Note | null }
+  /** The wallet asks the payer. */
+  | { at: 'wallet' }
+  /** The wallet sent it. The funds can be spent after a few blocks; the balance is looked at again until then. */
+  | { at: 'moving'; txid: string; since: number };
+
+/** The signature of the payer under the receipt. */
+export type ProofView =
+  /** There is no payment that has arrived. */
+  | { at: 'none' }
+  | { at: 'ready'; notice: Note | null }
+  /** The wallet asks the payer. */
+  | { at: 'wallet' }
+  /** `address`: the refund address, whose key signed. `link`: the receipt link with the signature. It is not stored. */
+  | { at: 'signed'; address: string; note: string; link: string };
 
 /** What one public source said about an address. Its own words are left out: they can hold the balance (P1). */
 export interface HistoryAnswer {
@@ -189,6 +211,8 @@ export interface TrackView {
   invoice: InvoiceState | null;
   /** When this page saw a stage begin, by the clock of this computer. Without a time: it had begun before the page looked, or while it did not. */
   since: Partial<Record<TrackView['stage'], number>>;
+  /** The transaction on the screen is the payment: the route lists it, or Zcash has it in a block, paying the deposit address. Until then another one can take its place. */
+  certain: boolean;
   /** Further deposits the route lists for this deposit address, besides this one. Normally 0. */
   otherDeposits: number;
   polling: boolean;
@@ -266,13 +290,15 @@ export interface PaySnapshot {
   terms: { version: string; accepted: boolean };
   route: RouteHealth;
   wallet: WalletView;
+  shield: ShieldView;
   refund: RefundView;
   quote: QuoteView;
   bridge: BridgeView;
   pay: PayView;
+  proof: ProofView;
   /** Null: none that this browser knows of. When nothing else is under way, such a payment is the one in `pay`. */
   earlier: EarlierSent | null;
-  /** The wallet was asked to pay from this page and has not answered. It is asked nothing else until then (rule M12). */
+  /** The wallet was asked to pay, to shield or to sign from this page and has not answered. It is asked nothing else until then (rule M12). */
   walletBusy: boolean;
   /**
    * The installed wallet cannot confirm a payment in its side panel, only in a window of its own. The words are
@@ -300,6 +326,8 @@ export interface PaySession extends Session<PaySnapshot> {
   acceptTerms(accepted: boolean): void;
   /** Opens the wallet's connect window. */
   connect(): Promise<void>;
+  /** Asks the wallet to shield its transparent funds. Does nothing unless `wallet.enough` is `after-shielding`. */
+  shield(): Promise<void>;
   /** Another transparent address of the payer for refunds; null goes back to the wallet's own. */
   useRefundAddress(address: string | null, own: boolean): void;
   acceptHistory(accepted: boolean): void;
@@ -321,6 +349,8 @@ export interface PaySession extends Session<PaySnapshot> {
    * stays on the screen.
    */
   forget(): Promise<boolean>;
+  /** Asks the wallet to sign the receipt of a payment that has arrived, with a note of the payer. `proof` says how it ended. */
+  signReceipt(note: string): Promise<void>;
 }
 
 // ---- The payee ----
@@ -450,9 +480,16 @@ export interface ReceiptWords {
   also: Array<{ flag: VerdictFlag; text: string }>;
   checks: CheckWords[];
 }
+/**
+ * The signature in the link, after the check. signed: the key of the refund address of this payment, `address`, made it.
+ * other: it fits another payment, another note or another key. unknown: the refund address could not be read.
+ */
+export type PayerSays = ({ at: 'signed'; address: string } | { at: 'other' } | { at: 'unknown' }) & { note: string };
 export interface ReceiptSnapshot {
   simulated: boolean;
-  link: { at: 'refused'; code: TermsErrorCode | 'UNREADABLE'; text: string } | ({ at: 'ok'; depositAddress: string; zcashTxid: string; receiptLink: string } & RequestFacts);
+  link: { at: 'refused'; code: TermsErrorCode | 'UNREADABLE'; text: string } | ({ at: 'ok'; depositAddress: string; zcashTxid: string; receiptLink: string; proofLink: string | null } & RequestFacts);
+  /** Null: the link carries no signature, or the check has not ended yet. */
+  payer: PayerSays | null;
   check:
     | { at: 'idle' }
     /** The first check, or one that somebody pressed. A repeat by itself keeps the last result until it has its own. */

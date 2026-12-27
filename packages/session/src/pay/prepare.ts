@@ -29,6 +29,8 @@ export interface Prepare {
   pageVisible(): void;
   /** What was being asked when the session stopped is asked again. */
   resume(): void;
+  /** The wallet may hold another balance now. */
+  balanceChanged(): void;
   acceptTerms(accepted: boolean): void;
   connect(): Promise<void>;
   useRefundAddress(address: string | null, own: boolean): void;
@@ -156,7 +158,7 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
   /** M12, and nothing is asked while its connect window is open or while the payment needs no wallet. */
   const mayAsk = (): boolean => {
     const s = live.get();
-    return !c.walletAsked && s.wallet.at !== 'connecting' && (s.pay.at === 'idle' || s.pay.at === 'preparing' || s.pay.at === 'ask-price' || s.pay.at === 'ask-maximum');
+    return !c.walletAsked && !c.walletWindow && s.wallet.at !== 'connecting' && (s.pay.at === 'idle' || s.pay.at === 'preparing' || s.pay.at === 'ask-price' || s.pay.at === 'ask-maximum');
   };
   /** Before the stored record was looked at, it is not known whether the payment needs the wallet. */
   const walletFree = (): boolean => c.recordShown && mayAsk();
@@ -370,6 +372,10 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
     },
     walletChanged() {
       askWalletAgain();
+      advance();
+    },
+    balanceChanged() {
+      balanceFor = '';
       advance();
     },
     pageVisible() {

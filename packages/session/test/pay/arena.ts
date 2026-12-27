@@ -151,6 +151,8 @@ export interface Tab {
   /** Counts what happens in this tab: when the press that goes on began, and when the route spoke about an address. */
   events: number;
   pressAt: number;
+  /** The wallet has a question of this page to sign or to shield. */
+  inWindow: string | null;
   /**
    * Every answer of the route about an address, and when, by the clock of the computer. `listed`: it names the transaction and has
    * not begun to work with it. `garbage`: it has something that cannot be read. `echo`: it repeats what it was told.
@@ -238,6 +240,8 @@ export function arena(r: Random, hold: number) {
     /** The route calls a deposit known when it was only told of one. Whether the real one does that is not known. */
     echoes: r.chance(0.5),
     quote: { dry: 5_000_000n, real: 5_000_000n, lie: null as null | 'recipient' | 'amount' | 'memo' | 'refund' | 'high' | 'old-address' | 'short' | 'fails' },
+    /** How often the wallet was asked to sign and to shield. */
+    windows: { sign: 0, shield: 0 },
     maximum: 'enough' as 'enough' | 'little' | 'unread',
     bridge: 'moving' as 'moving' | 'still' | 'unread' | 'never',
     /** known: Zcash shows what was sent to a deposit address. unknown: it shows nothing, also when it should. */
@@ -540,9 +544,10 @@ export function arena(r: Random, hold: number) {
   }
 
   function openTab(): Tab {
-    const tab: Tab = { id: tabs.length, alive: true, session: null as unknown as PaySession, offers: [], showed: new Set(), ended: null, covered: null, most: 0n, shown: 0n, events: 0, pressAt: 0, routeSaid: [], zcashSaid: [], shownTx: [], pressTime: 0, pressReal: 0, giveUpAt: 0, givingUp: [], looks: [], stillOk: false, accountSaid: null, storeListener: null, walletListeners: [], visibleListeners: [] };
+    const tab: Tab = { id: tabs.length, alive: true, session: null as unknown as PaySession, offers: [], showed: new Set(), ended: null, covered: null, most: 0n, shown: 0n, events: 0, pressAt: 0, inWindow: null, routeSaid: [], zcashSaid: [], shownTx: [], pressTime: 0, pressReal: 0, giveUpAt: 0, givingUp: [], looks: [], stillOk: false, accountSaid: null, storeListener: null, walletListeners: [], visibleListeners: [] };
     /** M12: a question to the wallet while it has the payment of this very page. */
     const question = (what: string): void => {
+      if (tab.alive && tab.inWindow) breaks('M12 no other request while the wallet has a question', `${what} during ${tab.inWindow} in tab ${tab.id}`);
       if (tab.alive && asks.some((a) => a.tab === tab && a.told === null && a.over === null && a.leaving === 0)) breaks('M12 no other request while the wallet has the payment', `${what} in tab ${tab.id}`);
     };
     const acc = (): unknown => {
@@ -601,6 +606,12 @@ export function arena(r: Random, hold: number) {
         if (why) breaks('a payment that was removed does not come back', `ask ${e.n} in tab ${tab.id}, ${why}`);
       }
     };
+    const inWindow = (what: 'sign' | 'shield', said: unknown): Promise<unknown> => {
+      question(what);
+      tab.inWindow = what;
+      w.windows[what]++;
+      return answer(tab, () => ((tab.inWindow = null), said));
+    };
     const ports: Ports = {
       simulated: false,
       wallet: {
@@ -608,12 +619,14 @@ export function arena(r: Random, hold: number) {
         version: () => '2.3.0',
         connect: () => (question('connect'), answer(tab, acc)) as never,
         account: () => (question('account'), answer(tab, acc)) as never,
-        balance: () => (question('balance'), answer(tab, () => ({ available: '1.5' }))),
+        balance: () => (question('balance'), answer(tab, () => (w.maximum === 'little' ? { available: '0.0001', transparent: '1.5' } : { available: '1.5' }))),
         maximum: () => (question('maximum'), answer(tab, () => {
           if (w.maximum === 'unread') throw walletError('Wallet is temporarily busy.', -32603);
           return { maxAmount: w.maximum === 'enough' ? '1.4' : '0.0001' };
         })),
-        send: (a) => (tab.alive ? send(tab, a) : new Promise(() => {})),
+        send: (a) => (question('send'), tab.alive ? send(tab, a) : new Promise(() => {})),
+        sign: () => inWindow('sign', { signature: '1f'.repeat(65) }),
+        shield: () => inWindow('shield', '5e'.repeat(32)),
         onChange(l) {
           tab.walletListeners.push(l);
           return () => void (tab.walletListeners = tab.walletListeners.filter((x) => x !== l));

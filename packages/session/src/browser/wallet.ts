@@ -5,21 +5,25 @@ import type { ZcashAccount, ZcashWallet } from '../ports.js';
 
 /**
  * Noir Wallet tells the page its account after every unlock, and the adapter then asks it for the account and the public
- * key by itself. While the wallet has a payment before it, it is asked nothing else (M12): the adapter's own questions
- * wait here until the payment is answered. The method is private to the adapter, so a test holds it to version 0.2.13.
+ * key by itself. While the wallet has a question of this page before the payer, it is asked nothing else (M12): the
+ * adapter's own questions wait here until that one is answered. The method is private to the adapter, so a test holds it to version 0.2.13.
  */
-function askNothingWhile(paying: () => Promise<unknown>, adapter: NoirZcashWalletAdapter): void {
+function askNothingWhile(deciding: () => Promise<unknown>, adapter: NoirZcashWalletAdapter): void {
   const own = adapter as unknown as { refreshConnection(revision: number): Promise<void> };
   const refresh = own.refreshConnection.bind(adapter);
   own.refreshConnection = async (revision) => {
-    await paying();
+    await deciding();
     await refresh(revision);
   };
 }
 
 export function noirWallet(adapter: NoirZcashWalletAdapter, version: () => unknown = () => null): ZcashWallet {
-  let paying: Promise<unknown> = Promise.resolve();
-  askNothingWhile(() => paying, adapter);
+  let deciding: Promise<unknown> = Promise.resolve();
+  askNothingWhile(() => deciding, adapter);
+  const inWindow = (answer: Promise<unknown>): Promise<unknown> => {
+    deciding = Promise.allSettled([deciding, answer]);
+    return answer;
+  };
   // The adapter answers the older of two overlapping connect calls with "not connected", also after the payer approved.
   // So they run one after the other.
   let last: Promise<unknown> = Promise.resolve();
@@ -57,11 +61,10 @@ export function noirWallet(adapter: NoirZcashWalletAdapter, version: () => unkno
     account: () => inTurn(() => askSilently(1)),
     balance: () => adapter.getBalance(),
     maximum: (to) => adapter.getMaxTransfer({ to, fundingSource: 'shielded' }),
-    send({ to, amount }) {
-      const answer = adapter.signAndSendTransaction({ to, amount, fundingSource: 'shielded' });
-      paying = Promise.allSettled([paying, answer]);
-      return answer;
-    },
+    send: ({ to, amount }) => inWindow(adapter.signAndSendTransaction({ to, amount, fundingSource: 'shielded' })),
+    // `current`: the key of the transparent address that `account()` names.
+    sign: (message) => inWindow(adapter.signMessage(message, { signingMode: 'current' })),
+    shield: () => inWindow(adapter.shieldFunds()),
     onChange(listener) {
       const l = (): void => listener();
       const events = ['accountChanged', 'chainChanged', 'disconnect'] as const;

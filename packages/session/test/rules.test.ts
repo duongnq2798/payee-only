@@ -61,8 +61,10 @@ describe('amounts', () => {
   });
   test('readBalance takes the part ready to spend first', () => {
     expect(rules.readBalance({ available: '1', shielded: '0' }, 1n)).toBe('yes');
-    expect(rules.readBalance({ available: '0', shielded: '5' }, 1n)).toBe('no');
-    expect(rules.readBalance({ spendable: '0', shielded: '5' }, 1n)).toBe('no');
+    expect(rules.readBalance({ available: '0', shielded: '0' }, 1n)).toBe('no');
+    // It is shielded and waits for its confirmations: that is neither enough nor too little.
+    expect(rules.readBalance({ available: '0', shielded: '5' }, 1n)).toBe('unknown');
+    expect(rules.readBalance({ spendable: '0', shielded: '5' }, 1n)).toBe('unknown');
     expect(rules.readBalance({ shielded: '5' }, 1n)).toBe('yes');
     // The transparent part cannot pay from shielded funds.
     expect(rules.readBalance({ transparent: '5' }, 1n)).toBe('unknown');

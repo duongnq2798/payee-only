@@ -84,11 +84,29 @@ export function readMaximum(answer: unknown, zat: bigint): 'enough' | 'too-littl
   return max >= zat ? 'enough' : 'too-little';
 }
 
-/** The wallet's balance answer against an amount: the part ready to spend from shielded funds. A hint only. */
-export function readBalance(answer: unknown, zat: bigint): 'yes' | 'no' | 'unknown' {
-  const a = (typeof answer === 'object' && answer !== null ? answer : {}) as { available?: unknown; spendable?: unknown; shielded?: unknown };
+/** Noir Wallet shields no less than this (SHIELDING_THRESHOLD_ZATOSHIS in its source, 2.3.0 and 2.3.1). */
+const NOIR_LEAST_TO_SHIELD = 100_000n;
+/** Its Standard fee for a payment or for shielding, 0.00018 ZEC, rounded up. */
+const NOIR_FEE = 20_000n;
+/** `available` is what the wallet can spend less these 0.00046 ZEC, although its maximum for a payment is less one fee only. */
+const NOIR_KEEPS = 46_000n;
+
+/**
+ * The wallet's balance answer against an amount: the part ready to spend from shielded funds. A hint only.
+ * `after-shielding`: too little is shielded for a payment, and with the transparent part it is enough by the wallet's own
+ * count. When what is shielded would do, but is not ready or not counted as available, only the wallet's maximum can tell:
+ * `unknown`.
+ */
+export function readBalance(answer: unknown, zat: bigint): 'yes' | 'no' | 'after-shielding' | 'unknown' {
+  const a = (typeof answer === 'object' && answer !== null ? answer : {}) as { available?: unknown; spendable?: unknown; shielded?: unknown; transparent?: unknown };
   const have = zatoshiFromString(a.available ?? a.spendable ?? a.shielded);
-  return have === null ? 'unknown' : have >= zat ? 'yes' : 'no';
+  if (have === null) return 'unknown';
+  if (have >= zat) return 'yes';
+  const spendable = zatoshiFromString(a.spendable) ?? have;
+  // `shielded` is all of it, also what still waits for its confirmations. More shielding would not make that any faster.
+  if (spendable >= zat + NOIR_FEE || (zatoshiFromString(a.shielded) ?? 0n) >= zat + NOIR_FEE) return 'unknown';
+  const open = zatoshiFromString(a.transparent) ?? 0n;
+  return open >= NOIR_LEAST_TO_SHIELD && spendable + open >= zat + NOIR_FEE + NOIR_KEEPS ? 'after-shielding' : 'no';
 }
 
 // ---- Time ----
@@ -129,6 +147,9 @@ export function providerCode(e: unknown): number | null {
  * version is not recognised, and then the send lock stays.
  */
 export const NOIR_DECLINED = 'User rejected the transaction';
+/** The same for the two questions that send nothing to anybody else. Only words depend on them. */
+export const NOIR_SIGN_DECLINED = 'User rejected the signature request';
+export const NOIR_SHIELD_DECLINED = 'User rejected the shield request';
 export const NOIR_TIMED_OUT = 'Noir Wallet request timed out.';
 export const NOIR_STATUS_UNKNOWN = 'Transaction status is not available yet. Check Activity before trying again.';
 /**

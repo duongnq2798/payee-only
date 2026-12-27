@@ -1,9 +1,11 @@
-import { MULTICALL3, QuoteValidationError, invoiceFactoryAbi, invoiceId, type VerdictCode } from '@zecpay/core';
+import { MULTICALL3, QuoteValidationError, invoiceFactoryAbi, invoiceId, zcashMessageSigner, type VerdictCode } from '@zecpay/core';
 import { encodeFunctionData, multicall3Abi, parseUnits, zeroHash } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { checkPayee, readInvoice } from '../../src/invoices.js';
 import { errorText, evmWalletCode, mainnetAccount, openOutcome, paysInOwnWindowOnly, readBalance, readMaximum, releasesSendLock, saysNotSent, txidFrom } from '../../src/rules.js';
+import { saysDeclined } from '../../src/pay/wallet-answers.js';
 import type { SimulatedFault } from '../../src/sim/index.js';
+import { PAYERS } from '../../src/sim/world.js';
 import { settled } from '../clock.js';
 import { DEPLOYMENT, MINUTE, pay, quoteFor, requestFor, sendEvm, setUp, settleData, vaultOf, verify, type Setup } from './setup.js';
 
@@ -89,6 +91,39 @@ describe('the simulated Noir Wallet', () => {
     expect(await read()).toBe('too-little');
     s.control.set('maximum-unreadable');
     expect(await read()).toBe('unread');
+  });
+  it('signs with the key of the account, which is public, and its address looks simulated', async () => {
+    const s = await connected();
+    for (const { address } of PAYERS) {
+      const { signature } = (await s.ports.wallet.sign('a simulated text')) as { signature: string };
+      expect(await zcashMessageSigner('a simulated text', signature)).toBe(address);
+      expect((await s.ports.wallet.account())?.transparent).toBe(address);
+      expect(address).toMatch(/^t1Sim/);
+      s.control.switchAccount();
+      await settled();
+    }
+    s.control.set('wallet-declined');
+    expect(saysDeclined(await thrown(s.ports.wallet.sign('a simulated text')), 'sign')).toBe(true);
+    expect(s.control.calls().walletSign).toBe(3);
+  });
+  it('holds transparent funds only, until they are shielded and three blocks have passed', async () => {
+    const s = await connected('wallet-transparent-only');
+    const zat = 100_000_000n;
+    const read = async () => [readBalance(await s.ports.wallet.balance(), zat), readMaximum(await s.ports.wallet.maximum(s.me), zat)];
+    expect(await read()).toEqual(['after-shielding', 'too-little']);
+    s.control.set('wallet-declined');
+    expect(saysDeclined(await thrown(s.ports.wallet.shield()), 'shield')).toBe(true);
+    s.control.clear('wallet-declined');
+    expect(await read()).toEqual(['after-shielding', 'too-little']);
+    expect(txidFrom(await s.ports.wallet.shield())).toMatch(/^2c/);
+    expect(await read()).toEqual(['unknown', 'too-little']);
+    expect(await thrown(s.ports.wallet.shield())).toMatchObject({ message: expect.stringContaining('At least') });
+    await s.clock.advance(75_000);
+    expect(await read()).toEqual(['yes', 'enough']);
+    expect(s.control.calls().walletShield).toBe(3);
+    s.control.clear('wallet-transparent-only');
+    s.control.set('wallet-transparent-only');
+    expect(await read()).toEqual(['after-shielding', 'too-little']);
   });
   it('M2 declines as Noir Wallet 2.3.0 does, and nothing is sent', async () => {
     const r = await payFails(await connected('wallet-declined'));

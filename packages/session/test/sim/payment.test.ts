@@ -180,7 +180,7 @@ it('T3 everything artificial looks artificial and is valid for the library', asy
   const q = await quoteFor(s.ports, s.terms(), account.transparent as string, 60_000_000n);
   const paid = await pay(s, s.terms());
   for (const a of [account.transparent as string, q.depositAddress as string, paid.depositAddress]) {
-    expect(a).toMatch(/^t1SimuLated/);
+    expect(a).toMatch(/^t1Sim/);
     expect(isMainnetTransparentAddress(a)).toBe(true);
   }
   expect(paid.zcashTxid).toMatch(/^(2c){28}[0-9a-f]{8}$/);

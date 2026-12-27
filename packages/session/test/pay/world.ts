@@ -90,6 +90,8 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     balance: async (): Promise<unknown> => ({ available: '1.5', shielded: '1.6' }),
     maximum: async (): Promise<unknown> => ({ maxAmount: '1.4', fee: '0.0001' }),
     send: async (_a: { to: string; amount: string }): Promise<unknown> => TXID,
+    sign: async (_message: string): Promise<unknown> => ({ signature: '1f'.repeat(65) }),
+    shield: async (): Promise<unknown> => TXID_2,
     walletListeners: [] as Array<() => void>,
     /** Zatoshi the route asks, for a dry and for a real quote. */
     price: { dry: 5_000_000n, real: 5_000_000n },
@@ -171,6 +173,8 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
       balance: () => say('wallet.balance', () => w.balance()),
       maximum: (to) => say(`wallet.maximum ${to}`, () => w.maximum()),
       send: (a) => say(`wallet.send ${a.to} ${a.amount}`, () => w.send(a)),
+      sign: (message) => say('wallet.sign', () => w.sign(message)),
+      shield: () => say('wallet.shield', () => w.shield()),
       onChange(l) {
         w.walletListeners.push(l);
         return () => void (w.walletListeners = w.walletListeners.filter((x) => x !== l));

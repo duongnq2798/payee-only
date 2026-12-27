@@ -38,6 +38,16 @@ export interface ZcashWallet {
    * Returns the wallet's raw answer.
    */
   send(a: { to: string; amount: string }): Promise<unknown>;
+  /**
+   * Asks the wallet to sign a text with the key of the transparent address of its account, in a window. Nothing is sent.
+   * Returns the wallet's raw answer: `signature` holds 65 bytes in hex.
+   */
+  sign(message: string): Promise<unknown>;
+  /**
+   * Asks the wallet to move all transparent funds of its account into the shielded funds of the same account, in a window.
+   * Returns the wallet's raw answer: the transaction id.
+   */
+  shield(): Promise<unknown>;
   /** The wallet changed its account or its network, or it disconnected. The listener asks `account()` again. */
   onChange(listener: () => void): Stop;
 }

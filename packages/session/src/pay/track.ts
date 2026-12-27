@@ -177,6 +177,7 @@ export function trackView(f: TrackFacts, txid: string, polling: boolean, stopped
     zcash: f.zcash,
     invoice: f.invoice,
     since: f.since,
+    certain: f.final !== null || f.listed.includes(txid) || (f.zcash?.at === 'mined' && (f.zcash.zat ?? 0n) > 0n),
     otherDeposits: Math.max(0, f.listed.length - 1),
     polling,
     stopped,

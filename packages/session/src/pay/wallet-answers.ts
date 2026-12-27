@@ -1,7 +1,7 @@
 // Reading the answers of Noir Wallet for a payment. Whatever the wallet answers or throws, nothing here throws, and no
 // shielded address, balance or maximum leaves this file (docs/SESSION.md, rule P1).
 import type { ZcashAccount, ZcashWallet } from '../ports.js';
-import { canBeMinedFor, mainnetAccount, openOutcome, releasesSendLock, saysNotSent, txidFrom, walletWords } from '../rules.js';
+import { NOIR_SHIELD_DECLINED, NOIR_SIGN_DECLINED, canBeMinedFor, mainnetAccount, openOutcome, releasesSendLock, saysNotSent, txidFrom, walletWords } from '../rules.js';
 import { UNCLEAR, type Words } from '../texts.js';
 
 /** Reading a property of a foreign object can throw as well (a getter, a proxy). */
@@ -32,6 +32,12 @@ export async function readAccount(ask: () => Promise<ZcashAccount | null>): Prom
 
 /** Whether the payer refused the connect window. Unlike a payment, nothing depends on it but the words. */
 export const isRefusal = (e: unknown): boolean => attempt(() => (e as { name?: unknown } | null)?.name === 'UserRejectedError', false);
+
+/** Whether the payer refused to sign or to shield. Only the words depend on it. */
+export const saysDeclined = (e: unknown, what: 'sign' | 'shield'): boolean =>
+  isRefusal(e) || attempt(() => (e as Error).message === (what === 'sign' ? NOIR_SIGN_DECLINED : NOIR_SHIELD_DECLINED), false);
+/** Whether the wallet, asked to shield, may still do it: it gave no answer in time. */
+export const gaveNoAnswer = (e: unknown): boolean => attempt(() => openOutcome(e).kind !== 'error', true);
 
 /** `notSent`: the wallet itself says that it did not send. The outcome is open all the same (`saysNotSent`). */
 export type SendAnswer = { at: 'txid'; txid: string } | { at: 'declined' } | { at: 'open'; words: Words; notSent?: true };

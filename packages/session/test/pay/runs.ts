@@ -175,9 +175,9 @@ async function step(w: Arena, r: Random, kind: Kind): Promise<string> {
   if (n < 63) return giveUp(w, t, r), `give up ${t.id}`;
   if (n < 66) return typeId(w, t, r), `type an id ${t.id}`;
   if (n < 69) return forget(w, t), `forget ${t.id}`;
-  if (n < 72) return void t.session.checkNow(), 'check now';
+  if (n < 72) return void t.session.checkNow(), void t.session.signReceipt(''), 'check now, sign';
   if (n < 74) return t.session.retry(), 'retry';
-  if (n < 76) return void t.session.refreshQuote(), 'refresh';
+  if (n < 76) return void t.session.refreshQuote(), void t.session.shield(), 'refresh, shield';
   if (n < 79) {
     w.kill(t);
     if (living.length === 1 || r.chance(0.7)) w.openTab();

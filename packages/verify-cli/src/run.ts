@@ -1,8 +1,8 @@
 // The whole command, without the network: arguments and sources in, lines out, exit code back.
 import {
   BLOCKCHAIR_ZCASH_TX_URL, BNB_RPC_ALTERNATES, BNB_RPC_URL, LIGHTWALLETD_DEFAULT_HOST, ROUTE_BASE_URL, TermsError, USDT_DECIMALS, ZECBLOCK_API_URL,
-  decodeReceiptLink, invoiceAddress, remoteText, verifyReceipt,
-  type ReceiptLinkData, type VerdictCode, type VerifyResult, type VerifySources,
+  checkPayerProof, decodeProofLink, invoiceAddress, remoteText, verifyReceipt,
+  type PayerProof, type PayerProofResult, type ReceiptLinkData, type VerdictCode, type VerifyResult, type VerifySources,
 } from '@zecpay/core';
 import { formatUnits } from 'viem';
 import { DEPLOYMENT } from './deployment.js';
@@ -37,6 +37,7 @@ function exitCodeOf({ verdict, checks }: VerifyResult): 0 | 1 | 2 | 3 {
 }
 
 const USAGE = `usage: payeeonly-verify "<receipt link>" [--json]
+A link that the payer signed works as well: the answer then says whether the signature fits.
 exit codes:
   0   paid on time from shielded funds
   1   another final verdict: late, partly paid, refunded, from transparent funds, or seen by one Zcash source only
@@ -84,6 +85,15 @@ function report(r: VerifyResult): string {
   return lines.join('\n');
 }
 
+const refundToOf = (record: unknown): unknown => (record as { quoteResponse?: { quoteRequest?: { refundTo?: unknown } } } | null)?.quoteResponse?.quoteRequest?.refundTo;
+
+/** What the signature in the link says. It stands beside the verdict and changes neither it nor the exit code. */
+function signedBy(payer: PayerProofResult, text: string): string {
+  if (payer.at === 'signed') return `Payer: signed by the refund address of this payment, ${payer.address}. Note: ${text === '' ? '(none)' : remoteText(text)}`;
+  if (payer.at === 'other') return 'Payer: the signature in this link is not that of the refund address of this payment.';
+  return 'Payer: could not find out whether the refund address of this payment signed this receipt.';
+}
+
 export async function run(args: readonly string[], sources: Sources, out: Write, err: Write): Promise<ExitCode> {
   // pnpm hands a "--" through to the script.
   const rest = args.filter((a) => a !== '--');
@@ -98,8 +108,9 @@ export async function run(args: readonly string[], sources: Sources, out: Write,
   const link = links[0];
   if (link === undefined || links.length !== 1 || link.startsWith('-')) return fail(64, 'Wrong use.', USAGE);
   let receipt: ReceiptLinkData;
+  let proof: PayerProof | null;
   try {
-    receipt = decodeReceiptLink(link, DEPLOYMENT);
+    ({ receipt, proof } = decodeProofLink(link, DEPLOYMENT));
   } catch (e) {
     return fail(64, `This receipt link cannot be read: ${linkError(e)}`, `Nothing was sent. ${USAGE}`);
   }
@@ -110,8 +121,16 @@ export async function run(args: readonly string[], sources: Sources, out: Write,
     out(claimed(receipt));
   }
   let result: VerifyResult;
+  let payer: PayerProofResult | null = null;
+  // The record names the refund address, which is the only one that can speak for the payer.
+  let record: unknown = null;
+  const route: Sources['route'] = { status: async (address) => (record = await sources.route.status(address)) as Awaited<ReturnType<Sources['route']['status']>> };
   try {
-    result = await verifyReceipt(receipt, { ...sources, ...DEPLOYMENT });
+    result = await verifyReceipt(receipt, { ...sources, route, ...DEPLOYMENT });
+    if (proof !== null) {
+      const fits = result.checks.some((c) => c.id === 'route' && c.status === 'pass');
+      payer = await checkPayerProof({ receipt, proof, factory: DEPLOYMENT.factory, refundTo: fits ? refundToOf(record) : null });
+    }
   } catch (e) {
     return fail(2, `No verdict could be reached: ${remoteText(e instanceof Error ? e.message : e)}`, 'Run the command again later.');
   }
@@ -119,9 +138,10 @@ export async function run(args: readonly string[], sources: Sources, out: Write,
   if (json) {
     const { verdict, checks, trust, settlement } = result;
     const { terms, depositAddress, zcashTxid } = receipt;
-    out(jsonText({ notice: NOTICE, services: SERVICES, terms, invoiceAddress: invoiceAddress(terms, DEPLOYMENT), depositAddress, zcashTxid, verdict, checks, trust, settlement, exitCode }));
+    out(jsonText({ notice: NOTICE, services: SERVICES, terms, invoiceAddress: invoiceAddress(terms, DEPLOYMENT), depositAddress, zcashTxid, verdict, checks, trust, settlement, payer: payer && (payer.at === 'signed' ? { ...payer, note: proof?.note } : payer), exitCode }));
   } else {
     out(report(result));
+    if (payer !== null) out(signedBy(payer, proof?.note ?? ''));
   }
   return exitCode;
 }

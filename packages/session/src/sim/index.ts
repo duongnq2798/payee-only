@@ -110,6 +110,12 @@ export function createSimulation(o: SimulationOptions): Simulation {
     // Noir Wallet 2.3.0 sends an empty list when it locks and the addresses when it is unlocked.
     if (fault === 'wallet-locked') noir.tell('accountsChanged', on ? [] : noir.addresses());
     if (fault === 'wallet-wrong-network') noir.tell('chainChanged', { network: on ? 'testnet' : 'mainnet' });
+    if (fault === 'wallet-transparent-only') {
+      // Kept in the world, so that a page that is loaded again finds the funds as they were. The next time they are transparent again.
+      if (!on) change((w) => void (w.shieldedFrom = null));
+      // The page asks for the balance again.
+      if (world().connected && !faults.has('wallet-locked')) noir.tell('accountsChanged', noir.addresses());
+    }
     if (fault === 'evm-absent') listChanged();
     if (fault === 'wallet-no-answer' && !on && !holding) windows.letGo(true);
     if ((fault === 'route-refund' || fault === 'route-failure') && on) endUndelivered(fault === 'route-refund' ? 'refunded' : 'failed');

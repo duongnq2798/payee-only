@@ -55,7 +55,7 @@ export function blockersOf(s: PaySnapshot): Note[] {
   if (s.pay.at === 'unclear') return [...storageBlocker(s), note('NOT_NOW', false, earlier)];
   if (s.pay.at === 'sent') return [...storageBlocker(s), note('NOT_NOW', s.pay.track.stage === 'refunded' || s.pay.track.stage === 'failed', earlier)];
   const out = openPoints(s);
-  // M12: another tab gave up a payment that the wallet of this page still has before it.
+  // M12: another tab gave up a payment that the wallet of this page still has before it, or the wallet has another question.
   if (s.pay.at === 'idle' && s.walletBusy) out.push(note('WALLET_BUSY'));
   return out;
 }

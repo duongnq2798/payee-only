@@ -9,7 +9,7 @@ export type SimulatedFault =
   | 'wallet-locked'
   | 'wallet-wrong-network'
   | 'wallet-connect-declined'
-  /** The text and the code of Noir Wallet 2.3.0 for a declined payment. Nothing is sent. */
+  /** The text and the code of Noir Wallet 2.3.0 for a declined payment, and for a declined question to sign or to shield. Nothing is sent. */
   | 'wallet-declined'
   /** The wallet ends the payment because it has not finished syncing, in the words of Noir Wallet 2.3.0. Nothing is sent. */
   | 'wallet-not-synced'
@@ -25,6 +25,8 @@ export type SimulatedFault =
   | 'wallet-no-answer'
   /** The wallet names another account when it is asked, without having told the page of a change. */
   | 'wallet-other-account'
+  /** All ZEC of the wallet is transparent until the payer shields it, as after a withdrawal from an exchange. */
+  | 'wallet-transparent-only'
   | 'maximum-unreadable'
   | 'maximum-too-low'
   // The simulated route
@@ -74,6 +76,8 @@ export interface SimulatedCalls {
   walletBalance: number;
   walletMaximum: number;
   walletSend: number;
+  walletSign: number;
+  walletShield: number;
   routeTokens: number;
   routeQuoteDry: number;
   routeQuoteReal: number;
@@ -92,6 +96,8 @@ export const noCalls = (): SimulatedCalls => ({
   walletBalance: 0,
   walletMaximum: 0,
   walletSend: 0,
+  walletSign: 0,
+  walletShield: 0,
   routeTokens: 0,
   routeQuoteDry: 0,
   routeQuoteReal: 0,

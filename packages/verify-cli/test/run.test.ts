@@ -1,6 +1,7 @@
 // Everything here is SIMULATED: the fake sources and the fake chain of @zecpay/core's own tests, no network.
 import { existsSync, readFileSync } from 'node:fs';
-import { ROUTE_LISTS_NO_ZCASH_TX, RouteError, TermsError, VERDICT_CODES, encodePayLink, encodeReceiptLink, invoiceAddress } from '@zecpay/core';
+import { ROUTE_LISTS_NO_ZCASH_TX, RouteError, TermsError, VERDICT_CODES, encodePayLink, encodeProofLink, encodeReceiptLink, invoiceAddress, payerProofMessage, zcashMessageHash } from '@zecpay/core';
+import { sign } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import { DEPOSIT, REFUND, TXID } from '../../core/test/helpers.js';
 import { DEST, EXPIRY, OTHER, QUOTED, routeRec, sources, terms, zinfo, type Over, type RouteOver } from '../../core/test/review/harness.js';
@@ -209,5 +210,39 @@ describe('wrong use and links that cannot be read', () => {
 
   it('accepts the "--" that pnpm passes on', async () => {
     expect((await cli(['--', LINK])).code).toBe(0);
+  });
+});
+
+describe('a link that the payer signed', () => {
+  const receipt = { terms, depositAddress: DEPOSIT, zcashTxid: TXID };
+  /** The well-known address of the secret number 1. */
+  const PAYER = 't1UYsZVJkLPeMjxEtACvSxfWuNmddpWfxzs';
+  async function signedLink(note: string): Promise<string> {
+    const { r, s, yParity } = await sign({ hash: zcashMessageHash(payerProofMessage(receipt, note, DEPLOYMENT.factory)), privateKey: `0x${'0'.repeat(63)}1` });
+    return encodeProofLink('https://example.test', receipt, { note, signature: (31 + (yParity as number)).toString(16) + r.slice(2).padStart(64, '0') + s.slice(2).padStart(64, '0') }, DEPLOYMENT);
+  }
+  const over = (refundTo: unknown, more: RouteOver = {}): Sources => sources({ route: routeRec({ refundTo, ...more }) });
+
+  it('says who signed it when that is the refund address of the payment, and the exit code stays that of the verdict', async () => {
+    const link = await signedLink('Order 1042');
+    const r = await cli([link], over(PAYER));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`Payer: signed by the refund address of this payment, ${PAYER}. Note: Order 1042`);
+    expect(JSON.parse((await cli([link, '--json'], over(PAYER))).out)).toMatchObject({ exitCode: 0, payer: { at: 'signed', address: PAYER, note: 'Order 1042' } });
+  });
+
+  it('says so when it is another one, and does not repeat the note', async () => {
+    const r = await cli([await signedLink('Order 1042')], over(REFUND));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('the signature in this link is not that of the refund address of this payment');
+    expect(r.out).not.toContain('Order 1042');
+  });
+
+  it('says nothing about the payer when the record does not fit the receipt, and nothing at all for a plain link', async () => {
+    const r = await cli([await signedLink('')], over(PAYER, { recipient: OTHER }));
+    expect(r.code).toBe(3);
+    expect(r.out).toContain('Payer: could not find out');
+    expect((await cli([LINK])).out).not.toContain('Payer:');
+    expect(JSON.parse((await cli([LINK, '--json'])).out)).toMatchObject({ payer: null });
   });
 });

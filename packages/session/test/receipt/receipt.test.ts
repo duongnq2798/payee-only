@@ -1,10 +1,12 @@
 // Everything here is SIMULATED: synthetic addresses, ids and records. No network.
-import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteError, encodeReceiptLink, invoiceAddress, invoiceFactoryAbi, toContractTerms, verifyReceipt, type StatusResponse, type Terms, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
-import { encodeFunctionData, type Hex } from 'viem';
+import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteError, encodeProofLink, encodeReceiptLink, invoiceAddress, invoiceFactoryAbi, payerProofMessage, toContractTerms, verifyReceipt, zcashMessageHash, type StatusResponse, type Terms, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
+import { secp256k1 } from '@noble/curves/secp256k1';
+import { bytesToHex, encodeFunctionData, hexToBytes, sha256, stringToBytes, type Hex } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { LIMITS } from '../../src/config.js';
 import type { Clock, Ports } from '../../src/ports.js';
 import { createReceiptSession, whatIf } from '../../src/receipt/session.js';
+import { PAYERS } from '../../src/sim/world.js';
 import type { Asked, ReceiptSnapshot } from '../../src/types.js';
 import { settled, testClock } from '../clock.js';
 import { DEPLOYMENT, ORIGIN, OTHER_PAYEE, fakeChain, fakePage, syntheticAddress, terms, usdt } from '../payee/world.js';
@@ -89,6 +91,62 @@ describe('the link', () => {
       session.stop();
     }
     expect(w.calls.route).toBe(0);
+  });
+});
+
+describe('the signature of the payer', () => {
+  const [A, B] = PAYERS;
+  const signed = (key: string, note = 'Order 4711', over: Partial<typeof RECEIPT> = {}): string => {
+    const text = payerProofMessage({ ...RECEIPT, ...over }, note, DEPLOYMENT.factory);
+    const s = secp256k1.sign(hexToBytes(zcashMessageHash(text)), sha256(stringToBytes(key), 'bytes'));
+    return encodeProofLink(ORIGIN, RECEIPT, { note, signature: bytesToHex(Uint8Array.from([31 + s.recovery, ...s.toCompactRawBytes()])).slice(2) }, DEPLOYMENT);
+  };
+  const read = async (link: string, change: (w: ReturnType<typeof setup>) => void = () => {}) => {
+    const w = setup();
+    Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { refundTo: A.address });
+    change(w);
+    const session = w.open(link);
+    const first = session.getSnapshot();
+    await session.check();
+    return { first, then: session.getSnapshot() };
+  };
+  it('is read from the link, and fits the refund address in the record of the route', async () => {
+    const link = signed(A.key);
+    const { first, then } = await read(link);
+    expect(first).toMatchObject({ payer: null, link: { at: 'ok', receiptLink: LINK, proofLink: link } });
+    expect(then.payer).toEqual({ at: 'signed', address: A.address, note: 'Order 4711' });
+    expect(verdict(then)).toBe('PAID_ON_TIME_SHIELDED');
+  });
+  it('is not there for a plain receipt', async () => {
+    const { first, then } = await read(LINK);
+    expect([first.link, then.payer]).toMatchObject([{ proofLink: null }, null]);
+  });
+  it('of another key, or for another transaction, is of somebody else, and the verdict stays the same', async () => {
+    for (const link of [signed(B.key), signed(A.key, 'Order 4711', { zcashTxid: 'c2'.repeat(32) })]) {
+      const { then } = await read(link);
+      expect([then.payer, verdict(then)]).toEqual([{ at: 'other', note: 'Order 4711' }, 'PAID_ON_TIME_SHIELDED']);
+    }
+  });
+  it('is taken off the screen while somebody has it checked again', async () => {
+    const w = setup();
+    Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { refundTo: A.address });
+    const session = w.open(signed(A.key));
+    await session.check();
+    expect(session.getSnapshot().payer?.at).toBe('signed');
+    w.record.current = new Error('synthetic: silent');
+    const again = session.check();
+    expect(session.getSnapshot()).toMatchObject({ check: { at: 'running' }, payer: null });
+    await again;
+    expect(session.getSnapshot().payer?.at).toBe('unknown');
+  });
+  it('says nothing without a record of the route that fits this receipt', async () => {
+    const without: Array<(w: ReturnType<typeof setup>) => void> = [
+      (w) => (w.record.current = new Error('synthetic: silent')),
+      (w) => Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { refundTo: undefined }),
+      // The record of another payment, with the refund address of the one who signs.
+      (w) => Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { recipient: OTHER_PAYEE }),
+    ];
+    for (const change of without) expect((await read(signed(A.key), change)).then.payer).toEqual({ at: 'unknown', note: 'Order 4711' });
   });
 });
 

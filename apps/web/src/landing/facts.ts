@@ -52,6 +52,8 @@ export interface MainnetPayment {
   zcashTxid: string;
   /** The transaction that moved the USDT to the payee. */
   settledIn: string;
+  /** What stands after the # of its receipt link, as in the file. */
+  receipt: string;
 }
 /** evidence/sale: the sale in which the contract of examples/locked-sale gave an NFT to its buyer on BNB Chain mainnet. */
 export const HANDED_OVER = '0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67';
@@ -62,23 +64,27 @@ export const PAYMENTS: readonly MainnetPayment[] = [
     what: '1.50 USDT on this site, 26 Dec 2026',
     zcashTxid: '31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90',
     settledIn: '0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46',
+    receipt: 'v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90',
   },
   {
     checkedIn: 'sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json',
     what: '1.50 USDT for an NFT, 26 Dec 2026',
     zcashTxid: '45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed',
     settledIn: HANDED_OVER,
+    receipt: 'v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg0MTYwMDAsInIiOiJMb2NrZWQgc2FsZSBvZiBpdGVtIDEgb2YgMHhkQjY3MjQ1MjRCMTRBMkU0NDk4RTQ2NkYzNmE4NTlmRjdmM0U4MTlEIiwicyI6IjB4MjA4MjlhZjc4YWY0NjFkMWE3OGVkYzQ5NTM0NDg2MGY0ZGM5YjczNDliY2ZhNjQ0ZTcyZTg3NDRmMjc2ZWJjNyJ9.t1UbhAk3JBBr8bi93GAbJu5UM6x477TbdPu.45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed',
   },
   {
     checkedIn: 'g1/verify-f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133.json',
     what: '1.50 USDT, 26 Dec 2026',
     zcashTxid: 'f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133',
     settledIn: '0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07',
+    receipt: 'v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNTMzODMsInIiOiJHMSBydW4gMiIsInMiOiIweGJiZmE3OWJhYTg4MjBiYWNhYzEwNzRlYjU3NzY5ZTA1ZTY2ODAzNzZkYWJiMGRiYThjYmQwYTFkMzI3YWFhNmEifQ.t1JrGGKstqoXSyeG1kAtZsBnX9VHzPUbsme.f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133',
   },
   {
     checkedIn: 'g1/verify-1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b.json',
     what: '1.50 USDT, 25 Dec 2026',
     zcashTxid: '1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b',
     settledIn: '0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd',
+    receipt: 'v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyMjM3NzIsInIiOiJHMSBydW4gMSIsInMiOiIweDE3ZWFiM2YxYjNjMzMyN2FiYTY4MWUzZDE4ZGQyMDRjMDJjZGY5NDFlMDA5MTQ2ZWE1NTUzMmRjNTJkNTkxY2QifQ.t1fzZ8uX4cKsBBAvN52TpcedRC6qMT6mkP3.1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b',
   },
 ];

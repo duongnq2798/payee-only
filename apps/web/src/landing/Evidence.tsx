@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { DEPLOYED, DEPLOYMENT } from '../ground/deployment.ts';
-import { REPOSITORY, bnbAddress, bnbTx, zcashTx } from '../ground/links.ts';
+import { REPOSITORY, bnbAddress, bnbSource, bnbTx, zcashTx } from '../ground/links.ts';
 import { Address, Folded, Link } from '../kit/index.ts';
+import { pathOf } from '../pages.ts';
 import { APP_TESTS, CODE_CHANGES, CONTRACT_TESTS, DEFECTS, FORK_TESTS, LIBRARY_TESTS, PAYMENTS, SURVEY, type MainnetPayment } from './facts.ts';
 import { Section } from './Section.tsx';
 
@@ -25,6 +26,7 @@ const Payments = ({ payments }: { payments: readonly MainnetPayment[] }) =>
           <li key={p.zcashTxid}>
             <p className="font-medium">{p.what}</p>
             <p className="flex flex-wrap gap-x-6">
+              <Link href={`${pathOf('r')}#${p.receipt}`}>Check the receipt</Link>
               <Link away href={zcashTx(p.zcashTxid)}>Sent on Zcash</Link>
               <Link away href={bnbTx(p.settledIn)}>Settled on BNB Chain</Link>
             </p>
@@ -64,13 +66,18 @@ const Fact = ({ name, wide, children }: { name: string; wide?: boolean; children
 );
 
 export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetPayment[] }) => (
-  <Section id="evidence" className="stacked" title="What is proven today" lead={<p className="text-body">As of 26 December 2026.</p>}>
+  <Section id="evidence" className="stacked" title="What is proven today" lead={<p className="text-body">As of 27 December 2026.</p>}>
     <dl className="evidence">
       <Fact name="Contract on BNB Chain">
         <Large>{DEPLOYED === null ? 'Not there yet' : 'Tested, not audited'}</Large>
         <p>{DEPLOYED === null ? 'Its address is known already: it follows from the code.' : 'Its code and its record are public.'}</p>
         <Address address={DEPLOYMENT.factory} whole />
-        {DEPLOYED !== null && <Link away href={bnbAddress(DEPLOYMENT.factory)}>Look at it on BNB Chain</Link>}
+        {DEPLOYED !== null && (
+          <p className="flex flex-wrap gap-x-6">
+            <Link away href={bnbAddress(DEPLOYMENT.factory)}>Look at it on BNB Chain</Link>
+            <Link away href={bnbSource(DEPLOYMENT.factory)}>Read its source</Link>
+          </p>
+        )}
       </Fact>
       <Fact name="Payments on mainnet">
         <Payments payments={payments} />

@@ -4,6 +4,8 @@ import { PaymentPath } from '../path/index.ts';
 import { WAYS_IN } from '../shared/simulation.ts';
 import { cheatView, type CheatSnapshot } from './cheat.ts';
 import { Instrument } from './Instrument.tsx';
+import { Kept, Written } from './Kept.tsx';
+import { RealPayment } from './RealPayment.tsx';
 import type { CheatActions } from './useCheat.ts';
 
 /** The path of one payment across the window, and what a changed term does to it. */
@@ -25,6 +27,13 @@ export function Hero({ snapshot, actions }: { snapshot: CheatSnapshot; actions: 
             </Button>
           ))}
         </p>
+        {import.meta.env.SSR || import.meta.env.DEV ? (
+          <Written id="real">
+            <RealPayment />
+          </Written>
+        ) : (
+          <Kept id="real" />
+        )}
         {DEPLOYED === null && (
           <p data-clear className="hero-standing">
             <a className="link" href="#evidence">

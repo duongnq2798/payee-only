@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { DEPLOYED } from '../../src/ground/deployment.ts';
 import { REPOSITORY } from '../../src/ground/links.ts';
 import { LandingPage } from '../../src/landing/LandingPage.tsx';
+import { PAYMENTS } from '../../src/landing/facts.ts';
 import { STATES } from '../../src/landing/states.tsx';
 import { PRIVACY } from '../../src/landing/Visible.tsx';
 import { htmlOf, wordsIn } from '../kit/html.ts';
@@ -69,6 +70,11 @@ describe('the page before anything is pressed', () => {
   test('shows the verdict on the example before a script runs', () => {
     expect(words).toContain('Paid on time from shielded funds');
     expect(words).toContain('All six checks pass.');
+  });
+  test('leads to the newest real receipt in the first part, and to all of them at the evidence', () => {
+    const at = (receipt: string): number[] => [...html.matchAll(/href="([^"]*)"/g)].filter((m) => m[1] === `/r#${receipt}`).map((m) => m.index);
+    expect(PAYMENTS.map((p) => at(p.receipt).length)).toEqual(PAYMENTS.map((_, i) => (i === 0 ? 2 : 1)));
+    expect(at(PAYMENTS[0]!.receipt)[0]).toBeLessThan(html.indexOf('id="three"'));
   });
   test('says in the first part, and with a way to the evidence, that nothing is on BNB Chain yet', () => {
     const first = html.slice(html.indexOf('class="hero'), html.indexOf('id="three"'));

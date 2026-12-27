@@ -27,7 +27,7 @@ const Part = ({ children }: { children: ReactNode }) => (
 );
 
 /** Ids of the example data of the design, repeated patterns that nobody can take for real ones: only the row is looked at. */
-const PAYMENT: MainnetPayment = { checkedIn: '', what: 'Example row', zcashTxid: 'e1'.repeat(32), settledIn: `0x${'c3'.repeat(32)}` };
+const PAYMENT: MainnetPayment = { checkedIn: '', what: 'Example row', zcashTxid: 'e1'.repeat(32), settledIn: `0x${'c3'.repeat(32)}`, receipt: '' };
 
 export const STATES: State[] = [
   ...RUNS.map((h) => staged(h.name, h.make, (snapshot) => <LandingScreen name="index" cheat={NOT_CHEATED} run={{ snapshot, actions: NO_ACTIONS }} />)),

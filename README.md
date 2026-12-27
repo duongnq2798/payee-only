@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97"><img src="https://img.shields.io/badge/BNB_Chain-mainnet-efdb8a?labelColor=181815" alt="Contracts on BNB Chain mainnet"></a>
   <img src="https://img.shields.io/badge/pays_from-shielded_ZEC-efdb8a?labelColor=181815" alt="Pays from shielded ZEC">
+  <a href="https://github.com/duongnq2798/payee-only/actions/workflows/tests.yml"><img src="https://github.com/duongnq2798/payee-only/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests on GitHub"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-aaa79c?labelColor=181815" alt="MIT licence"></a>
 </p>
 
@@ -90,7 +91,7 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 | App without its screens | 1,447 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. Seller and buyer were ourselves. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
-| Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json) |
+| Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check. Sourcify has compiled the published source again: it gives the same code as on the chain | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json), source of the [factory](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) and the [vault](https://repo.sourcify.dev/56/0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4) |
 | Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
 | Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice: once during planned maintenance, and once in another hour of real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
 
@@ -149,7 +150,7 @@ npm ci
 forge test
 ```
 
-Without network: `SKIP_FORK=1 forge test`, in PowerShell `$env:SKIP_FORK="1"; forge test`.
+Without network: `SKIP_FORK=1 forge test`, in PowerShell `$env:SKIP_FORK="1"; forge test`. That is how [GitHub runs them](https://github.com/duongnq2798/payee-only/actions/workflows/tests.yml) at every change, together with all TypeScript tests and the build of the app.
 
 Development server, all settings, deployment and the browser drives: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

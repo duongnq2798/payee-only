@@ -46,6 +46,8 @@ test('every payment on the page passed our verifier, and README.md names it', ()
   for (const p of facts.PAYMENTS) {
     const evidence = file(`evidence/${p.checkedIn}`);
     for (const said of ['PAID_ON_TIME_SHIELDED', p.zcashTxid, p.settledIn]) expect(evidence).toContain(said);
+    // The address of the app in a link differs from run to run; what is checked stands after the #.
+    expect((JSON.parse(evidence) as { receiptLink: string }).receiptLink.split('#')[1]).toBe(p.receipt);
     for (const id of [p.zcashTxid, p.settledIn]) expect(README).toContain(id);
   }
 });

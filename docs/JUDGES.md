@@ -19,6 +19,14 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 
 **With trouble:** press "Start over", confirm, and make a request again. Before you pay, choose "The answer of the wallet gets lost" under "Make something go wrong". The page then says "Do not pay again yet".
 
+**Or pay yourself, for real.** You need Noir Wallet with a little shielded ZEC, and a wallet on BNB Chain with a little BNB, for example MetaMask.
+
+1. Open [New request](https://payeeonly.vercel.app/new). Type a reference, 1.50 and your own address on BNB Chain, press "Fix the terms", then "Copy the link", and open it in a new tab.
+2. Connect Noir Wallet, read what becomes public, accept the terms of use, press "Pay from shielded ZEC" and approve. Expect 8 to 15 minutes.
+3. Press "Settle to the payee". The 1.50 USDT is in your wallet, and you have a receipt of your own to check. What it costs you are the fees of the route and of the two networks.
+
+[Every step in the user guide](USER_GUIDE.md).
+
 ## The five criteria
 
 | Criterion | Short answer | Proof |
@@ -37,6 +45,8 @@ Swaps in wallets solve the payer's half: Zodl's CrossPay, for example, [delivers
 - **One way out.** What arrives can only move to the payee. No owner, no fee of ours, no upgrade path.
 - **A receipt for a third person**, checked on public data in the reader's browser.
 
+It does this on mainnet today, in exact USDT. The arrival and the payout are read from BNB Chain, and the payment in ZEC from two independent Zcash services.
+
 ## Privacy
 
 > The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
@@ -51,5 +61,7 @@ if (totalPaid < amountDue) revert NotPaidYet();
 ```
 
 Compute the id from your own terms: alone it says nothing about token, payee or amount.
+
+Published source, compiled again by Sourcify with the same result as on the chain: [factory](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), [vault](https://repo.sourcify.dev/56/0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4), [example sale](https://repo.sourcify.dev/56/0xa0510c00C9A577289C1D08111A04bb0a7FF83108).
 
 [Origin and licence](../README.md#licence-and-credits)

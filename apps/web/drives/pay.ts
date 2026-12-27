@@ -63,14 +63,10 @@ const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => /^(Pa
 
 /** Opens a request of its own, and goes as far as the wallet is found. */
 async function arrive(open: Open, view: View = DESKTOP): Promise<{ page: Page; problems: string[] }> {
-  // The page without a link makes one and loads itself anew, so the link comes from another page.
+  // The page without a link makes one and loads itself anew, so the link comes from the page of the payee.
   const opened = await open('/demo/new', view);
-  const link = await opened.page.evaluate(async () => {
-    const load = (path: string): Promise<Record<string, (...a: unknown[]) => unknown>> => import(/* @vite-ignore */ path);
-    const { makeRequest } = await load('/src/example/example.ts');
-    const { simulatedWorld } = await load('/src/ground/simulated.ts');
-    return ((await makeRequest?.(simulatedWorld?.())) as { payLink: string }).payLink;
-  });
+  await button(opened.page, 'Fix the terms').click();
+  const link = await opened.page.getByRole('link', { name: 'See what the payer sees' }).evaluate((a) => (a as HTMLAnchorElement).href);
   await opened.page.goto(link);
   await stands(opened.page, 'Connect Noir Wallet');
   return opened;

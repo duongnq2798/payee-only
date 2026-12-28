@@ -1,6 +1,6 @@
 # Product and technical specification
 
-Status: draft 7, 2026-12-24 (two forms of a finished route record; the change lists are in sections 11 to 15 and 17). Owner of this file: the orchestrator. Public name of the product: **Payee Only** (section 16). The earlier working title "ZecPay Vaults" does not appear in user-facing text; package names that still start with `@zecpay/` are renamed after Gate G1.
+Status: draft 7, 2026-12-24, with the contracts deployed on 2026-12-25 (the change lists are in sections 11 to 15 and 17). Public name of the product: **Payee Only** (section 16). The library keeps its first package name, `@zecpay/core`.
 
 This file is the single source of truth for interfaces. If code and this file disagree, stop and report it; do not silently pick one.
 
@@ -304,18 +304,15 @@ Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN
 - How long the route keeps a status record for an old deposit address.
 - Whether the route provider confirms that keyless use with shielded-funded deposits is acceptable (owner asks in the hackathon channel).
 - How the route delivers native BNB (plain transfer or contract call, and with what gas limit). Decides whether native BNB joins the allow list.
-- Whether the route ever lists a transaction in `destinationChainTxHashes` that does not pay the recipient, other than the Zcash refund of a surplus. That one is known since 2026-12-24 and handled in section 7. Every other one on BNB Chain is refused by the verifier; to be confirmed on the first real completed swap.
+- Whether the route ever lists a transaction in `destinationChainTxHashes` that does not pay the recipient, other than the Zcash refund of a surplus. That one is known since 2026-12-24 and handled in section 7. Every other one on BNB Chain is refused by the verifier.
 - A receipt can be re-verified only while the route keeps its record. Afterwards the settlement record on BNB Chain still shows the invoice as paid, but the Zcash side can no longer be linked. The real app must show the invoice status from the contract next to the receipt verdict.
 - The ChainSafe proxy has no documented terms or limits. It is one of three sources, and the best verdict does not need it.
 - The route needs about 8 to 15 minutes by our estimate, about 8 by its own (460 s). Measured on payments of other people: from the Zcash block to the credit on NEAR 72 s (median; 136 s for the 90th percentile), from the credit to the first withdrawal 29 s (39 s). The first two payments of our own (2026-12-25 and 2026-12-26 UTC): 76 s and 80 s from the time of the Zcash block to the USDT at the invoice address (`evidence/g1`), and 2 min 24 s and 2 min 2 s from the transaction id to SUCCESS, as the gate page logged it. The estimate stays until more runs are measured. An invoice whose expiry is nearer than that cannot be paid on time; the real app needs a rule for the shortest expiry it accepts.
 - Paying after the expiry. As specified, the app refuses an expired invoice and a quote whose deadline is after the expiry, so a payment made through the app is late only when the route itself is slow. A payee would usually rather be paid late than not at all. Proposal for the real app (to decide in the product phase, not needed for Gate G1): an explicit "pay anyway" step for an expired invoice, acknowledged by the payer, which passes an opt-in flag to the quote validation and whose receipt says "paid after the expiry". Evidence run 6 depends on it.
-- Blockchair's answer for a transaction has only been tested with simulated answers since the service started refusing this machine (HTTP 430).
 - The reference rule refuses emoji sequences that need U+FE0F or U+200D, and Persian text written with U+200C (third review, R4-F9). Kept for Gate G1. Product phase: say so in the form's help text, or allow these three code points only between visible characters.
 - Spaces in a reference (sixth review of the library, 2026-12-23). Two references that differ only by a run of U+0020, or by one at an end, look the same in a browser. And U+3000, U+00A0 and U+202F, which Japanese, Chinese and French typing produces, are refused. Decided for the product phase: the invoice form turns every space character into U+0020, joins runs and cuts both ends before validation, and the library refuses a reference with a leading, trailing or double U+0020. The gate page writes its own fixed reference, so nothing changes for Gate G1.
-- The first real (non-dry) quote for a derived invoice address comes with the first real run. Its shape is compared with the synthetic fixture; the answer itself is not kept (section 8).
 - Stale marks not applied (fourth review): a freshness part that is absent; fields the recorded answers do not carry; the age of `generatedAt` and `observedAt`, which would need the caller's clock. A freshness status other than `unknown` reads as stale, so a new value sent by the live service turns every lookup into "could not check" until it is recorded here.
 - Version 7 transactions: coinbase only in the sample of 2026-12-22. The first two real payments of ours are version 6; if wallets start to send version 7, the prefix parser and this section are extended.
-- Whether the route lists the destination transactions of a completed swap as objects with a text `hash`, as its API description says. The first real completed swap shows it; any other shape makes `bnb-transfer` unavailable and names the entry.
 - The smallest amount the route accepts moves. On 2026-12-22 at 22:11 and 22:36 UTC it refused 1 USDT ("Amount is too low for bridge") and asked for a little more; at 21:02 UTC and on 2026-12-23 at 01:15 UTC it quoted 1 USDT. Gate G1 therefore pays 1.5 USDT. Decided for the real app (section 16): the smallest request it offers is 1.5 USDT; when the route refuses an amount as too small, the app shows the smallest amount the route named, to the payee while the request is created and to the payer at the quote.
 - The route stops at times: about ten minutes on 2026-12-22 and a planned maintenance of two hours on 2026-12-23 ("Quoting for this pair is not available"; the token list answered HTTP 500). The app takes an indicative quote before anything is deployed, funded or paid; what the route does with a deposit already made when it stops is unknown, and there is reason for care: in the public data of two days no deposit was registered later than 7 Zcash confirmations after its block, and in the 25 hours after the maintenance none from the time of the maintenance (`spikes/06-shielded-deposit-survey/`, "When the bridge stands still"). A page can see from public data whether the bridge moves (`spikes/08-bridge-pulse/`). Decided for the real app (section 16): it shows whether the route answers before a payer starts, and links to the official status page <https://partners.near-intents.org/shield/status> (its public JSON sends no CORS header, and there is no server of ours that could read it).
 - Which refund address to pass. Today it is the wallet's own transparent address: its history is public, and all payments of one account share it. A shielded address has no public history, but it would publish a shielded address of the payer, and the claim of section 2 would have to change. Decided (section 16): the wallet's own transparent address, or another transparent address of the payer. The claim and the linkability check stay as they are.
@@ -346,7 +343,7 @@ Library and verification:
 
 ## 12. Changes from draft 2 (2026-12-22, after the second independent reviews)
 
-Decisions on the points the reviewers left to the orchestrator:
+Decisions on the points the reviewers left to us:
 
 - The chain id stays in the invoice id (section 4). Funds sent to an invoice address on another network are not recoverable; in exchange a payment on another chain can never count as payment of this invoice.
 - The history chain is unbounded by design; the reader is bounded (25 blocks) and reports partial (rule 9).
@@ -407,7 +404,7 @@ The review found no P0 and no P1. Decisions on its P2 findings:
 
 ## 16. Product decisions (2026-12-23)
 
-Made by the orchestrator for the real app; the owner can change each of them. The gate page keeps its own, narrower limits.
+Made by us for the real app. The gate page keeps its own, narrower limits.
 
 1. **Name.** Payee Only: two parallel strokes across a cheque with the words "account payee" mean that it is paid to the named payee and to nobody else (Bills of Exchange Act 1882, section 81A, <https://www.legislation.gov.uk/ukpga/Vict/45-46/61/section/81A>). The invoice address does the same by construction. Checked on 2026-12-23: `payeeonly` and `payee-only` free on npm, no protocol or token of that name found, `payeeonly.xyz`, `.app` and `.finance` not registered. A GitHub user `payeeonly` without repositories exists. New packages use the scope `@payeeonly/`.
 2. **Logic apart from screens.** Everything the app decides lives in `packages/session`; its contract is `docs/SESSION.md`. A screen shows a snapshot and calls actions.

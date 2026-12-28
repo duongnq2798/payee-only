@@ -14,7 +14,7 @@ test.each([
   ['library', `| Library | ${count(facts.LIBRARY_TESTS)} tests pass`],
   ['app', `| App without its screens | ${count(facts.APP_TESTS)} tests pass`],
   ['defects', `found ${facts.DEFECTS} defects, all fixed`],
-  ['survey', `In ${facts.SURVEY.hours} hours of public data on other people's payments, ${facts.SURVEY.credited} of ${facts.SURVEY.of} registered deposits`],
+  ['survey', `In ${facts.SURVEY.hours} hours ${facts.SURVEY.of} deposits to one-time addresses of the kind our payments use came only from shielded pools. The bridge took ${facts.SURVEY.credited} of them in full`],
   ['sale', `when the record says paid: ${facts.SALE_TESTS} tests`],
   ['shop', `without a key: ${facts.SHOP_TESTS} tests`],
 ])('README.md says the same: %s', (_, sentence) => expect(README).toContain(sentence));

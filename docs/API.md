@@ -214,7 +214,7 @@ All are public and used without a key.
 | ZecBlock, Blockchair | A Zcash transaction, the history of a transparent address | `api.zecblock.com`, `api.blockchair.com` |
 | lightwalletd | The bytes of a Zcash transaction | A proxy of ChainSafe in the browser, `zec.rocks` on the command line |
 | BNB Chain nodes | `eth_call`, `eth_getBlockReceipts` and similar reads | Four public addresses in [constants.ts](../packages/core/src/constants.ts) |
-| A public NEAR node | The supply of bridged ZEC, to see whether the bridge moves. Only the pay page asks | `near.api.pocket.network` |
+| A public NEAR node | The supply of bridged ZEC, to see whether the bridge moves. Only the pay page and the page with live data ask | `near.api.pocket.network` |
 
 Without a key the route charges 0.25% more. Its terms forbid storing its answers for more than 24 hours, so this repository holds none. Read [its terms](https://docs.near-intents.org) before you build on it, including the list of excluded countries.
 

@@ -220,7 +220,7 @@ On `/requests` and `/r`, by the part `Settle` of section 8. Money waits when `pe
 
 ### `/live`
 
-What is read now and what was measured before stand side by side, and each says which it is: "Live, read 4 seconds ago" or "Measured 22 and 23 Dec 2026". A page of its own and not a part of `/`: the landing page asks no service and has no room left in its budget. Still pictures of the numbers were the other way: they would prove nothing.
+What is read now and what was measured before stand side by side, and each says which it is: "Live, read 4 seconds ago" or "Measured 22 and 23 Dec 2026". A page of its own and not a part of `/`: the landing page asks no service and has no room left in its budget. The README shows still pictures of it and leads to the page, where the numbers are read again.
 
 | Part | From | Says of itself |
 |---|---|---|

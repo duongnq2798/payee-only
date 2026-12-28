@@ -49,7 +49,7 @@ When the route cannot deliver, it sends the ZEC to the payer's refund address it
 
 - **The terms never reach a server of ours.** They stand behind the `#` of the link, and a browser does not send that part.
 - **The reference stays off the chain.** The contract sees `keccak256(salt, reference)`. With the random salt, nobody can guess "Server rent, January" and confirm it.
-- **The refund address is the weak point of privacy.** It is a transparent address of the payer, and the route's status links it to the payment for everyone who knows the one-time address. That is why the app looks at its history before the payment and says what it finds.
+- **The refund address is public, and the app checks it first.** It is a transparent address of the payer, and the route's status links it to the payment for everyone who knows the one-time address. That is why the app looks at its history before the payment and says what it finds.
 - **Who holds the link knows the request.** Pay link and receipt link both carry the full terms. Send them like a bill.
 
 What each service learns is listed in the [terms of use](TERMS.md#8-what-is-public-and-what-we-store).
@@ -106,8 +106,8 @@ A first settle used 135,857 gas on a fork of BNB Chain, a repeated one 60,194. D
 ![From source to what runs: contracts once, the web app each time, and whom each page may talk to](diagrams/deployment-architecture.svg)
 
 - **Contracts, once.** The address follows from the compiled code, so it was known and tested before the deployment. The person who runs the project signed the deployment in a wallet, which gives that wallet no rights; afterwards the code on the chain was compared with the build.
-- **Web app.** The build reads the pinned address from `contracts/deployments/`, renders eleven pages, and stops if one of 13 rules is broken. A script packs the files for the static host. Another one compares the public site with the build, byte by byte and header by header.
-- **Each page has its own policy.** The start page, the terms and the simulation may connect to nobody. The payee's pages may reach BNB Chain, the receipt also the route and the Zcash services, and the pay page also one NEAR node.
+- **Web app.** The build reads the pinned address from `contracts/deployments/`, renders twelve pages, and stops if one of 13 rules is broken. A script packs the files for the static host. Another one compares the public site with the build, byte by byte and header by header.
+- **Each page has its own policy.** The start page, the terms and the simulation may connect to nobody. The payee's pages may reach BNB Chain, the receipt also the route and the Zcash services, and the pay page and the page with live data also one NEAR node.
 
 ## Why it is built like this
 

@@ -1,6 +1,6 @@
 # Product positioning
 
-Status: draft 1, 2026-12-22. Interfaces are in `docs/SPEC.md`. Nothing here is a measured market number; where a claim rests on evidence, the evidence is named.
+Who the product is for and what it adds. Interfaces are in `docs/SPEC.md`.
 
 ## One sentence
 
@@ -51,16 +51,8 @@ Swaps in a wallet (Noir Wallet's swap, Zodl's CrossPay) are tools for the payer.
 4. The reverse direction: the payer pays USDT on BNB Chain, the payee receives ZEC and shields it.
 5. More Zcash wallets through the standard payment URI.
 
-No business model is claimed. The route provider offers an integrator fee only to registered developers; whether to use it is a later decision.
+## What is public
 
-## Honest limits
+> The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
 
-- The payment is public: amount, time and payee are visible, and the payer's refund address is publicly linked to it. This is not an anonymity tool.
-- The ZEC amount holds the route's fees and a margin of 1% for price moves. By the route's documentation the part that the swap does not need goes back to the payer's public refund address, also when all goes well. A fee can use it up: on a small payment nothing comes back.
-- The payer side needs Noir Wallet, which runs in desktop Chrome only.
-- We expect a payment to take roughly 8 to 15 minutes. That is an estimate. We have measured four payments of our own. Two took 2 minutes 24 seconds and 2 minutes 2 seconds from the transaction id to the end of the route; the third, watched less exactly, took more than 3 and less than 5 minutes. Of the fourth, on the public app, the USDT was there 2 minutes 5 seconds after the block on Zcash. Four are too few to change the estimate.
-- The bridge that credits ZEC stands still at times: about two hours of planned maintenance on 2026-12-23, about 20 minutes on 2026-12-22. The app looks before the payer sends anything. What happens to ZEC that arrives meanwhile is not known to us; a day after the maintenance the bridge had registered no payment from that time.
-- It depends on a third-party route that can delay, hold, refuse or refund a transfer, and that excludes certain jurisdictions.
-- The contracts are small and tested but not audited.
-- The receipt check trusts its data sources for the link between a Zcash transaction id and its bytes; it asks three services, and two independent ones have to agree for the best verdict.
-- Evidence from payments between the author's own wallets is labelled as such.
+The four real payments so far were between our own wallets. The contracts have not been audited. What a payer accepts, with the price, the margin and what can happen to a payment: [TERMS.md](TERMS.md).

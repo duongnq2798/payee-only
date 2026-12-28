@@ -11,7 +11,7 @@ export const LIBRARY_TESTS = 1417;
 /** README.md, "App without its screens". */
 export const APP_TESTS = 1447;
 export const DEFECTS = 99;
-/** README.md, "Does the route take shielded ZEC?" (spikes/06-shielded-deposit-survey): payments of other people. */
+/** README.md, "How fast the route takes shielded ZEC" (spikes/06-shielded-deposit-survey): payments of other people. */
 export const SURVEY = { credited: 472, of: 473, hours: 24, method: 'spikes/06-shielded-deposit-survey' } as const;
 /** README.md, "Contracts can wait for a payment". */
 export const SALE_TESTS = 38;

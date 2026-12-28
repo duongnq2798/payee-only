@@ -30,7 +30,7 @@ Say you rent out a server for 48.50 USDT a month. You type the amount, your wall
 
 **Where it stands, 28 December 2026.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
-**Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
+**Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Live data](#live-from-both-chains) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
 
 ## The problem
 
@@ -81,15 +81,37 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 | 26 Dec 2026 | 0.00192604 | The NFT of the example sale | [sent](https://zecblock.com/tx/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) · [delivered](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) · [settled](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) |
 | 26 Dec 2026 | 0.00189943 | Requested, paid and settled on the public app | [sent](https://zecblock.com/tx/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90) · [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) · [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) |
 
-[**Watch your browser check all four**](https://payeeonly.vercel.app/live). The page reads both chains while you look: the newest blocks, the ZEC on the bridge over a day, and a verdict for each payment that your own browser works out.
-
-[![The page with live data: the newest block of both chains, the ZEC on the bridge over a day, and our four payments in seconds](docs/media/live-data.png)](https://payeeonly.vercel.app/live)
-
-<sub>The page as it was on 28 December 2026. The bridge is everybody's, the four payments are ours.</sub>
-
 Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence/sale), [evidence/app/](evidence/app/README.md).
 
-**What else can be checked:**
+### Live from both chains
+
+[**Open the page with live data**](https://payeeonly.vercel.app/live). It has no server of ours behind it: your browser asks public services while you look, and each number says when it was read or measured. These are pictures of it from 28 December 2026.
+
+[![The newest block of both chains, the ZEC on the bridge over a day as a curve, and our four payments as bars: 125, 173, 80 and 76 seconds](docs/media/live-data.png)](https://payeeonly.vercel.app/live)
+
+<sub>**Left:** all the ZEC that the bridge of this route holds, read every two hours over a day. This is everybody's. **Right:** our four payments, in seconds from the Zcash block to the USDT at the address of the request.</sub>
+
+[![A table of our four payments with amount in USDT, amount in ZEC, seconds, and links to both chains. Each one has a tick and the words: Paid on time from shielded funds](docs/media/live-receipts.png)](https://payeeonly.vercel.app/live)
+
+<sub>**Your browser as the auditor.** This table starts with only the names and the links of the four payments. Amounts and times are read again from public services, and the verdicts are worked out on your device, each time the page is opened.</sub>
+
+### How fast the route takes shielded ZEC
+
+Before our own first payment we measured the route on other people's. In 24 hours 473 deposits to one-time addresses of the kind our payments use came only from shielded pools. The bridge took 472 of them in full, from 0.0014 to 380 ZEC, half of them within 72 seconds of their Zcash block. The one refused was below the minimum.
+
+[![The 472 deposits that the bridge took, as points: the amount in ZEC from left to right, the seconds until the bridge took it from bottom to top. Most lie between 30 and 150 seconds, at small and at large amounts alike](docs/media/live-deposits.png)](https://payeeonly.vercel.app/live)
+
+| Amount | Deposits | Half taken within | Nine of ten within |
+|---|---:|---:|---:|
+| Below 0.01 ZEC | 84 | 74 s | 108 s |
+| 0.01 to 0.1 ZEC | 100 | 72 s | 123 s |
+| 0.1 to 1 ZEC | 130 | 72 s | 145 s |
+| 1 to 10 ZEC | 112 | 77 s | 134 s |
+| 10 ZEC and more | 47 | 61 s | 108 s |
+
+<sub>22 and 23 December 2026. Counted once more for 27 and 28 December: 312 of 313, half within 73 seconds. [How we counted, and how to repeat it](spikes/06-shielded-deposit-survey/README.md), [the points](spikes/06-shielded-deposit-survey/evidence/points-2026-12-22.json). We kept two digits of each amount and the seconds, nothing else.</sub>
+
+### What else can be checked
 
 | What | Fact | Where |
 |---|---|---|
@@ -99,7 +121,6 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. Seller and buyer were ourselves. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check. Sourcify has compiled the published source again: it gives the same code as on the chain | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json), source of the [factory](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) and the [vault](https://repo.sourcify.dev/56/0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4) |
-| Does the route take shielded ZEC? | In 24 hours of public data on other people's payments, 472 of 473 registered deposits that came only from shielded pools were credited in full. The one refused was below the minimum | [spikes/06](spikes/06-shielded-deposit-survey/README.md) |
 | Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice: once during planned maintenance, and once in another hour of real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
 
 Eight adversarial reviews of the logic of the app, made by AI agents, and long random runs found 99 defects, all fixed.
@@ -272,13 +293,13 @@ spikes/               Small experiments made before building, with their results
 
 ## Roadmap
 
-| Completed | In progress | Planned |
-|---|---|---|
-| Contracts on BNB Chain mainnet | | Security audit, then a higher limit than 500 USDT |
-| Public web app and simulation | | Packages on npm |
-| Receipt check in browser and command line | | More Zcash wallets |
-| Four real payments between our own wallets, one of them for the NFT of the example sale | | Paying the other way, from USDT to ZEC |
-| The entry for the BNB Privacy Hackathon, with [a film of every press](https://youtu.be/CtShNQ03FH4) | | |
+| Completed | Planned |
+|---|---|
+| Contracts on BNB Chain mainnet | Security audit, then a higher limit than 500 USDT |
+| Public web app and simulation | Packages on npm |
+| Receipt check in browser and command line | More Zcash wallets |
+| Four real payments between our own wallets, one of them for the NFT of the example sale | Paying the other way, from USDT to ZEC |
+| The entry for the BNB Privacy Hackathon, with [a film of every press](https://youtu.be/CtShNQ03FH4) |  |
 
 ## Contributing
 

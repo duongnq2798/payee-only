@@ -58,7 +58,7 @@ export function Receipts({ receipts }: { receipts: ReadonlyArray<ReceiptSnapshot
           })}
         </tbody>
       </table>
-      <p className="tile-note">The amounts and the times are answers of the route, of public Zcash explorers and of BNB Chain to this browser, which works out the verdicts from them. The page itself brings only the names and the links.</p>
+      <p className="tile-note">The amounts and the times are answers of the route, of public Zcash explorers and of BNB Chain to this browser, which works out the verdicts from them. This table itself brings only the names and the links.</p>
     </section>
   );
 }

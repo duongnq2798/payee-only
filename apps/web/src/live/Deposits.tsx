@@ -40,7 +40,7 @@ export const Deposits = () => {
       </div>
       <p className="tile-number">
         {DEPOSITS.credited} of {DEPOSITS.deposits} taken
-        <small>half of them within {half} seconds of their Zcash block</small>
+        <small>half of them within {half} seconds of their Zcash block (the dashed line)</small>
       </p>
       <Plot name="Seconds until the bridge had each deposit, by amount" className="plot-high" across={ACROSS} up={UP} places={PLACES} say={say}>
         <Dots />

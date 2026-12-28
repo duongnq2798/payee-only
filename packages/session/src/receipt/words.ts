@@ -144,7 +144,7 @@ function firstZcashWords(x: Checked, { status }: Check, tx: ZcashTxInfo | null |
   const expected = `${quoted === null ? 'ZEC' : `At least ${inZec(quoted)}`} to the deposit address, with no transparent input`;
   const say = (found: string): Found => ({ expected, found });
   if (tx === undefined) return say('No Zcash source gave an answer that can be used.');
-  if (tx === null) return say('This source does not know the transaction.');
+  if (tx === null) return say('No Zcash source that answered knows this transaction.');
   if (tx.height === null) return say('The transaction waits for a block.');
   const paid = largestTo(tx, x.depositAddress);
   const facts = `${inZec(paid)}, ${ofInputs(tx.transparentInputs)}, in block ${tx.height}`;

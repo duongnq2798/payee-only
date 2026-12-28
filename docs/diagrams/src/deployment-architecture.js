@@ -4,7 +4,7 @@ export default () => {
   const p = new Picture({
     slug: 'deployment-architecture', w: 1200, h: 880, title: 'From the source to what runs',
     lead: 'Nothing of ours runs on a server. A host hands out files, and the browser may only talk to what each page needs.',
-    desc: 'The contracts are compiled, their address is predicted from the code, they are deployed at that address, and the deployed code is compared with the build. That address is built into the web app. The web app is rendered into eleven static pages, checked against thirteen rules, packed and handed to a static host by hand; a script then compares the public address with the build. In the browser each page may reach only the services it needs: the start page, the terms and the simulation none, the pages of the payee four nodes of BNB Chain, the receipt also the route and three Zcash services, and the pay page also one NEAR node.',
+    desc: 'The contracts are compiled, their address is predicted from the code, they are deployed at that address, and the deployed code is compared with the build. That address is built into the web app. The web app is rendered into twelve static pages, checked against thirteen rules, packed and handed to a static host by hand; a script then compares the public address with the build. In the browser each page may reach only the services it needs: the start page, the terms and the simulation none, the pages of the payee four nodes of BNB Chain, the receipt also the route and three Zcash services, and the pay page and the page with live data also one NEAR node.',
   });
   const w = 200;
   const X = [60, 290, 520, 750, 950];
@@ -19,7 +19,7 @@ export default () => {
   p.run([[855, 218], [915, 218]], { from: 'dep', to: 'cmp' });
   p.zone('web', 40, 350, 1120, 184, 'Web app, each time');
   const b = (i, id, name, rows, o) => p.box(id, [60, 345, 630, 915][i], 398, 225, 92, name, rows, o);
-  b(0, 'build', 'Build', ['11 static pages, with the', 'address built in']);
+  b(0, 'build', 'Build', ['12 static pages, with the', 'address built in']);
   b(1, 'rules', 'Check', ['13 rules: policy, budget,', 'words, licences']);
   b(2, 'pack', 'Pack and send', ['By hand, from the', 'command line']);
   b(3, 'host', 'Static host', ['Vercel: files and', 'headers, no function'], { kind: 'theirs' });
@@ -34,7 +34,7 @@ export default () => {
   r(0, 'none', 'Start, terms, simulation', ['Nobody']);
   r(1, 'payee', 'New and your requests', ['4 nodes of BNB Chain']);
   r(2, 'receipt', 'Receipt', ['4 nodes of BNB Chain', 'The route', '3 Zcash services']);
-  r(3, 'pay', 'Pay', ['4 nodes of BNB Chain', 'The route', '3 Zcash services', '1 NEAR node, for the bridge']);
+  r(3, 'pay', 'Pay and live data', ['4 nodes of BNB Chain', 'The route', '3 Zcash services', '1 NEAR node, for the bridge']);
   p.legend([['own', 'Next step'], ['read', 'Reading only'], ['ours', 'Ours'], ['chain', 'On the chain'], ['theirs', 'Used as it is']], 842);
   return p;
 };

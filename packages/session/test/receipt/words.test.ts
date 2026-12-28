@@ -146,7 +146,7 @@ describe('the sentences', () => {
     ['ZEC for somebody else', { a: 'elsewhere', b: 'elsewhere' }, 'zcash-a', 'It pays nothing to the deposit address.'],
     ['a transparent input', { a: 'transparent', b: 'transparent' }, 'zcash-a', 'It has 2 transparent inputs, so an address of the payer is public.'],
     ['no block yet', { a: 'waiting', b: 'waiting' }, 'zcash-a', 'The transaction waits for a block.'],
-    ['nobody knows the id', { a: 'unknown', b: 'unknown' }, 'zcash-a', 'This source does not know the transaction.'],
+    ['nobody knows the id', { a: 'unknown', b: 'unknown' }, 'zcash-a', 'No Zcash source that answered knows this transaction.'],
     ['no Zcash source answers', { a: 'down', b: 'garbage' }, 'zcash-a', 'No Zcash source gave an answer that can be used.'],
     ['one Zcash source answers', { b: 'down' }, 'zcash-b', 'No second source gave an answer that can be used.'],
     ['the second does not know the id', { b: 'unknown' }, 'zcash-b', 'This source does not know the transaction.'],

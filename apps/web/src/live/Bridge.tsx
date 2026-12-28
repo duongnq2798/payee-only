@@ -29,7 +29,6 @@ function Curve({ day }: { day: readonly Level[] }) {
       say={(i) => `${wholeZec((day[i] as Level).zat)}, ${moment((day[i] as Level).time)}`}
     >
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="curve">
-        <path className="curve-under" d={`M0 100L${line}L100 100z`} />
         <path className="curve-line" d={`M${line}`} />
       </svg>
       <circle className="curve-now" cx="100%" cy={percent(1 - (places.at(-1)?.y ?? 0))} r="4" />

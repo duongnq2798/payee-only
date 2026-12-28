@@ -102,7 +102,7 @@ export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetP
         </div>
         <div className="survey-text">
           <p>
-            One point is one payment from shielded ZEC by somebody else that reached the bridge of this route within {SURVEY.hours} hours. The open one was refused: it was below the minimum. What the route paid out for them is not part of this count.
+            One point is one payment from shielded ZEC by somebody else that reached the bridge of this route within {SURVEY.hours} hours, on 22 and 23 December 2026. The open one was refused: it was below the minimum. What the route paid out for them is not part of this count.
           </p>
           <p className="text-small text-ink-2">The numbers come from the public records of the chains. We counted twice, from different sources.</p>
           {REPOSITORY !== null && <Link away href={`${REPOSITORY}/tree/main/${SURVEY.method}`}>How we counted</Link>}

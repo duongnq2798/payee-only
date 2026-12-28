@@ -1,6 +1,6 @@
 # Text of the page `/terms`
 
-Draft 4, 2026-12-28. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
+Version of 2026-12-28. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
 
 ---
 

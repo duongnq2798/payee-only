@@ -31,7 +31,7 @@ export const LiveScreen = ({ name, pulse, receipts, now }: LiveScreenProps) => (
       <header className="live-head">
         <div>
           <h1 className="text-section">Live from both chains</h1>
-          <p>Your browser reads these numbers from public services while you look. What we measured before says on which day.</p>
+          <p>Your browser reads these numbers from public services while you look. What we measured earlier carries its date.</p>
         </div>
         <dl className="newest">
           <Newest chain="Newest Zcash block" who="ZecBlock" like="3,723,268" reading={pulse.zcash} now={now} />

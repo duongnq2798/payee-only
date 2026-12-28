@@ -42,7 +42,7 @@ The pay link does not mention the NFT or the recipient. Read them from the contr
 | 1.5 USDT arrive at the address of the request | [04:37:41 UTC](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) |
 | The contract pays the seller and gives the NFT to the buyer, in one transaction | [04:50:13 UTC](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) |
 
-The evidence is [one file](../../evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json), written by the script below after every check had passed. It shows that the contract acts on the record. It shows nothing about demand: seller, payer and buyer are the same person, and the NFT has no value.
+The evidence is [one file](../../evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json), written by the script below after every check had passed. It shows that the contract acts on the record. Seller, payer and buyer were our own wallets, and the NFT was made for this run.
 
 - `run/OneItem.sol` is the item: a collection with one NFT, made for this run, without value.
 - `run/contracts.json` is the compiled code of both contracts, so that the page needs no Foundry. `test/Run.t.sol` compares it with the sources. After a change of a source: `forge build`, then `pnpm run pin`.

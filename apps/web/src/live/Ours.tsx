@@ -22,7 +22,7 @@ export const Ours = () => (
     </p>
     <ol className="bars">
       {PAYMENTS.map((p) => (
-        <li key={p.zcashTxid}>
+        <li key={p.zcashTxid} className="bar">
           <span>{nameOf(p)}</span>
           <span>{p.seconds} s</span>
           <svg aria-hidden="true">

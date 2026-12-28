@@ -20,11 +20,17 @@ const Payments = ({ payments }: { payments: readonly MainnetPayment[] }) =>
   ) : (
     <>
       <Large>{payments.length}</Large>
-      <p>Between our own wallets, as a test with real money.</p>
+      <p>Between our own wallets, as a test with real money. The bars: seconds from the Zcash block to the USDT.</p>
       <ul className="grid gap-3">
         {payments.map((p) => (
           <li key={p.zcashTxid}>
-            <p className="font-medium">{p.what}</p>
+            <div className="bar">
+              <span className="font-medium">{p.what}</span>
+              <span>{p.seconds} s</span>
+              <svg aria-hidden="true">
+                <rect x="-4" width={`${(100 * p.seconds) / Math.max(...payments.map((o) => o.seconds))}%`} height="100%" rx="4" />
+              </svg>
+            </div>
             <p className="flex flex-wrap gap-x-6">
               <Link href={`${pathOf('r')}#${p.receipt}`}>Check the receipt</Link>
               <Link away href={zcashTx(p.zcashTxid)}>Sent on Zcash</Link>
@@ -33,6 +39,7 @@ const Payments = ({ payments }: { payments: readonly MainnetPayment[] }) =>
           </li>
         ))}
       </ul>
+      <Link href={pathOf('live')}>Watch your browser check all of them</Link>
     </>
   );
 
@@ -66,7 +73,7 @@ const Fact = ({ name, wide, children }: { name: string; wide?: boolean; children
 );
 
 export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetPayment[] }) => (
-  <Section id="evidence" className="stacked" title="What is proven today" lead={<p className="text-body">As of 27 December 2026.</p>}>
+  <Section id="evidence" className="stacked" title="What is proven today" lead={<p className="text-body">As of 28 December 2026.</p>}>
     <dl className="evidence">
       <Fact name="Contract on BNB Chain">
         <Large>{DEPLOYED === null ? 'Not there yet' : 'Tested, not audited'}</Large>

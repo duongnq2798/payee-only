@@ -12,6 +12,7 @@
     "./browser": { "types": "./dist/browser/index.d.ts", "import": "./dist/browser/index.js" },
     "./browser/sources": { "types": "./dist/browser/sources.d.ts", "import": "./dist/browser/sources.js" },
     "./browser/payer": { "types": "./dist/browser/payer.d.ts", "import": "./dist/browser/payer.js" },
+    "./browser/near": { "types": "./dist/browser/near.d.ts", "import": "./dist/browser/near.js" },
     "./page": { "types": "./dist/browser/page.d.ts", "import": "./dist/browser/page.js" },
     "./format": { "types": "./dist/format.d.ts", "import": "./dist/format.js" },
     "./sim": { "types": "./dist/sim/index.d.ts", "import": "./dist/sim/index.js" }

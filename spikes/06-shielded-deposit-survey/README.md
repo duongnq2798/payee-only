@@ -68,6 +68,15 @@ There is one hint. Payments that look like such a deposit (only shielded money, 
 
 Consequences for the product: the payer is told when the bridge stands still, before the wallet is asked (`spikes/08-bridge-pulse/`); a payment that is not credited yet has its own state on the page, which can last for hours; and nothing says that a deposit is lost or safe when we do not know it.
 
+### Seconds until the credit, once more
+
+| Blocks counted from | Deposits from a shielded pool | Credited | Half within | Nine of ten within | Longest |
+|---|---|---|---|---|---|
+| 2026-12-22, 08:49 UTC | 473 | 472 | 72 s | 136 s | 249 s |
+| 2026-12-27, 02:12 UTC | 313 | 312 | 73 s | 123 s | 268 s |
+
+The first row is the window of the survey, counted again on 28 December for the picture on `/live`, with the same result. The second is a later window with as many NEAR blocks, 151,000, which took 24 hours and 55 minutes. In each the one that was not credited was below the minimum of 0.001 ZEC. (`evidence/points-2026-12-22.json`, `evidence/points-2026-12-27.json`)
+
 ### After the credit
 
 120 credited shielded-funded 1Click-style accounts, evenly spaced over the window, were followed for two hours each.
@@ -117,6 +126,7 @@ Needs Node 24 and a built `packages/core` (`packages/core/dist`). No key and no 
 cd spikes/06-shielded-deposit-survey
 node survey.mjs --from=230155274 --to=230306274 --compare=evidence/survey-20261223T130531Z.json
 node survey.mjs                              # the 24 hours that ended about two hours ago
+node survey.mjs --from=230155274 --to=230306274 --points   # only the points that the page /live shows
 node verify/verify.mjs                       # the independent check, a random sample of 60, about five minutes
 ```
 
@@ -126,4 +136,4 @@ A run takes about ten minutes, nearly all of it waiting: without a key, FastNEAR
 
 ## Privacy
 
-These are payments of strangers. The raw answers stay in memory. The evidence files hold totals, medians and percentiles only, amounts rounded to 0.0001 ZEC, and the script refuses to write a file that contains something like an address, an account or a transaction id, or when fewer than 30 shielded-funded deposits are in the window.
+These are payments of strangers. The raw answers stay in memory. The files `evidence/survey-*.json` hold totals, medians and percentiles only, amounts rounded to 0.0001 ZEC. The files `evidence/points-*.json` hold one pair for each deposit, for the picture on `/live`: its amount with two digits that count, and the seconds until it was credited. They are sorted by amount and have no time of day, no address and no transaction. The script refuses to write a file that contains something like an address, an account or a transaction id, or when fewer than 30 shielded-funded deposits are in the window.

@@ -82,7 +82,7 @@ describe('a document', () => {
   });
 });
 test('the pages with a session are those that ask a service, and the simulated ones', () => {
-  expect(PAGES.filter((p) => p.live).map((p) => p.name)).toEqual(['new', 'requests', 'pay', 'r', 'demo/new', 'demo/requests', 'demo/pay', 'demo/r']);
+  expect(PAGES.filter((p) => p.live).map((p) => p.name)).toEqual(['new', 'requests', 'pay', 'r', 'live', 'demo/new', 'demo/requests', 'demo/pay', 'demo/r']);
 });
 
 describe('the font that is asked for at once', () => {

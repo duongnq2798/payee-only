@@ -18,6 +18,7 @@ const MAY_ASK: Record<PageName, string[]> = {
   'demo/requests': [],
   'demo/pay': [],
   'demo/r': [],
+  live: [...SERVICES.zecblock, ...SERVICES.bnb, ...SERVICES.near, ...SERVICES.route, ...SERVICES.blockchair, ...SERVICES.chainsafe],
   new: SERVICES.bnb.slice(),
   requests: SERVICES.bnb.slice(),
   r: [...SERVICES.bnb, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],

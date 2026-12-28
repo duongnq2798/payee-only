@@ -86,6 +86,7 @@ export const SECTIONS: readonly TermsSection[] = [
       'This site has no server of its own that stores anything, no cookies and no statistics. Your browser keeps your payments and requests on your computer until you remove them. The terms of a request stand behind the # of its link, and a browser does not send that part to the host.',
       'The site asks these services from your browser. Each of them sees your IP address.',
       'services',
+      'The page with live data asks all of them when you open it: for the newest blocks, for the ZEC on the bridge and about four payments of our own. It asks nothing about you.',
       'Your wallet asks services of its own. Its maker says which.',
     ],
   },

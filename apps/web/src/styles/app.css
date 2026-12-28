@@ -8,6 +8,7 @@
 @import './pay.css';
 @import './receipt.css';
 @import './payee.css';
+@import './live.css';
 
 @theme static {
   --color-*: initial;

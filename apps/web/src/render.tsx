@@ -8,6 +8,7 @@ import { tree as demoPay } from './entries/demo-pay.tsx';
 import { tree as demoReceipt } from './entries/demo-r.tsx';
 import { tree as demoRequests } from './entries/demo-requests.tsx';
 import { tree as landing } from './entries/index.tsx';
+import { tree as live } from './entries/live.tsx';
 import { tree as newRequest } from './entries/new.tsx';
 import { tree as pay } from './entries/pay.tsx';
 import { tree as receipt } from './entries/r.tsx';
@@ -22,6 +23,7 @@ const TREES: Record<PageName, ReactElement> = {
   requests,
   pay,
   r: receipt,
+  live,
   terms,
   '404': notFound,
   'demo/new': demoNew,

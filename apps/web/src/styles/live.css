@@ -1,0 +1,449 @@
+/* /live: four tiles on the ground. Ivory is what everybody does in public, gold is a payment of ours. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .live {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-4);
+
+    @media (width >= 60rem) {
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      gap: var(--spacing-6);
+
+      > :is(.live-head, .live-deposits, .live-receipts) {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+  .live-head {
+    display: grid;
+    gap: var(--spacing-6) var(--spacing-12);
+    margin-block-end: var(--spacing-4);
+
+    > div {
+      display: grid;
+      gap: var(--spacing-3);
+      max-inline-size: 38rem;
+
+      > p {
+        color: var(--color-ink-2);
+      }
+    }
+    @media (width >= 60rem) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+  }
+  .newest {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: var(--spacing-4);
+
+    @media (width >= 48rem) {
+      /* As wide as the longest line that can stand there, so that nothing moves from second to second. */
+      grid-template-columns: repeat(2, 14rem);
+      column-gap: var(--spacing-8);
+    }
+
+    dt {
+      color: var(--color-ink-2);
+      font-size: var(--text-small);
+      line-height: var(--text-small--line-height);
+    }
+  }
+  .newest-block {
+    display: block;
+    font-size: clamp(1.625rem, 1.2rem + 1.7vw, 2.25rem);
+    line-height: 1.25;
+    letter-spacing: var(--text-section--letter-spacing);
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The last number of a service that is silent now: there, and not as one of now. */
+  [data-old] :is(.newest-block, .tile-number) {
+    color: var(--color-ink-2);
+  }
+  [data-old] :is(.curve, .curve-now) {
+    opacity: 0.5;
+  }
+  /* Room for two lines, so that a service that falls silent moves nothing. */
+  .stamp {
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-variant-numeric: tabular-nums;
+
+    &[data-live] {
+      color: var(--color-ink);
+    }
+    .newest & {
+      min-block-size: calc(2 * var(--text-small--line-height));
+
+      @media (24rem <= width < 30rem) {
+        min-block-size: calc(3 * var(--text-small--line-height));
+      }
+    }
+  }
+
+  /* ---- A tile ---- */
+
+  .tile {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-4);
+    min-inline-size: 0;
+    border-radius: var(--radius-ground);
+    padding: var(--spacing-4);
+    background: var(--color-ground-2);
+    box-shadow: 0 0 0 1px var(--color-line);
+
+    @media (width >= 48rem) {
+      padding: var(--spacing-6);
+    }
+  }
+  .tile-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--spacing-4);
+
+    /* What was read now changes its length every second. */
+    @media (width < 40rem) {
+      display: block;
+    }
+    > h2 {
+      font-size: var(--text-title);
+      line-height: var(--text-title--line-height);
+      font-weight: var(--font-weight-medium);
+    }
+  }
+  .tile-number {
+    /* A number with its currency does not break, so with large text the window sets the limit. */
+    font-size: min(var(--text-section), 11vw);
+    line-height: var(--text-section--line-height);
+    letter-spacing: var(--text-section--letter-spacing);
+    font-weight: var(--font-weight-medium);
+
+    > small {
+      display: block;
+      margin-block-start: var(--spacing-1);
+      color: var(--color-ink-2);
+      font-size: var(--text-body);
+      line-height: var(--text-body--line-height);
+      letter-spacing: 0;
+      font-weight: var(--font-weight-normal);
+    }
+  }
+  .tile-note {
+    display: grid;
+    gap: var(--spacing-2);
+    justify-items: start;
+    max-inline-size: 46rem;
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  /* ---- A plot ---- */
+
+  .plot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) 1.5rem;
+    column-gap: var(--spacing-3);
+    block-size: var(--high);
+
+    text {
+      fill: var(--color-ink-2);
+      font-size: var(--text-mark);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  .plot-low {
+    --high: 15rem;
+    --names: 3.75rem;
+  }
+  .plot-high {
+    --high: 20rem;
+    --names: 2.5rem;
+
+    @media (width >= 48rem) {
+      --high: 26rem;
+    }
+  }
+  .plot-field {
+    position: relative;
+    min-inline-size: 0;
+    cursor: crosshair;
+    touch-action: pan-y;
+
+    > svg {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      overflow: visible;
+    }
+    &:focus-visible {
+      outline-offset: 6px;
+    }
+  }
+  .plot-up {
+    inline-size: var(--names);
+    block-size: 100%;
+    overflow: visible;
+  }
+  .plot-across {
+    align-self: end;
+    inline-size: 100%;
+    block-size: 1.25rem;
+    overflow: visible;
+  }
+  .plot-low .plot-across text:nth-last-child(even) {
+    @media (width < 24rem) {
+      display: none;
+    }
+  }
+  /* Every second name on a phone, and three on the narrowest one. */
+  @media (24rem <= width < 40rem) {
+    .plot-high .plot-across text:nth-child(even) {
+      display: none;
+    }
+  }
+  @media (width < 24rem) {
+    .plot-high .plot-across text:not(:nth-child(3n + 1)) {
+      display: none;
+    }
+  }
+  .plot-line {
+    stroke: var(--color-line-sheet);
+    shape-rendering: crispEdges;
+  }
+  .plot-picked {
+    line {
+      stroke: var(--color-ink-2);
+      shape-rendering: crispEdges;
+    }
+    circle {
+      fill: var(--color-ink);
+      stroke: var(--color-ground-2);
+      stroke-width: 2px;
+    }
+  }
+  .plot-said {
+    position: absolute;
+    z-index: 1;
+    inline-size: max-content;
+    max-inline-size: 15rem;
+    margin: var(--spacing-3);
+    border-radius: var(--radius-field);
+    padding: var(--spacing-1) var(--spacing-3);
+    background: var(--color-field);
+    box-shadow: var(--shadow-float);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    transform: translateY(-50%);
+
+    &[data-left] {
+      transform: translate(calc(-100% - 2 * var(--spacing-3)), -50%);
+    }
+    /* A phone has no room beside a point. There it stands above, and as far to the left as the point to the right. */
+    @media (width < 40rem) {
+      &,
+      &[data-left] {
+        max-inline-size: 100%;
+        margin-inline: 0;
+        transform: translate(calc(var(--x) * -100%), calc(-100% - 2 * var(--spacing-3)));
+      }
+    }
+  }
+  .curve {
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+  .curve-line {
+    fill: none;
+    stroke: var(--color-ink);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .curve-under {
+    fill: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  }
+  .curve-now {
+    fill: var(--color-ink);
+    stroke: var(--color-ground-2);
+    stroke-width: 2px;
+  }
+  .dots {
+    fill: var(--color-ink);
+    fill-opacity: 0.75;
+    stroke: var(--color-ground-2);
+    stroke-width: 1px;
+
+    @media (width < 40rem) {
+      circle {
+        r: 3px;
+      }
+    }
+  }
+  .half {
+    stroke: var(--color-ink);
+    stroke-width: 1px;
+    stroke-dasharray: 5 4;
+  }
+  /* Read over the points, so they step back behind the letters. */
+  .plot .half-name {
+    fill: var(--color-ink);
+    paint-order: stroke;
+    stroke: var(--color-ground-2);
+    stroke-width: 6px;
+    stroke-linejoin: round;
+    font-weight: var(--font-weight-medium);
+  }
+
+  /* ---- Our payments ---- */
+
+  .bars {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-evenly;
+    flex: 1;
+    gap: var(--spacing-4);
+
+    > li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--spacing-1) var(--spacing-4);
+      font-size: var(--text-small);
+      line-height: var(--text-small--line-height);
+
+      > :nth-child(2) {
+        font-weight: var(--font-weight-medium);
+        font-variant-numeric: tabular-nums;
+      }
+      > svg {
+        /* The round corners at its start lie outside. */
+        flex: 0 0 calc(100% + 4px);
+        min-inline-size: 0;
+        margin-inline-end: -4px;
+        block-size: 0.875rem;
+        fill: var(--color-gold);
+      }
+    }
+  }
+
+  /* ---- Tables ---- */
+
+  .numbers,
+  .receipts {
+    inline-size: 100%;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+    overflow-wrap: anywhere;
+
+    th {
+      font-weight: var(--font-weight-normal);
+      text-align: start;
+    }
+    thead th {
+      color: var(--color-ink-2);
+      padding-block-end: var(--spacing-2);
+    }
+    tbody :is(th, td) {
+      border-block-start: 1px solid var(--color-line-sheet);
+      padding-block: var(--spacing-2);
+    }
+  }
+  .numbers :is(th, td):not(:first-child) {
+    padding-inline-start: var(--spacing-4);
+    text-align: end;
+  }
+  .receipts-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--spacing-6);
+  }
+  /* A row for each payment, or, where six columns have no room, a block with the names beside the values. */
+  @media (width >= 60rem) {
+    .receipts {
+      font-size: var(--text-body);
+      line-height: var(--text-body--line-height);
+
+      tbody :is(th, td) {
+        padding-block: var(--spacing-3);
+      }
+      :is(th, td):not(:last-child) {
+        padding-inline-end: var(--spacing-6);
+      }
+      :is(td, tbody th) {
+        white-space: nowrap;
+      }
+      :is(td, th):last-child {
+        inline-size: 18.5rem;
+        white-space: normal;
+      }
+    }
+  }
+  @media (width >= 80rem) {
+    .receipts-links {
+      flex-wrap: nowrap;
+    }
+  }
+  @media (width < 60rem) {
+    .receipts {
+      display: block;
+
+      thead {
+        position: absolute;
+        clip-path: inset(50%);
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+      }
+      tbody,
+      tr,
+      th,
+      td {
+        display: block;
+      }
+      tr {
+        border-block-start: 1px solid var(--color-line-sheet);
+        padding-block: var(--spacing-4);
+      }
+      tbody :is(th, td) {
+        border: 0;
+        padding-block: var(--spacing-1);
+      }
+      tbody th {
+        font-size: var(--text-body);
+        line-height: var(--text-body--line-height);
+        font-weight: var(--font-weight-medium);
+      }
+      td {
+        display: grid;
+        grid-template-columns: 7rem minmax(0, 1fr);
+
+        &::before {
+          content: attr(data-name);
+          color: var(--color-ink-2);
+        }
+      }
+      /* The longest verdict takes two lines on a phone. */
+      td:last-child {
+        min-block-size: calc(2 * var(--text-small--line-height) + 2 * var(--spacing-1));
+      }
+    }
+  }
+}

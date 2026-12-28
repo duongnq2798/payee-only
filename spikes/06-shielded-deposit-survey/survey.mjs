@@ -7,6 +7,8 @@
 //   node survey.mjs                                  about 24 hours of NEAR blocks that ended about two hours ago
 //   node survey.mjs --from=<block> --to=<block>      the same block range again ("to" is not included)
 //   node survey.mjs ... --compare=evidence/<file>    also compare the totals with an earlier run
+//   node survey.mjs ... --points                     only the picture of apps/web /live: a rounded amount and the seconds of
+//                                                    every shielded-funded deposit, into evidence/points-<first day>.json
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -351,13 +353,17 @@ async function followOnward(deposits) {
 
 // ---------------------------------------------------------------- Zcash side
 
-async function timeToCredit(deposits) {
-  const sample = spaced(deposits, TIMED);
+/** Seconds from the Zcash block to the credit on NEAR, for those deposits whose block is the one that was proven on NEAR. */
+async function secondsToCredit(sample) {
   const blocks = new Map(await Promise.all([...new Set(sample.map((d) => d.inclusion.tx_block_height))].map(async (h) => [h, (await call(`${ZCASH_API}/v1/blocks/${h}?summary=1`)).data])));
   const block = (d) => blocks.get(d.inclusion.tx_block_height);
-  const agrees = sample.filter((d) => block(d).hash === d.blockHash);
-  const seconds = agrees.map((d) => Number(BigInt(d.creditNs) / 1_000_000n) / 1000 - Number(block(d).timestamp)).sort((a, b) => a - b);
-  return { sample: seconds.length, block_hash_differs_from_the_proof: sample.length - agrees.length, median: Math.round(rank(seconds, 0.5)), p90: Math.round(rank(seconds, 0.9)), shortest: Math.round(seconds[0]), longest: Math.round(seconds.at(-1)) };
+  return new Map(sample.filter((d) => block(d).hash === d.blockHash).map((d) => [d, Number(BigInt(d.creditNs) / 1_000_000n) / 1000 - Number(block(d).timestamp)]));
+}
+
+async function timeToCredit(deposits) {
+  const sample = spaced(deposits, TIMED);
+  const seconds = [...(await secondsToCredit(sample)).values()].sort((a, b) => a - b);
+  return { sample: seconds.length, block_hash_differs_from_the_proof: sample.length - seconds.length, median: Math.round(rank(seconds, 0.5)), p90: Math.round(rank(seconds, 0.9)), shortest: Math.round(seconds[0]), longest: Math.round(seconds.at(-1)) };
 }
 
 /** Does a second reader (the node behind ZecBlock) see the same transaction, and do shielded pools pay for all of it? */
@@ -392,6 +398,34 @@ async function connectorConfig() {
     configured_deposit_fee: { minimum_zec: zec(fee.fee_min), rate: fee.fee_rate },
     refund_wait_hours: config.refund_timelock_sec / 3600,
   };
+}
+
+// ---------------------------------------------------------------- the picture
+
+/**
+ * What a picture of the single deposits needs, and no more: the amount with two digits that count, and whole seconds. No
+ * time of day, no id, sorted by amount, so the order says nothing either.
+ */
+async function writePoints(window, mine, credited) {
+  if (mine.length < FEWEST) fail(`only ${mine.length} shielded-funded deposits in this window: nothing was written`);
+  const seconds = await secondsToCredit(credited);
+  const sorted = [...seconds.values()].sort((a, b) => a - b);
+  const points = mine
+    .map((d) => [Number((Number(d.zcash.value) / 1e8).toPrecision(2)), seconds.has(d) ? Math.round(seconds.get(d)) : null])
+    .sort((a, b) => a[0] - b[0] || (a[1] ?? 0) - (b[1] ?? 0));
+  const text = `${JSON.stringify({
+    what: 'ZEC deposits of other people into the route, paid from a shielded pool: [ZEC with two digits that count, seconds from the Zcash block to the credit on NEAR]. null: not credited, or its block could not be compared',
+    window,
+    deposits: mine.length,
+    credited: credited.length,
+    timed: sorted.length,
+    seconds: { median: Math.round(rank(sorted, 0.5)), p90: Math.round(rank(sorted, 0.9)), shortest: Math.round(sorted[0]), longest: Math.round(sorted.at(-1)) },
+    points: 'POINTS',
+  }, null, 2).replace('"POINTS"', JSON.stringify(points))}\n`;
+  assertTotalsOnly(text);
+  const file = join(HERE, 'evidence', `points-${window.from_utc.slice(0, 10)}.json`);
+  writeFileSync(file, text);
+  console.log(`written: evidence/${basename(file)}`);
 }
 
 // ---------------------------------------------------------------- totals
@@ -465,7 +499,8 @@ function differences(before, after, path = '') {
 // ---------------------------------------------------------------- run
 
 async function main() {
-  const options = Object.fromEntries(process.argv.slice(2).map((a) => /^--(from|to|compare)=(.+)$/.exec(a) ?? fail(`unknown option ${a}`)).map(([, name, value]) => [name, value]));
+  const onlyPoints = process.argv.includes('--points');
+  const options = Object.fromEntries(process.argv.slice(2).filter((a) => a !== '--points').map((a) => /^--(from|to|compare)=(.+)$/.exec(a) ?? fail(`unknown option ${a}`)).map(([, name, value]) => [name, value]));
   if (!existsSync(READER)) fail('packages/core/dist is missing: build packages/core first');
   const { parseTransparentPrefix } = await import(pathToFileURL(READER).href);
   const earlier = options.compare && JSON.parse(readFileSync(resolve(options.compare), 'utf8'));
@@ -497,6 +532,8 @@ async function main() {
   const credited = mine.filter((d) => d.outcome === 'credited');
   if (!credited.length) fail('no credited shielded-funded deposit in this window: choose a longer one');
   note(`${registrations.length} registrations, ${deposits.length} deposits, ${mine.length} shielded-funded to a 64-hex account, ${credited.length} of them credited`);
+
+  if (onlyPoints) return writePoints(window, mine, credited);
 
   // 3 to 7, on different hosts, so side by side.
   const [time_to_credit_seconds, second_reader, connector_config, onwardTotals] = await Promise.all([timeToCredit(credited), secondReader(credited), connectorConfig(), followOnward(credited)]);

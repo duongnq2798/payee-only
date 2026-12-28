@@ -15,6 +15,7 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 | `/requests` | `requests.html` | Payee: list, state, settle one or many, CSV | `createBook`, `createSettleSession` |
 | `/pay#…` | `pay.html` | Payer | `createPaySession` |
 | `/r#…` | `r.html` | Anyone with a receipt link; without one a field to paste it | `createReceiptSession`, `createSettleSession` |
+| `/live` | `live.html` | Anyone who wants to see it in numbers: the newest blocks, the ZEC on the bridge, how fast deposits are taken, and our own payments checked while they look | `createReceiptSession` for each payment, and a reader of its own (`src/live/pulse.ts`) |
 | `/terms` | `terms.html` | Terms of use (SPEC section 8), limits, who sees what | none |
 | `/404` | `404.html` | An address that leads nowhere: one sentence, the ways on, one of them to `/demo/new` | none |
 | `/demo/new`, `/demo/requests`, `/demo/pay#…`, `/demo/r#…` | `demo/*.html` | A judge or a visitor without a wallet | the same sessions over `createSimulation` |
@@ -217,6 +218,26 @@ On `/requests` and `/r`, by the part `Settle` of section 8. Money waits when `pe
 - A link with the signature of the payer: "Who paid" stands above the state on BNB Chain, with "Signed by the payer", the refund address and the note; "Not signed by the payer", without the note; or "Could not check". The headline and the six checks are those of the plain link. "Copy the link" keeps the signature.
 - "Try to cheat": change the amount in this receipt and check it again; the page runs the same checks on the changed receipt and shows which one refuses it. For this one part a page has a second session.
 
+### `/live`
+
+What is read now and what was measured before stand side by side, and each says which it is: "Live, read 4 seconds ago" or "Measured 22 and 23 Dec 2026". A page of its own and not a part of `/`: the landing page asks no service and has no room left in its budget. Still pictures of the numbers were the other way: they would prove nothing.
+
+| Part | From | Says of itself |
+|---|---|---|
+| Newest block of Zcash and of BNB Chain | ZecBlock and the nodes of BNB Chain, every 15 seconds | when it was read |
+| ZEC on the bridge over a day | the supply of `zec.omft.near` at 13 blocks, two hours apart; the newest one again every minute | that it is everybody's, not ours |
+| Our four payments | `PAYMENTS` in `src/landing/facts.ts`, held against `evidence/` by a test | measured, on which days, and between wallets of our own |
+| How fast the bridge takes shielded ZEC | the points of `spikes/06-shielded-deposit-survey`, imported and not copied | measured, on which days, from payments of others |
+| Your browser checks our payments now | a receipt session for each, the next one two seconds after the one before at the latest | nothing before it is checked: amounts and times are answers of the services to this browser, and the verdicts are worked out in it |
+
+- A service that does not answer has its own sentence. Its last number stays, dimmed, with the time at which it was read. It is never shown as one of now.
+- The public node of NEAR answers 60 questions of one address in a minute (seen on 2026-12-28). A day takes 28 of them. After a refusal the page asks again in 20 seconds.
+- A receipt that nobody answered for is asked for again by its own session, and the head of the table says how many have no answer. One that a check refuses stays refused.
+- A hidden page asks nobody, also when it was opened in the background. A number older than two minutes is no longer called live.
+- A block that is too old for its chain is no answer: the service hangs behind.
+- Ivory is what everybody does, gold is a payment of ours. Every plot can be walked through with the arrow keys and has its numbers as a table.
+- No numbers of users or of volume: there are four payments, and the page says whose they are.
+
 ### What everyone can see
 
 The band under a sheet, on `/pay`, `/r` and the landing page. It takes the facts of `publicFactsOf` or of a receipt (`docs/SESSION.md` 5.8). What is public follows from what happened, never from whether this page could read it.
@@ -288,6 +309,7 @@ Who may be asked, by page. The browser enforces it, and the terms page prints it
 | `/new`, `/requests` | the four BNB Chain endpoints |
 | `/r` | those, the route, ZecBlock, Blockchair, ChainSafe |
 | `/pay` | those, and the NEAR endpoint for the look at the bridge |
+| `/live` | the same as `/pay`. It asks them as soon as it is opened |
 
 ## 6. Tests
 
@@ -355,6 +377,7 @@ scripts/
 drives/
   harness.ts        devSite(), distSite(folder?), inChrome(), shot(); VITE_CACHE=<folder> for whoever drives next to others
   look.ts           pictures of a page
+  live.ts           /live with the real services, at every width, with a finger and with the keyboard
   ground.ts, kit.ts what holds for every page, and for every part; path.ts for the picture
 ```
 

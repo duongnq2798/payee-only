@@ -82,7 +82,8 @@ async function pages(site: Site, open: Open): Promise<void> {
       if (!page.live) see(`${page.path} at ${view.width}: the same text after hydration`, await tab.innerText('#root'), before);
       await rest(200);
       see(`${page.path} at ${view.width}: it has started, and nothing says otherwise`, await tab.locator('#late').count(), 0);
-      see(`${page.path} at ${view.width}: no problem`, problems, []);
+      // One page asks its services as soon as it is there. Whom it may ask is seen in `asking`.
+      see(`${page.path} at ${view.width}: no problem`, page.name === 'live' ? problems.filter((p) => !p.startsWith('other host: ')) : problems, []);
       see(`${page.path} at ${view.width}: a browser may translate it, unless it has a session`, (await translated(tab)) > 0, !page.live);
       await tab.context().close();
     }

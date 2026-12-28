@@ -1,12 +1,12 @@
 # Text of the page `/terms`
 
-Draft 3, 2026-12-27. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
+Draft 4, 2026-12-28. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
 
 ---
 
 # Terms of use
 
-Version 2026-12-27
+Version 2026-12-28
 
 You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.
 
@@ -72,6 +72,8 @@ The site asks these services from your browser. Each of them sees your IP addres
 | Public nodes of BNB Chain: bnbchain.org, defibit.io, ninicoin.io, publicnode.com | Every page with a request | The address of the request and the payee |
 | A public node of NEAR: pocket.network | Before you pay, while a payment is on its way | That somebody asked whether the ZEC bridge moves. Nothing about your payment |
 | The host of this site | Always | Which page you open, not which request |
+
+The page with live data asks all of them when you open it: for the newest blocks, for the ZEC on the bridge and about four payments of our own. It asks nothing about you.
 
 Your wallet asks services of its own. Its maker says which.
 

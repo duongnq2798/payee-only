@@ -23,10 +23,10 @@ describe('the public explorers', () => {
 });
 
 describe('the navigation of a page', () => {
-  const real: PageName[] = ['new', 'requests', 'r'];
+  const real: PageName[] = ['new', 'requests', 'r', 'live'];
   test('real pages lead to real pages', () => {
     for (const { name } of PAGES.filter((p) => !p.simulated)) {
-      expect(navigationOf(name).map((i) => i.href), name).toEqual(['/new', '/requests', '/r']);
+      expect(navigationOf(name).map((i) => i.href), name).toEqual(['/new', '/requests', '/r', '/live']);
       expect(navigationOf(name).filter((i) => i.current).map((i) => i.href), name).toEqual(real.includes(name) ? [`/${name}`] : []);
     }
   });

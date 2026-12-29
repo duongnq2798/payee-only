@@ -180,6 +180,25 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
+  examples/testnet:
+    dependencies:
+      '@zecpay/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      viem:
+        specifier: 2.58.15
+        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      tsx:
+        specifier: 4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+
   packages/core:
     dependencies:
       '@grpc/grpc-js':

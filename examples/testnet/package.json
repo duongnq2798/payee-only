@@ -1,0 +1,23 @@
+{
+  "name": "@payeeonly/testnet",
+  "license": "MIT",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The contracts on BNB Smart Chain testnet: every rule as real transactions, and a command that checks them again.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "wallet": "tsx src/wallet.ts",
+    "run": "tsx src/run.ts",
+    "check": "tsx src/check.ts"
+  },
+  "dependencies": {
+    "@zecpay/core": "workspace:*",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  }
+}

@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 import { SCENES } from '../../src/pay/stages.ts';
 import { SHOWN, STATIC, screenOf } from '../../src/pay/states.tsx';
+import { SIMULATION } from '../../src/shared/simulation.ts';
 import { htmlOf, wordsIn, type Html } from '../kit/html.ts';
 
 /** SPEC section 2, and what DIRECTION section 2 replaces. */
@@ -55,6 +56,19 @@ test('what a service answered is folded', async () => {
   expect(await openly('unread')).toContain('BNB Chain could not be read');
   expect(await openly('unread')).not.toContain(chain.text);
   expect(htmlOf(screenOf(await SCENES.unread())).words).toContain(chain.text);
+});
+
+test('who has no wallet can try the simulation from the sheet, in a tab of its own, and reads that it does not pay this request', async () => {
+  for (const name of ['absent', 'absent-phone', 'absent-other-browser'] as const) {
+    const shown = name === 'absent' ? undefined : SHOWN[name];
+    const { html } = htmlOf(screenOf(await SCENES.absent(), shown));
+    const sheet = html.slice(html.indexOf('class="sheet-head'), html.indexOf('class="row action"'));
+    const way = new RegExp(`<a[^>]*href="${SIMULATION.href}"[^>]*>${SIMULATION.text}</a>`).exec(sheet)?.[0];
+    expect(way, name).toContain('data-kind="outline"');
+    expect(way, name).toContain('target="_blank"');
+    expect(wordsIn(sheet).replaceAll('\u00a0', ' '), name).toContain('It does not pay this request.');
+  }
+  expect(await openly('found')).not.toContain('It does not pay this request.');
 });
 
 test('ZEC that is not shielded: what the press does stands there before it, and also what everyone can see of it', async () => {

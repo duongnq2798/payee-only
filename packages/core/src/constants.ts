@@ -18,11 +18,12 @@ export const ZEC_DECIMALS = 8;
 export const ROUTE_BASE_URL = 'https://1click.chaindefuser.com';
 
 export const SANCTIONS_ORACLE: Address = getAddress('0x40C57923924B5c5c5455c48D93317139ADDaC8fb');
-export const CREATE2_DEPLOYER: Address = getAddress('0x4e59b44847b379578588920cA78FbF26c0B4956C');
+/** Marked as pure, like the salt below: whoever does not use them, as the web pages, does not load them. */
+export const CREATE2_DEPLOYER: Address = /* @__PURE__ */ getAddress('0x4e59b44847b379578588920cA78FbF26c0B4956C');
 /** The text whose keccak256 is the factory deployment salt (SPEC section 3). */
 export const FACTORY_DEPLOY_SALT_TEXT = 'invoice-factory.v1';
 /** keccak256("invoice-factory.v1"): the salt given to the deterministic deployer. A test compares it with contracts/deployments/predicted.json. */
-export const FACTORY_DEPLOY_SALT: Hex = keccak256(toBytes(FACTORY_DEPLOY_SALT_TEXT));
+export const FACTORY_DEPLOY_SALT: Hex = /* @__PURE__ */ keccak256(/* @__PURE__ */ toBytes(FACTORY_DEPLOY_SALT_TEXT));
 /** Multicall3: a batch of settles is an aggregate3 call with allowFailure set (SPEC section 5, rule 8). */
 export const MULTICALL3: Address = getAddress('0xcA11bde05977b3631167028862bE2a173976CA11');
 /** Default public RPC. It serves eth_call and eth_getBlockReceipts and refuses eth_getLogs. */

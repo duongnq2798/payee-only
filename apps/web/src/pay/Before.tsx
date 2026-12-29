@@ -1,7 +1,7 @@
 // The body before there is an exact amount, and where there will be none.
 import { type PaySnapshot, type RouteHealth } from '@payeeonly/session';
 import { inUsdt, moment, usdt, zec } from '../ground/format.ts';
-import { Button, Facts, Folded, Holding, Link } from '../kit/index.ts';
+import { Button, Facts, Folded, Holding } from '../kit/index.ts';
 import { SIMULATION } from '../shared/index.ts';
 import { NoticeOf } from './Above.tsx';
 import { Exchange, Small } from './texts.tsx';
@@ -60,23 +60,29 @@ export function Before({ snapshot: s, view }: { snapshot: PaySnapshot | null; vi
   );
 }
 
+/** It opens beside this page, so that the request stays open. */
+const ToSimulation = () => (
+  <Button kind="outline" href={SIMULATION.href} away>
+    {SIMULATION.text}
+  </Button>
+);
+
+/** Whoever has no wallet can still see how it goes: the simulation stands beside the way to the wallet. */
 export const Absent = ({ snapshot: s, link, browser }: { snapshot: PaySnapshot; link: Ok; browser: Browser }) => (
   <div className="grid gap-6">
     <Estimate route={s.route} amount={link.terms.amount} />
     <div className="grid justify-items-start gap-3 border-t border-line-sheet pt-4">
-      {browser.wallet ? (
-        <>
-          <p>Noir Wallet was not found in this browser. It is a Zcash wallet, an extension of Chrome made by others, and it pays from shielded ZEC.</p>
-          <Button kind="outline" onPress={() => window.location.reload()}>
-            I have installed it
-          </Button>
-        </>
-      ) : (
-        <>
-          <p className="font-medium">Open this link in Chrome on a computer.</p>
-          <p>Noir Wallet, which pays from shielded ZEC, is an extension of Chrome. This browser cannot have it.</p>
-        </>
+      {!browser.wallet && <p className="font-medium">Open this link in Chrome on a computer.</p>}
+      <p>{browser.wallet ? 'Noir Wallet was not found in this browser.' : 'This browser cannot have Noir Wallet.'} It is a Zcash wallet, an extension of Chrome made by others, and it pays from shielded ZEC.</p>
+      {browser.wallet && (
+        <Button kind="outline" onPress={() => window.location.reload()}>
+          I have installed it
+        </Button>
       )}
+    </div>
+    <div className="grid justify-items-start gap-3 border-t border-line-sheet pt-4">
+      <p>A simulation. It does not pay this request.</p>
+      <ToSimulation />
     </div>
   </div>
 );
@@ -102,11 +108,7 @@ export function Sentence({ snapshot: s, view }: { snapshot: PaySnapshot; view: V
   return (
     <div className="grid gap-6">
       <p className="text-lead">{why.text}</p>
-      {why.code === 'NO_FACTORY' && !s.simulated && (
-        <p>
-          <Link href={SIMULATION.href}>{SIMULATION.text}</Link>
-        </p>
-      )}
+      {why.code === 'NO_FACTORY' && !s.simulated && <ToSimulation />}
       {why.code === 'ALREADY_PAID' && invoice && (
         <div className="grid gap-3">
           <Facts

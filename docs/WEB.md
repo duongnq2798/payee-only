@@ -73,8 +73,8 @@ Above the body stand, in this order, those that are there: `earlier`, the text o
 | `chain: ok`, `invoice.status` is `part` | "12.00 of 48.50 USDT have arrived already. A payment from here is always for the whole amount, so the payee would get more than was asked for. Ask the payee before you pay." | unchanged |
 | `time: short` or `passed` | When it expires or expired, and why it is too late | "It is too late to pay this request" |
 | `wallet: looking` (up to 3 seconds) | | "Looking for Noir Wallet" |
-| `wallet: absent`, Chrome on a computer | What the wallet is; the amount in ZEC by the route's price list, called an estimate; "I have installed it", which loads the page again, because an extension does not reach a page that was open before | **Get Noir Wallet** |
-| `wallet: absent`, any other browser or a phone | The same estimate, and "Open this link in Chrome on a computer" | **Copy the link** (share sheet on a phone) |
+| `wallet: absent`, Chrome on a computer | What the wallet is; the amount in ZEC by the route's price list, called an estimate; "I have installed it", which loads the page again, because an extension does not reach a page that was open before; the way to the simulation, in a tab of its own, and that it does not pay this request | **Get Noir Wallet** |
+| `wallet: absent`, any other browser or a phone | The same estimate, "Open this link in Chrome on a computer", and the way to the simulation as above | **Copy the link** (share sheet on a phone) |
 | … `route.estimate` is null | In its place, `silent`: "The price list of the route cannot be read now". `pair-missing`: "The route does not exchange ZEC for USDT now". `answers`: nothing | unchanged |
 | `wallet: found` | The notice of the last try, if any | **Connect Noir Wallet** (`connect`) |
 | `wallet: connecting` | | **Connect Noir Wallet**, busy: "Answer in the wallet window" |

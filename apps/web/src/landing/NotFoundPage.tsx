@@ -1,3 +1,4 @@
+import { WatchDemo } from '../film/index.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Button, Strokes } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
@@ -5,7 +6,7 @@ import { PageFrame } from '../shared/PageFrame.tsx';
 import { WAYS_IN } from '../shared/simulation.ts';
 
 export const NotFoundPage = ({ name, band }: PageProps) => (
-  <PageFrame name={name} band={band}>
+  <PageFrame name={name} always={<WatchDemo />} band={band}>
     <div className="lost py-12 min-[60rem]:py-24">
       <Strokes />
       <h1 className="text-headline">There is no page at this address</h1>

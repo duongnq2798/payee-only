@@ -16,10 +16,10 @@ interface Answer {
   body: Buffer;
 }
 /** A request as it is written: `fetch` would clean the address before it is sent. */
-const ask = (origin: string, path: string, o: { method?: string; host?: string; gzip?: boolean } = {}): Promise<Answer> =>
+const ask = (origin: string, path: string, o: { method?: string; host?: string; gzip?: boolean; range?: string } = {}): Promise<Answer> =>
   new Promise((done, fail) => {
     const { port } = new URL(origin);
-    const req = request({ host: o.host ?? '127.0.0.1', port, path, method: o.method ?? 'GET', headers: o.gzip ? { 'accept-encoding': 'br, gzip' } : {} }, (res) => {
+    const req = request({ host: o.host ?? '127.0.0.1', port, path, method: o.method ?? 'GET', headers: { ...(o.gzip && { 'accept-encoding': 'br, gzip' }), ...(o.range && { range: o.range }) } }, (res) => {
       const parts: Buffer[] = [];
       res.on('data', (p: Buffer) => parts.push(p));
       res.on('end', () => done({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(parts) }));
@@ -69,6 +69,21 @@ describe('the built site is served as a static host does it', () => {
       expect([plain.headers['content-encoding'], plain.headers.vary]).toEqual([undefined, 'Accept-Encoding']);
       const font = await ask(origin, '/assets/chivo.woff2', { gzip: true });
       expect([font.headers['content-encoding'], font.body]).toEqual([undefined, small['assets/chivo.woff2']]);
+    }));
+
+  test('a film in the parts that a player asks for', () =>
+    withServer({ ...small, 'film.mp4': '0123456789' }, async (origin) => {
+      const whole = await ask(origin, '/film.mp4');
+      expect([whole.status, whole.headers['content-type'], whole.headers['accept-ranges'], whole.body.toString()]).toEqual([200, 'video/mp4', 'bytes', '0123456789']);
+      for (const [range, sent, at] of [['bytes=0-', '0123456789', '0-9'], ['bytes=2-4', '234', '2-4'], ['bytes=7-99', '789', '7-9'], ['bytes=-3', '789', '7-9'], ['bytes=9-9', '9', '9-9']] as const) {
+        const { status, headers, body } = await ask(origin, '/film.mp4', { range });
+        expect([status, headers['content-range'], headers['content-length'], body.toString()], range).toEqual([206, `bytes ${at}/10`, String(sent.length), sent]);
+      }
+      expect([(await ask(origin, '/film.mp4', { range: 'bytes=10-' })).status, (await ask(origin, '/film.mp4', { range: 'bytes=10-' })).headers['content-range']]).toEqual([416, 'bytes */10']);
+      for (const range of ['bytes=-', 'lines=1-2', 'bytes=0-1,4-5']) expect((await ask(origin, '/film.mp4', { range })).status, range).toBe(200);
+      // Text goes out whole, and so does the page for what is not there.
+      expect((await ask(origin, '/pay', { range: 'bytes=0-3' })).status).toBe(200);
+      expect((await ask(origin, '/no/such/film.mp4', { range: 'bytes=0-3' })).status).toBe(404);
     }));
 
   test('HEAD says what GET would send, and sends nothing', () =>

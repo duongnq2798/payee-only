@@ -1,6 +1,7 @@
 import type { BookSnapshot, Note } from '@payeeonly/session';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Hex } from 'viem';
+import { WatchDemo } from '../film/index.ts';
 import { copyText } from '../ground/copy.ts';
 import { DEPLOYED } from '../ground/deployment.ts';
 import type { PageProps } from '../ground/page.ts';
@@ -93,7 +94,7 @@ export function RequestsScreen({ name, band, beside, offer, book, now, chosen, s
   const { simulated } = pageOf(name);
   const low = band !== undefined;
   const page = (inside: ReactNode, high = true): ReactNode => (
-    <PageFrame name={name} band={band}>
+    <PageFrame name={name} always={<WatchDemo />} band={band}>
       <div className={`${GRID} ${high ? HIGH : ''}`}>
         {inside}
         {/* Not before the list: it would stand in its place, and be pushed away under a finger. */}

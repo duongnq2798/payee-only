@@ -1,6 +1,6 @@
 import { zecblockSource } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
-import { JURISDICTIONS_PAGE, NOIR_INSTALL_PAGE, REPOSITORY, ROUTE_STATUS_PAGE, bnbAddress, bnbSource, bnbTx, linkedOrigins, navigationOf, zcashTx } from '../../src/ground/links.ts';
+import { FILM_ELSEWHERE, JURISDICTIONS_PAGE, NOIR_INSTALL_PAGE, REPOSITORY, ROUTE_STATUS_PAGE, bnbAddress, bnbSource, bnbTx, linkedOrigins, navigationOf, zcashTx } from '../../src/ground/links.ts';
 import { PAGES, type PageName } from '../../src/pages.ts';
 
 describe('the public explorers', () => {
@@ -14,7 +14,7 @@ describe('the public explorers', () => {
     expect(bnbSource('0xcd')).toBe('https://repo.sourcify.dev/56/0xcd');
   });
   test('every address outside is https and its origin is in the list', () => {
-    for (const url of [bnbTx('0x'), bnbAddress('0x'), bnbSource('0x'), zcashTx(''), ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY]) {
+    for (const url of [bnbTx('0x'), bnbAddress('0x'), bnbSource('0x'), zcashTx(''), ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY, FILM_ELSEWHERE]) {
       if (url === null) continue;
       expect(url).toMatch(/^https:\/\//);
       expect(linkedOrigins()).toContain(new URL(url).origin);

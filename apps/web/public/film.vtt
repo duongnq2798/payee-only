@@ -1,0 +1,94 @@
+WEBVTT
+
+00:00.500 --> 00:05.498 line:0
+Ask for USDT, and get paid from shielded ZEC.
+
+00:06.150 --> 00:10.033 line:0
+Let's walk through the whole app, as a simulation.
+
+00:11.350 --> 00:15.465 line:0
+Type an amount, and watch the address change with it.
+
+00:16.950 --> 00:19.347 line:0
+Give the payer seven days.
+
+00:21.150 --> 00:26.566 line:0
+Fix the terms. From now on nobody can change them, not even the payee.
+
+00:26.616 --> 00:30.545 line:0
+Copy the link, and send it to whoever has to pay.
+
+00:31.216 --> 00:34.217 line:0
+Now let's open it, as the payer.
+
+00:36.466 --> 00:40.628 line:0
+The page says what to pay, and what everyone will see.
+
+00:41.066 --> 00:46.760 line:0
+Connect Noir Wallet, and approve. Connecting pays nothing.
+
+00:47.266 --> 00:51.613 line:0
+Accept the terms, and the exact amount appears.
+
+00:51.866 --> 00:57.978 line:0
+Is some of your ZEC not shielded yet? Shield it right here, and approve.
+
+00:58.266 --> 01:01.685 line:0
+Noir Wallet does it, and the page waits.
+
+01:02.566 --> 01:08.910 line:0
+Now pay. The wallet shows the same amount, and the same address, as the page.
+
+01:09.366 --> 01:12.970 line:0
+One approval, and the ZEC is on its way.
+
+01:13.566 --> 01:19.678 line:0
+It travels to BNB Chain, and you see every step. We cut the wait short here.
+
+01:19.728 --> 01:25.887 line:0
+Twenty-five USDT, exactly. No balance shown, and no history.
+
+01:25.937 --> 01:32.003 line:0
+A shielded payment names no sender. But the payer can still prove it.
+
+01:32.053 --> 01:34.821 line:0
+Add a note, like an order number.
+
+01:35.853 --> 01:42.430 line:0
+Sign the receipt, and approve. It sends nothing, and it costs nothing.
+
+01:42.480 --> 01:46.688 line:0
+Copy the signed link, and give it to whoever asks.
+
+01:47.930 --> 01:52.231 line:0
+Anyone can check it, without a wallet or an account.
+
+01:53.130 --> 01:55.991 line:0
+Paste the link, and press check.
+
+01:59.730 --> 02:05.981 line:0
+Signed by the payer, for order forty-seven. One step is left.
+
+02:06.031 --> 02:12.375 line:0
+Settle to the payee, and approve. Anyone can. Only the payee gets the money.
+
+02:13.231 --> 02:15.907 line:0
+Paid on time, from shielded funds.
+
+02:17.831 --> 02:20.925 line:0
+Six checks. And all six pass.
+
+02:23.681 --> 02:29.375 line:0
+So let's cheat. Ten times the amount, and the same six checks.
+
+02:30.681 --> 02:37.304 line:0
+Not verifiable. The receipt says two-fifty. The record says twenty-five.
+
+02:37.804 --> 02:44.009 line:0
+And this one is real. Paid on mainnet, between our own wallets.
+
+02:44.604 --> 02:50.159 line:0
+The same six checks, now on public data. Paid on time.
+
+02:51.109 --> 02:57.593 line:0
+That is Payee Only. The payment is public. The payer's funds stay shielded.

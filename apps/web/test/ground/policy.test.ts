@@ -33,6 +33,7 @@ describe.each(PAGES)('$path', (page) => {
       'style-src': expect.stringMatching(/^'self' 'sha256-[\w+/]{43}='$/),
       'font-src': "'self'",
       'img-src': "'self'",
+      'media-src': "'self'",
       'connect-src': MAY_ASK[page.name].join(' ') || "'none'",
       'base-uri': "'none'",
       'form-action': "'none'",

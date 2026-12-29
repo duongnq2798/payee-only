@@ -9,6 +9,7 @@
 @import './receipt.css';
 @import './payee.css';
 @import './live.css';
+@import './film.css';
 
 @theme static {
   --color-*: initial;

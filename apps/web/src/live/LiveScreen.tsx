@@ -1,4 +1,5 @@
 import type { ReceiptSnapshot } from '@payeeonly/session';
+import { WatchDemo } from '../film/index.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Holding } from '../kit/index.ts';
 import { PageFrame } from '../shared/index.ts';
@@ -26,7 +27,7 @@ const Newest = ({ chain, who, like, reading, now }: { chain: string; who: string
 );
 
 export const LiveScreen = ({ name, pulse, receipts, now }: LiveScreenProps) => (
-  <PageFrame name={name}>
+  <PageFrame name={name} always={<WatchDemo />}>
     <div className="live">
       <header className="live-head">
         <div>

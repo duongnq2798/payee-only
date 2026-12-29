@@ -8,11 +8,13 @@ export interface FootItem {
   away?: boolean;
 }
 
-interface FrameProps {
+export interface FrameProps {
   /** Where the logo leads. */
   home: string;
   navigation: readonly NavigationItem[];
-  /** One button at the right of the head. */
+  /** Stands in the head at every width, before the menu. It moves itself to the right. */
+  always?: ReactNode;
+  /** One button at the right of the head, where there is room for it. */
   action?: ReactNode;
   /** Over everything, always in view, and nothing closes it: the band of the simulation. */
   band?: ReactNode;
@@ -61,7 +63,7 @@ function Skip() {
 
 /** What every page has around it. On a narrow window the navigation opens from the word "Menu": the browser's own popover,
  *  which needs no script. */
-export function Frame({ home, navigation, action, band, foot, note, bleed, children }: FrameProps) {
+export function Frame({ home, navigation, always, action, band, foot, note, bleed, children }: FrameProps) {
   const menu = useId();
   return (
     <div className="frame">
@@ -75,6 +77,7 @@ export function Frame({ home, navigation, action, band, foot, note, bleed, child
         <nav aria-label="Main" className="frame-links">
           <Items items={navigation} />
         </nav>
+        {always}
         {action && <div className="frame-action">{action}</div>}
         <button type="button" className="frame-menu" popoverTarget={menu}>
           Menu

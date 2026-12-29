@@ -25,6 +25,8 @@ const TYPES: Readonly<Record<string, string>> = {
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
+  '.vtt': 'text/vtt; charset=utf-8',
 };
 /** Files that a host compresses. The others are compressed already. */
 const isText = (type: string): boolean => /charset|svg/.test(type);
@@ -49,6 +51,15 @@ function answersOf(site: Site): Map<string, Answer> {
   return answers;
 }
 
+/** The bytes a player asks for when somebody jumps in a film: from and to, or null when the file does not reach there. Undefined without a wish. */
+function partOf(range: string | undefined, length: number): [from: number, to: number] | null | undefined {
+  const asked = /^bytes=(\d*)-(\d*)$/.exec(range ?? '');
+  if (!asked || (asked[1] === '' && asked[2] === '')) return undefined;
+  const from = asked[1] === '' ? Math.max(0, length - Number(asked[2])) : Number(asked[1]);
+  const to = asked[1] === '' || asked[2] === '' ? length - 1 : Math.min(length - 1, Number(asked[2]));
+  return from <= to ? [from, to] : null;
+}
+
 function handlerOf(site: Site): RequestListener {
   const answers = answersOf(site);
   const missing = answers.get('/404') as Answer;
@@ -60,8 +71,12 @@ function handlerOf(site: Site): RequestListener {
     // The rule for /assets lets a browser keep a file for a year. A file that is missing for a moment must not be missing that long.
     const { body, gzip, headers } = known ?? { ...missing, headers: { ...headersFor(address, rules), 'Cache-Control': 'no-store', 'Content-Type': TYPES['.html'] as string } };
     const packed = gzip !== null && /\bgzip\b/.test(String(req.headers['accept-encoding']));
-    const sent = packed ? gzip : body;
-    res.writeHead(known ? 200 : 404, { ...headers, ...(gzip ? { Vary: 'Accept-Encoding' } : {}), ...(packed ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': sent.length });
+    // What is not compressed can be had in parts, as every host gives it. Safari plays no film without that.
+    const part = known && !gzip ? partOf(req.headers.range, body.length) : undefined;
+    if (part === null) return void res.writeHead(416, { 'Content-Range': `bytes */${body.length}` }).end();
+    const sent = packed ? gzip : part ? body.subarray(part[0], part[1] + 1) : body;
+    const parts = known && !gzip ? { 'Accept-Ranges': 'bytes', ...(part ? { 'Content-Range': `bytes ${part[0]}-${part[1]}/${body.length}` } : {}) } : {};
+    res.writeHead(part ? 206 : known ? 200 : 404, { ...headers, ...parts, ...(gzip ? { Vary: 'Accept-Encoding' } : {}), ...(packed ? { 'Content-Encoding': 'gzip' } : {}), 'Content-Length': sent.length });
     res.end(req.method === 'HEAD' ? undefined : sent);
   };
 }

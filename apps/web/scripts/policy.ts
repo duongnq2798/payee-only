@@ -16,6 +16,8 @@ export function policyOf(page: PageInfo): string {
     `style-src 'self' ${FADE_ONLY}`,
     "font-src 'self'",
     "img-src 'self'",
+    // The film of the app and its words. It lies on this site: nobody else learns who watches it.
+    "media-src 'self'",
     `connect-src ${services.length > 0 ? services.join(' ') : "'none'"}`,
     "base-uri 'none'",
     "form-action 'none'",

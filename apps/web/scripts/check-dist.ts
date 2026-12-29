@@ -116,7 +116,7 @@ export const links: Rule = (site) => {
  * The example on / is the whole receipt check, and it is loaded only when somebody presses.
  */
 export const budgetOf = (page: PageInfo): { first: number; all: number } =>
-  page.name === 'index' ? { first: 120, all: 230 } : page.simulated ? { first: 270, all: 275 } : { first: 220, all: 220 };
+  page.name === 'index' ? { first: 120, all: 232 } : page.simulated ? { first: 270, all: 275 } : { first: 220, all: 220 };
 
 export const budget: Rule = onEveryPage((page, site) => {
   const size = sizesOf(site, page);
@@ -227,7 +227,7 @@ const LIBRARY_TEXTS: readonly string[] = ['<anonymous>', ' (<anonymous>)', 'Ambi
 
 export const words: Rule = (site) =>
   [...site.keys()].flatMap((file) => {
-    if (file.endsWith('.woff2')) return [];
+    if (/\.(woff2|jpg|mp4)$/.test(file)) return [];
     // A document is read twice: as a person reads it, and with the descriptions and names that stand in its tags.
     const texts = file.endsWith('.js') ? (moduleOf(site, file)?.texts ?? []).filter((t) => !LIBRARY_TEXTS.includes(t)) : [textOf(site, file), proseOf(textOf(site, file))];
     const found = new Set(texts.flatMap((t) => FORBIDDEN.exec(t)?.[0] ?? []));

@@ -1,0 +1,316 @@
+/* The button that opens the film, and the film over the page. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* An ivory slab with the play sign, cut at the angle of the two strokes. Under a pointer it runs across the whole button, and
+     each letter turns dark in the moment the slab comes under it: the words are drawn as the difference to what they stand on. */
+  .watch {
+    --slab: 2.875rem;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-block-size: var(--spacing-11);
+    overflow: clip;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-field);
+    padding-inline-end: var(--spacing-4);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    margin-inline-start: auto;
+    transition: transform 100ms var(--ease-move);
+
+    ~ :is(.frame-action, .frame-menu) {
+      margin-inline-start: 0;
+    }
+    /* The first request stands in the text of that page as well. */
+    ~ .frame-action {
+      @media (width < 78rem) {
+        display: none;
+      }
+    }
+    > :not(.watch-slab) {
+      mix-blend-mode: difference;
+    }
+    &:active {
+      transform: scale(0.98);
+    }
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-ink);
+      }
+      &:hover > .watch-slab {
+        transform: translateX(0) skewX(-21.8deg);
+      }
+    }
+    &:focus-visible > .watch-slab {
+      transform: translateX(0) skewX(-21.8deg);
+    }
+  }
+  /* 21.8 degrees off the upright, as the strokes: 15 up for 6 to the right. Longer than the button on both sides, by what the
+     slant takes away. */
+  .watch-slab {
+    position: absolute;
+    inset: 0 -1rem;
+    background: var(--color-ink);
+    transform: translateX(calc(-100% + var(--slab) + 0.5rem)) skewX(-21.8deg);
+    transition: transform 240ms var(--ease-move);
+  }
+  .watch-play {
+    flex: none;
+    inline-size: 0.75rem;
+    block-size: 0.875rem;
+    margin-inline: 0.875rem 1.625rem;
+  }
+  .watch-time {
+    margin-inline-start: var(--spacing-3);
+    color: var(--color-ink-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-mark);
+    font-weight: var(--font-weight-normal);
+  }
+  @media (max-width: 59.99rem) {
+    .watch-time {
+      display: none;
+    }
+  }
+  /* On a phone one word is left, and on a very narrow one the sign alone. */
+  @media (max-width: 39.99rem) {
+    .frame-head:has(> .watch) {
+      column-gap: var(--spacing-3);
+    }
+    .watch-verb {
+      display: none;
+    }
+    .watch-noun {
+      text-transform: capitalize;
+    }
+  }
+  @media (max-width: 21.99rem) {
+    .watch {
+      padding-inline-end: 0;
+    }
+    .watch-words {
+      display: none;
+    }
+    .watch-play {
+      margin-inline: 1rem;
+    }
+    .watch-slab {
+      transform: none;
+    }
+  }
+
+  html:has(.film[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+  .film {
+    /* As wide as the film can be with everything around it in the window. In a low window it stays large, and the rest scrolls. */
+    --around: 15.5rem;
+    inline-size: min(100% - 2 * var(--spacing-4), 72rem, max(40rem, (100dvh - var(--around)) * 16 / 9));
+    max-inline-size: none;
+    max-block-size: 100dvh;
+    margin: auto;
+    border-radius: var(--radius-sheet);
+    background: var(--color-sheet);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-float);
+    overscroll-behavior: contain;
+
+    &::backdrop {
+      background: color-mix(in srgb, var(--color-ground) 88%, transparent);
+    }
+    &[open] {
+      animation: film-in 360ms var(--ease-move);
+
+      &::backdrop {
+        animation: film-behind 240ms var(--ease-move);
+      }
+    }
+  }
+  .film-head,
+  .film-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3) var(--spacing-6);
+    padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) var(--spacing-6);
+  }
+  .film-head > h2 {
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+    font-weight: var(--font-weight-medium);
+  }
+  .film-screen {
+    position: relative;
+    background: var(--color-ground);
+
+    > video {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      aspect-ratio: 16 / 9;
+
+      &[data-failed] {
+        visibility: hidden;
+      }
+
+      &:focus-visible {
+        border-radius: 0;
+        outline-offset: -2px;
+      }
+    }
+  }
+  .film-failed {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    padding: var(--spacing-6);
+    background: var(--color-ground);
+    text-align: center;
+  }
+  .film-parts {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--spacing-1);
+    padding: var(--spacing-1) var(--spacing-6) 0;
+  }
+  .film-part {
+    display: grid;
+    align-content: start;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: var(--spacing-11);
+    padding-block-end: var(--spacing-2);
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-weight: var(--font-weight-medium);
+    text-align: start;
+    cursor: pointer;
+
+    &[aria-current],
+    &:hover {
+      color: var(--color-ink);
+    }
+    /* What of the part has been shown. */
+    > progress {
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2px;
+      margin-block-end: var(--spacing-3);
+      border: 0;
+      background: var(--color-line-sheet);
+
+      &::-webkit-progress-bar {
+        background: var(--color-line-sheet);
+      }
+      &::-webkit-progress-value {
+        background: var(--color-ink);
+      }
+      &::-moz-progress-bar {
+        background: var(--color-ink);
+      }
+    }
+  }
+  .film-at {
+    font-family: var(--font-mono);
+    font-size: var(--text-mark);
+    line-height: var(--text-mark--line-height);
+    font-weight: var(--font-weight-normal);
+  }
+  .film-foot {
+    padding-block-end: var(--spacing-4);
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+
+    > .button {
+      flex: none;
+      color: var(--color-ink);
+    }
+  }
+  /* The parts one under the other, each with its time at the left. */
+  @media (max-width: 47.99rem) {
+    .film-head,
+    .film-foot {
+      padding-inline-start: var(--spacing-4);
+    }
+    .film-parts {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 0 var(--spacing-4);
+    }
+    .film-part {
+      grid-template-columns: 3rem minmax(0, 1fr);
+      align-items: center;
+      align-content: center;
+      padding-block: 0 var(--spacing-3);
+
+      > progress {
+        grid-column: 1 / -1;
+        margin-block-end: var(--spacing-3);
+      }
+    }
+    .film-foot {
+      flex-wrap: wrap;
+      padding-inline-end: var(--spacing-4);
+    }
+  }
+}
+
+@keyframes film-in {
+  from {
+    clip-path: polygon(0 0, 0 0, -40vh 100%, -40vh 100%);
+  }
+  to {
+    clip-path: polygon(0 0, calc(100% + 40vh) 0, 100% 100%, -40vh 100%);
+  }
+}
+@keyframes film-behind {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The rule for all elements in parts.css does not reach a backdrop. */
+@media (prefers-reduced-motion: reduce) {
+  .film::backdrop {
+    animation: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .watch-slab {
+    display: none;
+  }
+  .film {
+    border: 1px solid CanvasText;
+  }
+  .film-part[aria-current] > :last-child {
+    text-decoration: underline 2px;
+  }
+  .film-part > progress {
+    forced-color-adjust: none;
+    background: GrayText;
+
+    &::-webkit-progress-bar {
+      background: GrayText;
+    }
+    &::-webkit-progress-value {
+      background: CanvasText;
+    }
+    &::-moz-progress-bar {
+      background: CanvasText;
+    }
+  }
+}
+@media print {
+  .watch,
+  .film {
+    display: none;
+  }
+}

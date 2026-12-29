@@ -1,4 +1,5 @@
 import { TERMS_VERSION } from '@payeeonly/session';
+import { WatchDemo } from '../film/index.ts';
 import { JURISDICTIONS_PAGE } from '../ground/links.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Link } from '../kit/link.tsx';
@@ -57,7 +58,7 @@ const Services = () => (
 
 /** A column of text, and beside it the list of its sections, which stays in view while somebody reads. */
 export const TermsPage = ({ name, band }: PageProps) => (
-  <PageFrame name={name} band={band}>
+  <PageFrame name={name} always={<WatchDemo />} band={band}>
     <div className="grid gap-x-12 gap-y-8 min-[60rem]:grid-cols-[16rem_minmax(0,1fr)]">
       <div className="min-[60rem]:col-start-2">
         <h1 className="text-headline">Terms of use</h1>

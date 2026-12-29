@@ -111,6 +111,33 @@ Before our own first payment we measured the route on other people's. In 24 hour
 
 <sub>22 and 23 December 2026. Counted once more for 27 and 28 December: 312 of 313, half within 73 seconds. [How we counted, and how to repeat it](spikes/06-shielded-deposit-survey/README.md), [the points](spikes/06-shielded-deposit-survey/evidence/points-2026-12-22.json). We kept two digits of each amount and the seconds, nothing else.</sub>
 
+### The rules, tried on a public testnet
+
+On 29 December 2026 we sent 1,122 transactions to BNB Smart Chain testnet: 47 cases, each with its expected end written down before, and 500 bills with amounts and payments drawn from a seed. All of them ended as expected. 30 calls had to be refused. We sent those too, so the refusals are on the chain.
+
+[![Left: the 122 transactions of the 47 cases as marks in eight groups, 30 of them crosses for calls that the contracts refused. Right: the 500 drawn bills as points, asked amount against paid amount. 304 were paid exactly and lie on a line, 91 were paid too much and lie above it, 105 too little and lie below it](docs/diagrams/testnet-run.svg)](evidence/testnet/README.md)
+
+| Try this | What the contract does | On testnet |
+|---|---|---|
+| Pay the exact amount | All of it reaches the payee, and the bill is recorded as paid | [settled](https://testnet.bscscan.com/tx/0xcf6426d1526bbaf96cd41afa9f804daeaaffd11fe3b5a6331dd525dcdd2d8f4a) |
+| Settle with another payee | Refused. The money stays at the address of the bill | [refused](https://testnet.bscscan.com/tx/0xd3b073f363e2fbdecc312f6ebf61587d277963914bdc627dda16800e893ccb9b) |
+| Take the money out past the factory | Refused | [refused](https://testnet.bscscan.com/tx/0xdd01c7bcecbc9d659ff624d2b3afbbd5c2e2ec17b84d594b1ce2beb929f01657) |
+| Pay with a token that calls back while it is moved | Both calls from inside are stopped. The other bill keeps its money | [settled](https://testnet.bscscan.com/tx/0x41fbef7f90b56a7ed79f2288e44639eb621c8ab83ce9d31aa2f591e0a9922fcf) |
+| Settle twenty bills at once, one of them unpaid | The nineteen paid ones are settled in one transaction | [settled](https://testnet.bscscan.com/tx/0x00c4d59e34372b2afed31bb67d9ec84ee439f701ce698a9506dcce9601355b03) |
+| Take the item with one base unit missing | Refused. With the last unit paid, the buyer has it | [refused](https://testnet.bscscan.com/tx/0x570edeeeec618c81c840d102bad9940a1408a769dabc8ce5f512f348d81f325b), then [handed over](https://testnet.bscscan.com/tx/0x882beb520723b40059d9bad0022be2229318dc8b5915e33a7d86fdc73b6e6138) |
+
+The [factory on testnet](https://testnet.bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) has the same address and the same code as on mainnet. The tokens are test tokens without value, and no ZEC is involved: the payments from shielded ZEC are the four on mainnet above.
+
+[All 47 cases and 500 bills, with every transaction](evidence/testnet/README.md). To check them again without a wallet or a key ([how it works](examples/testnet/README.md)):
+
+```sh
+pnpm install
+pnpm --filter @zecpay/core build
+pnpm --filter @payeeonly/testnet run check
+```
+
+It asks a public node and compares 3,972 facts in about half a minute.
+
 ### What else can be checked
 
 | What | Fact | Where |
@@ -279,8 +306,9 @@ apps/
 examples/
   storefront/         A shop server that holds no key
   locked-sale/        A contract that hands over an NFT once it is paid
+  testnet/            The rules as real transactions on testnet, and the check of them
 docs/                 Guides, specification, diagrams
-evidence/             What the verifier said about each real payment
+evidence/             What the verifier said about each real payment; the run on testnet
 spikes/               Small experiments made before building, with their results
 ```
 

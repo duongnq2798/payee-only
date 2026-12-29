@@ -36,6 +36,12 @@ await each(sent, async ({ tx, done, label }) => {
   must(r !== null && (r.status === 'success') === done, `${label}: ${tx} should ${done ? 'succeed' : 'be refused'}, and is ${r?.status ?? 'not found'}`);
 });
 
+// Every contract of the run: did the transaction of the record make it at this address?
+await each(Object.entries(run.contracts).filter(([name]) => name !== 'InvoiceFactory'), async ([name, c]) => {
+  const r = c.tx ? await node.getTransactionReceipt({ hash: c.tx }).catch(() => null) : null;
+  must(r?.status === 'success' && !!r.contractAddress && same(r.contractAddress, c.address), `${name}: ${c.tx} did not make a contract at ${c.address}`);
+});
+
 // Every bill: the address follows from the words, the contract's record says what the case says, and the events add up to it.
 const settled = parseEventLogs({ abi: FACTORY_ABI, eventName: 'InvoiceSettled', logs: [...receipts.values()].flatMap((r) => r.logs) }).filter((l) => same(l.address, FACTORY));
 async function bill(b: Bill, total: bigint, count: bigint, status: (typeof STATUS)[number], label: string): Promise<void> {

@@ -12,6 +12,7 @@ The pictures of the [readme](../../README.md) and of [ARCHITECTURE.md](../ARCHIT
 | `receipt-checks.svg` | Who is asked for a receipt, six checks, the verdicts |
 | `component-architecture.svg` | Which module imports which |
 | `deployment-architecture.svg` | From source to what runs |
+| `testnet-run.svg` | Every case and every bill of the [run on testnet](../../evidence/testnet/README.md), drawn from its record |
 
 Do not edit an SVG by hand. Each has a file of the same name in `src/`, where every box and line stands with its position:
 

@@ -54,6 +54,10 @@ The record does not say who paid. Deliver once per id, to a recipient you stored
 - **Accepting another chain or another factory.** The same address can exist on a test network, and anyone can deploy a contract that answers "paid". Check chain 56 and pin the factory address in your own code.
 - **Comparing only the id.** An id says nothing about the token, the payee or the amount behind it. Build the terms yourself and compute the id from them.
 
+## See the rules at work: [testnet](testnet/README.md)
+
+47 cases and 500 bills as real transactions on BNB Smart Chain testnet, with the refused calls among them, and a command that checks them again.
+
 ## State of the project
 
 The contract is on BNB Chain mainnet at `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`. It is tested and not audited. The page that opens a pay link is [payeeonly.vercel.app](https://payeeonly.vercel.app); its source is in [apps/web](../apps/web).

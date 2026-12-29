@@ -274,7 +274,7 @@ async function openSale(b: Bench, t: { expiry?: bigint } = {}): Promise<{ bill: 
 }
 const handOver = (b: Bench, t: Bill, expected = 'done', what = 'hand over') => b.send(what, 'stranger', { to: b.at('LockedSale'), data: call(SALE, 'handOver', [t.invoiceId]) }, expected);
 const owner = async (b: Bench, item: `0x${string}`, who: `0x${string}`, what: string) => b.check(what, who, await retry(() => b.read(item, 'OneItem', 'ownerOf', [1n]), (v) => v === who));
-add('No money, no item. Paid: the buyer has it, in the same transaction', async (b) => {
+add('No money, no item. Once it is paid, one transaction moves the money to the seller and the item to the buyer', async (b) => {
   const { bill, item } = await openSale(b);
   await handOver(b, bill, 'NotPaidYet', 'hand over before the payment');
   await b.pay(bill, 100n * UNIT - 1n, 'pay one base unit too little');

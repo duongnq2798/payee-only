@@ -73,7 +73,7 @@ const Fact = ({ name, wide, children }: { name: string; wide?: boolean; children
 );
 
 export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetPayment[] }) => (
-  <Section id="evidence" className="stacked" title="What is proven today" lead={<p className="text-body">As of 28 December 2026.</p>}>
+  <Section id="evidence" className="stacked" title="What is proven today" lead={<p className="text-body">As of 29 December 2026.</p>}>
     <dl className="evidence">
       <Fact name="Contract on BNB Chain">
         <Large>{DEPLOYED === null ? 'Not there yet' : 'Tested, not audited'}</Large>

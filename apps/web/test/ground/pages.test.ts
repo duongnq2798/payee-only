@@ -1,7 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { documentOf, firstFonts } from '../../scripts/document.ts';
+import { SHARED_PICTURE, documentOf, firstFonts } from '../../scripts/document.ts';
 import { tagsOf } from '../../scripts/built.ts';
 import { policyOf } from '../../scripts/policy.ts';
 import { PAGES, entryOf, pageOf } from '../../src/pages.ts';
@@ -60,6 +60,14 @@ describe('a document', () => {
   });
   test('asks for its font, its styles and its modules', () => {
     expect(tags.flatMap((t) => (t.name === 'link' ? [`${t.attributes.get('rel')} ${t.attributes.get('href')}`] : []))).toEqual(['icon /favicon.svg', 'preload /assets/f.woff2', 'stylesheet /assets/c.css', 'modulepreload /assets/m.js']);
+  });
+  test('says what other sites show beside a link to it, and not another address', () => {
+    const shared = new Map(tags.flatMap(({ attributes: a }) => (/^(og|twitter):/.test(a.get('property') ?? a.get('name') ?? '') ? [[a.get('property') ?? a.get('name'), a.get('content')]] : [])));
+    expect(shared.get('og:title')).toBe('A &lt;b&gt; &amp; &quot;c&quot;');
+    expect(shared.get('twitter:card')).toBe('summary_large_image');
+    expect(shared.has('og:url')).toBe(false);
+    expect(shared.get('og:image')).toBe(`https://payeeonly.vercel.app${SHARED_PICTURE}`);
+    expect(existsSync(new URL(`../../public${SHARED_PICTURE}`, import.meta.url))).toBe(true);
   });
   test('is kept out of search engines unless the page says otherwise', () => {
     expect(html).toContain('<meta name="robots" content="noindex">');

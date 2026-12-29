@@ -1,6 +1,13 @@
-# Gate G1 evidence
+# Evidence of the first two real payments
 
-Files written by the local gate page (`apps/gate`) and its verify script.
+Both on mainnet, 1.50 USDT each, paid from shielded ZEC in Noir Wallet, between our own wallets. The verifier says "Paid on time from shielded funds" for both.
+
+| Date (UTC) | From shielded ZEC | On chain | Result of the check |
+|---|---|---|---|
+| 25 Dec 2026 | 0.00190857 | [sent](https://zecblock.com/tx/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b) · [delivered](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) · [settled](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) | [verify-1c3a19d8….json](verify-1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b.json) |
+| 26 Dec 2026 | 0.00187803 | [sent](https://zecblock.com/tx/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) · [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) · [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) | [verify-f1fb86d4….json](verify-f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133.json) |
+
+Our own test page (`apps/gate`, called "gate G1" in the code) asked for these payments and wrote a log of every step. The rest of this page describes those logs.
 
 ## File names
 

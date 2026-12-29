@@ -238,6 +238,17 @@ const switchOn = async (page: Page, title: string): Promise<void> => {
 
 /** Each switch by its place on the page, and the sentence of the product that it is there for. */
 const SWITCHES: Record<string, { title: string; play: (page: Page) => Promise<RegExp> }> = {
+  transparent: {
+    title: 'The ZEC is not shielded yet',
+    async play(page) {
+      await connect(page);
+      await mouse.press(page, 'Shield your ZEC first');
+      await question(page, 'Shield your ZEC?');
+      await mouse.press(page, 'Approve');
+      await canPay(page);
+      return /Pay from shielded ZEC/;
+    },
+  },
   price: {
     title: 'The price moves',
     async play(page) {

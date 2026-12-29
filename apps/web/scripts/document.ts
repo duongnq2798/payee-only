@@ -23,6 +23,11 @@ export interface DocumentParts {
  */
 export const FADE = '@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}';
 
+/** Where the app is public. Only the picture beside a shared link needs it: other sites fetch it by its full address. */
+const PUBLIC = 'https://payeeonly.vercel.app';
+/** 1200 by 630, in public/. */
+export const SHARED_PICTURE = '/share.jpg';
+
 export const escapeHtml = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 /**
@@ -43,6 +48,16 @@ export function documentOf(o: DocumentParts): string {
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(page.description)}">`,
+    // No og:url: it would stand in for the shared link, and the terms of a request and a receipt are behind its #.
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Payee Only">',
+    `<meta property="og:title" content="${escapeHtml(page.title)}">`,
+    `<meta property="og:description" content="${escapeHtml(page.description)}">`,
+    `<meta property="og:image" content="${PUBLIC}${SHARED_PICTURE}">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    '<meta property="og:image:alt" content="Paid. Prove it.">',
+    '<meta name="twitter:card" content="summary_large_image">',
     page.indexed ? '' : '<meta name="robots" content="noindex">',
     '<meta name="referrer" content="no-referrer">',
     '<meta name="color-scheme" content="dark">',

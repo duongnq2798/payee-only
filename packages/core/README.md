@@ -14,8 +14,8 @@ synthetic quote and stores nothing: `LIVE=1 pnpm exec vitest run test/live.test.
 BNB Chain RPC, ZecBlock, the ChainSafe proxy, lightwalletd). The Blockchair check also needs `LIVE_BLOCKCHAIR=1`.
 
 Factory and vault implementation addresses always come from the caller (the pinned deployment file
-`contracts/deployments/predicted.json`), never from a link. The link decoders and the quote functions require them.
-The tests read that file too.
+`contracts/deployments/56.json`), never from a link. The link decoders and the quote functions require them.
+The tests read `predicted.json`, which holds the same addresses.
 
 If your code was written against the previous version, read "Migration from the previous version" at the end first;
 its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what SPEC draft 5 changed.

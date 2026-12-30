@@ -5,6 +5,7 @@
 //   wrong     terms that are not right, and the refusal to try
 //   changed   the instrument of the hero: each term changed and put back, by mouse and by keyboard, in a place that never moves
 //   motion    with reduced motion the path ends the same, and nothing moves for longer than a moment
+//   alive     the picture of the hero goes on by itself, and stands when it is stopped, not seen, covered, or not wanted
 //   steady    the sheet and its button stand still through the example, and nothing on the page shifts
 //   axe       no finding of axe-core on any state at 390 and at 1440
 //   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
@@ -297,6 +298,96 @@ const PARTS: Parts = {
     await actionOf(page).click();
     await comesTo(page, CHECKED);
     see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async alive(open) {
+    const [GOES, STANDS] = [[false, true, true], [false, false, false]];
+    /** Which of its three canvases change within half a second: what never does, the blocks, the light. */
+    const moves = (page: Page): Promise<boolean[]> =>
+      page.evaluate(async () => {
+        const all = [...document.querySelectorAll<HTMLCanvasElement>('.hero-path > canvas')];
+        const look = (): string[] => all.map((c) => c.toDataURL());
+        const before = look();
+        await new Promise((done) => setTimeout(done, 500));
+        const after = look();
+        return before.map((picture, i) => picture !== after[i]);
+      });
+    /** It has some seconds to come to that: a computer may be busy with something else. */
+    const comes = async (page: Page, what: string, wanted: boolean[]): Promise<void> => {
+      let now = await moves(page);
+      for (let i = 0; i < 8 && String(now) !== String(wanted); i++) now = await moves(page);
+      see(what, now, wanted);
+    };
+    /** Counts how often each canvas is drawn anew. `slow`: the third one needs so many ms for it. */
+    const count = (slow: number): string =>
+      `window.drawn = [0, 0, 0]; { const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) {
+        const i = [...document.querySelectorAll('.hero-path > canvas')].indexOf(this.canvas); if (i >= 0) window.drawn[i]++;
+        if (i === 2) for (const end = performance.now() + ${slow}; performance.now() < end; );
+        return clear.apply(this, a); }; }`;
+    const drawn = (page: Page, ms: number): Promise<number[]> =>
+      page.evaluate(async (time) => {
+        const counts = (window as unknown as { drawn: number[] }).drawn;
+        const [before, began] = [[...counts], performance.now()];
+        await new Promise((done) => setTimeout(done, time));
+        return counts.map((n, i) => ((n - (before[i] as number)) * 1000) / (performance.now() - began));
+      }, ms);
+    for (const view of viewsOf([NARROW, PHONE, TABLET, { width: 1024, height: 768 }, DESKTOP])) {
+      const { page, problems } = await open('/terms', view);
+      await page.addInitScript(count(0));
+      await page.goto(new URL('/', page.url()).href);
+      const button = (name: string): Locator => page.getByRole('button', { name, exact: true });
+      await page.waitForSelector('.hero-path[data-drawn]');
+      await comes(page, 'it goes on by itself', GOES);
+      // By then the light has come in, which the picture draws by itself, at the pace of the screen.
+      await page.waitForTimeout(3000);
+      const rate = await drawn(page, 2000);
+      see(`about thirty pictures a second at most: ${rate.map(Math.round).join(', ')}`, rate[0] === 0 && rate.slice(1).every((n) => n > 0 && n < 34), true);
+      const box = await button('Pause the picture').boundingBox();
+      see('the button is large enough', !!box && box.width >= 44 && box.height >= 44, true);
+      const under = await page.evaluate(() => {
+        const b = document.querySelector('.hero-stop > button')?.getBoundingClientRect() as DOMRect;
+        return [...document.querySelectorAll<HTMLElement>('.hero .path-label[data-shown], .hero [data-clear]:not(.hero-stop > *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.x < b.right && b.x < r.right && r.y < b.bottom && b.y < r.bottom; }).map((e) => e.innerText);
+      });
+      see('it stands over no text', under, []);
+      const sign = (): Promise<number | undefined> => page.locator('.hero-stop svg').boundingBox().then((b) => b?.x);
+      const place = await sign();
+      await button('Pause the picture').click();
+      await comes(page, 'it is stopped', STANDS);
+      see('its sign keeps its place', await sign(), place);
+      see('the focus stays on the button', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Play the picture');
+      const before = await page.evaluate(() => [...(window as unknown as { drawn: number[] }).drawn]);
+      await instrumentOf(page).getByRole('button', { name: /^Payee .*Change its last/ }).click();
+      await page.waitForTimeout(1500);
+      const answered = await page.evaluate((was) => (window as unknown as { drawn: number[] }).drawn.map((n, i) => n - (was[i] as number)), before);
+      see(`a changed term still moves its block: ${answered.join(', ')}`, answered.slice(1).every((n) => n > 3), true);
+      await comes(page, 'and then it stands again', STANDS);
+      await page.setViewportSize({ width: view.width - 20, height: view.height });
+      await page.waitForTimeout(200);
+      see('it is drawn anew for another size, and stands', [await page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('.hero-path > canvas')].every((c) => c.width === Math.round((c.parentElement as HTMLElement).clientWidth * Math.min(2, devicePixelRatio)))), await moves(page)], [true, STANDS]);
+      await button('Play the picture').press('Enter');
+      await comes(page, 'it goes on by keyboard', GOES);
+      await page.locator('.watch').click();
+      await page.waitForSelector('dialog[open]');
+      await comes(page, 'it stands under the film', STANDS);
+      await page.keyboard.press('Escape');
+      await comes(page, 'it goes on after the film', GOES);
+      await page.evaluate(() => window.scrollTo(0, 4000));
+      await comes(page, 'out of sight it stands', STANDS);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await comes(page, 'back in sight it goes on', GOES);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await comes(page, 'whoever wants less motion has none', STANDS);
+      see('and no button', await page.locator('.hero-stop').isVisible(), false);
+      see('the console', problems, []);
+      await page.context().close();
+    }
+    const { page } = await open('/terms', PHONE);
+    await page.addInitScript(count(30));
+    await page.goto(new URL('/', page.url()).href);
+    await page.waitForSelector('.hero-path[data-drawn]');
+    await page.waitForTimeout(5000);
+    await comes(page, 'where the stream takes too long it stands, and the blocks go on', [false, true, false]);
     await page.context().close();
   },
 

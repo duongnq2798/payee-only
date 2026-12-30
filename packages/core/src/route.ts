@@ -1,6 +1,6 @@
 // The cross-chain route (NEAR Intents 1Click API): client, quote request builder, response validation. Browser-safe.
 // Compliance (SPEC section 8): public swaps only, refundTo is the payer's own transparent address, no appFees, no proxy.
-import { formatUnits, isAddress, zeroAddress, type Address } from 'viem';
+import { isAddress, zeroAddress, type Address } from 'viem';
 import {
   ASSET_ID_ZEC,
   MAX_ZATOSHI,
@@ -17,8 +17,10 @@ import { RouteError, TermsError, errorText, own, remoteText } from './errors.js'
 import { invoiceAddress as deriveInvoiceAddress } from './invoice.js';
 import { validateTerms, type Terms, type TermsOptions } from './terms.js';
 import { isMainnetTransparentAddress } from './zcash/address.js';
+import { formatZatoshi } from './zatoshi.js';
 
 export { RouteError } from './errors.js';
+export { formatZatoshi } from './zatoshi.js';
 
 export type RouteState = (typeof ROUTE_STATES)[number];
 
@@ -325,15 +327,6 @@ export interface ValidatedQuote {
   amountInFormatted: string;
   /** The quote's own deadline (ISO time), null when the response carries none (indicative quotes). */
   quoteDeadline: string | null;
-}
-
-/**
- * The ZEC amount string for the wallet, made locally from the integer amount: up to 8 decimals, no trailing zeros,
- * no exponent ("4321005" zatoshi gives "0.04321005"). Never pass the route's own formatted string to a wallet.
- */
-export function formatZatoshi(zatoshi: bigint): string {
-  if (typeof zatoshi !== 'bigint' || zatoshi < 0n) throw new RouteError('BAD_INPUT', 'zatoshi must be a non-negative bigint');
-  return formatUnits(zatoshi, ZEC_DECIMALS);
 }
 
 /**

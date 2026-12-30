@@ -15,7 +15,10 @@ export interface PaymentPathProps extends PathState {
   /** Another word under the name of a gate, at most about 24 letters. */
   words?: Partial<Record<GateId, string>>;
   className?: string;
+  /** Something that moves along with the picture, from its beginning. It lets go when the picture ends. Always the same function. */
+  along?: Along;
 }
+type Along = (host: HTMLElement, picture: Picture) => void;
 
 function Label({ id, name, word, state }: { id: LabelId; name: string; word?: string | undefined; state?: string | undefined }) {
   return (
@@ -47,12 +50,14 @@ function Labels({ words, ...state }: PathState & { words?: PaymentPathProps['wor
 }
 
 /** The place, and the picture in it. The pool alone has no state and only the canvas that never changes. */
-function Place({ view, className = '', state, words, run = false, children }: { view: View; className?: string | undefined; state?: PathState; words?: PaymentPathProps['words']; run?: boolean | undefined; children?: ReactNode }) {
+function Place({ view, className = '', state, words, run = false, along, children }: { view: View; along?: Along | undefined; className?: string | undefined; state?: PathState; words?: PaymentPathProps['words']; run?: boolean | undefined; children?: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
   const picture = useRef<Picture>(null);
   useLayoutEffect(() => {
-    const one = (picture.current = pictureIn(place.current as HTMLDivElement, view));
-    return one.end;
+    const host = place.current as HTMLDivElement;
+    const one = (picture.current = pictureIn(host, view));
+    along?.(host, one);
+    return () => one.end();
   }, [view]);
   // After the one above: the first state comes when the picture is there. What it depends on is one text: a caller may make
   // its objects anew on every render.
@@ -69,10 +74,10 @@ function Place({ view, className = '', state, words, run = false, children }: { 
   );
 }
 
-export function PaymentPath({ view, run, words, className, checks, reach, ended, address, paidTo }: PaymentPathProps) {
+export function PaymentPath({ view, run, words, className, along, checks, reach, ended, address, paidTo }: PaymentPathProps) {
   const state: PathState = { checks, reach, ended, address, paidTo };
   return (
-    <Place view={view} className={className} state={state} words={words} run={run}>
+    <Place view={view} className={className} state={state} words={words} run={run} along={along}>
       <p className="sr-only">{sentenceOf(state)}</p>
       <Labels {...state} words={words} />
     </Place>

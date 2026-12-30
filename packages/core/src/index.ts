@@ -4,7 +4,8 @@ export * from './terms.js';
 export * from './invoice.js';
 // route.ts also holds checkQuoteAgainstAddress, nowMsOf and parseIsoTime for its own use and for the tests. They are
 // not part of the package: an application validates a quote with validateQuoteResponse, which derives the invoice address.
-export { QuoteValidationError, RouteClient, RouteError, buildQuoteRequest, formatZatoshi, parseStatusResponse, readRouteHashes, validateQuoteResponse } from './route.js';
+export { QuoteValidationError, RouteClient, RouteError, buildQuoteRequest, parseStatusResponse, readRouteHashes, validateQuoteResponse } from './route.js';
+export { formatZatoshi } from './zatoshi.js';
 export type {
   BuildQuoteInput, QuoteContext, QuoteProblem, QuoteRequest, QuoteResponse, RouteClientOptions, RouteHashListName, RouteHashes, RouteState, RouteToken, StatusResponse, TxDetails,
   ValidatedQuote,

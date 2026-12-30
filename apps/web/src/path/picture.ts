@@ -16,9 +16,11 @@ export interface Picture {
   /** Shows a state. The first one stands at once, or with `run` the light runs up to it as soon as the picture is seen. */
   show(state: PathState, run: boolean): void;
   end(): void;
+  /** What it stands in just now, for what moves along with it (alive.ts). Null: not made yet. */
+  now(): readonly [camera: Camera | null, scene: Scene | null, light: Moving | null, ratio: number, inks: Inks];
 }
 
-const fill = (canvas: HTMLCanvasElement, camera: Camera, ratio: number): CanvasRenderingContext2D | null => {
+export const fill = (canvas: HTMLCanvasElement, camera: Camera, ratio: number): CanvasRenderingContext2D | null => {
   const [w, h] = [round(camera.width * ratio), round(camera.height * ratio)];
   // Setting a size clears it and takes new memory.
   if (canvas.width !== w) canvas.width = w;
@@ -163,6 +165,7 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
       hang(host, camera, scene);
       if (!waits) go(ANSWER);
     },
+    now: () => [camera, scene, light, ratio, inks],
     end() {
       camera = null;
       sizes.disconnect();

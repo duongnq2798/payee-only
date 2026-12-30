@@ -77,8 +77,8 @@ async function pages(site: Site, open: Open): Promise<void> {
       const { page: tab, problems } = await open(addressOf(page.path), view);
       await hydrated(tab);
       see(`${page.path} at ${view.width}: the title`, await tab.title(), page.title);
-      // The names in the picture are put in their places by its script, and hidden until then.
-      await tab.evaluate(() => document.querySelectorAll<HTMLElement>('.path-label').forEach((e) => (e.style.visibility = 'hidden')));
+      // The names in the picture are put in their places by its script, and hidden until then. So is the button that stops it.
+      await tab.evaluate(() => document.querySelectorAll<HTMLElement>('.path-label, .hero-stop').forEach((e) => (e.style.visibility = 'hidden')));
       if (!page.live) see(`${page.path} at ${view.width}: the same text after hydration`, await tab.innerText('#root'), before);
       await rest(200);
       see(`${page.path} at ${view.width}: it has started, and nothing says otherwise`, await tab.locator('#late').count(), 0);

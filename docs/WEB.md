@@ -283,6 +283,7 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 - Text that came with a link (the reference) is shown in the machine voice, never as a link or as markup.
 - "Not audited" and the state of the deployment stand where somebody commits money: at the main action of `/new` and `/pay`, once (`Standing`, section 8). Whoever only arrives learns the state of the deployment in one line: under the ways in on `/`, on the empty `/requests`, and at the example of `/r`.
 - Colour is never the only carrier of a state. Keyboard path and focus are visible. A state change is announced once in a polite live region, in the word at the head of the sheet; a clock is not announced. The wallet step moves the focus to its text and brings it to the top of the window.
+- Only the picture of the landing page moves by itself (`src/path/alive.ts`). It has a button that stops it, and it stands out of sight and under the film. In the app a picture moves only when the payment does.
 - Reduced motion: nothing moves, every end state is reached at once.
 - On paper: a receipt is one page, on A4 also without margins and on Letter, and at most two across; black on white, with every address and the Zcash transaction id whole, and without buttons. What is only for the screen ("Try to cheat", what is folded, the navigation) is not printed.
 - Texts: `docs/SESSION.md` section 10.
@@ -360,7 +361,7 @@ src/ground/
   late.css          the lines for a page whose script does not start
   deployment.ts     DEPLOYMENT, DEPLOYED (from contracts/deployments/56.json, before that predicted.json, at build time)
   links.ts          every address the app links to, inside and outside; navigationOf(page). REPOSITORY is null until the repository is public
-src/path/           <PaymentPath>: the picture of a payment, on a canvas; model.ts holds the scene, stills/ what stands there without a script
+src/path/           <PaymentPath>: the picture of a payment, on a canvas; model.ts holds the scene, alive.ts what goes on by itself on / alone, stills/ what stands there without a script
 src/example/        makeRequest, payRequest, settleRequests: examples made by the sessions over a simulated world
 src/demo/world.ts   demoWorld(): simulatedWorld() with wallets that ask; useStage(): the stage they stand on, with what they ask now
 scripts/

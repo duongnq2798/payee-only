@@ -53,6 +53,56 @@
       height: 13.5rem;
     }
   }
+  /* The way to stop the picture stands in its upper corner, over it, and takes no room. */
+  .hero-stop {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    block-size: 0;
+    justify-content: flex-end;
+    pointer-events: none;
+
+    > button {
+      display: flex;
+      block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+      gap: var(--spacing-2);
+      align-items: center;
+      justify-content: flex-end;
+      /* A block may come up behind it (see .path-word in path.css). */
+      color: color-mix(in srgb, var(--color-ink) 84%, var(--color-ground));
+      font-size: var(--text-small);
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    > button:hover {
+      color: var(--color-ink);
+    }
+    svg {
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+    }
+    /* As wide as the longer of its words: the sign keeps its place. */
+    span {
+      min-inline-size: 2.75em;
+    }
+    /* Beside the small picture the sign is enough. The button has its name. */
+    @media (width < 40rem) {
+      span {
+        display: none;
+      }
+    }
+    /* What stands above it here would cover the ring of its focus. */
+    @media (width >= 60rem) {
+      > button {
+        margin-block-start: var(--spacing-1);
+      }
+    }
+    /* Nothing moves: nothing to stop. It keeps its box, so the names in the picture stand where they do for everybody. */
+    @media (prefers-reduced-motion: reduce) or (scripting: none) {
+      visibility: hidden;
+    }
+  }
   .hero-instrument {
     position: relative;
     z-index: 1;
@@ -85,6 +135,11 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) 29.5rem;
       align-items: end;
+    }
+    .hero-stop {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      align-self: start;
     }
     .hero > .hero-path {
       grid-row: 2;
@@ -1076,6 +1131,7 @@
 
   @media print {
     .hero-path,
+    .hero-stop,
     .points,
     .gate {
       display: none;

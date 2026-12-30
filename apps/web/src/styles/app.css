@@ -10,6 +10,7 @@
 @import './payee.css';
 @import './live.css';
 @import './film.css';
+@import './foot.css';
 
 @theme static {
   --color-*: initial;
@@ -129,8 +130,15 @@
     /* Otherwise the type draws the 0x of an address, with a digit behind it, as a sign of multiplication. */
     font-variant-ligatures: no-contextual;
     background: var(--color-ground);
-    /* What a sticky band covers is not where a link or the focus should end. */
-    scroll-padding-top: 5rem;
+    /* What stays at the top of the window covers no place where a link or the focus ends: the head, or the band of the
+       simulation, or in a wide window both. */
+    scroll-padding-top: 5.5rem;
+
+    @media (width >= 60rem) {
+      &:has(.frame-band ~ .frame-head > .watch) {
+        scroll-padding-top: 9rem;
+      }
+    }
   }
 
   body {

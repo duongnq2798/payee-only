@@ -78,7 +78,7 @@ function Buttons() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-4">
-        <Button>Fix the terms</Button>
+        <Button>Create the request</Button>
         <Button kind="outline">Check again</Button>
         <Button kind="gold">Settle to the payee</Button>
         <Button kind="text">Not now</Button>

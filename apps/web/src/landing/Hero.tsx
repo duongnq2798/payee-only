@@ -4,7 +4,7 @@ import { PaymentPath } from '../path/index.ts';
 import { WAYS_IN } from '../shared/simulation.ts';
 import { cheatView, type CheatSnapshot } from './cheat.ts';
 import { Instrument } from './Instrument.tsx';
-import { Kept, Written } from './Kept.tsx';
+import { Kept, Written } from '../shared/Kept.tsx';
 import { RealPayment } from './RealPayment.tsx';
 import type { CheatActions } from './useCheat.ts';
 

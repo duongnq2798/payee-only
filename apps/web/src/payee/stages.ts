@@ -64,7 +64,7 @@ export function form({ typed, said = [], lastPayee, real }: Stage = {}, at = wor
   };
 }
 
-/** One press on "Fix the terms", with what the simulated BNB Chain answers. */
+/** One press on "Create the request", with what the simulated BNB Chain answers. */
 export async function pressed(stage: Stage = {}, { fault, keeps = true, salt }: { fault?: SimulatedFault; keeps?: boolean; salt?: () => Hex } = {}): Promise<NewSnapshot> {
   const at = world(stage.real);
   if (fault) at.control.set(fault);

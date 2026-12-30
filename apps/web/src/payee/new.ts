@@ -168,11 +168,11 @@ export function newView(s: NewSnapshot): NewView {
     standing: simulated ? null : absent ? 'above' : 'action',
     action: {
       at: 'fix',
-      label: refused !== null && AGAIN.includes(refused.code) ? 'Try again' : 'Fix the terms',
+      label: refused !== null && AGAIN.includes(refused.code) ? 'Try again' : 'Create the request',
       busy: step.at === 'checking',
       off: absent,
     },
-    note: 'Then nobody can change them, not even you.',
+    note: 'Then nobody can change its terms, not even you.',
     notice: refused && { ...(REFUSED[refused.code] ?? { mark: 'refused', word: 'Refused' }), text: refused.text },
     created: null,
   };

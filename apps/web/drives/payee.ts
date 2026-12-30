@@ -278,7 +278,8 @@ const PARTS: Parts = {
       };
       see('the end of the sheet further down', (await ends(1500))[1], 700 - 24);
       see('the end of the sheet still further down', (await ends(900))[1], 700 - 24);
-      see('its beginning on the way up', (await ends(-700))[0], 64);
+      // Under the band and the head, which stay in view.
+      see('its beginning on the way up', (await ends(-700))[0], 136);
       await page.context().close();
     }
     for (const view of viewsOf([NARROW, PHONE, TABLET, DESKTOP])) {

@@ -1506,6 +1506,34 @@
     gap: 0 var(--spacing-6);
     min-block-size: var(--spacing-16);
     border-block-end: 1px solid var(--color-line);
+
+    /* It stays in view, so that every way is one press away, also at the end of a long page. Not beside a payment, and not in a
+       low window. With the band of the simulation a narrow window has no room for both. */
+    &:has(> .watch) {
+      @media screen and (height >= 30rem) {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--color-ground);
+      }
+    }
+    .frame-band ~ &:has(> .watch) {
+      @media (width < 60rem) {
+        position: static;
+      }
+      /* Under the band: two lines, or one. */
+      @media (width >= 60rem) {
+        inset-block-start: 3.75rem;
+      }
+      @media (width >= 64rem) {
+        inset-block-start: 2.25rem;
+      }
+    }
+  }
+  /* What stays in view is never hidden under the head. Without this the page moves at every press of the Tab key in it, because
+     of its own scroll-padding (app.css). */
+  :is(.frame-head, .frame-band) :is(a, button) {
+    scroll-margin-block-start: -9rem;
   }
   .logo {
     display: flex;
@@ -1550,6 +1578,18 @@
   .frame-action {
     display: none;
     margin-inline-start: auto;
+
+    > .button {
+      letter-spacing: normal;
+      font-size: var(--text-small);
+      line-height: var(--text-small--line-height);
+    }
+    span span {
+      @media (width < 78rem) {
+        position: absolute;
+        clip-path: inset(50%);
+      }
+    }
   }
   .frame-menu {
     min-block-size: var(--spacing-11);
@@ -1564,8 +1604,19 @@
   }
   @media (min-width: 60rem) {
     .frame-head {
-      gap: var(--spacing-12);
+      gap: var(--spacing-6);
       min-block-size: 4.5rem;
+
+      @media (min-width: 78rem) {
+        column-gap: var(--spacing-12);
+      }
+      > .watch ~ .frame-action {
+        margin-inline-start: calc(-1 * var(--spacing-3));
+
+        @media (min-width: 78rem) {
+          margin-inline-start: calc(-1 * var(--spacing-8));
+        }
+      }
     }
     .frame-links,
     .frame-action {
@@ -1582,6 +1633,11 @@
     inset: 0 0 auto;
     inline-size: 100%;
     max-inline-size: none;
+    /* In a low window its end is reached by scrolling it, and not the page behind it. */
+    max-block-size: calc(100dvh - 4rem);
+    max-block-size: stretch;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--color-field);
     color: var(--color-ink);
     box-shadow: var(--shadow-float);
@@ -1644,33 +1700,13 @@
     }
   }
   .frame-foot {
+    position: relative;
+    overflow: clip;
     border-block-start: 1px solid var(--color-line);
-    padding-block: var(--spacing-8);
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
     color: var(--color-ink-2);
 
-    @media (min-width: 60rem) {
-      display: flex;
-      flex-direction: row-reverse;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--spacing-12);
-    }
-    > ul {
-      display: flex;
-      flex: none;
-      flex-wrap: wrap;
-      gap: 0 var(--spacing-6);
-    }
-    > p {
-      max-inline-size: 38rem;
-      margin-block-start: var(--spacing-3);
-
-      @media (min-width: 60rem) {
-        margin: 0;
-      }
-    }
     a {
       display: grid;
       align-content: center;
@@ -1811,7 +1847,7 @@
   .frame-action,
   .frame-menu,
   .frame-band :is(nav, a, button),
-  .frame-foot > ul {
+  .frame-foot :is(ul, nav) {
     display: none;
   }
   .slip,

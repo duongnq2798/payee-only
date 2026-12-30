@@ -1,8 +1,7 @@
-import { WatchDemo } from '../film/index.ts';
 import type { PageProps } from '../ground/page.ts';
-import { Button } from '../kit/button.tsx';
+// Before the frame: in another order the build cuts the script of this page in two, and it weighs more.
+import { aroundOf } from '../shared/head.tsx';
 import { PageFrame } from '../shared/PageFrame.tsx';
-import { WAYS_IN } from '../shared/simulation.ts';
 import { Adds } from './Adds.tsx';
 import type { CheatSnapshot } from './cheat.ts';
 import { Close } from './Close.tsx';
@@ -10,7 +9,7 @@ import { Developers } from './Developers.tsx';
 import { Evidence } from './Evidence.tsx';
 import { Example } from './Example.tsx';
 import { Hero } from './Hero.tsx';
-import { Kept, Written } from './Kept.tsx';
+import { Kept, Written } from '../shared/Kept.tsx';
 import { Questions } from './Questions.tsx';
 import { Refusals } from './Refusals.tsx';
 import type { RunSnapshot } from './run.ts';
@@ -29,12 +28,7 @@ export const LandingScreen = ({ name, band, cheat, run }: LandingScreenProps) =>
     name={name}
     band={band}
     bleed
-    always={<WatchDemo />}
-    action={
-      <Button kind="outline" href={WAYS_IN[0].href}>
-        {WAYS_IN[0].text}
-      </Button>
-    }
+    {...aroundOf(name)}
   >
     <Hero {...cheat} />
     <Example {...run} />

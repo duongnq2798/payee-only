@@ -17,27 +17,27 @@ const action = ({ action: a }: NewView): string => (a.at === 'copy' ? 'Copy the 
 const address = ({ address: a }: NewView): string => (a.at === 'missing' ? a.text : a.at);
 const problems = ({ fields }: NewView): string[] => FIELDS.filter((f) => fields[f].problem !== null);
 
-const ABSENT = 'Fix the terms, off';
+const ABSENT = 'Create the request, off';
 const BOTH = 'It appears here as soon as the amount and your wallet are right.';
 const ROWS: Array<[name: string, action: string, address: string, notice: string | null, standing: NewView['standing']]> = [
-  ['new-static', 'Fix the terms', BOTH, null, null],
-  ['new-empty', 'Fix the terms', BOTH, null, null],
-  ['new-last-wallet', 'Fix the terms', 'It appears here as soon as the amount is right.', null, null],
-  ['new-half', 'Fix the terms', 'It appears here as soon as your wallet is right.', null, null],
-  ['new-filled', 'Fix the terms', 'computed', null, null],
-  ['new-too-early', 'Fix the terms', BOTH, null, null],
-  ['new-wrong', 'Fix the terms', 'It appears here as soon as the reference, the amount, your wallet and the expiry are right.', null, null],
-  ['new-one-case', 'Fix the terms', 'computed', null, null],
-  ['new-checking', 'Fix the terms, busy', 'computed', null, null],
-  ['new-flagged', 'Fix the terms', 'computed', 'Refused', null],
-  ['new-no-contract', 'Fix the terms', 'computed', 'Refused', null],
+  ['new-static', 'Create the request', BOTH, null, null],
+  ['new-empty', 'Create the request', BOTH, null, null],
+  ['new-last-wallet', 'Create the request', 'It appears here as soon as the amount is right.', null, null],
+  ['new-half', 'Create the request', 'It appears here as soon as your wallet is right.', null, null],
+  ['new-filled', 'Create the request', 'computed', null, null],
+  ['new-too-early', 'Create the request', BOTH, null, null],
+  ['new-wrong', 'Create the request', 'It appears here as soon as the reference, the amount, your wallet and the expiry are right.', null, null],
+  ['new-one-case', 'Create the request', 'computed', null, null],
+  ['new-checking', 'Create the request, busy', 'computed', null, null],
+  ['new-flagged', 'Create the request', 'computed', 'Refused', null],
+  ['new-no-contract', 'Create the request', 'computed', 'Refused', null],
   ['new-unread', 'Try again', 'computed', 'Could not check', null],
   ['new-no-link', 'Try again', 'computed', 'Failed', null],
   ['new-created', 'Copy the link', 'in-use', null, null],
   ['new-created-not-kept', 'Copy the link', 'in-use', 'Not in your list', null],
   ['new-not-deployed', ABSENT, BOTH, null, 'above'],
   ['new-not-deployed-filled', ABSENT, 'computed', null, 'above'],
-  ['new-deployed', 'Fix the terms', 'computed', null, 'action'],
+  ['new-deployed', 'Create the request', 'computed', null, 'action'],
   ['new-deployed-created', 'Copy the link', 'in-use', null, null],
 ];
 

@@ -1,4 +1,5 @@
 import { Button } from '../kit/index.ts';
+import { Crossed } from '../shared/Crossed.tsx';
 import { WAYS_IN } from '../shared/simulation.ts';
 
 /** Bills of Exchange Act 1882, section 81A (docs/SPEC.md section 16). */
@@ -18,12 +19,6 @@ export const Close = () => (
         </Button>
       </p>
     </div>
-    <svg className="close-strokes" viewBox="0 0 30 26" aria-hidden="true">
-      {/* Longer than the picture: its edges cut the strokes flat. */}
-      <path d="M.7 28 12.7-2M16.3 28 28.3-2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <text transform="translate(14.5 13) rotate(-68.2)" textAnchor="middle" dy="0.33em" fontSize="3.4" fill="currentColor">
-        payee only
-      </text>
-    </svg>
+    <Crossed className="close-strokes" />
   </section>
 );

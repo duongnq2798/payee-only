@@ -1,9 +1,9 @@
 import type { ReceiptSnapshot } from '@payeeonly/session';
 import type { ReactNode } from 'react';
-import { WatchDemo } from '../film/index.ts';
 import { useAnnounce } from '../ground/announce.tsx';
 import type { PageProps } from '../ground/page.ts';
 import { PageFrame, settlesHere, type Settling } from '../shared/index.ts';
+import { aroundOf } from '../shared/head.tsx';
 import { PasteSheet, type PasteSheetProps } from './PasteSheet.tsx';
 import { ReceiptSheet } from './ReceiptSheet.tsx';
 import { receiptView, settlesOf } from './view.ts';
@@ -30,7 +30,7 @@ export function ReceiptScreen({ name, band, beside, offer, receipt, paste, last,
   const isRunning = receipt?.check.at === 'running';
   useAnnounce(paste || !receipt || isRunning || receipt.check.at === 'idle' ? null : (view.verdict?.headline ?? null));
   return (
-    <PageFrame name={name} always={<WatchDemo />} band={band}>
+    <PageFrame name={name} {...aroundOf(name)} band={band}>
       {paste ? (
         <PasteSheet {...paste} simulated={name.startsWith('demo/')} beside={beside} offer={offer} />
       ) : (

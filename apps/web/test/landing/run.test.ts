@@ -15,10 +15,10 @@ const of = (name: string): RunSnapshot => {
 
 // name, title, state, the button, what it does, its kind, and its word while it is busy
 const TABLE: ReadonlyArray<[string, string, string | null, string, string, string, string | null]> = [
-  ['request', 'New request', null, 'Fix the terms', 'fix', 'gold', null],
-  ['request-typed', 'New request', null, 'Fix the terms', 'fix', 'gold', null],
-  ['request-loading', 'New request', null, 'Fix the terms', 'fix', 'gold', 'Checking'],
-  ['request-wrong', 'New request', null, 'Fix the terms', 'fix', 'gold', null],
+  ['request', 'New request', null, 'Create the request', 'fix', 'gold', null],
+  ['request-typed', 'New request', null, 'Create the request', 'fix', 'gold', null],
+  ['request-loading', 'New request', null, 'Create the request', 'fix', 'gold', 'Checking'],
+  ['request-wrong', 'New request', null, 'Create the request', 'fix', 'gold', null],
   ['request-fixed', 'Request', 'Terms fixed', 'Pay from shielded ZEC', 'pay', 'gold', null],
   ['payment-loading', 'Request', null, 'Pay from shielded ZEC', 'pay', 'gold', null],
   ['payment-ready', 'Request', null, 'Pay from shielded ZEC', 'pay', 'gold', null],

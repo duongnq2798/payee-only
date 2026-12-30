@@ -17,11 +17,14 @@ function Kit() {
       ]}
       action={<Button href="/new">Request a payment</Button>}
       {...(simulated && { band: 'Simulation. No wallet, no money, no network.' })}
-      foot={[
-        { href: '/terms', text: 'Terms of use' },
-        { href: '#source', text: 'Source code' },
-      ]}
-      note="An open source project of one developer. Not audited."
+      more={[{ href: '/terms', text: 'Terms of use' }]}
+      foot={
+        <ul>
+          <li>
+            <a href="/terms">Terms of use</a>
+          </li>
+        </ul>
+      }
     >
       <h1 className="text-headline">Kit</h1>
       <div className="mt-8 grid items-start gap-6 xl:grid-cols-2" id="new">

@@ -18,7 +18,7 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 
 **Then the whole path, simulated.** No wallet, no money: [payeeonly.vercel.app](https://payeeonly.vercel.app). Or [run it yourself](../README.md#run-it); that opens the form of step 1 directly. [This film](https://youtu.be/CtShNQ03FH4) (2:59) shows every press of it, then the real receipt.
 
-1. **The payee asks.** Press "Try it without a wallet". The form holds an example. Press "Fix the terms", then "See what the payer sees".
+1. **The payee asks.** Press "Try it without a wallet". The form holds an example. Press "Create the request", then "See what the payer sees".
 2. **The payer pays.** Press "Connect Noir Wallet" and "Approve". Tick "I accept the terms of use". Press "Pay from shielded ZEC" and "Approve". Time then runs faster by itself.
 3. **Anyone checks.** Press "Anyone checks" at the top, "Settle to the payee", "Approve". Six checks pass.
 4. **Cheat.** Press "Try to cheat", then "Ten times the amount". The changed receipt has another address. The page says "Not verifiable" and names the check that refused it.
@@ -27,7 +27,7 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 
 **Or pay yourself, for real.** You need Noir Wallet with a little shielded ZEC, and a wallet on BNB Chain with a little BNB, for example MetaMask.
 
-1. Open [New request](https://payeeonly.vercel.app/new). Type a reference, 1.50 and your own address on BNB Chain, press "Fix the terms", then "Copy the link", and open it in a new tab.
+1. Open [New request](https://payeeonly.vercel.app/new). Type a reference, 1.50 and your own address on BNB Chain, press "Create the request", then "Copy the link", and open it in a new tab.
 2. Connect Noir Wallet, read what becomes public, accept the terms of use, press "Pay from shielded ZEC" and approve. Allow 8 to 15 minutes. In our four payments the USDT arrived less than 3 minutes after the Zcash block.
 3. Press "Settle to the payee". The 1.50 USDT is in your wallet, and you have a receipt of your own to check. It costs you the fees of the route and of the two networks.
 

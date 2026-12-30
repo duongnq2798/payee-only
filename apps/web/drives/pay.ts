@@ -65,7 +65,7 @@ const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => /^(Pa
 async function arrive(open: Open, view: View = DESKTOP): Promise<{ page: Page; problems: string[] }> {
   // The page without a link makes one and loads itself anew, so the link comes from the page of the payee.
   const opened = await open('/demo/new', view);
-  await button(opened.page, 'Fix the terms').click();
+  await button(opened.page, 'Create the request').click();
   const link = await opened.page.getByRole('link', { name: 'See what the payer sees' }).evaluate((a) => (a as HTMLAnchorElement).href);
   await opened.page.goto(link);
   await stands(opened.page, 'Connect Noir Wallet');

@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, type FormEvent } from 'react';
 import { LIMITS } from '@payeeonly/session';
-import { WatchDemo } from '../film/index.ts';
 import { copyText } from '../ground/copy.ts';
 import { DEPLOYMENT } from '../ground/deployment.ts';
 import { usdt } from '../ground/format.ts';
@@ -9,6 +8,7 @@ import { Action, Address, Button, Code, Copy, Face, Field, Fields, InPlace, Mark
 import { pathOf } from '../pages.ts';
 import { PaymentPath } from '../path/index.ts';
 import { PageFrame, Standing } from '../shared/index.ts';
+import { aroundOf } from '../shared/head.tsx';
 import { LinkText } from './LinkText.tsx';
 import { BUSY, DAYS, newView, type FieldName, type NewSnapshot, type NewView } from './new.ts';
 
@@ -46,7 +46,7 @@ const Next = () => (
 
 /** The first is the longer one: its room is kept. */
 const WHERE = {
-  computed: 'In use once the terms are fixed. Money sent to it before that could never be moved.',
+  computed: 'In use once the request is created. Money sent to it before that could never be moved.',
   inUse: 'Valid on BNB Chain only. USDT sent to it on another network cannot be recovered.',
 };
 
@@ -134,7 +134,7 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
     if (v.action.at === 'fix' && !v.action.busy && !v.action.off) actions.fix();
   };
   return (
-    <PageFrame name={name} always={<WatchDemo />} band={band}>
+    <PageFrame name={name} {...aroundOf(name)} band={band}>
       {/* What is asked is typed at the left in its full size. The sheet beside it shows what that makes. */}
       <div className="new">
         <h1 className="new-title text-section">Request a payment</h1>

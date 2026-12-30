@@ -298,7 +298,7 @@ test('the strokes stand only on fixed terms, and move only when they are being d
 
 describe('Frame', () => {
   const frame = htmlOf(
-    <Frame home="/" band="Simulation. No wallet, no money, no network." navigation={[{ href: '/new', text: 'New request', current: true }, { href: '/r', text: 'Check a receipt', current: false }]} foot={[{ href: '/terms', text: 'Terms of use' }]}>
+    <Frame home="/" band="Simulation. No wallet, no money, no network." navigation={[{ href: '/new', text: 'New request', current: true }, { href: '/r', text: 'Check a receipt', current: false }]} more={[{ href: '/elsewhere', text: 'Source code', away: true }]} foot="The foot">
       x
     </Frame>,
   );

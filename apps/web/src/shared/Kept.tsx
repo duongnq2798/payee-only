@@ -1,4 +1,4 @@
-// The parts of the page that nobody can change: text, tables and drawings. The build writes them into the document, and in the
+// The parts of a page that nobody can change: text, tables and drawings. The build writes them into the document, and in the
 // browser they stay as they came. Their code is in no bundle, so a visitor does not load every sentence twice.
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 

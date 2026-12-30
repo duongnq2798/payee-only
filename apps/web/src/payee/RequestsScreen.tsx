@@ -1,13 +1,13 @@
 import type { BookSnapshot, Note } from '@payeeonly/session';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Hex } from 'viem';
-import { WatchDemo } from '../film/index.ts';
 import { copyText } from '../ground/copy.ts';
 import { DEPLOYED } from '../ground/deployment.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Button, Copy, Folded, Holding, InPlace, Machine, Mark, Notice, Row, Sheet } from '../kit/index.ts';
 import { pageOf, pathOf } from '../pages.ts';
 import { PageFrame, Settle, SettleRoom, Standing, settlesAll, settlesHere, type Settling } from '../shared/index.ts';
+import { aroundOf } from '../shared/head.tsx';
 import { ADD, AddLink } from './AddLink.tsx';
 import { CheckAgain } from './CheckAgain.tsx';
 import { HeldSheet, RequestSheet } from './RequestSheet.tsx';
@@ -29,9 +29,9 @@ const LEFT = 'min-[60rem]:col-start-1 min-[60rem]:min-w-0';
 /** A list is as high as the window, whichever sheet is open: the foot does not come up and go again. An empty one has none. */
 const HIGH = 'min-h-dvh';
 
-/** `low`: the band of the simulation stays at the top of the window. */
+/** Under the head, which stays in view. `low`: the band of the simulation stands over it. */
 const Right = ({ low, children }: { low: boolean; children: ReactNode }) => (
-  <div ref={useInView()} className={`max-[59.99rem]:pt-2 max-[59.99rem]:pb-6 min-[60rem]:sticky min-[60rem]:col-start-2 min-[60rem]:row-[1/401] min-[60rem]:self-start ${low ? 'min-[60rem]:top-16' : 'min-[60rem]:top-6'}`}>
+  <div ref={useInView()} className={`max-[59.99rem]:pt-2 max-[59.99rem]:pb-6 min-[60rem]:sticky min-[60rem]:col-start-2 min-[60rem]:row-[1/401] min-[60rem]:self-start ${low ? 'min-[60rem]:top-[8.5rem]' : 'min-[60rem]:top-24'}`}>
     {children}
   </div>
 );
@@ -94,7 +94,7 @@ export function RequestsScreen({ name, band, beside, offer, book, now, chosen, s
   const { simulated } = pageOf(name);
   const low = band !== undefined;
   const page = (inside: ReactNode, high = true): ReactNode => (
-    <PageFrame name={name} always={<WatchDemo />} band={band}>
+    <PageFrame name={name} {...aroundOf(name)} band={band}>
       <div className={`${GRID} ${high ? HIGH : ''}`}>
         {inside}
         {/* Not before the list: it would stand in its place, and be pushed away under a finger. */}

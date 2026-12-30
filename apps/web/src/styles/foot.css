@@ -1,0 +1,116 @@
+/* The foot of a page: what the product is, where its ways lead, and the strokes from edge to edge. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .foot {
+    display: grid;
+    gap: var(--spacing-8) var(--spacing-12);
+
+    > .foot-end {
+      grid-column: 1 / -1;
+    }
+    > .foot-name {
+      padding-block-start: var(--spacing-8);
+      color: var(--color-ink-2);
+
+      > .logo {
+        color: var(--color-ink);
+      }
+      > :last-child {
+        max-inline-size: 22rem;
+        margin-block-start: var(--spacing-3);
+      }
+    }
+    /* Where there is room for them as large as the foot. */
+    > .foot-strokes {
+      display: none;
+      inline-size: auto;
+      color: var(--color-ink);
+    }
+    @media (width >= 60rem) {
+      grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+      row-gap: 0;
+
+      > .foot-name {
+        padding-block: var(--spacing-12);
+      }
+      > .foot-ways {
+        padding-block: var(--spacing-12);
+      }
+    }
+    /* The four lists need 36rem beside them for lines that do not break. */
+    @media (width >= 88.75rem) {
+      &:has(> .foot-strokes) {
+        grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
+      }
+      > .foot-strokes {
+        display: block;
+        /* From the upper edge of the foot to the line under it: five rows of a link, and the room over and under them. */
+        block-size: calc(5 * var(--spacing-11) + 2 * var(--spacing-12));
+      }
+    }
+  }
+  .foot-ways {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-6);
+
+    @media (width >= 40rem) {
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+    }
+    p {
+      min-block-size: var(--spacing-11);
+      align-content: center;
+    }
+    a {
+      font-weight: var(--font-weight-medium);
+    }
+  }
+  .foot-end,
+  .foot-few {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--spacing-6);
+    padding-block: var(--spacing-4);
+
+    > ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--spacing-6);
+    }
+  }
+  .foot-end {
+    border-block-start: 1px solid var(--color-line);
+  }
+  .foot-few {
+    padding-block: var(--spacing-8);
+
+    > p {
+      max-inline-size: 38rem;
+    }
+  }
+
+  @media print {
+    .foot > .foot-strokes,
+    .foot > .foot-name > .logo,
+    .foot-end {
+      display: none;
+    }
+    /* On paper only the sentence is left: a receipt is one page. */
+    .foot {
+      display: block;
+
+      > .foot-name {
+        padding: 0;
+
+        > :last-child {
+          max-inline-size: none;
+          margin: 0;
+        }
+      }
+    }
+  }
+}

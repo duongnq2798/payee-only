@@ -377,8 +377,11 @@
       padding-block: var(--spacing-2);
     }
   }
+  /* The words of the head stay whole, but not where text of twice the size leaves a phone no room for them. */
   .numbers thead th {
-    overflow-wrap: normal;
+    @media (width >= 16rem) {
+      overflow-wrap: normal;
+    }
   }
   .numbers :is(th, td):not(:first-child) {
     padding-inline-start: var(--spacing-4);

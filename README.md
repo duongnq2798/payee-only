@@ -24,7 +24,7 @@ ZEC is the coin of Zcash. *Shielded* ZEC does not show its owner, balance or his
 
 Say you rent out a server for 48.50 USDT a month. You type the amount, your wallet and "Server rent, January", and send the link. Your customer opens it with Noir Wallet and approves one payment. They never have to buy USDT or BNB. The USDT arrives at an address made for this bill, and one press, which costs a little BNB, moves exactly 48.50 USDT to your wallet. Your customer sends you the receipt, and your bookkeeper sees which bill was paid.
 
-![One payment in the simulation, step by step: the payee fixes the terms, the payer approves once in the wallet, the money moves, six checks pass, and a receipt with a changed amount is refused](docs/media/one-payment.webp)
+![One payment in the simulation, step by step: the payee creates the request, the payer approves once in the wallet, the money moves, six checks pass, and a receipt with a changed amount is refused](docs/media/one-payment.webp)
 
 <sub>The simulation on the public site: no wallet, no money, no network. The screens and the rules behind them are those of the real app.</sub>
 
@@ -170,7 +170,7 @@ More pictures and the reasons behind them: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 ### Try it
 
-Nothing to install: open [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). The form holds an example. Press "Fix the terms", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost, or starts with ZEC that is not shielded yet.
+Nothing to install: open [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). The form holds an example. Press "Create the request", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost, or starts with ZEC that is not shielded yet.
 
 To pay for real you need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) with shielded ZEC in desktop Chrome. The [user guide](docs/USER_GUIDE.md) shows every step.
 

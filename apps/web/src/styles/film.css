@@ -25,12 +25,6 @@
     ~ :is(.frame-action, .frame-menu) {
       margin-inline-start: 0;
     }
-    /* The first request stands in the text of that page as well. */
-    ~ .frame-action {
-      @media (width < 78rem) {
-        display: none;
-      }
-    }
     > :not(.watch-slab) {
       mix-blend-mode: difference;
     }
@@ -71,7 +65,7 @@
     font-size: var(--text-mark);
     font-weight: var(--font-weight-normal);
   }
-  @media (max-width: 59.99rem) {
+  @media (width < 78rem) {
     .watch-time {
       display: none;
     }

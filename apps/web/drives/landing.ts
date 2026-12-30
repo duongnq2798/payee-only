@@ -40,7 +40,7 @@ const SETTLED = 'Request, Settled';
 const CHECKED = 'Receipt, 6 of 6 pass';
 
 async function path(page: Page, press: () => Promise<void>): Promise<void> {
-  see('the first view', [await headOf(page), await buttonOf(page)], ['New request', ['Fix the terms', false]]);
+  see('the first view', [await headOf(page), await buttonOf(page)], ['New request', ['Create the request', false]]);
   await press();
   await comesTo(page, 'Request, Terms fixed');
   see('after the first press', await buttonOf(page), ['Pay from shielded ZEC', false]);
@@ -139,7 +139,7 @@ const PARTS: Parts = {
       stops.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ((document.activeElement as HTMLInputElement).labels?.[0]?.innerText || (document.activeElement as HTMLElement).innerText).split('\n')[0] ?? ''));
     }
     console.log(`the stops: ${stops.join(' > ')}`);
-    see('the fields are on the way', ['Reference', 'Amount', "The payee's wallet", 'Expires', 'Fix the terms'].every((s) => stops.some((x) => x.startsWith(s))), true);
+    see('the fields are on the way', ['Reference', 'Amount', "The payee's wallet", 'Expires', 'Create the request'].every((s) => stops.some((x) => x.startsWith(s))), true);
     // Nobody presses before the sentence of a state is read out, a tenth of a second after it came.
     await path(page, () => page.waitForTimeout(200).then(() => page.keyboard.press('Enter')));
     see('the focus stays on the button', await focused(page), 'Start again');

@@ -2,7 +2,8 @@ import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'rea
 import type { NavigationItem } from '../ground/links.ts';
 import { Strokes } from './strokes.tsx';
 
-export interface FootItem {
+/** A link in the menu or at the foot. */
+export interface WayItem {
   href: string;
   text: string;
   away?: boolean;
@@ -16,21 +17,21 @@ export interface FrameProps {
   always?: ReactNode;
   /** One button at the right of the head, where there is room for it. */
   action?: ReactNode;
+  /** What the menu of a narrow window holds besides the pages. */
+  more?: readonly WayItem[];
   /** Over everything, always in view, and nothing closes it: the band of the simulation. */
   band?: ReactNode;
-  foot: readonly FootItem[];
-  /** One sentence at the foot. */
-  note?: ReactNode;
+  foot: ReactNode;
   /** The sections of the page reach the edges of the window and set their own margins. */
   bleed?: boolean;
   children: ReactNode;
 }
 
-const Items = ({ items }: { items: readonly NavigationItem[] }) => (
+const Items = ({ items }: { items: readonly (WayItem & Partial<NavigationItem>)[] }) => (
   <ul>
     {items.map((i) => (
       <li key={i.href}>
-        <a href={i.href} aria-current={i.current ? 'page' : undefined}>
+        <a href={i.href} aria-current={i.current ? 'page' : undefined} {...(i.away ? { target: '_blank', rel: 'noreferrer' } : {})}>
           {i.text}
         </a>
       </li>
@@ -63,7 +64,7 @@ function Skip() {
 
 /** What every page has around it. On a narrow window the navigation opens from the word "Menu": the browser's own popover,
  *  which needs no script. */
-export function Frame({ home, navigation, always, action, band, foot, note, bleed, children }: FrameProps) {
+export function Frame({ home, navigation, always, action, more = [], band, foot, bleed, children }: FrameProps) {
   const menu = useId();
   return (
     <div className="frame">
@@ -84,23 +85,12 @@ export function Frame({ home, navigation, always, action, band, foot, note, blee
         </button>
       </header>
       <nav id={menu} popover="auto" aria-label="Menu" className="menu px-frame">
-        <Items items={navigation} />
+        <Items items={[...navigation, ...more]} />
       </nav>
       <main id={MAIN} tabIndex={-1} className={bleed ? undefined : 'frame-main px-frame'}>
         {children}
       </main>
-      <footer className="frame-foot px-frame">
-        <ul>
-          {foot.map((i) => (
-            <li key={i.href}>
-              <a href={i.href} {...(i.away ? { target: '_blank', rel: 'noreferrer' } : {})}>
-                {i.text}
-              </a>
-            </li>
-          ))}
-        </ul>
-        {note && <p>{note}</p>}
-      </footer>
+      <footer className="frame-foot px-frame">{foot}</footer>
     </div>
   );
 }

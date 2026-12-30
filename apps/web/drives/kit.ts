@@ -70,7 +70,7 @@ async function axe(open: Open, width: number): Promise<void> {
   await page.locator('.sheet .labels > :not([aria-hidden])', { hasText: 'Copied' }).waitFor();
   see(`${width}: and when it says that it has copied`, await faint(page), []);
   await press(page, 'With the band of a simulation');
-  await press(page, 'Fix the terms');
+  await press(page, 'Create the request');
   await press(page, 'Copy where the browser refuses');
   await press(page, 'The values arrive');
   await rest(page);
@@ -124,7 +124,7 @@ async function keyboard(open: Open): Promise<void> {
     await page.keyboard.press('Tab');
   }
   console.log(`       ${stops.length} stops`);
-  see('Tab leads through the whole page', stops.length > 80 && stops.some((s) => s.name === 'Source code'), true);
+  see('Tab leads through the whole page', stops.length > 80 && stops.at(-1)?.name === 'Terms of use', true);
   see('every stop has a name', stops.filter((s) => s.name === ''), []);
   see('every stop has a ring', stops.filter((s) => !s.ring), []);
   see('nothing covers a stop, also not the band of the simulation', stops.filter((s) => !s.seen), []);
@@ -193,7 +193,7 @@ async function focus(open: Open): Promise<void> {
     await rest(page);
   };
   for (const [scope, from, to, words] of [
-    [CROSSING, 'Fix the terms', 'Copy the link', 'Terms fixed'],
+    [CROSSING, 'Create the request', 'Copy the link', 'Terms fixed'],
     [QUOTE, 'Pay from shielded ZEC', 'Copy the receipt link', 'Sent'],
   ] as const) {
     await press(scope, from);
@@ -296,7 +296,7 @@ async function typing(open: Open): Promise<void> {
   await page.keyboard.press('Tab');
   see('a field that is left says what is wrong', await page.locator(`${CROSSING} .field-problem`).allInnerTexts(), ['Type an amount above zero.']);
   await typed('48.50');
-  const fix = page.locator(CROSSING).getByRole('button', { name: 'Fix the terms' });
+  const fix = page.locator(CROSSING).getByRole('button', { name: 'Create the request' });
   const { x = 0, y = 0, width = 0, height = 0 } = (await fix.boundingBox()) ?? {};
   await page.mouse.move(x + width / 2, y + 0.7 * height);
   await page.mouse.down();
@@ -375,7 +375,7 @@ async function motion(open: Open): Promise<void> {
   const left = (): Promise<number> => page.evaluate(() => document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).length);
   see('nothing moves on a page that has just loaded', await left(), 0);
   const boxes = ['opacity 0+160', 'visibility 0+160'];
-  see('the crossing: two strokes of 240 ms, 80 apart, then the words', await movedBy(page, CROSSING, 'Fix the terms'), ['appear 400+160', 'draw 0+240', 'draw 320+240', ...boxes]);
+  see('the crossing: two strokes of 240 ms, 80 apart, then the words', await movedBy(page, CROSSING, 'Create the request'), ['appear 400+160', 'draw 0+240', 'draw 320+240', ...boxes]);
   await rest(page);
   see('and again on a sheet that is crossed', await movedBy(page, CROSSING, 'Play the crossing'), ['appear 400+160', 'draw 0+240', 'draw 320+240']);
   await rest(page);
@@ -397,7 +397,7 @@ async function motion(open: Open): Promise<void> {
   see('another body: 80 ms out, 160 ms in', await movedBy(page, QUOTE, 'Pay from'), ['appear 80+160', 'vanish 0+80']);
   await rest(page);
   see('and the old body is gone, also every animation', [await page.locator(`${QUOTE} .body-view:not([inert])`).count(), await left()], [1, 0]);
-  const button = page.getByRole('button', { name: 'Fix the terms' }).last();
+  const button = page.getByRole('button', { name: 'Create the request' }).last();
   await button.hover();
   await page.mouse.down();
   await rest(page);
@@ -408,7 +408,7 @@ async function motion(open: Open): Promise<void> {
   const { page: still } = await open(KIT, { ...DESKTOP, reducedMotion: true });
   const running = (): Promise<number> => still.evaluate(() => document.getAnimations().length);
   see('reduced motion: nothing moves, also no mark', await running(), 0);
-  see('reduced motion: the terms are crossed at once', [await movedBy(still, CROSSING, 'Fix the terms'), await still.locator(`${CROSSING} .crossing > *`).evaluateAll((all) => all.map((el) => [getComputedStyle(el).clipPath, getComputedStyle(el).opacity].join(' ')))], [[], ['none 1', 'none 1', 'none 1']]);
+  see('reduced motion: the terms are crossed at once', [await movedBy(still, CROSSING, 'Create the request'), await still.locator(`${CROSSING} .crossing > *`).evaluateAll((all) => all.map((el) => [getComputedStyle(el).clipPath, getComputedStyle(el).opacity].join(' ')))], [[], ['none 1', 'none 1', 'none 1']]);
   const facts = still.locator(`${PAYMENT} .fact-is`);
   see('reduced motion: a fact is public at once', [await movedBy(still, PAYMENT, 'One step further'), await facts.evaluateAll((all) => all.map((el) => `${getComputedStyle(el).opacity} ${getComputedStyle(el).transform === 'none' ? 'in' : 'over'} its place`))], [[], ['1 in its place', '1 in its place', '1 in its place', '0 in its place']]);
   see('reduced motion: no points', await still.locator('.gather').count(), 0);
@@ -509,7 +509,7 @@ async function narrow(open: Open): Promise<void> {
     return all;
   };
   see('from 320 to 1440, in steps of 40: nothing scrolls sideways, is cut, or stands on another text or a stroke', await everywhere(), []);
-  await press(page, 'Fix the terms');
+  await press(page, 'Create the request');
   await press(page, 'Pay from shielded ZEC');
   await press(page, 'Copy where the browser refuses');
   await rest(page);
@@ -669,7 +669,7 @@ async function steady(open: Open, width: number): Promise<void> {
 
   // The number and its unit stand in one line, and whatever is typed the button under them stays.
   const amount = field('amount').getByRole('textbox');
-  const fix = page.locator(CROSSING).getByRole('button', { name: 'Fix the terms' });
+  const fix = page.locator(CROSSING).getByRole('button', { name: 'Create the request' });
   const line = async (value: string): Promise<{ beside: boolean; y: number }> => {
     await amount.fill(value);
     const [number, unit, button] = [await amount.boundingBox(), await field('amount').locator('.amount-unit > :first-child').boundingBox(), await fix.boundingBox()];
@@ -699,7 +699,7 @@ async function steady(open: Open, width: number): Promise<void> {
   // The plane of a field goes when the terms are fixed. Here only the text is compared.
   await page.addStyleTag({ content: '.field-box::before { visibility: hidden }' });
   const typed = await pictures();
-  await holds('fixing the terms moves nothing on the sheet', `${CROSSING} .sheet`, () => press(page, 'Fix the terms'));
+  await holds('fixing the terms moves nothing on the sheet', `${CROSSING} .sheet`, () => press(page, 'Create the request'));
   await page.mouse.move(0, 0);
   see(`${width}: and the typed text is the fixed text, pixel by pixel, also one that runs in both directions`, (await pictures()).map((after, i) => after.equals(typed[i] as Buffer)), [true, true, true, true]);
   await holds('the quote becomes the steps, and the rows around them stay, also in the band', QUOTE, () => press(page, 'Pay from shielded ZEC'));

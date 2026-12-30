@@ -10,7 +10,7 @@ You need an address on BNB Chain that is yours. To ask, no wallet has to be conn
 
 1. Open [New request](https://payeeonly.vercel.app/new).
 2. Fill in the reference, the amount (1.50 to 500 USDT), your wallet and the expiry (1 hour to 90 days). Check the wallet twice: nobody can change it later.
-3. Press **Fix the terms**. Now the address of this request exists.
+3. Press **Create the request**. Now the address of this request exists.
 4. Copy the link and send it, or let the payer scan the code.
 
 Choose an expiry that gives the payer time. The app starts no payment when less than 30 minutes are left, and after the expiry you need a new request.

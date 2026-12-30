@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { render } from '../../src/render.tsx';
 import { PAGES } from '../../src/pages.ts';
-import { WAYS_IN } from '../../src/shared/simulation.ts';
+import { SIMULATION } from '../../src/shared/simulation.ts';
+import { tagsOf } from '../../scripts/built.ts';
+import { wordsIn } from '../kit/html.ts';
 import { FILM, LENGTH, PARTS, clockOf, partAt, shownOf } from '../../src/film/film.ts';
 
 const file = (address: string): Buffer => readFileSync(fileURLToPath(new URL(`../../public${address}`, import.meta.url)));
@@ -17,7 +19,14 @@ describe.each(PAGES)('the head of $path', ({ name }) => {
     expect(html.includes('<dialog')).toBe(!paying);
   });
   test('loads nothing of the film by itself', () => expect(html).not.toMatch(/<video|film\.jpg|film\.vtt/));
-  test('has the way to the first request on the landing page and on no other', () => expect(head.includes(`>${WAYS_IN[0].text}</a>`)).toBe(name === 'index'));
+  test('has the way to the simulation on every real page but one that pays, and beside a page that may hold what somebody typed', () => {
+    const [way] = tagsOf(head).filter((t) => t.name === 'a' && t.attributes.get('href') === SIMULATION.href && t.attributes.has('data-kind'));
+    expect(way !== undefined).toBe(!name.startsWith('demo/') && name !== 'pay');
+    if (way) {
+      expect(wordsIn(head)).toContain(SIMULATION.text);
+      expect(way.attributes.get('target') === '_blank').toBe(name !== 'index');
+    }
+  });
 });
 
 describe('the film', () => {

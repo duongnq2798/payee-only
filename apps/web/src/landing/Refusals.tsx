@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useAnnounce } from '../ground/announce.tsx';
 import { Button, Field, InPlace, Mark } from '../kit/index.ts';
 import { WRONG_CHARACTER } from './first.ts';
-import { Kept, Written } from './Kept.tsx';
+import { Kept, Written } from '../shared/Kept.tsx';
 import { Others } from './Others.tsx';
 import { TYPED } from './run.ts';
 import { useLook } from './useLook.ts';

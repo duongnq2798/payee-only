@@ -41,8 +41,10 @@ describe.each([...pages])('%s', (name, html) => {
 
 describe('the page before anything is pressed', () => {
   const { html, words, heard, tags } = htmlOf(<LandingPage name="index" />);
+  /** Without its foot, which is that of every page. */
+  const main = html.slice(0, html.indexOf('<footer'));
   test('says the sentence about privacy word for word', () => expect(words).toContain(PRIVACY));
-  test('names the route once', () => expect(words.match(/NEAR Intents/g)).toHaveLength(1));
+  test('names the route once in its text', () => expect(wordsIn(main).match(/NEAR Intents/g)).toHaveLength(1));
   test('shows and says only the first of the three views', () => {
     expect(heard).toContain('New request');
     expect(heard).not.toContain('You send');
@@ -64,15 +66,15 @@ describe('the page before anything is pressed', () => {
   test('the gold button of the hero leads to what works today, and the last button of the page too', () => {
     const ways = tags.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? ''));
     const [now, other] = DEPLOYED === null ? ['/demo/new', '/new'] : ['/new', '/demo/new'];
-    // The first is in the head of the page.
-    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([[now, 'outline'], [now, 'gold'], [other, 'outline'], [now, 'gold']]);
+    // The first is in the head of the page, and always the one that needs no wallet.
+    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([['/demo/new', 'outline'], [now, 'gold'], [other, 'outline'], [now, 'gold']]);
   });
   test('shows the verdict on the example before a script runs', () => {
     expect(words).toContain('Paid on time from shielded funds');
     expect(words).toContain('All six checks pass.');
   });
   test('leads to the newest real receipt in the first part, and to all of them at the evidence', () => {
-    const at = (receipt: string): number[] => [...html.matchAll(/href="([^"]*)"/g)].filter((m) => m[1] === `/r#${receipt}`).map((m) => m.index);
+    const at = (receipt: string): number[] => [...main.matchAll(/href="([^"]*)"/g)].filter((m) => m[1] === `/r#${receipt}`).map((m) => m.index);
     expect(PAYMENTS.map((p) => at(p.receipt).length)).toEqual(PAYMENTS.map((_, i) => (i === 0 ? 2 : 1)));
     expect(at(PAYMENTS[0]!.receipt)[0]).toBeLessThan(html.indexOf('id="three"'));
   });

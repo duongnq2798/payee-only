@@ -82,7 +82,7 @@ const settled = ({ pay }: Played): boolean => pay?.sent?.settled === true;
 
 function actionOf(s: RunSnapshot): RunView['action'] {
   if (s.failed) return { press: 'retry', text: 'Try again', kind: 'ink', busy: null };
-  if (s.crossed === 'no') return { press: 'fix', text: 'Fix the terms', kind: 'gold', busy: s.looked === null ? 'Checking' : null };
+  if (s.crossed === 'no') return { press: 'fix', text: 'Create the request', kind: 'gold', busy: s.looked === null ? 'Checking' : null };
   if (s.view === 'anyone') return { press: 'again', text: 'Start again', kind: 'outline', busy: s.receipt?.done ? null : 'Checking' };
   if (settled(s)) return { press: 'check', text: 'Check the receipt', kind: 'gold', busy: null };
   return { press: 'pay', text: 'Pay from shielded ZEC', kind: 'gold', busy: s.paying ? 'Paying' : null };

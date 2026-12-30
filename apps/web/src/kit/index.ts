@@ -9,7 +9,7 @@ export { Copy } from './copy.tsx';
 export { Facts, type Fact } from './facts.tsx';
 export { Field } from './field.tsx';
 export { Folded } from './folded.tsx';
-export { Beside, Frame, type FootItem } from './frame.tsx';
+export { Beside, Frame, type WayItem } from './frame.tsx';
 export { Holding } from './holding.tsx';
 export { InPlace } from './in-place.tsx';
 export { Link } from './link.tsx';

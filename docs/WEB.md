@@ -156,12 +156,12 @@ With `ownWindowOnly` the sentence `OWN_WINDOW.before` has a row of its own above
 
 | State | The payee sees | In the place of the main action |
 |---|---|---|
-| `DEPLOYED` is null, not simulated | `Standing`, above the fields and nowhere else. The fields work | **Fix the terms**, off. Its reason is the sentence above the fields (`offBy`), and no second one |
-| empty | Four fields with their limits, the defaults filled in. The address of the request, computed while they type, in `ink-2`, without a copy button and not selectable, under the words "In use once the terms are fixed": money sent to it before that could never be moved | **Fix the terms** (says what is missing) |
+| `DEPLOYED` is null, not simulated | `Standing`, above the fields and nowhere else. The fields work | **Create the request**, off. Its reason is the sentence above the fields (`offBy`), and no second one |
+| empty | Four fields with their limits, the defaults filled in. The address of the request, computed while they type, in `ink-2`, without a copy button and not selectable, under the words "In use once the request is created": money sent to it before that could never be moved | **Create the request** (says what is missing) |
 | a field is wrong | The sentence next to the field, after it was left or after the press; never while typing the first characters | the same |
 | the reference was tidied | The text as the payer will see it | the same |
 | the payee was typed in capital or in small letters only (`checkDraft` returns it with both) | Under the field: "Written this way, an address hides a wrong character. Compare it with your wallet." | the same |
-| checking | | **Fix the terms**, busy: "Checking the payee address" |
+| checking | | **Create the request**, busy: "Checking the payee address" |
 | refused (`PAYEE_FLAGGED`, `NO_FACTORY`, `CHAIN_UNREAD`, `LINK_FAILED`) | The reason | **Try again** for `CHAIN_UNREAD` and `LINK_FAILED`, else the same as at first |
 | created | The link; the address of the request, whole, with "Valid on BNB Chain only. USDT sent to it on another network cannot be recovered."; that settling will need a little BNB, before the link is sent; "See what the payer sees" as a link; a QR code. `kept: false` stands above all of it: "This browser could not store the request. Save the link now: with it you can add the request to the list of any browser." | **Copy the link** |
 
@@ -274,7 +274,7 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 
 - A press counts once: the second of a double click and a key that is held do nothing.
 - One main action. It keeps its place and its size through every state; the text around it changes.
-- Gold is the main action that moves this payment on: Fix the terms, Connect Noir Wallet, Pay from shielded ZEC, Pay 0.0701 ZEC, Ask the wallet anyway, Copy the receipt link, Settle to the payee, Check the receipt. So is the way on where a page has nothing to act on yet: Get Noir Wallet, Copy the link, Request a payment, What this is, Take the example receipt, Fill the list with examples. At most one on a screen. A main action that only tries again or leads back is ivory on the plane of a field (`ink`): Try again, Give this payment up, Back to the amount. Every other button is an outline or plain. An error is never gold.
+- Gold is the main action that moves this payment on: Create the request, Connect Noir Wallet, Pay from shielded ZEC, Pay 0.0701 ZEC, Ask the wallet anyway, Copy the receipt link, Settle to the payee, Check the receipt. So is the way on where a page has nothing to act on yet: Get Noir Wallet, Copy the link, Request a payment, What this is, Take the example receipt, Fill the list with examples. At most one on a screen. A main action that only tries again or leads back is ivory on the plane of a field (`ink`): Try again, Give this payment up, Back to the amount. Every other button is an outline or plain. An error is never gold.
 - In the picture (`src/path`) light is what was verified. It stops at the first gate that has not passed, it leaves the pool only once a Zcash source (on `/pay`: the wallet) has said so, and nothing is lit on BNB Chain before the USDT is there. A gate that passed behind that point is gold by itself, without light between. On the landing page the picture of the example follows the view that is open.
 - The picture of the payment (`src/path`) shows what the page knows and nothing more: a gate opens when its check has passed or its step has happened. Its gates have the order of the picture, and the table of the six checks has the same order (`CHECK_GATES`). It is hidden from a screen reader, which hears one sentence instead.
 - One thing, one word, on every page: the lists of section 3.
@@ -424,7 +424,9 @@ The entry of `/demo/pay` gives the same `<PayPage>` a simulated world, the band 
 
 | Part | What it is | Used by |
 |---|---|---|
-| `PageFrame` | The kit's `Frame` with the navigation, the foot and the note of a page, from its name | every page |
+| `PageFrame` | The kit's `Frame` with the navigation and the foot of a page, from its name | every page |
+| `aroundOf(name)` | What stands in the head besides the navigation: "Watch demo", the way to the simulation, and in the menu of a narrow window the source code | every page but `/pay` and `/demo/pay`, which do not load it |
+| `Foot` | Four lists of links and the strokes; four links beside a payment. Only the build and the dev server hold its code: the page keeps what the build wrote (`Kept.tsx`) | `PageFrame` |
 | `Standing` | The sentence about the contracts: not on BNB Chain yet and the way to the simulation (`DEPLOYED` is null), or not audited. Nothing in a simulated world. Left out on `/pay` where the reason is `NO_FACTORY`, which says the same | `/new`, `/pay`, the empty `/requests` |
 | `Everyone` | The band of section 3 from `PublicFacts` | `/pay`, `/r`, `/` |
 | `stepsOf`, `headOf` | The five steps and the word at the head of the sheet, from the `sent` view of `pay` | `/pay`, `/` |
@@ -444,7 +446,7 @@ The list of parts is `src/kit/index.ts`, and `/_kit` shows each in every state. 
 
 | Part | What it is |
 |---|---|
-| `Frame` | Skip link, head with logo and navigation, main, foot, the band of the simulation. Takes the items of the navigation |
+| `Frame` | Skip link, head with logo and navigation, main, foot, the band of the simulation. Takes the items of the navigation, `more` for the end of the menu of a narrow window, and the foot. The head stays in view while the page scrolls, except on the pages of a payment, in a window lower than 30rem, and under the band in a window narrower than 60rem |
 | `Beside` | Two columns: text or a list at the left, the sheet at the right. In a narrow window the sheet stands first |
 | `Sheet` | The sheet on its ground: title, mark or state, rows as children, the band under it |
 | `Plain` | The same rows on the page itself, without a sheet around them: the terms beside the sheet that asks for something |

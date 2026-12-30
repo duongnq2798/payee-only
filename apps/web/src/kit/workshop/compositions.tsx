@@ -6,7 +6,7 @@ import { Action, Address, Amount, Band, Body, Button, Checks, Code, Copy, Face, 
 import type { Crossed, MarkState, PublicFact, Step } from '../index.ts';
 import { AMOUNT, EXPIRES, PAYEE, PAY_LINK, RECEIPT_LINK, REFERENCE, REFUND, REQUEST } from './data.ts';
 
-/** The form and the crossed request are one sheet: press "Fix the terms", or start `from` the end. */
+/** The form and the crossed request are one sheet: press "Create the request", or start `from` the end. */
 export function NewRequest({ from }: { from: Crossed }) {
   const [crossed, setCrossed] = useState(from);
   const [reference, setReference] = useState(REFERENCE);
@@ -48,7 +48,7 @@ export function NewRequest({ from }: { from: Crossed }) {
             </Copy>
           ) : (
             <Button kind="gold" wide onPress={() => (wrong ? setProblem(wrong) : setCrossed('drawing'))}>
-              Fix the terms
+              Create the request
             </Button>
           )}
         </Action>

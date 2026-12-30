@@ -81,7 +81,7 @@ const PARTS: Parts = {
     see('what is wrong with it', await page.locator('main [aria-invalid="true"]').count(), 0);
     await shot(page, resolve(out, 'form-390.png'));
     await field('Amount').fill('12');
-    await page.getByRole('button', { name: 'Fix the terms' }).click();
+    await page.getByRole('button', { name: 'Create the request' }).click();
     await page.getByText('Terms fixed').first().waitFor();
     see('the amount that was typed', (await page.locator('main').innerText()).includes('12.00'), true);
     see('what went wrong', problems, []);

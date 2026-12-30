@@ -23,11 +23,18 @@ export const JURISDICTIONS_PAGE = 'https://docs.near-intents.org/security-compli
 /** The source code. Null would take every link to it off the pages. */
 export const REPOSITORY: string | null = 'https://github.com/duongnq2798/payee-only';
 
+/** A document of the repository, by its name there. */
+export const docOf = (name: 'USER_GUIDE' | 'API' | 'JUDGES'): string => `${REPOSITORY}/blob/main/docs/${name}.md`;
+
+/** The two chains, for who meets one of them here first. */
+export const ZCASH_PAGE = 'https://z.cash';
+export const BNB_CHAIN_PAGE = 'https://www.bnbchain.org';
+
 /** The film of the app on YouTube, for who cannot play the one that lies on this site. */
 export const FILM_ELSEWHERE = 'https://youtu.be/CtShNQ03FH4';
 
 /** Every origin above. An address of the app that is neither here nor in src/services.ts breaks a rule of scripts/check-dist.ts. */
-export const linkedOrigins = (): string[] => [BSCSCAN, SOURCIFY, ZECBLOCK, BLOCKCHAIR, ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY, FILM_ELSEWHERE].flatMap((url) => (url === null ? [] : [new URL(url).origin]));
+export const linkedOrigins = (): string[] => [BSCSCAN, SOURCIFY, ZECBLOCK, BLOCKCHAIR, ROUTE_STATUS_PAGE, NOIR_INSTALL_PAGE, JURISDICTIONS_PAGE, REPOSITORY, ZCASH_PAGE, BNB_CHAIN_PAGE, FILM_ELSEWHERE].flatMap((url) => (url === null ? [] : [new URL(url).origin]));
 
 export interface NavigationItem {
   href: string;

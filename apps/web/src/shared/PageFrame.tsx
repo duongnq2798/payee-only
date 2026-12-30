@@ -1,39 +1,32 @@
 import type { ReactNode } from 'react';
-import { REPOSITORY, ROUTE_STATUS_PAGE, navigationOf } from '../ground/links.ts';
+import { navigationOf } from '../ground/links.ts';
 import type { PageProps } from '../ground/page.ts';
-import { Frame, type FootItem, type FrameProps } from '../kit/frame.tsx';
-import { pageOf, pathOf, type PageName } from '../pages.ts';
-import { SIMULATION } from './simulation.ts';
+import { Frame, type FrameProps } from '../kit/frame.tsx';
+import { pathOf } from '../pages.ts';
+import { Foot } from './Foot.tsx';
+import { Kept, Written } from './Kept.tsx';
 
-/** Bills of Exchange Act 1882, section 81A (docs/SPEC.md section 16). */
-const NAME = 'Two strokes across a cheque with the words "account payee" mean that it is paid to the named payee and to nobody else.';
-
-const footOf = (page: PageName): FootItem[] => [
-  { href: pathOf('terms'), text: 'Terms of use' },
-  { href: ROUTE_STATUS_PAGE, text: 'Status page of the route', away: true },
-  ...(pageOf(page).simulated ? [] : [SIMULATION]),
-  ...(REPOSITORY === null ? [] : [{ href: REPOSITORY, text: 'Source code', away: true }]),
-];
-
-interface PageFrameProps extends Pick<PageProps, 'name' | 'band'>, Pick<FrameProps, 'always' | 'action'> {
+interface PageFrameProps extends Pick<PageProps, 'name' | 'band'>, Pick<FrameProps, 'always' | 'action' | 'more'> {
   /** The sections of the page reach the edges of the window and set their own margins. */
   bleed?: boolean;
   children: ReactNode;
 }
 
 /** What stands around every page, from its name. */
-export const PageFrame = ({ name, band, bleed, always, action, children }: PageFrameProps) => (
+export const PageFrame = ({ name, ...frame }: PageFrameProps) => (
   <Frame
     home={pathOf('index')}
     navigation={navigationOf(name)}
-    always={always}
-    action={action}
-    band={band}
-    foot={footOf(name)}
-    // The landing page ends with this sentence, under the strokes themselves.
-    note={name !== 'index' && NAME}
-    bleed={bleed}
-  >
-    {children}
-  </Frame>
+    // The condition stands here in full: the build reads it, and leaves out what the browser does not need.
+    foot={
+      import.meta.env.SSR || import.meta.env.DEV ? (
+        <Written id="foot">
+          <Foot page={name} />
+        </Written>
+      ) : (
+        <Kept id="foot" />
+      )
+    }
+    {...frame}
+  />
 );

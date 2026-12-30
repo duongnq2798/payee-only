@@ -178,7 +178,7 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await way.type(page, 'Reference', 'Two coffees and a cake');
   await way.type(page, 'Your wallet on BNB Chain', '0xb0Ea289C81Dd4037Fb63Fd89324d11491297829d');
   await at('the fields are filled in');
-  await way.press(page, 'Fix the terms');
+  await way.press(page, 'Create the request');
   await comesTo(page, 'Terms fixed');
   await at('the terms are fixed');
   await way.press(page, 'The payer pays');

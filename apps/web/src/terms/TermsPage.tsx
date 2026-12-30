@@ -1,9 +1,9 @@
 import { TERMS_VERSION } from '@payeeonly/session';
-import { WatchDemo } from '../film/index.ts';
 import { JURISDICTIONS_PAGE } from '../ground/links.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Link } from '../kit/link.tsx';
 import { PageFrame } from '../shared/PageFrame.tsx';
+import { aroundOf } from '../shared/head.tsx';
 import { INTRODUCTION, SECTIONS, TABLE, type Block } from './text.ts';
 
 const idOf = (title: string): string => `section-${Number.parseInt(title, 10)}`;
@@ -58,7 +58,7 @@ const Services = () => (
 
 /** A column of text, and beside it the list of its sections, which stays in view while somebody reads. */
 export const TermsPage = ({ name, band }: PageProps) => (
-  <PageFrame name={name} always={<WatchDemo />} band={band}>
+  <PageFrame name={name} {...aroundOf(name)} band={band}>
     <div className="grid gap-x-12 gap-y-8 min-[60rem]:grid-cols-[16rem_minmax(0,1fr)]">
       <div className="min-[60rem]:col-start-2">
         <h1 className="text-headline">Terms of use</h1>
@@ -66,7 +66,7 @@ export const TermsPage = ({ name, band }: PageProps) => (
         <p className="mt-6 max-w-text text-lead">{INTRODUCTION}</p>
       </div>
       <nav aria-label="Sections" className="min-[60rem]:col-start-1 min-[60rem]:row-span-2 min-[60rem]:row-start-1">
-        <ul className="border-b border-line text-small min-[40rem]:grid min-[40rem]:grid-flow-col min-[40rem]:grid-cols-2 min-[40rem]:grid-rows-5 min-[40rem]:gap-x-12 min-[60rem]:sticky min-[60rem]:top-6 min-[60rem]:block">
+        <ul className="border-b border-line text-small min-[40rem]:grid min-[40rem]:grid-flow-col min-[40rem]:grid-cols-2 min-[40rem]:grid-rows-5 min-[40rem]:gap-x-12 min-[60rem]:sticky min-[60rem]:top-24 min-[60rem]:block">
           {SECTIONS.map(({ title }) => (
             <li key={title} className="border-t border-line">
               <a href={`#${idOf(title)}`} className="grid min-h-11 content-center underline-offset-4 hover:underline">

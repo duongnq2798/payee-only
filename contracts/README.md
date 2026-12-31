@@ -12,7 +12,7 @@ The interface is the code block in `docs/SPEC.md` section 5. This file explains 
 
 - **Invoice address.** `Terms` are `(token, payee, amount, expiry, refHash)`. `invoiceId` hashes them together with the chain id and the factory address. The invoice address is the CREATE2 address of a clone with `salt = invoiceId`. It exists as an address before any contract is there, so a payer or a bridge can send funds to it first.
 - **`settle(terms)`.** Anyone can call it. It moves the whole balance of `terms.token` at the invoice address to `terms.payee`, adds the amount to the record of the invoice and emits `InvoiceSettled`. It can be called again when more funds arrive.
-- **`recover(terms, asset)`.** Anyone can call it. It moves the whole balance of any *other* asset at the invoice address (a wrong token, or stray native BNB) to `terms.payee` and emits `AssetRecovered`. The record does not change.
+- **`recover(terms, asset)`.** Anyone can call it. It moves the whole balance of another ERC-20 token, or of stray native BNB, at the invoice address to `terms.payee` and emits `AssetRecovered`. The record does not change.
 - **Views.** `invoices(id)` returns the record from storage: `totalPaid`, `firstSettledBlock`, `lastSettledBlock`, `settlements`. `statusOf(terms)` returns the status (None, Partial, Paid, Overpaid), `totalPaid` and the balance still waiting at the invoice address.
 
 The reference text and its salt never go on chain. Only `refHash = keccak256(salt ++ reference)` does.
@@ -20,7 +20,7 @@ The reference text and its salt never go on chain. Only `refHash = keccak256(sal
 ## What the contracts do not do
 
 - They do not judge lateness. `expiry` is committed and emitted, and nothing on chain compares it with anything. A block in the record is the block of a *settle*, never the time the funds arrived. A verifier compares `expiry` with the timestamp of the transfer into the invoice address.
-- They do not check who pays, and they do not know the payer.
+- They do not check who pays, and they do not know the payer. The record says that the amount reached the payee, not that somebody else paid it.
 - They do not protect a payer who sends to a wrong address. They only make sure that whatever reaches an invoice address can leave it in one direction: to the payee in the terms.
 - They do not hide anything. Every transfer, the payee, the amount and `refHash` are public on BNB Chain.
 - They have not been audited. The tests and the review findings in this folder are not a security audit.
@@ -32,7 +32,7 @@ The reference text and its salt never go on chain. Only `refHash = keccak256(sal
 3. **Status.** After a settle: less than the amount is Partial, exactly the amount is Paid, more is Overpaid. `totalPaid` stops at the maximum value instead of reverting, so an overflow can never keep funds at an invoice address.
 4. **No lateness on chain.** See above.
 5. **Transfers and re-entrancy.** ERC-20 transfers go through OpenZeppelin `SafeERC20`. `settle` and `recover` share one re-entrancy guard (OpenZeppelin `ReentrancyGuardTransient`, transient storage): while one of them runs, a token or payee callback cannot start another, for any invoice.
-6. **`recover`.** Reverts with `NotRecoverable` when the asset is the invoice's own token (use `settle`), and with `NothingToSettle` when there is nothing. Exception: native BNB cannot be recovered to a payee contract that refuses BNB; it stays at the invoice address.
+6. **`recover`.** Moves an ERC-20 token or native BNB. An ERC-721 or ERC-1155 item cannot be moved. Reverts with `NotRecoverable` when the asset is the invoice's own token (use `settle`), and with `NothingToSettle` when there is nothing. Exception: native BNB cannot be recovered to a payee contract that refuses BNB; it stays at the invoice address.
 7. **Native BNB and code at the invoice address.** There are two ways an invoice address gets code: a `settle` after funds arrived (1 base unit of the token, or 1 wei on a native invoice, is enough), or a `recover` with any contract that reports a balance for the address (no funds needed). See "Known limits".
 8. **Batches.** There is no batch function. A batch is one Multicall3 `aggregate3` call with `allowFailure` set. See "Batch with Multicall3".
 9. **History without log queries.** The chain of settlement blocks has no upper length; a reader walks at most 25 blocks and then reports the history as partial. See "Reading the history".
@@ -54,6 +54,9 @@ A balance is read in a tolerant way everywhere (`settle`, `recover`, `statusOf`)
 - **A payee contract that refuses BNB.** `settle` of a native BNB invoice, and `recover` of stray BNB, revert with `NativeTransferFailed` for such a payee, and the BNB stays at the invoice address. A payee contract also decides how much gas its own settles cost.
 - **A token that blocks the transfer** (a blacklist, a pause) makes `settle` revert; the funds stay at the invoice address until the token lets them move.
 - **Funds sent to the implementation address.** The implementation (`vaultImplementation`) is not an invoice address. It refuses plain BNB transfers (`NotAnInvoiceAddress`), so a mistaken BNB transfer bounces. ERC-20 tokens sent to it cannot be refused by the contract and cannot be moved: never send anything to the implementation address or to the factory address.
+- **NFTs cannot be moved.** `recover` reads `balanceOf(address)` and calls `transfer(address,uint256)`. A standard ERC-721 token has no such `transfer`, and an ERC-1155 token no such `balanceOf`. An item of either kind that reaches an invoice address stays there. Before the first `settle` or `recover` the address has no code, so even `safeTransferFrom` is accepted; afterwards it bounces (`testKnownLimit_NftAtAnInvoiceAddressIsStuck`).
+- **The payee can pay itself.** `totalPaid` counts what passed through the invoice address, not distinct money: a payee can send the same coin again and again and settle each time (`testKnownLimit_PayeeCanPayItself`). When others can take money out of a payee contract, somebody can pay, settle and take the money back (`testKnownLimit_AnOpenPayeeContractGivesTheMoneyBack`). So never reward the payee for a record, and do not name a payee contract that others can empty.
+- **An invoice address is 160 bits long, like every address.** To find terms that produce the address of terms which already exist takes about 2^160 attempts. Whoever chooses both sides needs about 2^80: two sets of terms with one address, or terms whose address belongs to a key they hold. The contracts do not check for either. An integrator should not let the paying side choose `refHash`.
 - **`AssetRecovered` can name any contract.** Anyone can call `recover` with a token contract of their own, which emits an event naming that contract and an amount of its choosing. Read `AssetRecovered` only for assets you already know. `InvoiceSettled` and the record cannot be touched this way.
 - **A stranger can settle early.** A dust `settle` by a stranger sets `firstSettledBlock` and can move a Paid invoice to Overpaid. That is why these blocks are never used to judge lateness.
 - **Native inflows leave no log.** A BNB transfer into an invoice address emits nothing; only the outflow emits `InvoiceSettled`.
@@ -78,10 +81,11 @@ cast send $MC "aggregate3((address,bool,bytes)[])" "[($FACTORY,true,$C0),($FACTO
 
 Run on the local fork with one funded and one unfunded invoice, the dry run printed `[(true, 0x…0de0b6b3a7640000), (false, 0x618104e8)]`: the first settled 1 USDT, the second failed with `NothingToSettle()` (selector `0x618104e8`).
 
-Two things to know about batches (both are tested in `test/ForkBnb.t.sol` with the real Multicall3):
+Three things to know about batches (tested in `test/ForkBnb.t.sol` with the real Multicall3):
 
 - **Read the result flags.** Multicall3 gives each call 63/64 of the gas that is left. With too little gas a batch can succeed while one invoice is not settled. It is never silent: that item has `success = false` and its funds are still at the invoice address (`testMulticall3ResultFlagsAreTruthfulAtAnyGasBudget`).
-- **Only batch invoices of tokens you know.** Multicall3 does not cap gas per call. An invoice whose token (or native payee contract) burns all the gas it is given leaves 1/64 of the budget for the invoices after it: with a 2,000,000 gas budget the honest invoices behind it were not settled, with 30,000,000 they were (`testMulticall3GasBurningInvoiceNeedsALargeBudget`). Settle a suspicious invoice on its own.
+- **Only batch invoices of tokens you know.** Multicall3 does not cap gas per call. An invoice whose token (or native payee contract) burns all the gas it is given leaves 1/64 of the budget for the invoices after it. BNB Chain accepts at most 16,777,216 gas (2^24) for one transaction since 2026-04-28 ([BEP-652](https://docs.bnbchain.org/announce/mendel-bsc/)), so a larger budget is no way out: with all of it two honest invoices behind one such invoice were settled, behind two of them an honest one was not, and with 2,000,000 gas none was (`testMulticall3GasBurningInvoiceNeedsALargeBudget`). Settle a suspicious invoice on its own.
+- **Keep a batch small.** 50 first settles of real USDT need 6,745,213 gas and fit well below that cap (`testMulticall3BatchOf50FirstSettlesFitsInOneTransaction`); the app never sends more than 50. Each further first settle needs about 134,000. In a trial on the fork, 120 still fitted, with 16,148,476 gas; 130 did not, and then none of them was settled.
 
 ## Reading the history
 
@@ -109,20 +113,43 @@ SKIP_FORK=1 forge test    # skips the fork tests
 
 | Area | File |
 |---|---|
-| Identifiers, address prediction, exact / under / over payment, cumulative settles, event contents, the block chain of rule 9, zero balance, any caller, altered terms, direct `sweep`, every `InvalidTerms` case (also on an unfunded address), dirty calldata words, all-or-nothing at any gas budget, the known limits (`testKnownLimit_*`), fuzzing | `test/InvoiceFactory.t.sol` |
-| `recover`: another token and native BNB on a token invoice, before and after the clone exists; own token; zero balance; altered terms; a refusing payee | `test/Recover.t.sol` |
+| Identifiers, address prediction, exact / under / over payment, cumulative settles, event contents, the block chain of rule 9, zero balance, any caller, altered terms, direct `sweep`, every `InvalidTerms` case (also on an unfunded address), dirty calldata words, all-or-nothing at any gas budget, settles long after the expiry, no function accepts BNB, blocks above 32 bits, more than 256 settles, the known limits (`testKnownLimit_*`), fuzzing | `test/InvoiceFactory.t.sol` |
+| `recover`: another token and native BNB on a token invoice, before and after the clone exists; own token; zero balance; altered terms; a refusing payee; the order of the logs; NFTs, which cannot be moved | `test/Recover.t.sol` |
 | Native BNB invoices, rule 7, the implementation refuses BNB and a clone accepts it | `test/Native.t.sol` |
 | A re-entering token and a re-entering native payee during `settle` and during `recover`; views inside a callback | `test/Reentrancy.t.sol` |
-| A token that returns no data or answers false (SafeERC20), a 64 byte `balanceOf` answer, a token without code, a short answer, a failing `balanceOf`, a token that reports more than it can transfer, fee on transfer, saturation, precompiles | `test/Tokens.t.sol` |
+| A token that returns no data or answers false (SafeERC20), a 64 byte `balanceOf` answer, a token without code, a short answer, a failing `balanceOf`, a token that reports more than it can transfer, an expensive `balanceOf`, fee on transfer, saturation, precompiles | `test/Tokens.t.sol` |
 | Invariants: payee binding and accounting, including "recover never changes a record" | `test/Invariant.t.sol` |
+| Invariants in a hostile world, see below | `test/HostileInvariant.t.sol` |
 | The prediction, the test vectors, `Deploy.s.sol`, the code checks of `Pin.s.sol`, no metadata hash in the build | `test/Deployment.t.sol` |
 | The receipt and development node checks of `Pin.s.sol`, with SIMULATED node answers and two captured ones; nothing is written to disk | `test/Pin.t.sol` |
-| BNB Chain mainnet fork: real USDT to a counterfactual invoice address, top-up, `recover` of real USDT, three Multicall3 batch tests | `test/ForkBnb.t.sol` |
+| BNB Chain mainnet fork: real USDT to a counterfactual invoice address, top-up, `recover` of real USDT, four Multicall3 batch tests | `test/ForkBnb.t.sol` |
 | Gas measurements | `test/Gas.t.sol` |
 
 Note on the fork tests: the payer's USDT balance is created with the `deal` cheat code (a storage write). The transfer to the invoice address, the settle and the payee's balance change run against the real USDT contract code, and the batches run through the real Multicall3 code.
 
 The first review of these contracts left proof-of-concept tests in `test/review`. They are merged into the files above as regression tests: the two rule 7 tests and the fee-on-transfer test are kept as they were (they describe behaviour that stays), the others now assert the fixed behaviour, and the two `settleMany` tests have Multicall3 successors in `test/ForkBnb.t.sol`. The tests of the second review are merged into the same files; those that describe behaviour the SPEC states as accepted are named `testKnownLimit_*`.
+
+### Invariants in a hostile world
+
+`test/HostileInvariant.t.sol` plays random steps on twelve invoices of three payees: a plain account with six invoices, a payee contract with five, and an invoice address that is itself the payee of another invoice. The assets are a plain token, native BNB, a token with a fee, and a token that calls back into `settle`, `recover` and `sweep` during a transfer, refuses it, answers false or has no working `balanceOf`. The payee contract refuses BNB, calls back when it arrives, or passes half of it on to an invoice address. Settles come alone, with little gas, or up to eight in one transaction like a Multicall3 batch; the block number stands still, goes on or jumps far. A ledger is kept from logs and balances and never asks the record. Each of these is checked after every step, in runs of its own:
+
+| Invariant | Fails, for example, when |
+|---|---|
+| `invariant_nothingLeavesAnInvoiceAddressExceptToItsPayee` | the money goes to the caller (F01, F02), anybody may call `sweep` (V01) |
+| `invariant_theRecordIsWhatLeftTheInvoiceAddress` | `settle` records nothing (F101) or moves half (F28), `settle` has no re-entrancy guard (F06) |
+| `invariant_recordsOnlyGrow` | the total is replaced, not added to (F17), the first block is overwritten (F15) |
+| `invariant_totalPaidIsTheSumOfTheEvents` | settles are not counted (F14) |
+| `invariant_theHistoryCanAlwaysBeWalkedToTheEnd` | `previousSettledBlock` is wrong (F12) |
+| `invariant_oneInvoiceNeverBlocksAnother` | a settle of less than the amount is refused (F62) |
+| `invariant_nobodyGetsInWhileASettleOrRecoverRuns` | the re-entrancy guard is missing (F05, F06) |
+
+The numbers are those of the mutation check below; `node tools/mutate.mjs --only F01,F05,F06,F101 -- --match-contract HostileWorldInvariantTest` repeats some of them. Tokens and payees that burn all gas are left out: that limit is known, see "Batch with Multicall3". `forge test` makes 32 runs of 96 steps for each invariant. The long run:
+
+```
+FOUNDRY_PROFILE=deep forge test --match-contract Invariant
+```
+
+It makes 100 runs of 500 steps for each of the nine invariants of both files. On 2026-12-31 that was 450,000 steps in about 11 minutes, and no invariant failed.
 
 ## Gas
 
@@ -131,8 +158,8 @@ Gas used by the whole transaction, 21,000 intrinsic gas included. "Test" rows co
 | Operation | Test | Fork |
 |---|---|---|
 | Deploy the factory through the deterministic deployer (includes the implementation) | | 1,150,429 |
-| `settle`, ERC-20, first (deploys the clone) | 152,456 | 135,857 |
-| `settle`, ERC-20, repeat | 59,670 | 60,194 |
+| `settle`, ERC-20, first (deploys the clone) | 152,840 | 135,857 |
+| `settle`, ERC-20, repeat | 60,054 | 60,194 |
 | `settle`, native BNB, first (deploys the clone) | 157,616 | 132,616 |
 | `settle`, native BNB, repeat | 56,930 | |
 | `recover`, ERC-20, first (deploys the clone) | 105,247 | |
@@ -144,7 +171,19 @@ A Multicall3 batch of three first settles of real USDT consumed 406,237 gas of e
 
 ## Mutation check
 
-Each row is one edit of a file in `src/`. For each one the suite was run on a temporary copy of this folder (`SKIP_FORK=1 forge test --no-match-contract DeploymentTest`), the failing tests were recorded, and the file was restored and compared byte for byte. `DeploymentTest` was left out on purpose (the pattern also leaves out `PinDeploymentTest`): it fails for every change of the init code and would hide whether a behaviour test noticed. The unmutated baseline passed. All 49 mutations were caught: F01 to F38 and V01 to V08 on the suite as it was before the second review, F39 to F41 on the current suite (baseline 84 passed, 1 skipped). The last column names up to three of the failing tests.
+A mutation is one wrong edit in `src/`. A test suite is good when a named test fails for each of them. `tools/mutate.mjs` holds the list, makes every edit in a temporary copy of this folder, runs the tests there and prints a table with the tests that failed (Node.js 24 and Foundry, no network):
+
+```
+cd contracts
+node tools/mutate.mjs                  # all of them
+node tools/mutate.mjs --only F42,V09   # some of them
+```
+
+`DeploymentTest` and `PinDeploymentTest` are left out on purpose: they compare the init code with `deployments/predicted.json`, fail for every edit of the code, and would hide whether a test of the behaviour noticed. `HostileWorldInvariantTest` is left out because it is slow.
+
+**Result of 2026-12-31:** 120 mutations. 116 change the behaviour, and each of them is caught by at least one of the 94 tests of this run. The other 4 (E01 to E04) behave the same in every state the contracts can reach; the script prints the reason for each.
+
+F01 to F41 and V01 to V08 come from the reviews before the deployment. F42 to F50 and V09 were found on 2026-12-31: only the comparison of the init code noticed them, no test of the behaviour did. Each has one now. The deployed code was right in all ten points. The table shows these 59, with up to three of the failing tests; for F01 to F41 and V01 to V08 they are those of the first run, and newer tests fail there too. The script prints all 120.
 
 | # | Property | Mutation | Caught by |
 |---|---|---|---|
@@ -189,6 +228,15 @@ Each row is one edit of a file in `src/`. For each one the suite was run on a te
 | F39 | SafeERC20 in sweep | `safeTransfer` replaced by `require(IERC20(asset).transfer(to, amount))` | `testSound_TokenReturningNoDataSettlesAndRecovers`, `testSound_TokenAnsweringFalseRevertsAndRecordsNothing` |
 | F40 | A longer balance answer counts | `data.length >= 32` changed to `== 32` | `testTokenAnsweringWith64BytesSettlesTheFirstWord` |
 | F41 | Terms validated before the balance is read | validation moved after the `NothingToSettle` check in settle | `testInvalidTermsZeroAmount`, `testInvalidTermsZeroPayee`, `testInvalidTermsPayeeIsToken` and 2 more |
+| F42 | No lateness on chain | settle refuses after the expiry | `testSettleAndRecoverWorkLongAfterTheExpiry` |
+| F43 | No lateness on chain | recover refuses after the expiry | `testSettleAndRecoverWorkLongAfterTheExpiry` |
+| F44 | No BNB with a call | settle accepts BNB | `testNoFunctionAcceptsBnb` |
+| F45 | No BNB with a call | recover accepts BNB | `testNoFunctionAcceptsBnb` |
+| F46 | No gas cap on the balance call | `balanceOf` gets 100,000 gas at most | `testATokenWithAnExpensiveBalanceSettles` |
+| F47 | Saturating total | an overflow sets the total to the last amount | `testTotalStaysAtTheMaximumWhenASmallAmountFollows` |
+| F48 | Checks, effects, interactions in recover | AssetRecovered emitted after the transfer | `testFactoryEventComesBeforeTheTransferLog` |
+| F49 | firstSettledBlock | cut to 32 bits | `testBlockNumbersAbove32Bits` |
+| F50 | settlements counter | kept in 8 bits | `testCounterGoesPast256` |
 | V01 | Only the factory may sweep | OnlyFactory check removed | `testDirectSweepByNonFactoryReverts`, `invariant_fundsOnlyReachCommittedPayee`, `testTokenCallbackCannotSweepAnotherVault` |
 | V02 | sweep moves the exact amount (native BNB) | sweep ignores the amount and sends the whole balance | `testSweepMovesExactlyTheAmountAsked` |
 | V03 | sweep moves the exact amount (ERC-20) | sweep ignores the amount and sends the whole balance | `testSweepMovesExactlyTheAmountAsked` |
@@ -197,6 +245,7 @@ Each row is one edit of a file in `src/`. For each one the suite was run on a te
 | V06 | A clone accepts BNB | the check is inverted (clones refuse, the implementation accepts) | `testCloneAcceptsBnbAndTopUpSettles`, `testImplementationRefusesBnb`, `testRule7StipendTransferBouncesOnceTheCloneExists` and 1 more |
 | V07 | Native recipient | BNB sent to the caller instead of `to` | `testNativeBnbInvoice`, `testMeasureGas`, `testMeasureReturnDataFromNativePayee` and 15 more |
 | V08 | Native transfer forwards gas | only 2300 gas forwarded to the payee | `testViewsShowTheNewRecordInsideANativePayeeCallback`, `testMeasureReturnDataFromNativePayee`, `testReenteringNativePayeeDuringRecoverIsBlocked` and 2 more |
+| V09 | No BNB with a call | sweep accepts BNB | `testNoFunctionAcceptsBnb` |
 
 ## Reproduce the prediction
 
@@ -309,4 +358,5 @@ The public node keeps the state of a block for only a minute or two. A local for
 - `deployments/56.json`: written by `Pin.s.sol` after the real deployment of 2026-12-25.
 - `deployments/rehearsal-56.json`: written by a rehearsal, in a temporary copy only. Ignored by `.gitignore`.
 - `test-vectors/invoices.json`: 10 vectors computed by the real code on chain id 56 at the predicted factory address (terms, `refHash`, `invoiceId`, invoice address): native BNB, an empty reference, a 140-byte multi-byte reference, the maximum amount, a zero expiry, the same terms with different salts. `testVectorsMatchTheDeployedCode` checks the committed file against the code.
+- `tools/mutate.mjs`: the mutation check.
 - `abi/InvoiceFactory.json`, `abi/InvoiceVault.json`: ABI arrays from the build output. Besides the entries of SPEC section 5 they list the errors of the OpenZeppelin libraries in use: `ReentrancyGuardReentrantCall`, `FailedDeployment`, `InsufficientBalance` (factory) and `SafeERC20FailedOperation` (vault).

@@ -2,6 +2,8 @@
 pragma solidity 0.8.27;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 import {InvoiceFactory} from "../src/InvoiceFactory.sol";
 import {Terms} from "../src/Terms.sol";
 
@@ -312,5 +314,58 @@ contract LongAnswerToken {
         held[msg.sender] -= amount;
         held[to] += amount;
         return true;
+    }
+}
+
+/// Reports the balance it was told and "transfers" without moving anything.
+contract ClaimToken {
+    uint256 public claim;
+
+    function set(uint256 claim_) external {
+        claim = claim_;
+    }
+
+    function balanceOf(address) external view returns (uint256) {
+        return claim;
+    }
+
+    function transfer(address, uint256) external pure returns (bool) {
+        return true;
+    }
+}
+
+/// `balanceOf` needs 400,000 gas.
+contract SlowToken {
+    function balanceOf(address) external view returns (uint256) {
+        uint256 g = gasleft();
+        while (g - gasleft() < 400_000) {}
+        return 7;
+    }
+
+    function transfer(address, uint256) external pure returns (bool) {
+        return true;
+    }
+}
+
+/// Payee contract that hands everything to whoever asks.
+contract OpenPayee {
+    function take(ERC20 token) external {
+        token.transfer(msg.sender, token.balanceOf(address(this)));
+    }
+}
+
+contract MockNft is ERC721 {
+    constructor() ERC721("Mock NFT", "MNFT") {}
+
+    function mint(address to, uint256 id) external {
+        _mint(to, id);
+    }
+}
+
+contract MockMultiToken is ERC1155 {
+    constructor() ERC1155("") {}
+
+    function mint(address to, uint256 id, uint256 amount) external {
+        _mint(to, id, amount, "");
     }
 }

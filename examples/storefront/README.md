@@ -75,6 +75,6 @@ short time only. If step 3 fails ("missing trie node", or a transaction that is 
 ## Limits
 
 - Not audited. The payer needs Noir Wallet in desktop Chrome.
-- A public cross-chain swap service, the route, turns ZEC into USDT on BNB Chain. It takes roughly 8 to 15 minutes by
-  our estimate, and it can hold or refund a transfer.
+- A public cross-chain swap service, the route, turns ZEC into USDT on BNB Chain. Our own four payments took one to three
+  minutes after the Zcash block; allow 15 minutes. It can hold or refund a transfer.
 - USDT on BNB Chain only. Funds sent to a request's address on another network cannot be recovered.

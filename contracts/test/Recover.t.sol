@@ -6,10 +6,10 @@ import {InvoiceFactory} from "../src/InvoiceFactory.sol";
 import {InvoiceVault} from "../src/InvoiceVault.sol";
 import {Terms} from "../src/Terms.sol";
 import {Base} from "./Base.sol";
-import {RejectingPayee, FakeBalanceToken, ShortAnswerToken} from "./Mocks.sol";
+import {RejectingPayee, FakeBalanceToken, ShortAnswerToken, MockNft, MockMultiToken} from "./Mocks.sol";
 
-/// SPEC section 5, rule 6: an asset other than the invoice's own token is not stuck at an
-/// invoice address. It can only go to the committed payee, and the record does not change.
+/// SPEC section 5, rule 6: an ERC-20 token or native BNB other than the invoice's own token is not stuck
+/// at an invoice address. It can only go to the committed payee, and the record does not change.
 contract RecoverTest is Base {
     function testRecoverOtherTokenBeforeCloneExists() public {
         Terms memory t = _terms();
@@ -278,5 +278,57 @@ contract RecoverTest is Base {
             vm.expectRevert(InvoiceFactory.InvalidTerms.selector);
             f.recover(bad[i], address(0));
         }
+    }
+
+    /// The event of the factory stands before the log of the asset, in `recover` as in `settle`: a reader of
+    /// the transaction meets the reason first, and the event is written before any call to the asset.
+    function testFactoryEventComesBeforeTheTransferLog() public {
+        Terms memory t = _terms();
+        address v = _fund(t, 1);
+        other.mint(v, 1);
+
+        vm.recordLogs();
+        f.recover(t, address(other));
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 2);
+        assertEq(logs[0].emitter, address(f));
+        assertEq(logs[1].emitter, address(other));
+
+        f.settle(t);
+        logs = vm.getRecordedLogs();
+        assertEq(logs.length, 2);
+        assertEq(logs[0].emitter, address(f));
+        assertEq(logs[1].emitter, address(token));
+    }
+
+    /// Known limit, rule 6: `recover` moves an ERC-20 token or native BNB. It asks for `balanceOf(address)` and
+    /// calls `transfer(address,uint256)`; an ERC-721 token has no such transfer, an ERC-1155 token no such balance.
+    function testKnownLimit_NftAtAnInvoiceAddressIsStuck() public {
+        Terms memory t = _terms();
+        address v = f.vaultOf(t);
+        MockNft nft = new MockNft();
+        MockMultiToken multi = new MockMultiToken();
+        nft.mint(stranger, 77);
+        vm.prank(stranger);
+        nft.safeTransferFrom(stranger, v, 77); // even the safe transfer is accepted: no code there yet
+        multi.mint(v, 5, 9);
+
+        for (uint256 i; i < 2; ++i) {
+            vm.expectRevert();
+            f.recover(t, address(nft));
+            vm.expectRevert(InvoiceFactory.NothingToSettle.selector);
+            f.recover(t, address(multi));
+            if (i == 0) {
+                _fund(t, 1);
+                f.settle(t); // the same once the clone exists
+            }
+        }
+        assertEq(nft.ownerOf(77), v);
+        assertEq(multi.balanceOf(v, 5), 9);
+
+        nft.mint(stranger, 78);
+        vm.prank(stranger);
+        vm.expectRevert(); // with the clone in place a safe transfer bounces
+        nft.safeTransferFrom(stranger, v, 78);
     }
 }

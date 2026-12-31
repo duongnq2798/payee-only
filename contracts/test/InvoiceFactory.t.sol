@@ -6,6 +6,7 @@ import {InvoiceFactory} from "../src/InvoiceFactory.sol";
 import {InvoiceVault} from "../src/InvoiceVault.sol";
 import {Terms} from "../src/Terms.sol";
 import {Base} from "./Base.sol";
+import {OpenPayee} from "./Mocks.sol";
 
 /// Identifiers, payment amounts, the settlement record, events, access and invalid terms.
 contract InvoiceFactoryTest is Base {
@@ -679,6 +680,60 @@ contract InvoiceFactoryTest is Base {
         assertGt(bad, 0, "some budgets fail");
     }
 
+    // ---- rules that a later change could break without any other test noticing
+
+    /// Rule 4: `expiry` is committed and emitted, never enforced.
+    function testSettleAndRecoverWorkLongAfterTheExpiry() public {
+        Terms memory t = _terms();
+        address v = _fund(t, AMOUNT);
+        other.mint(v, 3);
+        vm.warp(uint256(t.expiry) + 365 days);
+        assertEq(f.settle(t), AMOUNT);
+        assertEq(f.recover(t, address(other)), 3);
+        _fund(t, 1);
+        assertEq(f.settle(t), 1);
+        assertEq(token.balanceOf(payee), AMOUNT + 1);
+        assertEq(other.balanceOf(payee), 3);
+    }
+
+    /// BNB sent along with a call would stay in the factory for good, so no function accepts it.
+    function testNoFunctionAcceptsBnb() public {
+        Terms memory t = _terms();
+        address v = _fund(t, 2);
+        other.mint(v, 2);
+        vm.deal(address(this), 2);
+        (bool ok,) = address(f).call{value: 1}(abi.encodeCall(f.settle, (t)));
+        assertFalse(ok, "settle");
+        (ok,) = address(f).call{value: 1}(abi.encodeCall(f.recover, (t, address(other))));
+        assertFalse(ok, "recover");
+
+        f.settle(t);
+        vm.deal(address(f), 1);
+        vm.prank(address(f));
+        (ok,) = v.call{value: 1}(abi.encodeCall(InvoiceVault.sweep, (address(other), payee, 1)));
+        assertFalse(ok, "sweep");
+    }
+
+    /// The blocks of the record hold more than 32 bits.
+    function testBlockNumbersAbove32Bits() public {
+        uint64 late = uint64(type(uint32).max) + 7;
+        Terms memory t = _terms();
+        _fund(t, 1);
+        vm.roll(late);
+        f.settle(t);
+        _assertRecord(t, 1, late, late, 1);
+    }
+
+    /// Anyone can add settles with dust, so the counter must not stop or wrap at a small number.
+    function testCounterGoesPast256() public {
+        Terms memory t = _terms();
+        for (uint256 i; i < 300; ++i) {
+            _fund(t, 1);
+            f.settle(t);
+        }
+        assertEq(_record(t).settlements, 300);
+    }
+
     // ---- known limits, stated in the SPEC
 
     /// Known limit, SPEC section 5 rule 9: the history chain has no upper length, dust settles add links.
@@ -742,5 +797,36 @@ contract InvoiceFactoryTest is Base {
         vm.expectRevert(InvoiceFactory.NothingToSettle.selector);
         f.settle(t);
         assertEq(token.balanceOf(vHere), AMOUNT);
+    }
+
+    /// Known limit: the record counts money that reached the payee, not distinct money. A payee can send the
+    /// same coin to its own invoice again and again, so nobody may reward a payee for a record.
+    function testKnownLimit_PayeeCanPayItself() public {
+        Terms memory t = _terms();
+        address v = f.vaultOf(t);
+        token.mint(payee, 1e18);
+        for (uint256 i; i < 100; ++i) {
+            vm.prank(payee);
+            token.transfer(v, 1e18);
+            f.settle(t);
+        }
+        assertEq(_record(t).totalPaid, AMOUNT);
+        _assertStatus(t, InvoiceFactory.Status.Paid);
+        assertEq(token.balanceOf(payee), 1e18, "one coin made the whole record");
+    }
+
+    /// Known limit: when others can empty the payee contract, somebody can pay, settle and take the money back.
+    function testKnownLimit_AnOpenPayeeContractGivesTheMoneyBack() public {
+        OpenPayee open = new OpenPayee();
+        Terms memory t = _terms(address(token), address(open), 3);
+        token.mint(stranger, AMOUNT);
+        address v = f.vaultOf(t);
+        vm.startPrank(stranger);
+        token.transfer(v, AMOUNT);
+        f.settle(t);
+        open.take(token);
+        vm.stopPrank();
+        _assertStatus(t, InvoiceFactory.Status.Paid);
+        assertEq(token.balanceOf(stranger), AMOUNT);
     }
 }

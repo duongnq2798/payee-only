@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.27;
 
-import {Test, console} from "forge-std/Test.sol";
+import {Test, Vm, console} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {InvoiceFactory} from "../src/InvoiceFactory.sol";
 import {InvoiceVault} from "../src/InvoiceVault.sol";
@@ -30,6 +30,8 @@ contract ForkBnbTest is Test {
     address constant USDT = 0x55d398326f99059fF775485246999027B3197955;
     IMulticall3 constant MULTICALL3 = IMulticall3(0xcA11bde05977b3631167028862bE2a173976CA11);
     string constant RPC = "https://bsc-dataseed.bnbchain.org";
+    /// The most gas of one transaction on BNB Chain mainnet since 2026-04-28 (BEP-652).
+    uint256 constant TX_GAS_CAP = 2 ** 24;
 
     InvoiceFactory f;
     address payee = makeAddr("payee");
@@ -277,30 +279,66 @@ contract ForkBnbTest is Test {
 
     /// Successor of the reviewer's second proof of concept for finding F2 (starvation). It still
     /// holds with Multicall3, which does not cap gas per call: an invoice whose token burns all
-    /// the gas it is given leaves 1/64 of the budget for the invoices after it. A batch must
-    /// therefore only contain invoices of tokens the sender knows, or carry a very large budget.
+    /// the gas it is given leaves 1/64 of the budget for the invoices after it. A transaction with all
+    /// the gas BNB Chain allows survives one such invoice in front of two honest ones, but not two of
+    /// them. A batch must therefore only contain invoices of tokens the sender knows.
     function testMulticall3GasBurningInvoiceNeedsALargeBudget() public {
         GasBurnToken burner = new GasBurnToken();
         Terms[] memory ts = _three();
         ts[0].token = address(burner);
         _pay(f.vaultOf(ts[1]), ts[1].amount);
         _pay(f.vaultOf(ts[2]), ts[2].amount);
-        GasProbe probe = new GasProbe();
-        bytes memory data = abi.encodeCall(IMulticall3.aggregate3, (_batch(ts)));
 
         uint256 snap = vm.snapshotState();
-        probe.run(address(MULTICALL3), data, 2_000_000);
+        _sendBatch(ts, 2_000_000);
         assertEq(_usdt(ts[1].payee) + _usdt(ts[2].payee), 0, "2,000,000 gas: the honest invoices are starved");
         vm.revertToState(snap);
 
-        (bool ok, bytes memory ret, uint256 used) = probe.run(address(MULTICALL3), data, 30_000_000);
-        assertTrue(ok);
-        IMulticall3.Result[] memory r = abi.decode(ret, (IMulticall3.Result[]));
+        (IMulticall3.Result[] memory r, uint256 used) = _sendBatch(ts, TX_GAS_CAP);
         assertFalse(r[0].success, "the gas-burning invoice fails");
         assertTrue(r[1].success);
         assertTrue(r[2].success);
         assertEq(_usdt(ts[1].payee), ts[1].amount);
         assertEq(_usdt(ts[2].payee), ts[2].amount);
-        console.log("30,000,000 gas budget: both honest invoices settle, gas consumed:", used);
+        console.log("one burner, two honest invoices, the most gas of a transaction: both settle, gas needed:", used);
+        vm.revertToState(snap);
+
+        ts[1].token = address(burner);
+        _sendBatch(ts, TX_GAS_CAP);
+        assertEq(_usdt(ts[2].payee), 0, "behind two burners nothing is left");
+        assertEq(_usdt(f.vaultOf(ts[2])), ts[2].amount, "its money waits");
+    }
+
+    /// The app settles at most 50 invoices in one transaction (`settleBatchMax`). They fit below the cap at the
+    /// highest cost too: every settle is the first one and deploys a clone, and no payee holds USDT yet.
+    function testMulticall3BatchOf50FirstSettlesFitsInOneTransaction() public {
+        Terms[] memory ts = new Terms[](50);
+        for (uint256 i; i < ts.length; ++i) {
+            ts[i] = _terms(makeAddr(string.concat("first payee", vm.toString(i))), 1.5e18, 100 + i);
+            _pay(f.vaultOf(ts[i]), 1.5e18);
+        }
+        (IMulticall3.Result[] memory r, uint256 used) = _sendBatch(ts, TX_GAS_CAP);
+        assertEq(r.length, ts.length);
+        for (uint256 i; i < ts.length; ++i) {
+            assertTrue(r[i].success);
+            assertEq(_usdt(ts[i].payee), 1.5e18);
+        }
+        assertLt(used, TX_GAS_CAP / 2, "far below the cap");
+        console.log("Multicall3 batch of 50 first settles of real USDT, gas the transaction needs:", used);
+    }
+
+    /// The batch as a transaction of its own (isolate mode): `gasLimit` is the limit of that transaction, with the
+    /// cost of its data in it. `needed` is what it used before the refund, which is what the limit must cover.
+    /// No results when the whole transaction ran out of gas.
+    function _sendBatch(Terms[] memory ts, uint256 gasLimit)
+        internal
+        returns (IMulticall3.Result[] memory r, uint256 needed)
+    {
+        bytes memory data = abi.encodeCall(IMulticall3.aggregate3, (_batch(ts)));
+        vm.prank(relayer);
+        (bool ok, bytes memory ret) = address(MULTICALL3).call{gas: gasLimit}(data);
+        Vm.Gas memory gas = vm.lastCallGas();
+        needed = gas.gasTotalUsed + uint64(gas.gasRefunded);
+        if (ok) r = abi.decode(ret, (IMulticall3.Result[]));
     }
 }

@@ -45,7 +45,7 @@ function nextStep(notice: string | null, { order, state, arrived, expired }: Che
   if (notice) return '';
   // The salt is after the # of the link. A browser does not send that part to the server of the pay page.
   return `<a class="button" rel="noreferrer" href="${esc(link)}">Pay with ZEC</a></p>`
-    + '<p>A payment takes roughly 8 to 15 minutes by our estimate. If you have paid, wait. Do not pay twice.';
+    + '<p>A payment usually takes a few minutes. Allow 15 minutes. If you have paid, wait. Do not pay twice.';
 }
 
 /** `notice` says why nobody should pay now, or is null. */

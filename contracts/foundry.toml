@@ -30,6 +30,11 @@ runs = 64
 depth = 32
 fail_on_revert = false
 
+# The long run of the invariants: FOUNDRY_PROFILE=deep forge test --match-contract Invariant
+[profile.deep.invariant]
+runs = 100
+depth = 500
+
 [lint]
 # style-only notes; the immutable names are fixed by the SPEC interface
 exclude_lints = ["screaming-snake-case-immutable", "asm-keccak256", "mixed-case-variable", "mixed-case-function", "unsafe-typecast", "unsafe-cheatcode"]

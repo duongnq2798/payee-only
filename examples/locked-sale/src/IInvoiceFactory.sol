@@ -30,6 +30,8 @@ interface IInvoiceFactory {
 
     /// @notice The record. `totalPaid` has already moved to the payee. It counts every payment
     /// under these terms, also one from before your contract used the id.
+    /// It does not say who paid. The payee can pay itself, with the same coin again and again, so never
+    /// reward the payee for a record, and do not name a payee contract that others can empty.
     function invoices(bytes32 id)
         external
         view

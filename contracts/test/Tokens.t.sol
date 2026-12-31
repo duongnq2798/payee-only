@@ -13,7 +13,9 @@ import {
     RevertBombToken,
     FalseReturningToken,
     NoReturnToken,
-    LongAnswerToken
+    LongAnswerToken,
+    ClaimToken,
+    SlowToken
 } from "./Mocks.sol";
 
 /// Tokens that do not behave like a plain ERC-20.
@@ -91,6 +93,28 @@ contract TokensTest is Base {
         assertEq(total, type(uint256).max);
         assertEq(uint8(s), uint8(InvoiceFactory.Status.Overpaid));
         assertEq(_record(t).settlements, 2);
+    }
+
+    /// The maximum is final: a small amount after an overflow does not set the total back.
+    function testTotalStaysAtTheMaximumWhenASmallAmountFollows() public {
+        ClaimToken claim = new ClaimToken();
+        Terms memory t = _terms(address(claim), payee, 9);
+        claim.set(type(uint256).max - 1);
+        f.settle(t);
+        claim.set(5);
+        for (uint256 i; i < 2; ++i) {
+            f.settle(t);
+            assertEq(_record(t).totalPaid, type(uint256).max);
+            _assertStatus(t, InvoiceFactory.Status.Overpaid);
+        }
+    }
+
+    /// Rule 10: the balance call has no gas cap, so a token that needs a lot of gas settles too.
+    function testATokenWithAnExpensiveBalanceSettles() public {
+        SlowToken slow = new SlowToken();
+        Terms memory t = _terms(address(slow), payee, 10);
+        assertEq(f.settle(t), 7);
+        assertEq(_record(t).totalPaid, 7);
     }
 
     /// Precompiles and addresses without code cannot serve as a "token" to fake a settlement.

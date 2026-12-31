@@ -8,9 +8,16 @@ import { paid } from '../../src/shared/stages.ts';
 afterEach(() => void vi.useRealTimers());
 const p = await paid();
 const table = () => createReceipts({ links: [p.receiptLink, p.receiptLink, p.receiptLink], ...p.at });
-/** In small steps: the simulated services answer at once, but take a few turns of the event loop for it. */
+const realTimeout = globalThis.setTimeout;
+/**
+ * In small steps: the simulated services answer at once, but take a few turns of the event loop for it. Signatures are
+ * checked on a thread of their own, which a clock that is not real does not wait for: every step leaves it a real moment.
+ */
 const passes = async (ms: number): Promise<void> => {
-  for (let i = 0; i < 40; i++) await vi.advanceTimersByTimeAsync(ms / 40);
+  for (let i = 0; i < 40; i++) {
+    await vi.advanceTimersByTimeAsync(ms / 40);
+    await new Promise((r) => realTimeout(r, 1));
+  }
 };
 type Seen = ReadonlyArray<ReceiptSnapshot | null>;
 const now = (seen: Seen): string => seen.map((r) => (r === null ? '.' : isUnread(r) ? '?' : isOver(r) ? 'x' : 'o')).join('');

@@ -2,14 +2,14 @@
 // those files, so a number that changes there has to change here.
 
 /** README.md, "What is proven today": the contracts, and those of their tests that run on a fork of BNB Chain mainnet. */
-export const CONTRACT_TESTS = 121;
-export const FORK_TESTS = 7;
+export const CONTRACT_TESTS = 140;
+export const FORK_TESTS = 8;
 /** README.md, the same row: single changes to the code of the contracts, one at a time (contracts/README.md lists them). */
-export const CODE_CHANGES = 49;
+export const CODE_CHANGES = 116;
 /** README.md, "Library". */
-export const LIBRARY_TESTS = 1417;
+export const LIBRARY_TESTS = 1548;
 /** README.md, "App without its screens". */
-export const APP_TESTS = 1447;
+export const APP_TESTS = 1546;
 export const DEFECTS = 99;
 /** README.md, "How fast the route takes shielded ZEC" (spikes/06-shielded-deposit-survey): payments of other people. */
 export const SURVEY = { credited: 472, of: 473, hours: 24, method: 'spikes/06-shielded-deposit-survey' } as const;

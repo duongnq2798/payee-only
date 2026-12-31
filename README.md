@@ -142,7 +142,7 @@ It asks a public node and compares 3,972 facts in about half a minute.
 
 | What | Fact | Where |
 |---|---|---|
-| Contracts | 140 tests pass; 8 of them run on a fork of BNB Chain mainnet, 7 of these with the real USDT contract. All 116 single edits that change what the code does were caught by a test. A hostile world of tokens and payees made 450,000 calls against nine rules, and none broke | [contracts/](contracts/README.md) |
+| Contracts | 140 tests pass; 8 of them run on a fork of BNB Chain mainnet, 7 of these with the real USDT contract. 116 single changes to the code were each caught by a test. A hostile world of tokens and payees made 450,000 calls against nine rules, and none broke | [contracts/](contracts/README.md) |
 | Library | 1,548 tests pass (47 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
 | App without its screens | 1,546 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. We were both seller and buyer. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
@@ -150,7 +150,7 @@ It asks a public node and compares 3,972 facts in about half a minute.
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check. Sourcify has compiled the published source again: it gives the same code as on the chain | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json), source of the [factory](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) and the [vault](https://repo.sourcify.dev/56/0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4) |
 | Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice: once during planned maintenance, and once in another hour of real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
 
-Eight adversarial reviews of the logic of the app, made by AI agents, and long random runs found 99 defects, all fixed.
+Eight adversarial reviews of the logic of the app, made by AI agents, and long random runs found 99 defects, all fixed. On 31 December 2026 the whole path from ZEC to the settled USDT was attacked twice more: what the first attack confirmed was fixed or written down in the [specification](docs/SPEC.md), then others attacked the result. Their tools stay in the repository: [sources that lie](packages/core/test/adversary), [hostile payments](packages/session/test/pay/walks.ts) and [the mutation check](contracts/tools/mutate.mjs).
 
 ## Architecture
 

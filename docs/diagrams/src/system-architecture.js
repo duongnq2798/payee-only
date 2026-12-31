@@ -15,7 +15,7 @@ export default () => {
   p.box('core', 60, 368, 1080, 78, 'What the app knows', ['Terms and addresses, the client of the route, the readers of both chains, the six checks of a receipt'], { tag: 'packages/core' });
 
   p.box('noir', 60, 536, 230, 92, 'Noir Wallet', ['The payer’s wallet.', 'Holds the shielded ZEC'], { kind: 'theirs' });
-  p.box('data', 480, 536, 370, 114, 'Public services', ['Zcash: ZecBlock, Blockchair, ChainSafe', 'BNB Chain: four public nodes', 'NEAR: one node, to watch the ZEC bridge'], { kind: 'theirs' });
+  p.box('data', 480, 536, 370, 114, 'Public services', ['Zcash: ZecBlock, Blockchair, ChainSafe', 'BNB Chain: public nodes of four operators', 'NEAR: one node, to watch the ZEC bridge'], { kind: 'theirs' });
   p.box('evm', 910, 536, 230, 92, 'BNB Chain wallet', ['Anyone’s. Pays a small', 'network fee in BNB'], { kind: 'theirs' });
   p.run([[175, 468], [175, 536]], { label: 'asks once', at: [189, 508], anchor: 'start', from: null, to: 'noir' });
   p.run([[665, 468], [665, 536]], { kind: 'read', label: 'reads', at: [679, 508], anchor: 'start', from: null, to: 'data' });

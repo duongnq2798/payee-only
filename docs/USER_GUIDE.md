@@ -27,8 +27,8 @@ Your ZEC goes to a service that we do not run, NEAR Intents. We call it the rout
 2. Press **Connect Noir Wallet** and approve. The page uses your transparent address for refunds and, only when you press for it, to shield ZEC that lies there or to sign a receipt.
 3. Read what the page says about your refund address, and what will be public. Accept the terms of use.
 4. Press **Pay from shielded ZEC**. Compare the amount and the address in the wallet's window with the page, then approve there.
-5. Wait. We tell you to expect 8 to 15 minutes. You may close the page; the same browser shows the payment again.
-6. Press **Copy the receipt link** and send it to the payee. They do not get it by themselves.
+5. Wait. Our own four payments took one to three minutes from the Zcash block to the USDT. Allow 15 minutes. You may close the page; the same browser shows the payment again.
+6. Press **Copy the receipt link** and send it to the payee. It is the quickest way for them to see what you paid; they can also look for the receipt themselves.
 
 **Show that you paid.** A shielded payment names no sender. If somebody has to know that it was you, open **Show that you paid** once the payment has arrived, write a note if you like (an order number, for example) and press **Sign the receipt**. Noir Wallet shows the text and signs it with your refund address; nothing is sent and it costs nothing. Give the signed link only to those who should know. Only the account with the refund address of the payment can sign. That is the one you paid from, unless you entered another refund address.
 
@@ -44,6 +44,12 @@ When the USDT has arrived, it waits at the address of the request. Moving it to 
 
 Anyone who has the link or the receipt can do this. The money can only go to the payee. Up to 50 requests can be settled in one transaction.
 
+### Find the receipt
+
+When money has arrived and the payer has not sent the receipt, open the request in your list and press **Find the receipt**. Your browser asks ZecBlock, a public index, which payment came to the address of the request, and checks what it names like any receipt. The index is some minutes behind, so the page looks again for a while. When nothing is found, ask the payer for the link: it does not mean that nothing was paid.
+
+Your list shows what one node of BNB Chain says. The receipt compares two. Before you hand over something of value, open the receipt.
+
 ## Check a receipt
 
 The payer gets the receipt link after paying and can send it to anyone. It opens in any browser, on any device, without a wallet. Six checks run:
@@ -54,6 +60,8 @@ The payer gets the receipt link after paying and can send it to anyone. It opens
 4. A second Zcash service says the same.
 5. The USDT arrived in full and before the expiry.
 6. It was moved on to the payee.
+
+Your browser does part of this itself. It computes the id of the Zcash transaction from its bytes where the source gives them, compares two operators of BNB Chain nodes, and after the verdict it looks at one block: open the first Zcash check to see whether that block holds the transaction. "Not checked here" beside the block only means that it could not be loaded. The verdict does not depend on it.
 
 One verdict stands at the top:
 
@@ -78,6 +86,10 @@ A receipt can also carry the signature of the payer. The page then says **Signed
 |---|---|---|
 | "Do not pay again yet" | The wallet's answer got lost. The ZEC may be on its way | Open the Activity of your wallet. If the payment is there, put its transaction id into the page, and the page follows it. If it is not there, open "The wallet did not send it" on the page, confirm what it asks and give the payment up. That can take a wait of 30 to 90 minutes. Pay again only after that |
 | The price has moved | The real price is more than 2% higher than the one you saw | Look at the new one and decide. Above 10% the page stops and sends nothing; look at the new amount, then press Pay again |
+| The route asks for more than the market | The price is more than 5% above the average price of ZEC on BNB Chain in the last half hour | Compare both amounts and decide |
+| The signature of the route is missing or wrong | The answer with the deposit address may have been changed on its way, or this browser cannot check it | Nothing was sent. Try again later, or in a current version of Chrome |
+| The transaction pays less than the route asked for | Another amount was sent than the page showed | Wait. The route may send it back. If it does, ask the payee for a new request |
+| More USDT arrived than the request asked for | Two people, or two browsers, paid the same request | Everything goes to the payee. Ask them |
 | A warning about the bridge | The bridge that credits ZEC has not moved for 15 minutes or more | Better wait |
 | The wallet cannot confirm | Noir Wallet 2.3.0 cannot confirm a payment in its side panel | Close the side panel before you press Pay, so that the wallet opens in a window of its own |
 | Nothing arrives for a long time | The route can hold or delay a payment | Keep the receipt link. If the route cannot deliver, it refunds to your transparent address |

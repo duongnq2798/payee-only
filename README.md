@@ -50,7 +50,7 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 - **The payer pays.** They open the link, connect Noir Wallet, and see the price and what will be public. One approval sends the ZEC from the shielded pool.
 - **The route converts.** NEAR Intents, a public cross-chain service, takes the ZEC and delivers exact USDT to the address of the request.
 - **Anyone with the link settles.** One transaction moves the USDT to the payee. Whoever sends it pays a small network fee in BNB; the money can go nowhere else.
-- **Anyone checks.** After paying, the payer gets a receipt link to pass on. It runs six checks on public data and says what they support.
+- **Anyone checks.** After paying, the payer gets a receipt link to pass on, and the payee can find it without asking. It runs six checks on public data and says what they support.
 
 **The name.** A cheque crossed with two strokes and the words "account payee" can be paid to the named payee and to nobody else. The contract does the same to an address, and the two strokes are our mark.
 
@@ -142,9 +142,9 @@ It asks a public node and compares 3,972 facts in about half a minute.
 
 | What | Fact | Where |
 |---|---|---|
-| Contracts | 121 tests pass; 7 of them run on a fork of BNB Chain mainnet, 6 of these with the real USDT contract. 49 single changes to the code were each caught by a test | [contracts/](contracts/README.md) |
-| Library | 1,417 tests pass (46 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 1,447 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
+| Contracts | 140 tests pass; 8 of them run on a fork of BNB Chain mainnet, 7 of these with the real USDT contract. All 116 single edits that change what the code does were caught by a test. A hostile world of tokens and payees made 450,000 calls against nine rules, and none broke | [contracts/](contracts/README.md) |
+| Library | 1,548 tests pass (47 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
+| App without its screens | 1,546 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
 | Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. We were both seller and buyer. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check. Sourcify has compiled the published source again: it gives the same code as on the chain | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json), source of the [factory](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) and the [vault](https://repo.sourcify.dev/56/0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4) |
@@ -260,9 +260,9 @@ Use the packages from this repository: [how to build and add them](docs/API.md#l
 | Anyone watching Zcash | A transaction without transparent inputs that pays an amount to a one-time address | Which shielded funds paid it |
 | The same person, if they look up that address in the route's public status | The address of the request on BNB Chain and the payer's refund address, through the route's public status | The payer's shielded balance and history |
 | The route's operator | Both sides, the refund address and the payer's IP address | The payer's shielded history |
-| Anyone watching BNB Chain | USDT from the bridge to the address of the request, then to the payee; a salted hash of the reference | The text of the reference |
+| Anyone watching BNB Chain | USDT from the bridge to the address of the request, then to the payee; a salted hash of the reference; through NEAR's public records also the Zcash transaction and the refund address | The text of the reference |
 | Whoever has the pay link or the receipt link | All terms, with the text of the reference. The receipt link also names the Zcash transaction | The payer's shielded balance and history |
-| The public services that a page asks, and its host | An IP address. The services also see which address or transaction is looked up, the host only which page is opened | The text of the reference |
+| The public services that a page asks, and its host | An IP address. The services also see which address or transaction is looked up, and nodes of BNB Chain the payee, amount and expiry of a request. The host sees only which page is opened | The text of the reference |
 | Us | Nothing about a request. The terms stand after the `#` of the link, which a browser does not send | |
 
 Before a payer pays, the app looks up whether their refund address already has a public history, and says so. [Where each piece of data goes](docs/ARCHITECTURE.md#data-flow), and [what each service learns](docs/TERMS.md#8-what-is-public-and-what-we-store).
@@ -273,11 +273,12 @@ What is built and tested today:
 
 - **Contracts.** No owner, no upgrade path, a guard against re-entry. Nobody can redirect a payment; what arrives can leave only to the payee.
 - **Pinned addresses.** The factory's address is built into the app. A link cannot name another one, and a quote that names another recipient, amount or refund address is refused.
-- **Price limits.** More than 2% above the price on the screen asks the payer again. More than 10% is refused.
+- **Signed quotes.** The route signs its quotes. The app checks that signature before it asks the wallet, so a deposit address that was changed on the way is never paid.
+- **Price limits.** More than 2% above the price on the screen asks the payer again. More than 10% is refused. The price is also compared with ZEC pools on BNB Chain: more than 5% above them asks the payer again.
 - **Requests from 1.50 to 500 USDT.** The app keeps amounts small in this first version. The contracts have not been audited.
 - **A strict policy for each page.** The start page and the simulation may talk to nobody, the others only to the services they need. No inline scripts, no cookies, no analytics.
 - **Text from outside is not trusted.** Answers of services are cut, and hidden characters are written out before they are shown.
-- **Services can fail.** Four BNB Chain nodes are tried in turn and three Zcash services are asked. A check that got no answer counts as not passed.
+- **Services can fail.** A receipt compares nodes of two BNB Chain operators and asks three Zcash services. A check that got no answer counts as not passed.
 
 Found a weakness? Open an issue that says so without the details and ask for a private way to send them. Please do not use other people's payments to show it.
 

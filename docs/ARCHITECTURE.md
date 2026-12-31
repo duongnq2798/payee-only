@@ -33,8 +33,8 @@ Two parts are ours: static pages and two contracts. Everything between them belo
 
 The order matters more than the calls:
 
-1. **Look.** The page decodes the link, computes the address again and asks BNB Chain whether the request is still open. After the wallet is connected and the payer has accepted the terms of use, it looks up the public history of the refund address and shows a price without obligation.
-2. **Check.** After the press on Pay it takes a real price, which carries the one-time address. It asks again above 2% more and refuses above 10%. It looks whether the bridge that credits ZEC moves, lets only one tab go on, and reads BNB Chain once more: a request that has been paid meanwhile is not paid again.
+1. **Look.** The page decodes the link, computes the address again, asks BNB Chain whether the request is still open and reads the price list of the route. After the wallet is connected and the payer has accepted the terms of use, it looks up the public history of the refund address and shows a price without obligation.
+2. **Check.** After the press on Pay it takes a real price, which carries the one-time address. The answer has to carry the signature of the route; without it the wallet is not asked. The page asks again above 2% more and refuses above 10%. It also asks when the price is more than 5% above the median of three pools on BNB Chain, because the route can only be compared with itself otherwise. It looks whether the bridge that credits ZEC moves, lets only one tab go on, and reads BNB Chain once more, at two nodes of different operators: a request that has been paid meanwhile, by the word of either, is not paid again.
 3. **Write down.** The attempt is stored in the browser and read back. If that fails, the wallet is not asked.
 4. **Ask once.** The wallet gets one call for one address, always with `fundingSource: 'shielded'`.
 5. **Follow.** The page reads route and BNB Chain every 15 seconds and Zcash every 30. It can be closed; the record is found again.
@@ -50,6 +50,8 @@ When the route cannot deliver, it sends the ZEC to the payer's refund address it
 - **The terms never reach a server of ours.** They stand behind the `#` of the link, and a browser does not send that part.
 - **The reference stays off the chain.** The contract sees `keccak256(salt, reference)`. With the random salt, nobody can guess "Server rent, January" and confirm it.
 - **The refund address is public, and the app checks it first.** It is a transparent address of the payer, and the route's status links it to the payment for everyone who knows the one-time address. That is why the app looks at its history before the payment and says what it finds.
+- **The two ends can be put together.** NEAR's public records lead from the address on BNB Chain to the Zcash transaction and the refund address, and amount and time alone are usually enough. What stays hidden is which shielded funds paid.
+- **The middle is not public.** Since 27 October 2026 the route settles every swap on a part of NEAR without public access. What goes in and what comes out can be read, the steps between cannot. That this ZEC paid for this USDT is said by the route alone, and the receipt says so.
 - **Who holds the link knows the request.** Pay link and receipt link both carry the full terms. Send them like a bill.
 
 What each service learns is listed in the [terms of use](TERMS.md#8-what-is-public-and-what-we-store).
@@ -67,6 +69,10 @@ What each service learns is listed in the [terms of use](TERMS.md#8-what-is-publ
 | First and second Zcash source | The transaction is mined, has no transparent input and pays the one-time address, said by two services with different operators |
 | USDT arrived | The transfers that the route names reached the address in full before the expiry |
 | Settled to the payee | The contract's own record covers the amount |
+
+What passes on BNB Chain was said by two nodes of different operators, or the check says that only one answered. The browser recomputes the id of the Zcash transaction from its bytes where a service gives them. After the verdict the receipt page also checks one block: that it holds the transaction, and that its merkle root, proof of work and Equihash solution are right. That is one block and no full node, and it never changes a verdict.
+
+A payee need not wait for the link. "Find the receipt" asks a public index which payments may belong to the request, and every one that it names goes through the same six checks.
 
 Three Zcash services are asked at once; two that agree are enough for the best verdict. If only one answers, the verdict says "seen by one Zcash source only". If one contradicts, the verdict is "Not verifiable".
 
@@ -107,7 +113,7 @@ A first settle used 135,857 gas on a fork of BNB Chain, a repeated one 60,194. D
 
 - **Contracts, once.** The address follows from the compiled code, so it was known and tested before the deployment. The person who runs the project signed the deployment in a wallet, which gives that wallet no rights; afterwards the code on the chain was compared with the build.
 - **Web app.** The build reads the pinned address from `contracts/deployments/`, renders twelve pages, and stops if one of 13 rules is broken. A script packs the files for the static host. Another one compares the public site with the build, byte by byte and header by header.
-- **Each page has its own policy.** The start page, the terms and the simulation may connect to nobody. The payee's pages may reach BNB Chain, the receipt also the route and the Zcash services, and the pay page and the page with live data also one NEAR node.
+- **Each page has its own policy.** The start page, the terms and the simulation may connect to nobody. The page that makes a request may reach BNB Chain only. The payee's list and the receipt may also reach the route, the Zcash services and two more nodes of BNB Chain; the pay page the route, the Zcash services and one NEAR node; the page with live data all of them.
 
 ## Why it is built like this
 

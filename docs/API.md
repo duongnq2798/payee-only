@@ -24,7 +24,7 @@ Write both contract addresses into your own code. Never take them from a link or
 
 ## Library
 
-`@zecpay/core` is not on npm yet. To try the programs below, run `pnpm install` and `pnpm --filter @zecpay/core build` in the root, save one as `examples/storefront/try.ts`, and start it there with `node try.ts`. For a project of your own, build it here, copy `packages/core` with its `dist` folder, and add it as a `file:` dependency. The main entry runs in a browser and in Node; `@zecpay/core/node` adds one source that needs gRPC.
+`@zecpay/core` is not on npm yet. To try the programs below, run `pnpm install` and `pnpm --filter @zecpay/core build` in the root, save one as `examples/storefront/try.ts`, and start it there with `node try.ts`. For a project of your own, build it here, copy `packages/core` with its `dist` folder, and add it as a `file:` dependency. The main entry runs in a browser and in Node; `@zecpay/core/node` adds one source that needs gRPC, and `@zecpay/core/zcash-block` a proof that a Zcash block holds a transaction.
 
 ### Make a request
 
@@ -106,8 +106,16 @@ Anyone may send it, and the money can only go to the payee.
 | `readSettlementRecord(client, { factory, terms })` | What the contract says about these terms |
 | `toContractTerms(terms)`, `invoiceFactoryAbi` | What a call of the contract needs |
 | `RouteClient`, `buildQuoteRequest`, `validateQuoteResponse` | The client of the route. Never show a quote to a wallet that has not been validated |
+| `checkQuoteSignature(answer, keys?)` | Whether the route signed this answer: `valid`, `invalid`, `missing`, `malformed`, or `unsupported` on a platform without Ed25519. `keys` are `ROUTE_QUOTE_KEYS` when left out. It says that nobody changed the answer on its way, not that the answer fits: ask it and `validateQuoteResponse`, and send nothing unless both agree |
+| `quoteMessage(answer)` | The bytes that the route signs for an answer, for a test route with a key of its own |
+| `compareRouteRecord(record, { depositAddress, recipient, amount, refundTo? })` | Whether a record of the route is about this payment: `fits`, `differs` or `silent` |
 | `assessRefundAddress(address, opts?)` | Whether a transparent Zcash address has a public history |
+| `askAddressSources(address, sources)` | The same from sources of your own |
+| `browserZcashSources()` | Three Zcash sources for a receipt. They read the whole transaction and recompute its id |
+| `payerZcashSources()` | The same services for a page that only waits for its payment, in less code: from version 5 on it takes the id as the service gives it (`idCheckedFromBytes: false`). Not for a receipt |
+| `parseTx(rawHex)` | A Zcash transaction of version 4 to 7 from its bytes, with the id recomputed from them |
 | `verifyReceipt(input, sources)` | Six checks and one verdict |
+| `proveMined({ txid, height, named?, fetch? })`, from `@zecpay/core/zcash-block` | Reads the block from Blockchair and computes from its bytes that it holds the transaction, and when. `proven`, `refused` or `unread`. `named` takes the block hashes that other sources give |
 
 Every option and rule: [packages/core/README.md](../packages/core/README.md).
 
@@ -147,6 +155,8 @@ Build the terms in your contract and compute the id from them. An id alone says 
 
 `totalPaid` changes only when somebody calls [`settle`](#settle). Ship on the record and on nothing else.
 
+A server that reads the record from outside reads it at the `finalized` block (`blockTag: 'finalized'`), at a node it runs or trusts: a newer block can still be replaced. When a node answers with an error or does not know the block, ask again. That is never "not paid".
+
 ## Links
 
 | Kind | Form |
@@ -179,8 +189,8 @@ node packages/verify-cli/dist/main.js "<receipt link>" --json
 In code:
 
 ```ts
-import { BNB_RPC_URL, RouteClient, browserZcashSources, decodeReceiptLink, verifyReceipt } from '@zecpay/core';
-import { createPublicClient, http } from 'viem';
+import { BNB_NODES, RouteClient, bnbTransport, browserZcashSources, decodeReceiptLink, verifyReceipt } from '@zecpay/core';
+import { createPublicClient } from 'viem';
 import { bsc } from 'viem/chains';
 
 const deployment = {
@@ -193,14 +203,17 @@ const { verdict, checks, trust } = await verifyReceipt(receipt, {
   ...deployment,
   route: new RouteClient(),
   zcash: browserZcashSources(), // ZecBlock, Blockchair and a lightwalletd proxy; two that agree are enough
-  bnb: createPublicClient({ chain: bsc, transport: http(BNB_RPC_URL) }),
+  // Nodes of several operators: the answers of the first two that work are compared.
+  bnb: BNB_NODES.map(({ operator, urls }) => ({ operator, read: createPublicClient({ chain: bsc, transport: bnbTransport(urls) }) })),
 });
 console.log(verdict.code, verdict.label);
 for (const check of checks) console.log(check.id, check.status);
 console.log(trust.statement);
 ```
 
-`verdict.code` is one of `PAID_ON_TIME_SHIELDED`, `PAID_ON_TIME_SHIELDED_ONE_SOURCE`, `PAID_FROM_TRANSPARENT`, `PAID_LATE`, `PARTIALLY_PAID`, `AWAITING_SETTLEMENT`, `IN_PROGRESS`, `REFUNDED`, `NOT_VERIFIABLE`. A check is `pass`, `fail`, `pending` or `unavailable`.
+`verdict.code` is one of `PAID_ON_TIME_SHIELDED`, `PAID_ON_TIME_SHIELDED_ONE_SOURCE`, `PAID_FROM_TRANSPARENT`, `PAID_LATE`, `PARTIALLY_PAID`, `AWAITING_SETTLEMENT`, `IN_PROGRESS`, `REFUNDED`, `NOT_VERIFIABLE`. A check is `pass`, `fail`, `pending` or `unavailable`. `verdict.flags` holds what the headline leaves out, for example `SINGLE_BNB_NODE`: a single client as `bnb` is accepted too, and then one node alone stands behind the facts about BNB Chain. With `notFinal: true` ask again after a few seconds.
+
+A Zcash source of your own needs `name` and `getTx`. With `coveringPaymentTo(address, amountZat)`, the transaction with which the payments to an address reached an amount, it also helps when the record of the route lists no Zcash transaction, or several.
 
 **Who paid.** A payer can sign the receipt with the refund address, with a note such as your order number. The command prints a line `Payer: …` for such a link, and `payer` with `--json`. In code, read the link with `decodeProofLink` and pass the refund address from the route's record for this deposit address (`quoteResponse.quoteRequest.refundTo`) to `checkPayerProof`, and only when the check `route` passed. The rules: [SPEC, section 7.1](SPEC.md#71-the-signature-of-the-payer).
 
@@ -211,9 +224,10 @@ All are public and used without a key.
 | Service | What we ask | Where |
 |---|---|---|
 | [1Click Swap API](https://docs.near-intents.org) of NEAR Intents | `GET /v0/tokens`, `POST /v0/quote`, `GET /v0/status`, `POST /v0/deposit/submit` | `1click.chaindefuser.com` |
-| ZecBlock, Blockchair | A Zcash transaction, the history of a transparent address | `api.zecblock.com`, `api.blockchair.com` |
+| ZecBlock, Blockchair | A Zcash transaction or block, the history of a transparent address, and from ZecBlock the finished swaps to the address of a request | `api.zecblock.com`, `api.blockchair.com` |
 | lightwalletd | The bytes of a Zcash transaction | A proxy of ChainSafe in the browser, `zec.rocks` on the command line |
-| BNB Chain nodes | `eth_call`, `eth_getBlockReceipts` and similar reads | Four public addresses in [constants.ts](../packages/core/src/constants.ts) |
+| BNB Chain nodes | `eth_call`, `eth_getBlockReceipts` and similar reads | Public addresses of four operators: `BNB_NODES` in [bnb-nodes.ts](../packages/core/src/bnb-nodes.ts) |
+| Three pools of ZEC and USDT on BNB Chain | The average price of the last half hour. Only the pay page asks | `MARKET` in [config.ts](../packages/session/src/config.ts) |
 | A public NEAR node | The supply of bridged ZEC, to see whether the bridge moves. Only the pay page and the page with live data ask | `near.api.pocket.network` |
 
 Without a key the route charges 0.25% more. Its terms forbid storing its answers for more than 24 hours, so this repository holds none. Read [its terms](https://docs.near-intents.org) before you build on it, including the list of excluded countries.
@@ -228,5 +242,6 @@ Without a key the route charges 0.25% more. Its terms forbid storing its answers
 | Library | `TermsError` with a `code` such as `BAD_LINK`, `BAD_CHECKSUM`, `TOKEN_NOT_ALLOWED`, `REFERENCE_HIDDEN_CHARACTER` | Terms or a link are not allowed |
 | Library | `RouteError` with `HTTP`, `NETWORK`, `BAD_RESPONSE`, `EXPIRED` or `BAD_INPUT`, and `httpStatus` | The route did not answer as it should |
 | Library | `QuoteValidationError` with a list of problems | A quote does not match the request. Do not pay it |
+| Library | `UnsupportedTxVersion`, `TruncatedTx` | `parseTx` was given a transaction it does not know, or bytes that are cut off |
 
 `verifyReceipt` does not throw when a service is silent: the check becomes `unavailable`, and the verdict takes that into account. Print text that came from outside through `remoteText`, which cuts it and writes hidden characters out.

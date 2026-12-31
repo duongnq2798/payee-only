@@ -25,7 +25,7 @@ export default () => {
   p.box('device', 60, Y(0), 260, 76, 'This device', ['Nothing is asked'], { kind: 'ours' });
   p.box('zcash', 60, Y(2), 260, 168, 'Zcash, three services', ['ZecBlock', 'Blockchair', 'ChainSafe, lightwalletd'], { kind: 'theirs' });
   p.box('route', 60, Y(1), 260, 76, 'Status of the route', ['NEAR Intents, 1Click'], { kind: 'theirs' });
-  p.box('bnb', 60, Y(4), 260, 168, 'BNB Chain', ['Four public nodes, one', 'after the other'], { kind: 'theirs' });
+  p.box('bnb', 60, Y(4), 260, 168, 'BNB Chain', ['Six public nodes. The', 'answers of two operators', 'are compared'], { kind: 'theirs' });
   checks.forEach(([name], i) => p.run([[400, Y(i) + 38], [320, Y(i) + 38]], { kind: 'read', from: name, to: ['device', 'route', 'zcash', 'zcash', 'bnb', 'bnb'][i] }));
   p.box('best', 890, Y(0), 250, 110, 'Paid on time', ['From shielded funds.', 'All six pass'], { kind: 'gold' });
   p.box('one', 890, Y(0) + 126, 250, 92, 'Paid, one source', ['The same, but only one', 'Zcash service answered']);

@@ -32,9 +32,9 @@ export default () => {
   p.zone('run', 40, 580, 1120, 216, 'In the browser: whom a page may talk to', { note: 'Enforced by the policy of each page' });
   const r = (i, id, name, rows) => p.box(id, [60, 335, 610, 885][i], 630, 255, 146, name, rows);
   r(0, 'none', 'Start, terms, simulation', ['Nobody']);
-  r(1, 'payee', 'New and your requests', ['4 nodes of BNB Chain']);
-  r(2, 'receipt', 'Receipt', ['4 nodes of BNB Chain', 'The route', '3 Zcash services']);
-  r(3, 'pay', 'Pay and live data', ['4 nodes of BNB Chain', 'The route', '3 Zcash services', '1 NEAR node, for the bridge']);
+  r(1, 'payee', 'New and your requests', ['New: 4 nodes of BNB Chain', 'Requests: as a receipt,', 'to find one']);
+  r(2, 'receipt', 'Receipt', ['6 nodes of BNB Chain', 'The route', '3 Zcash services']);
+  r(3, 'pay', 'Pay and live data', ['4 to 6 nodes of BNB Chain', 'The route', '3 Zcash services', '1 NEAR node, for the bridge']);
   p.legend([['own', 'Next step'], ['read', 'Reading only'], ['ours', 'Ours'], ['chain', 'On the chain'], ['theirs', 'Used as it is']], 842);
   return p;
 };

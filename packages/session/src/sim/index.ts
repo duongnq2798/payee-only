@@ -7,6 +7,7 @@ import { simulatedBridge, turnBridge } from './bridge.js';
 import { simulatedChain } from './chain.js';
 import { noCalls, walletWindows, type SimulatedCalls, type SimulatedFault } from './control.js';
 import { fundingOf, simulatedRoute, usdPerZec, type RouteSettings } from './route.js';
+import { otherWallet } from './other.js';
 import { simulatedHints, simulatedHistory, simulatedZcash } from './sources.js';
 import { simulatedEvm, simulatedNoir } from './wallets.js';
 import { WORLD_KEY, bnbHash, emptyWorld, readWorld, type Sim, type World } from './world.js';
@@ -48,6 +49,11 @@ export interface SimulationControl {
   switchAccount(): void;
   /** Tokens sent to an address on the simulated BNB Chain, past the route. */
   transfer(to: Address, amount: bigint): void;
+  /**
+   * A wallet outside the page pays the request that this page has read last, with a quote of its own: the full amount, or
+   * `usdt` in base units. It takes as long as every other payment. False: there is no request, or the route gave no quote.
+   */
+  payElsewhere(request?: { usdt?: bigint }): Promise<boolean>;
   /** How often this page has asked each service. */
   calls(): SimulatedCalls;
   /** An empty world, no fault, no window. The app's own records in the store stay. */
@@ -102,6 +108,7 @@ export function createSimulation(o: SimulationOptions): Simulation {
     has,
     count: (call) => void calls[call]++,
     usdPerZec: () => usdPerZec(settings),
+    open: null,
   };
   const noir = simulatedNoir(sim, windows, speed);
   const { evm, listChanged } = simulatedEvm(sim, windows);
@@ -180,6 +187,7 @@ export function createSimulation(o: SimulationOptions): Simulation {
         if (world().connected && !faults.has('wallet-locked')) noir.tell('accountsChanged', noir.addresses());
       },
       transfer: (to, amount) => change((w) => void w.transfers.push({ hash: bnbHash('transfer', ++w.seq), to, amount: amount.toString(), at: sim.now() })),
+      payElsewhere: otherWallet(sim, settings),
       calls: () => ({ ...calls }),
       reset() {
         holding = false;
@@ -187,6 +195,7 @@ export function createSimulation(o: SimulationOptions): Simulation {
         clearAll();
         store.set(WORLD_KEY, JSON.stringify(emptyWorld(world().seq)));
         calls = noCalls();
+        sim.open = null;
         noir.tell('accountsChanged', null);
       },
     },

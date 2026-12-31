@@ -286,6 +286,28 @@ export type PayView =
       track: TrackView;
     };
 
+/** Paying from a wallet that this page cannot reach (docs/SESSION.md section 5.11). What has arrived stands in `chain`. */
+export type OtherView =
+  | { at: 'closed' }
+  /**
+   * The payer looks at what the other wallet needs. Nothing is stored. `unsaved`: the payer said that it was sent, and that
+   * could not be stored. `notice` says why, and it is tried again by itself. Until then only `takeBackOther()` leads back.
+   */
+  | ({ at: 'open'; unsaved: boolean } & Watched)
+  /**
+   * The payer said that it was sent. Stored: no tab of this browser asks Noir Wallet for this request until it is taken back.
+   * It is the word of the payer and evidence of nothing. `since`: when it was said; null when what is stored cannot be read.
+   */
+  | ({ at: 'said'; since: number | null } & Watched);
+interface Watched {
+  /** BNB Chain is read again by itself while the page is visible. */
+  watching: boolean;
+  /** How the last act of the payer ended, when it did not do what it should, or what is wrong with what is stored. */
+  notice: Note | null;
+  /** What there is to say about the reading of BNB Chain: OTHER_UNREAD or OTHER_LIMIT. It stands beside `notice`. */
+  reading: Note | null;
+}
+
 /** Payments the payer gave up for which a transaction id is known, next to the payment on the screen. */
 export interface EarlierSent {
   text: string;
@@ -305,6 +327,8 @@ export interface PaySnapshot {
   quote: QuoteView;
   bridge: BridgeView;
   pay: PayView;
+  /** Below a payment in `pay`: that one is on the screen, and this stays as it is. */
+  other: OtherView;
   proof: ProofView;
   /** Null: none that this browser knows of. When nothing else is under way, such a payment is the one in `pay`. */
   earlier: EarlierSent | null;
@@ -347,6 +371,16 @@ export interface PaySession extends Session<PaySnapshot> {
   refreshQuote(): Promise<void>;
   /** The one press. Resolves when the attempt has ended one way or another; the snapshot says how. Never throws. */
   pay(o?: { acceptZat?: bigint; acceptUnreadMaximum?: boolean }): Promise<void>;
+  /** Shows how to pay from another Zcash wallet. Does nothing unless this request can be paid and nothing is under way. */
+  openOther(): void;
+  /** Leaves that again, as long as nothing was said, or once the full amount is there. */
+  closeOther(): void;
+  /** The payer says that the other wallet has sent it. `other` says how that ended: it stays `open` with a notice when it could not be stored. */
+  saidOther(): Promise<void>;
+  /** The payer says that the other wallet has sent nothing after all, also when it could not be stored that it had. BNB Chain is read first: once the amount is there, nothing is taken back. */
+  takeBackOther(): Promise<void>;
+  /** Reads BNB Chain now, and goes on by itself when that had stopped. */
+  watchOther(): Promise<void>;
   /** The payer found the transaction id in the wallet. Resolves to a note when it is refused. */
   useTxid(text: string): Promise<Note | null>;
   /** Ends an unclear attempt after the wait, when public data, asked now, has seen nothing of it. Resolves to a note when it is refused. */

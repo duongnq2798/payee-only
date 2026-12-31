@@ -13,6 +13,7 @@ import type { Bridge } from './bridge.js';
 import { orElse, sameRun, setWalletAsked, within, type PayContext } from './context.js';
 import type { Follow } from './follow.js';
 import { marketZat, percentAbove } from './market.js';
+import type { Other } from './other.js';
 import type { Prepare } from './prepare.js';
 import { QuoteUnsigned, clockIsOff, mostFor, priceMoved, realQuote, refusalOf, type RealQuote } from './quote.js';
 import { addAttempt, current, gaveUp, isUsed, type Attempt } from './record.js';
@@ -23,10 +24,12 @@ export interface PayOptions {
   acceptUnreadMaximum?: boolean;
 }
 
-export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, follow: Follow): (o?: PayOptions) => Promise<void> {
+export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, follow: Follow, other: Other): (o?: PayOptions) => Promise<void> {
   const { ports, live, box, facts } = c;
   const now = (): number => ports.clock.now();
   const show = (pay: PayView): void => live.set({ pay });
+  /** A question that leads to Noir Wallet. Not when another tab has said meanwhile that another wallet has paid (M16). */
+  const ask = (question: PayView): void => (live.get().other.at === 'closed' ? show(question) : idle(note('OTHER_WALLET', true)));
   /** A payment that became known during the press (a late answer of the wallet) stays on the screen. */
   const idle = (notice: Note | null): void => {
     const { at } = live.get().pay;
@@ -118,14 +121,14 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
       if (accepted.zat !== null || percent !== null || q.zat > mostFor(quote.zat)) {
         const there = BigInt(Math.round(market ?? 0));
         const above = percent === null ? null : { zec: formatZatoshi(there), percent, text: aboveMarket(inZec(q.zat), inZec(there), percent) };
-        return show({ at: 'ask-price', shownZec: formatZatoshi(accepted.zat ?? quote.zat), nowZec: formatZatoshi(q.zat), nowZat: q.zat, market: above });
+        return ask({ at: 'ask-price', shownZec: formatZatoshi(accepted.zat ?? quote.zat), nowZec: formatZatoshi(q.zat), nowZat: q.zat, market: above });
       }
     }
     show({ at: 'preparing', doing: 'maximum' });
     const most = await orElse(async () => readMaximum(await ports.wallet.maximum(q.depositAddress), q.zat), 'unread');
     if (!goesOn()) return idle(null);
     if (most === 'too-little') return idle(note('NOT_ENOUGH'));
-    if (most === 'unread' && !accepted.unreadMaximum) return show({ at: 'ask-maximum' });
+    if (most === 'unread' && !accepted.unreadMaximum) return ask({ at: 'ask-maximum' });
     await looked;
     if (!goesOn()) return idle(null);
     const still = bridgeBlocker(live.get());
@@ -200,7 +203,8 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
     if (!goesOn() || c.lateIds > 0) return stop(null);
     if (follow.revive()) return false;
     prepare.look();
-    const why = openPoints(live.get())[0] ?? quoteProblem(q);
+    // M16: another tab may have stored it since this page looked. It needs the lock for that, which is here now.
+    const why = other.whyNotNoir() ?? openPoints(live.get())[0] ?? quoteProblem(q);
     return why ? stop(why) : true;
   }
 
@@ -243,7 +247,8 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
   }
 
   return async (o = {}) => {
-    if (c.pressing || !c.started) return;
+    // M16. The blockers say why.
+    if (c.pressing || !c.started || live.get().other.at !== 'closed') return;
     c.pressing = true;
     asked = false;
     const here = sameRun(c);

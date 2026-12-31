@@ -1,6 +1,7 @@
 // The payer's session (docs/SESSION.md section 5): one request, from the link to its receipt. This file starts, stops
 // and connects the parts; prepare.ts holds what comes before the press, press.ts the press, follow.ts what comes after,
-// bridge.ts the look at the bridge that all three need. shield.ts and proof.ts ask the wallet for something else than a payment.
+// bridge.ts the look at the bridge that all three need. shield.ts and proof.ts ask the wallet for something else than a payment,
+// and other.ts is for a payment from a wallet that this page cannot reach.
 import { TERMS_VERSION, keyPrefix, type Deployment } from '../config.js';
 import { isSimulatedRequest, readPayLink } from '../links.js';
 import { createLive } from '../live.js';
@@ -12,6 +13,7 @@ import { blockersOf } from './blockers.js';
 import { bridgeOnScreen, createBridge, nothingKnown, type BridgeKnown } from './bridge.js';
 import { sameRun, type PayContext } from './context.js';
 import { createFollow } from './follow.js';
+import { createOther, markBox } from './other.js';
 import { createPrepare, noRefund } from './prepare.js';
 import { createPress } from './press.js';
 import { createProof, noProof, proofOnScreen, type ProofKnown } from './proof.js';
@@ -42,6 +44,7 @@ export function createPaySession(a: { link: string; deployment: Deployment; port
       quote: { at: 'none' },
       bridge: { at: 'none' },
       pay: { at: 'idle', notice: null },
+      other: { at: 'closed' },
       proof: { at: 'none' },
       earlier: null,
       walletBusy: false,
@@ -71,6 +74,11 @@ const noSession: Omit<PaySession, 'getSnapshot' | 'subscribe'> = {
   acceptStill() {},
   refreshQuote: async () => {},
   pay: async () => {},
+  openOther() {},
+  closeOther() {},
+  saidOther: async () => {},
+  takeBackOther: async () => {},
+  watchOther: async () => {},
   useTxid: async () => note('TXID_NOT_NOW'),
   giveUp: async () => note('GIVE_UP_NOT_NOW'),
   checkNow: async () => {},
@@ -88,6 +96,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts,
     facts,
     live,
     box: recordBox({ store: ports.store, key, late, fresh, facts, deployment, origin: ports.page.origin }),
+    mark: markBox(ports.store, ports.simulated, facts.invoiceId),
     fresh,
     lock: key,
     started: false,
@@ -105,7 +114,8 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts,
   const bridge = createBridge(c, known);
   const prepare = createPrepare(c, bridge);
   const follow = createFollow(c, bridge, prepare);
-  const pay = createPress(c, bridge, prepare, follow);
+  const other = createOther(c, prepare, follow);
+  const pay = createPress(c, bridge, prepare, follow, other);
   const shield = createShield(c, prepare);
   const signReceipt = createProof(c, signed, prepare, follow.checkNow);
 
@@ -115,6 +125,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts,
     cancelLook = ports.clock.after(LOOK_MS, look);
     prepare.look();
     follow.look();
+    other.look();
     shield.look();
   };
   /** The wallet is asked only once it is known whether this request needs it (M12). */
@@ -141,15 +152,18 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts,
         ports.store.onChange((changed) => {
           if (changed === null || changed === `${keyPrefix(ports.simulated)}terms`) prepare.readTerms();
           if (changed === null || c.box.holds(changed)) void follow.sync();
+          if (changed === null || c.mark.holds(changed)) other.sync(changed !== null);
         }),
         ports.wallet.onChange(prepare.walletChanged),
         ports.page.onVisible(() => {
           prepare.pageVisible();
+          other.pageVisible();
           // A page that the browser had put to sleep heard of no change by another tab.
           void follow.sync();
         }),
       ];
       follow.anew();
+      other.start();
       prepare.readTerms();
       readAll();
       look();
@@ -169,6 +183,7 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts,
       if (!c.started || c.pressing) return;
       c.lastAct = ports.clock.now();
       live.set({ storage: ports.tabs.available ? null : note('TABS_OFF') });
+      other.sync(false);
       readAll();
     },
     acceptTerms: prepare.acceptTerms,
@@ -179,6 +194,11 @@ function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts,
     acceptStill: bridge.accept,
     refreshQuote: prepare.refreshQuote,
     pay,
+    openOther: other.open,
+    closeOther: other.close,
+    saidOther: other.said,
+    takeBackOther: other.takeBack,
+    watchOther: other.watch,
     useTxid: follow.useTxid,
     giveUp: follow.giveUp,
     checkNow: follow.checkNow,

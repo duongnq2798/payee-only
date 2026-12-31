@@ -186,13 +186,13 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     },
   } as unknown as Ports['secondNode'];
 
-  /** A payment record, or a late transaction id next to one. */
-  const ofPayment = (k: string): boolean => /\.(pay|late)\./.test(k);
+  /** A payment record, a late transaction id next to one, or the word of the payer about another wallet. */
+  const ofPayment = (k: string): boolean => /\.(pay|late|other)\./.test(k);
   const listener = (l: (key: string | null) => void): void => void b.tabs.push(l);
   let own: ((key: string | null) => void) | null = null;
   const tell = (k: string): void => b.tabs.filter((l) => l !== own).forEach((l) => l(k));
   const wrote = (k: string): void => {
-    if (k.includes('.pay.') && !b.held.has(k)) w.unlockedWrites++;
+    if (/\.(pay|other)\./.test(k) && !b.held.has(k.replace('.other.', '.pay.'))) w.unlockedWrites++;
   };
 
   const ports: Ports = {

@@ -17,6 +17,7 @@ import {
 } from '@zecpay/core';
 import { BaseError, type Address, type Hex } from 'viem';
 import { LIMITS } from './config.js';
+import type { OtherView } from './types.js';
 
 /** An error whose words the app wrote itself. A remote part of its message went through `remoteText` where it was written. */
 export class AppError extends Error {
@@ -338,3 +339,6 @@ export async function ensureChain(ops: { switchChain(): Promise<unknown>; addCha
     }
   }
 }
+
+/** The payer said that another wallet has paid, whether this browser could store it or not. */
+export const hasSaid = (o: OtherView): boolean => o.at === 'said' || (o.at === 'open' && o.unsaved);

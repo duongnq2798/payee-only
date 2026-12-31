@@ -172,6 +172,8 @@ export interface Tab {
   looks: Look[];
   /** The payer accepted the stand-still of the bridge that this tab showed. */
   stillOk: boolean;
+  /** How many calls of `takeBackOther()` are under way. */
+  takesBack: number;
   /** The last account the wallet named to this tab. */
   accountSaid: string | null;
   storeListener: ((k: string | null) => void) | null;
@@ -207,6 +209,10 @@ export function arena(r: Random, hold: number) {
   const key = `payeeonly.v1.pay.${facts.invoiceId}`;
   /** The record, or a late transaction id next to it. */
   const ofPayment = (k: string): boolean => k === key || k.startsWith(`payeeonly.v1.late.${facts.invoiceId}.`);
+  /** The word of the payer that another wallet has paid. */
+  const mark = `payeeonly.v1.other.${facts.invoiceId}`;
+  /** What stands there after it was taken back. */
+  const BACK = '{"v":1,"at":null}';
   const data = new Map<string, string>([['payeeonly.v1.terms', JSON.stringify({ version: TERMS_VERSION, at: 1 })]]);
   const locks = new Map<string, Tab>();
   const tabs: Tab[] = [];
@@ -224,6 +230,7 @@ export function arena(r: Random, hold: number) {
     clock,
     facts,
     key,
+    mark,
     data,
     locks,
     tabs,
@@ -255,6 +262,9 @@ export function arena(r: Random, hold: number) {
     paidAfterExpired: 0,
     /** How often the record was written. */
     writes: 0,
+    /** How often the payer said that another wallet has paid, and how often that was taken back. */
+    said: 0,
+    tookBack: 0,
     /** How often the wallet was asked although the bridge stood still, and how often something was given up on the word of the bridge. */
     paidWhileStill: 0,
     gaveUpByBridge: 0,
@@ -302,7 +312,7 @@ export function arena(r: Random, hold: number) {
     /** The payer clears the data of the browser under the pages. */
     clear(): void {
       w.cleared = true;
-      for (const k of [...data.keys()]) if (ofPayment(k)) data.delete(k);
+      for (const k of [...data.keys()]) if (ofPayment(k) || k === mark) data.delete(k);
       w.tellStore(null, null);
     },
     restart(t: Tab): void {
@@ -491,6 +501,7 @@ export function arena(r: Random, hold: number) {
     if (left < LIMITS.minSendMarginMs) breaks('M9 enough time by the clock of this computer', `${where}: ${left} ms`);
     if (offer && clock.now() < offer.askedAt) breaks('M9 no quote that was asked for in the future', `${where}: the clock was set back by ${offer.askedAt - clock.now()} ms`);
     if (locks.get(key) !== tab) breaks('M10 the lock is held at the wallet', where);
+    if ((data.get(mark) ?? BACK) !== BACK) breaks('M16 no payment while another wallet is said to have paid', where);
     const { wallet, refund } = tab.session.getSnapshot();
     if (tab.accountSaid === null || wallet.at !== 'connected' || wallet.transparent !== tab.accountSaid) breaks('M8 the account that was named last is the connected one', `${where}: ${tab.accountSaid}`);
     if (offer && (refund.address !== offer.refundTo || !refund.own)) breaks('M3 the quote names the refund address in use', `${where}: ${offer.refundTo}`);
@@ -545,7 +556,7 @@ export function arena(r: Random, hold: number) {
   }
 
   function openTab(): Tab {
-    const tab: Tab = { id: tabs.length, alive: true, session: null as unknown as PaySession, offers: [], showed: new Set(), ended: null, covered: null, most: 0n, shown: 0n, events: 0, pressAt: 0, inWindow: null, routeSaid: [], zcashSaid: [], shownTx: [], pressTime: 0, pressReal: 0, giveUpAt: 0, givingUp: [], looks: [], stillOk: false, accountSaid: null, storeListener: null, walletListeners: [], visibleListeners: [] };
+    const tab: Tab = { id: tabs.length, alive: true, session: null as unknown as PaySession, offers: [], showed: new Set(), ended: null, covered: null, most: 0n, shown: 0n, events: 0, pressAt: 0, inWindow: null, routeSaid: [], zcashSaid: [], shownTx: [], pressTime: 0, pressReal: 0, giveUpAt: 0, givingUp: [], looks: [], stillOk: false, takesBack: 0, accountSaid: null, storeListener: null, walletListeners: [], visibleListeners: [] };
     /** M12: a question to the wallet while it has the payment of this very page. */
     const question = (what: string): void => {
       if (tab.alive && tab.inWindow) breaks('M12 no other request while the wallet has a question', `${what} during ${tab.inWindow} in tab ${tab.id}`);
@@ -556,9 +567,9 @@ export function arena(r: Random, hold: number) {
       return w.account === null ? null : { chainId: 'zcash:mainnet', transparent: w.account, shielded: SHIELDED };
     };
     const wrote = (k: string): void => {
-      if (k !== key) return;
+      if (k !== key && k !== mark) return;
       if (locks.get(key) !== tab) breaks('M10 every write under the lock', `tab ${tab.id}`);
-      if (data.get(key) === 'garbage') breaks('M11 unreadable data is not overwritten', `tab ${tab.id}`);
+      if (data.get(k) === 'garbage' && !(k === mark && tab.takesBack > 0)) breaks('M11 unreadable data is not overwritten', `tab ${tab.id}`);
     };
     /** The addresses that were given up. One that has a transaction id is not: the wallet named it late, after the record was lost. */
     const givenUp = (text: string | undefined): string[] => {
@@ -667,7 +678,7 @@ export function arena(r: Random, hold: number) {
       store: {
         get(k) {
           const v = data.get(k) ?? null;
-          if (!ofPayment(k) || w.storeFault === null || !r.chance(0.6)) return v;
+          if ((!ofPayment(k) && k !== mark) || w.storeFault === null || !r.chance(0.6)) return v;
           if (w.storeFault === 'get-throws') throw new Error('synthetic: storage is refused');
           return w.storeFault === 'get-garbage' ? '{"v":1,"attempts":[' : v;
         },
@@ -679,7 +690,12 @@ export function arena(r: Random, hold: number) {
             givenUpNow(v);
           }
           if (ofPayment(k)) comesBack(v);
-          if (ofPayment(k) && r.chance(0.6)) {
+          if (k === mark && v !== BACK) w.said++;
+          if (k === mark && v === BACK) {
+            w.tookBack++;
+            if (tab.takesBack === 0 || tab.covered !== false) breaks('M16 only the payer takes it back, and not once the amount is there', `tab ${tab.id}: ${tab.covered}`);
+          }
+          if ((ofPayment(k) || k === mark) && r.chance(0.6)) {
             if (w.storeFault === 'set-throws') throw new Error('synthetic: quota');
             if (w.storeFault === 'set-drops') return;
             if (w.storeFault === 'set-garbles') return void data.set(k, 'garbage');
@@ -691,6 +707,7 @@ export function arena(r: Random, hold: number) {
         remove(k) {
           if (!tab.alive) return;
           wrote(k);
+          if (k === mark) breaks('M16 only the payer takes it back, and not once the amount is there', `tab ${tab.id} removes it`);
           data.delete(k);
           written();
           w.tellStore(k, tab);

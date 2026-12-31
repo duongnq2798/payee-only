@@ -8,6 +8,7 @@ import { createBook } from '../../src/payee/book.js';
 import { createRequest } from '../../src/payee/draft.js';
 import { createSettleSession } from '../../src/payee/settle.js';
 import { createReceiptSession } from '../../src/receipt/session.js';
+import { namedAddress } from '../../src/sim/world.js';
 import { settled } from '../clock.js';
 import { DEPLOYMENT, MINUTE, PAYEE, pay, setUp } from './setup.js';
 
@@ -143,4 +144,10 @@ describe('the simulated world does not contradict itself', () => {
     expect(check.at === 'done' && check.result.verdict.code).toBe('NOT_VERIFIABLE');
     expect(factsOf(forged, DEPLOYMENT, 'https://pay.example').invoiceAddress).not.toBe(w.facts.invoiceAddress);
   });
+});
+
+test('a simulated address spells its name, and a name that an address cannot hold is refused', () => {
+  expect(namedAddress('t1SimuLatedDeposit', 1)).toMatch(/^t1SimuLatedDeposit/);
+  // A capital O, a zero, a capital I and a small L do not occur in an address.
+  for (const c of 'O0Il') expect(() => namedAddress(`t1Simu${c}`)).toThrow(c);
 });

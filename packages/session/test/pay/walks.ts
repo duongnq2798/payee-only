@@ -1,14 +1,14 @@
 // One random walk over the page of the payer. In runs.ts the rules look at what a session was told. Here they look at what
 // is true: two browsers with up to four tabs, one world behind them (two wallets, Zcash, the route, two nodes of BNB Chain
 // and the pools), a payer who confirms only what is so, and one party that fails or lies, by mode. Under a route that lies
-// the payer also overlooks a payment in the wallet now and then.
+// the payer also overlooks a payment in the wallet now and then, and in the last mode they pay from another wallet as well.
 import { formatZatoshi } from '@zecpay/core';
 import type { PaySnapshot } from '../../src/types.js';
 import { addressOf, flush, random, type Random } from './arena.js';
 import { DECLINE, MINE, MINUTE, OTHER, browser, recordOf, walletError, world, type World } from './world.js';
 
 /** Who fails or lies, besides services that do not answer, prices that move and quotes of the route that do not fit, which every mode has. */
-export const MODES = ['honest', 'store', 'clock', 'lying-route', 'lying-node', 'changed-quote', 'hostile-wallet'] as const;
+export const MODES = ['honest', 'store', 'clock', 'lying-route', 'lying-node', 'changed-quote', 'hostile-wallet', 'other-wallet'] as const;
 export type Mode = (typeof MODES)[number];
 
 /** A payment as Zcash, the route and BNB Chain really have it. */
@@ -23,7 +23,7 @@ interface Tx {
   fate: 'deliver' | 'refund' | 'expire';
   over: null | 'delivered' | 'refunded';
 }
-/** One question to a wallet. `told`: the page has heard the id. `lie`: the wallet did not say what it did. */
+/** One question to a wallet. `told`: the page has heard the id, `whileBad`: when the store failed, so it may not be kept. `lie`: the wallet did not say what it did. */
 interface Ask {
   to: string;
   browser: number;
@@ -36,6 +36,7 @@ interface Ask {
   overlooked: boolean;
   tx: Tx | null;
   told: boolean;
+  whileBad: boolean;
   lie: boolean;
   answer: ((how: Answer) => void) | null;
 }
@@ -58,10 +59,12 @@ interface Tab {
   close(): void;
 }
 export interface Break { mode: Mode; seed: number; rule: string; what: string; story: string }
-export interface Walked { broken: Break[]; asks: number; txs: number; secondAsks: number; refusedBySignature: number; paidTwoBrowsers: number; forgotten: number; gaveUp: number; freedByReload: number }
+export interface Walked { broken: Break[]; asks: number; txs: number; secondAsks: number; refusedBySignature: number; paidTwoBrowsers: number; forgotten: number; gaveUp: number; freedByReload: number; said: number; paidOutside: number }
 
 const NEED = 25n * 10n ** 18n;
 const STEPS = 28;
+/** What the store holds after the word about another wallet was taken back. */
+const BACK = '{"v":1,"at":null}';
 const DAY = 24 * 60 * MINUTE;
 
 /** Time in hops, as on a busy computer: the timers that are due run once in each hop. */
@@ -101,7 +104,7 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
   const r: Random = random(seed * 7919 + MODES.indexOf(mode));
   const clock = hoppingClock();
   const expiresAt = clock.now() + 2 * DAY;
-  const out: Walked = { broken: [], asks: 0, txs: 0, secondAsks: 0, refusedBySignature: 0, paidTwoBrowsers: 0, forgotten: 0, gaveUp: 0, freedByReload: 0 };
+  const out: Walked = { broken: [], asks: 0, txs: 0, secondAsks: 0, refusedBySignature: 0, paidTwoBrowsers: 0, forgotten: 0, gaveUp: 0, freedByReload: 0, said: 0, paidOutside: 0 };
   const story: string[] = [];
   const must = (rule: string, isSo: boolean, what: () => string): void => {
     if (!isSo && !out.broken.some((b) => b.rule === rule)) out.broken.push({ mode, seed, rule, what: what(), story: story.slice(-16).join(' | ') });
@@ -112,6 +115,10 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
   const isCovered = (): boolean => chain.paid + chain.pending >= NEED;
   const txs: Tx[] = [];
   const asks: Ask[] = [];
+  /** What another wallet has sent to the address of the request, and when it arrives. */
+  const outside: Array<{ at: number; usdt: bigint; over: boolean }> = [];
+  /** Whether the pages of a browser have said to the payer that the word about another wallet is kept, since it was last taken back. */
+  const isKept = [false, false];
   const offers = new Map<string, Offer>();
   /** Every answer that the route has signed, as it left the route. */
   const signed = new Set<string>();
@@ -134,10 +141,15 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
     /** USDT for one ZEC in the pools. The route asks 0.05 ZEC for 25 USDT: 500 there. */
     pools: [510, 510, 510] as ReadonlyArray<number | null>,
   };
-  let storeWasBad = false;
+  const hears = (a: Ask): void => void Object.assign(a, { told: true, whileBad: f.store !== 'works' });
 
   /** Zcash, the route and BNB Chain go on by themselves. */
   function goOn(): void {
+    for (const p of outside) {
+      if (p.over || clock.real() < p.at) continue;
+      p.over = true;
+      chain.pending += p.usdt;
+    }
     for (const t of txs) {
       if (t.minedAt === null && t.fate !== 'expire' && clock.real() >= t.at + 75_000) t.minedAt = t.at + 75_000;
       if (t.minedAt === null || t.over || t.paysTo !== t.to || !offers.get(t.to)?.isRoutes || clock.real() < t.minedAt + 4 * MINUTE) continue;
@@ -310,11 +322,12 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
     const canBeFound = f.zcashUp || f.route === 'true';
     const under = mine.find((x) => x.tx?.fate === 'deliver' && x.tx.paysTo === x.to && !x.lie && !x.forgottenOnALie && (!x.overlooked || canBeFound));
     must('no wallet request after a payment that reaches the payee', under === undefined, () => `${where()}; the first ended as ${under?.ended}`);
+    must('M16 no wallet request while another wallet is said to have paid', !isKept[tab.browser] && [undefined, BACK].includes(tab.w.browser.data.get(tab.w.key.replace('.pay.', '.other.'))), where);
     must('no wallet request when the money is there', !isCovered(), () => `${where()}; node ${f.liar} ${f.node}`);
     if (clock.off() === 0) must('enough time is left', expiresAt - clock.real() >= 25 * MINUTE, where);
     out.asks++;
     if (mine.length > 0) out.secondAsks++;
-    const ask: Ask = { to: a.to, browser: tab.browser, tab, closesAt: clock.real() + 2 * MINUTE, ended: null, forgottenOnALie: false, overlooked: false, tx: null, told: false, lie: false, answer: null };
+    const ask: Ask = { to: a.to, browser: tab.browser, tab, closesAt: clock.real() + 2 * MINUTE, ended: null, forgottenOnALie: false, overlooked: false, tx: null, told: false, whileBad: false, lie: false, answer: null };
     asks.push(ask);
     tab.ask = ask;
     const zat = offer?.zat ?? 0n;
@@ -324,7 +337,7 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
         ask.lie = how === 'sent-decline' || how === 'elsewhere';
         const said = answered(ask, how, zat);
         if (!tab.isOpen) return;
-        if (how === 'id' || how === 'elsewhere') ask.told = true;
+        if (how === 'id' || how === 'elsewhere') hears(ask);
         if ((how === 'decline' || how === 'sent-decline') && ask.ended === null) ask.ended = 'declined';
         if ('error' in said) reject(said.error);
         else resolve(said.value);
@@ -378,9 +391,8 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
   }
   const textOf = (s: PaySnapshot): string => JSON.stringify([s.pay, s.earlier], (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v));
   function lookForPaid(): void {
-    if (storeWasBad) return;
-    for (const { tx, told, ended, browser: b, to } of asks) {
-      if (!tx || !told || ended === 'forgotten') continue;
+    for (const { tx, told, whileBad, ended, browser: b, to } of asks) {
+      if (!tx || !told || whileBad || ended === 'forgotten') continue;
       const isThere = [...(browsers[b]?.data.values() ?? [])].some((v) => v.includes(tx.txid)) || tabs.some((t) => t.isOpen && t.browser === b && textOf(t.w.snap()).includes(tx.txid));
       must('a paid attempt stays findable', isThere, () => `${to.slice(0, 10)}, ended ${ended}`);
     }
@@ -439,8 +451,50 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
     const a = p.at === 'unclear' ? asks.findLast((x) => x.to === p.depositAddress && x.tx) : undefined;
     if (!a?.tx) return '';
     const no = await w.session.useTxid(a.tx.txid);
-    if (no === null) a.told = true;
+    if (no === null) hears(a);
     return `types the id: ${no?.code ?? 'taken'}`;
+  }
+  /** The payer pays from another wallet, or only says so, or takes it back when nothing was sent. */
+  async function elsewhere(tab: Tab): Promise<string> {
+    const { session } = tab.w;
+    const { other } = tab.w.snap();
+    const isUnsaved = other.at === 'open' && other.unsaved;
+    if (other.at === 'said' || isUnsaved) {
+      // A word that waits to be stored cannot be closed away, unless the money is there.
+      if (isUnsaved) session.closeOther();
+      if (tab.w.snap().other.at === 'closed') {
+        goOn();
+        must('M16 a word is closed away only once the amount is there', isCovered(), () => `tab ${tab.n}`);
+        return 'closes it';
+      }
+      if (r.chance(0.3)) return void session.watchOther(), 'watches';
+      // Whoever has sent something says so, and takes it back by mistake only now and then.
+      if (outside.length > 0 && r.chance(0.7)) return '';
+      const [had, isThere] = [isKept[tab.browser] as boolean, (goOn(), isCovered())];
+      // The mark goes away in the middle of it, and another press may begin right then.
+      isKept[tab.browser] = false;
+      await session.takeBackOther();
+      const { at } = tab.w.snap().other;
+      if (at === 'said') isKept[tab.browser] = had;
+      must('M16 nothing is taken back once the amount is there', at !== 'closed' || !isThere, () => `tab ${tab.n}`);
+      return `takes it back: ${at}`;
+    }
+    session.openOther();
+    if (tab.w.snap().other.at !== 'open') return '';
+    const sends = r.chance(0.5);
+    if (sends) outside.push({ at: clock.real() + r.int(20) * MINUTE, usdt: r.pick([NEED, NEED, NEED / 2n, NEED + 1n]), over: false });
+    if (sends) out.paidOutside++;
+    else if (r.chance(0.3)) return session.closeOther(), 'looks at the other way';
+    // A press in another tab at the same time.
+    const saying = session.saidOther();
+    if (r.chance(0.3)) press(r.pick(tabs.filter((t) => t.isOpen)));
+    await saying;
+    const { at } = tab.w.snap().other;
+    if (at === 'said') {
+      isKept[tab.browser] = true;
+      out.said++;
+    }
+    return `${sends ? 'pays from another wallet' : 'says so'}: ${at}`;
   }
   async function reload(tab: Tab): Promise<string> {
     tab.close();
@@ -466,7 +520,6 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
   function mischief(): string {
     if (mode === 'store') {
       f.store = r.pick(['works', 'throws', 'drops']);
-      storeWasBad ||= f.store !== 'works';
       return `store ${f.store}`;
     }
     if (mode === 'clock') {
@@ -476,6 +529,7 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
     }
     if (mode === 'lying-route') return `route ${(f.route = r.pick(['true', 'refunded', 'failed', 'success', 'forgets', 'short']))}`;
     if (mode === 'lying-node') return `node ${(f.liar = r.pick(['first', 'second']))} ${(f.node = r.pick(['true', 'says nothing paid', 'says nothing paid', 'says paid']))}`;
+    if (mode === 'other-wallet') return `store ${(f.store = r.pick(['works', 'works', 'throws', 'drops']))}`;
     if (mode === 'changed-quote') return `quote ${(f.quote = r.pick(['swapped', 'true', 'old address', 'replayed']))}`;
     return '';
   }
@@ -485,6 +539,7 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
   async function step(): Promise<string> {
     const open = tabs.filter((t) => t.isOpen);
     const tab = r.pick(open);
+    if (mode === 'other-wallet' && r.chance(0.3)) return elsewhere(tab);
     const waiting = asks.filter((a) => a.answer);
     const n = r.int(100);
     if (n < 25) return press(tab), `press ${tab.n}`;
@@ -564,7 +619,19 @@ export async function walk(mode: Mode, seed: number, tell: (line: string) => voi
   }
   for (const t of tabs.filter((x) => x.isOpen)) {
     must('nobody is stuck in the end', hasWayOut(t.w.snap()), () => `tab ${t.n}: ${placeOf(t.w.snap())}`);
+    const { other, pay } = t.w.snap();
+    must('in the end no word waits to be stored', other.at !== 'open' || !other.unsaved || pay.at !== 'idle', () => `tab ${t.n}: ${placeOf(t.w.snap())}`);
     must('every write under the lock', t.w.unlockedWrites === 0, () => `${t.w.unlockedWrites}`);
+  }
+  for (const t of tabs.filter((x) => x.isOpen && x.w.snap().other.at === 'said')) {
+    goOn();
+    await t.w.session.watchOther();
+    const { chain: seen } = t.w.snap();
+    must('in the end the page shows what has arrived', (seen.at === 'ok' || seen.at === 'blocked') && seen.invoice?.totalPaid === chain.paid && seen.invoice.pending === chain.pending, () => `tab ${t.n}: ${seen.at}`);
+    await t.w.session.takeBackOther();
+    const { at } = t.w.snap().other;
+    must('in the end it can be taken back, unless the amount is there', (at === 'said') === isCovered(), () => `tab ${t.n}: ${at}`);
+    await rest();
   }
   const arrived = [0, 1].map((b) => asks.filter((a) => a.browser === b && a.tx?.over === 'delivered' && !a.lie && !a.forgottenOnALie && !a.overlooked).length);
   must('one browser pays the payee once', arrived.every((n) => n < 2), () => arrived.join(' and '));

@@ -1,5 +1,6 @@
 // Why `pay()` would refuse now, in the order a payer solves the reasons (docs/SESSION.md section 5.4). Everything is
 // read from the snapshot, so what the screen shows and what the press decides by are the same.
+import { hasSaid } from '../rules.js';
 import { forAtLeast, note } from '../texts.js';
 import type { Note, PaySnapshot, RefundView } from '../types.js';
 
@@ -48,12 +49,22 @@ export function openPoints(s: PaySnapshot): Note[] {
   return out.filter((n) => n !== null);
 }
 
+/** M16. The other steps lead to Noir Wallet, which is not asked now. */
+function otherWallet(s: PaySnapshot, said: boolean): Note[] {
+  // Closing the part, or taking the word back, does not help against this one.
+  if (s.chain.at === 'blocked') return [...storageBlocker(s), s.chain.why];
+  // Whoever has paid is not told to ask for a new request: what arrives late goes to the payee, too.
+  const late = said || s.time?.state === 'ok' ? [] : [note(s.time?.state === 'short' ? 'TIME_SHORT' : 'EXPIRED')];
+  return [...storageBlocker(s), ...late, note('OTHER_WALLET', said)];
+}
+
 export function blockersOf(s: PaySnapshot): Note[] {
   const earlier = s.earlier !== null;
   // The steps before a press have no meaning while a payment is there, and not all of them are read then.
   if (s.pay.at === 'other-tab') return [...storageBlocker(s), note('OTHER_TAB', earlier)];
   if (s.pay.at === 'unclear') return [...storageBlocker(s), note('NOT_NOW', false, earlier)];
   if (s.pay.at === 'sent') return [...storageBlocker(s), note('NOT_NOW', s.pay.track.stage === 'refunded' || s.pay.track.stage === 'failed', earlier)];
+  if (s.other.at !== 'closed') return otherWallet(s, hasSaid(s.other));
   const out = openPoints(s);
   // M12: another tab gave up a payment that the wallet of this page still has before it, or the wallet has another question.
   if (s.pay.at === 'idle' && s.walletBusy) out.push(note('WALLET_BUSY'));

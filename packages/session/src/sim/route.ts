@@ -4,7 +4,7 @@ import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteClient, USDT_BNB, USDT_DECIMALS, 
 import { formatUnits } from 'viem';
 import { paymentsNow } from './bridge.js';
 import { signQuote } from './signature.js';
-import { namedAddress, patternedAccount, type Deposit, type Payment, type Sim, type World } from './world.js';
+import { bnbHash, namedAddress, patternedAccount, zcashTxid, type Deposit, type Payment, type Sim, type World } from './world.js';
 
 /** Round, and near what the route asked on 2026-12-24. */
 const USD_PER_ZEC = 750n;
@@ -25,7 +25,7 @@ export interface RouteSettings {
   clockSkewMs: number;
 }
 
-export function phaseTimes(at: number, speed: number): Pick<Payment, keyof typeof PHASES_MS> {
+function phaseTimes(at: number, speed: number): Pick<Payment, keyof typeof PHASES_MS> {
   const then = (ms: number): number => at + Math.round(ms / speed);
   return {
     knownAt: then(PHASES_MS.knownAt),
@@ -35,6 +35,15 @@ export function phaseTimes(at: number, speed: number): Pick<Payment, keyof typeo
     doneAt: then(PHASES_MS.doneAt),
   };
 }
+
+/** Shielded ZEC goes out. The transaction id. */
+export const sendZec = (sim: Sim, to: string, zat: bigint, speed: number): string =>
+  sim.change((w) => {
+    const n = ++w.seq;
+    const at = sim.now();
+    w.payments.push({ txid: zcashTxid(n), to, zat: zat.toString(), at, ...phaseTimes(at, speed), deliveryHash: bnbHash('delivery', n) });
+    return zcashTxid(n);
+  });
 
 export const paymentsTo = (w: World, address: string): Payment[] => paymentsNow(w).filter((p) => p.to === address);
 

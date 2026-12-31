@@ -757,7 +757,8 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
         live.set({ storage: note('STORAGE_UNREADABLE') });
         return true;
       }
-      if (live.get().storage?.code === 'STORAGE_UNREADABLE') live.set({ storage: null });
+      // The note also stands for the word of the payer about another wallet (M16).
+      if (live.get().storage?.code === 'STORAGE_UNREADABLE' && c.mark.read().at !== 'refused') live.set({ storage: null });
       const record = read.at === 'ok' ? read.record : null;
       const mine = shown;
       if (mine && !record?.attempts.some((x) => isSame(x, mine))) {

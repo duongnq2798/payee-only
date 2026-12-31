@@ -150,7 +150,7 @@ export interface Ports {
   secondNode?: Pick<Bnb, 'getChainId' | 'readContract'>;
   /**
    * What a public index of the route's swaps names for an invoice address, the most likely first. A hint and no fact: anybody
-   * can send dust to a deposit address, and the index can be wrong. Only the list of the payee has it. Throws when it does not answer.
+   * can send dust to a deposit address, and the index can be wrong. Only the list of the payee and the page of the payer have it, for a press after money has arrived (P5). Throws when it does not answer.
    */
   hints?(invoiceAddress: Address): Promise<ReceiptHint[]>;
   /** Nodes of BNB Chain by their operators, in the order they are asked. A receipt compares the answers of two. Without them it asks `bnb`, and says that one node stands behind the facts. */
@@ -180,6 +180,6 @@ export type SourcePorts = Pick<Ports, 'route' | 'zcash' | 'bnbNodes'>;
 /** What every page needs: this browser, and BNB Chain with the wallet for it. Enough to create, list and settle requests. */
 export type BasePorts = Omit<Ports, keyof PayerPorts | keyof SourcePorts>;
 /** What the search for a receipt asks, next to BNB Chain (src/browser/find.ts). */
-export type FinderPorts = SourcePorts & Required<Pick<Ports, 'hints'>>;
+export type FinderPorts = Required<SourcePorts & Pick<Ports, 'hints'>>;
 /** All that a session of the payer needs. */
 export type PayPorts = Omit<Ports, 'bnb' | 'bnbNodes' | 'evm' | 'salt'> & { bnb: BnbCalls };

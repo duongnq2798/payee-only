@@ -92,6 +92,7 @@ function callFactory(sim: Sim, w: World, tx: SettleTx, data: Hex): Result {
     }
     case 'statusOf': {
       const { id, vault } = identify(c.args[0], sim);
+      sim.open = { address: vault, amount: c.args[0].amount };
       const { totalPaid } = recordOf(w, id);
       return ok(encodeFunctionResult({ abi, functionName: c.functionName, result: [statusOf(totalPaid, c.args[0].amount), totalPaid, balanceOf(w, tx.at, vault)] }));
     }

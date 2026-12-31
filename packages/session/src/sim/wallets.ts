@@ -9,8 +9,8 @@ import type { EvmWallets, ZcashWallet } from '../ports.js';
 import { NOIR_DECLINED, NOIR_NOT_SYNCED, NOIR_SHIELD_DECLINED, NOIR_SIGN_DECLINED, NOIR_TIMED_OUT, zatoshiFromString } from '../rules.js';
 import { sendToChain } from './chain.js';
 import { HOSTILE_TEXT, type WalletWindows } from './control.js';
-import { phaseTimes } from './route.js';
-import { PAYERS, bnbHash, patternedAccount, zcashTxid, type Sim } from './world.js';
+import { sendZec } from './route.js';
+import { PAYERS, patternedAccount, zcashTxid, type Sim } from './world.js';
 
 const BALANCE = '25';
 const MAXIMUM = '24.9';
@@ -65,12 +65,7 @@ export function simulatedNoir(sim: Sim, windows: WalletWindows, speed: number): 
     const zat = zatoshiFromString(a.amount);
     if (zat === null) throw fail('simulated: the amount cannot be read');
     if (sim.has('wallet-expires')) return sim.change((w) => zcashTxid(++w.seq));
-    const txid = sim.change((w) => {
-      const n = ++w.seq;
-      const at = sim.now();
-      w.payments.push({ txid: zcashTxid(n), to: a.to, zat: (sim.has('route-short') ? zat / 2n : zat).toString(), at, ...phaseTimes(at, speed), deliveryHash: bnbHash('delivery', n) });
-      return zcashTxid(n);
-    });
+    const txid = sendZec(sim, a.to, sim.has('route-short') ? zat / 2n : zat, speed);
     if (sim.has('wallet-answer-lost')) throw fail(NOIR_TIMED_OUT, 4900);
     return sim.has('wallet-no-txid') ? 'simulated: sent, but this is no transaction id' : txid;
   }

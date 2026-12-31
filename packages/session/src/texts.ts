@@ -67,6 +67,11 @@ export const TEXTS = {
     !endedUnpaid ? 'Your wallet was already asked to pay this request. Follow that payment first.'
     : earlier ? 'This payment came to its end without reaching the payee. Remove it here: the payment you gave up before is followed after that.'
     : 'This payment came to its end without reaching the payee. Remove it here, then you can pay again.',
+  /** M16. `said`: the payer said that the other wallet has sent it. */
+  OTHER_WALLET: (said: boolean) =>
+    said
+      ? 'You said that you paid this request from another wallet, so Noir Wallet is not asked for it. If you sent nothing from there, take that back first.'
+      : 'This page shows how to pay from another wallet. Close that part to go back to Noir Wallet.',
   WALLET_BUSY: () => 'Your wallet still has an earlier request of this page. Answer or decline it there, then try again.',
 
   // ---- How a press ended without a payment ----
@@ -86,6 +91,24 @@ export const TEXTS = {
   GAVE_UP: () =>
     'You gave up the first payment. A new payment goes to a new deposit address. Do not send the first one again from your wallet: if it still goes out, the payee is paid twice.',
   UNEXPECTED: () => 'Something went wrong before the wallet was asked. Nothing was sent. Reload the page, then try again.',
+
+  // ---- A payment from another wallet ----
+  OTHER_UNSAVED: () => 'This browser could not store that you paid from another wallet. Keep this page open, and do not pay with Noir Wallet as well. The page goes on trying to store it.',
+  OTHER_LOCK: () =>
+    'Another tab of this browser is working on this request, so it is not stored yet that you paid from another wallet. Keep this page open, and do not pay with Noir Wallet as well. It is stored as soon as that tab is done.',
+  /** The record holds a payment of Noir Wallet that did not end. */
+  OTHER_PAYMENT: () => 'Noir Wallet was already asked to pay this request, so what you said is not stored yet. Keep this page open, and follow that payment first. If both payments arrive, the payee is paid twice.',
+  OTHER_UNREADABLE: () => 'What this browser stored about a payment from another wallet cannot be read, so it counts as sent. If you sent nothing from there, you can take it back.',
+  OTHER_ARRIVED: () => 'The full amount of this request has arrived, so nothing was taken back. Do not pay again.',
+  OTHER_UNCHECKED: () => 'BNB Chain could not be read, so it is not known whether the amount has arrived. Nothing was taken back. Try again in a minute.',
+  /** A node of another operator says "arrived", and the one that this page shows does not. */
+  OTHER_NODES: () =>
+    'Two nodes of BNB Chain say different things about this request: one says that the full amount has arrived, the other one that it has not. Nothing was taken back. Try again in a minute, or ask the payee.',
+  OTHER_KEPT: () => 'This browser could not store that you sent nothing from another wallet. Allow this site to store data, then try again.',
+  /** While the page looks again and again. What it has seen before stays on the screen. */
+  OTHER_UNREAD: () => 'BNB Chain could not be read just now. It is read again in a moment.',
+  /** `unread`: the last look had no answer. */
+  OTHER_LIMIT: (unread: boolean) => `This page has stopped looking at BNB Chain${unread ? ', which could not be read the last time' : ''}. Press Check again for what is known now.`,
 
   // ---- Wallet and refund address ----
   CONNECT_DECLINED: () => 'The connection was declined in the wallet. Connect again when you are ready.',

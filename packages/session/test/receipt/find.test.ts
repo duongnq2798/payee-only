@@ -39,6 +39,25 @@ describe('the receipt of a paid request', () => {
     expect(f.getSnapshot().find).toMatchObject({ at: 'none', note: { code: 'FIND_UNPAID' } });
     expect(s.control.calls().index).toBe(0);
   });
+  test('P5 the page has seen the money, and a node shows none: the search goes on, and the index hears nothing until it does', async () => {
+    const { s, payment } = await paid();
+    const early = setUp({ clock: s.clock });
+    let isBehind = true;
+    const bnb = { ...s.ports.bnb, readContract: (a: never) => (isBehind ? early : s).ports.bnb.readContract(a) } as Ports['bnb'];
+    const request = factsOf(payment.terms, DEPLOYMENT, ORIGIN);
+    const f = createReceiptFinder({ request, deployment: DEPLOYMENT, ports: { ...s.ports, bnb }, arrived: true });
+    f.start();
+    await s.clock.advance(2 * MINUTE);
+    expect([f.getSnapshot().find.at, s.control.calls().index]).toEqual(['looking', 0]);
+    isBehind = false;
+    await s.clock.advance(LIMITS.findAgainMs);
+    expect(f.getSnapshot().find.at).toBe('found');
+    // It never says that nothing has arrived.
+    isBehind = true;
+    void f.look();
+    await s.clock.advance(LIMITS.findForMs + MINUTE);
+    expect(f.getSnapshot().find).toMatchObject({ at: 'none', note: { code: 'FIND_UNREAD' } });
+  });
   test('P5 nobody is asked before it is started', async () => {
     const { s, payment } = await paid();
     const f = finder(s, payment.terms);

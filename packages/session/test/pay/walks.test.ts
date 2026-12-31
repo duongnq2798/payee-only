@@ -24,7 +24,7 @@ test('no rule breaks, whoever fails or lies', () => {
 });
 
 // Each of these broke a rule once.
-test.each([['honest', 9100549], ['changed-quote', 700040], ['lying-route', 700626]] as const)('%s, seed %i', async (mode, seed) => {
+test.each([['honest', 9100549], ['changed-quote', 700040], ['lying-route', 700626], ['other-wallet', 9035]] as const)('%s, seed %i', async (mode, seed) => {
   expect((await walk(mode, seed)).broken).toEqual([]);
 });
 
@@ -32,7 +32,8 @@ test('the walks reach what they are meant to reach', () => {
   expect(all).toHaveLength(MODES.length * EACH);
   const reached = { asks: sum((w) => w.asks), transactions: sum((w) => w.txs), secondPayments: sum((w) => w.secondAsks), refusedBySignature: sum((w) => w.refusedBySignature), twoBrowsersPaid: sum((w) => w.paidTwoBrowsers), removed: sum((w) => w.forgotten), gaveUp: sum((w) => w.gaveUp) };
   const freedByReload = sum((w) => w.freedByReload);
-  if (process.env.WALKS) process.stdout.write(`${all.length} walks ${JSON.stringify({ ...reached, freedByReload })}\n`);
+  const other = { said: sum((w) => w.said), paidOutside: sum((w) => w.paidOutside) };
+  if (process.env.WALKS) process.stdout.write(`${all.length} walks ${JSON.stringify({ ...reached, ...other, freedByReload })}\n`);
   expect(reached.asks).toBeGreaterThan(all.length / 2);
-  for (const n of Object.values(reached)) expect(n).toBeGreaterThan(0);
+  for (const n of [...Object.values(reached), ...Object.values(other)]) expect(n).toBeGreaterThan(0);
 });

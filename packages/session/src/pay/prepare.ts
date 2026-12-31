@@ -19,7 +19,8 @@ export interface Prepare {
   /** Asks BNB Chain and the route, at a start and on `retry()`. The wallet waits for what the stored record says. */
   readAll(): void;
   readTerms(): void;
-  readChain(): Promise<void>;
+  /** `quietly`: the screen changes only when the answers are there. */
+  readChain(quietly?: boolean): Promise<void>;
   advance(): void;
   /** The time that passes: the deadline, and the age of the quote and of the look at the bridge. */
   look(): void;
@@ -40,7 +41,10 @@ export interface Prepare {
   refreshQuote(): Promise<void>;
   /** From here on no answer to an earlier question changes the amount on the screen. */
   holdQuote(): void;
+  /** An answer with less than was seen before changes nothing. */
   takeInvoice(invoice: InvoiceState): void;
+  /** The most that BNB Chain has shown for this request since the page was loaded, also while `chain` shows nothing. */
+  seen(): InvoiceState | null;
   takeAccount(account: AccountRead): void;
 }
 
@@ -92,18 +96,29 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
 
   // ---- BNB Chain and the route's list ----
 
+  let most: InvoiceState | null = null;
+  /** What has arrived for a request, and what is settled of it, never gets less: a node that says so is behind. */
+  function atLeast(state: InvoiceState): InvoiceState {
+    const isBehind = most !== null && (state.totalPaid < most.totalPaid || state.totalPaid + state.pending < most.totalPaid + most.pending);
+    return isBehind ? (most as InvoiceState) : (most = state);
+  }
+
   let chainReads = 0;
-  async function readChain(): Promise<void> {
+  async function readChain(quietly = false): Promise<void> {
     const here = sameRun(c);
     const mine = ++chainReads;
-    live.set({ chain: { at: 'checking' } });
+    if (!quietly) live.set({ chain: { at: 'checking' } });
     const reading = readInvoice(ports, c.deployment, facts.terms);
     // An amount that has arrived counts at once (M6), also when a later question was answered before this one.
     void reading.then(({ state }) => {
       if (here() && state?.covered) takeInvoice(state);
     });
-    const [payee, invoice] = await Promise.all([checkPayee(ports, c.deployment, facts.terms.payee), reading]);
-    if (here() && mine === chainReads) change({ chain: chainView(payee, invoice, facts.terms.amount) });
+    const [payee, read] = await Promise.all([checkPayee(ports, c.deployment, facts.terms.payee), reading]);
+    if (!here()) return;
+    const view = chainView(payee, read.state ? { state: atLeast(read.state), error: null } : read, facts.terms.amount);
+    // A slow answer counts as long as no later one is there, or a chain that is always slow would never be read.
+    const { at } = live.get().chain;
+    if (mine === chainReads || (view.at !== 'unread' && (at === 'unread' || at === 'checking'))) change({ chain: view });
   }
 
   let healthReads = 0;
@@ -115,7 +130,8 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
     if (here() && mine === healthReads) live.set({ route });
   }
 
-  function takeInvoice(invoice: InvoiceState): void {
+  function takeInvoice(state: InvoiceState): void {
+    const invoice = atLeast(state);
     const chain = live.get().chain;
     if (chain.at === 'ok') change({ chain: chainView({ at: 'ok' }, { state: invoice, error: null }, facts.terms.amount) });
     else if (chain.at === 'blocked') change({ chain: { ...chain, invoice } });
@@ -329,7 +345,8 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
 
   /** The address a quote may name now; null when no quote is to be asked for (P2). */
   function quoteFor(s: PaySnapshot): string | null {
-    const allowed = c.started && !c.pressing && s.pay.at === 'idle' && s.chain.at === 'ok' && s.time?.state === 'ok' && s.terms.accepted && !s.storage;
+    // Another wallet brings a quote of its own.
+    const allowed = c.started && !c.pressing && s.pay.at === 'idle' && s.other.at === 'closed' && s.chain.at === 'ok' && s.time?.state === 'ok' && s.terms.accepted && !s.storage;
     const reachable = s.refund.source === 'typed' || s.wallet.at === 'connected';
     return allowed && reachable ? refundInUse(s.refund) : null;
   }
@@ -426,5 +443,6 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
       renew(true);
     },
     freshHistory, readTerms, readChain, advance, look, acceptTerms, connect, useRefundAddress, acceptHistory, refreshQuote, holdQuote, takeInvoice, takeAccount,
+    seen: () => most,
   };
 }

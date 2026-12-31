@@ -1,5 +1,5 @@
-// Where the payee's list looks for the receipt of a paid request: the public index of ZecBlock, and all that a receipt asks.
-// In a file of its own, because only that page loads it.
+// Where the receipt of a paid request is looked for: the public index of ZecBlock, and all that a receipt asks. In a file of
+// its own: the list of the payee loads it, and the page of the payer after a press (P5).
 import { ZECBLOCK_API_URL, isMainnetTransparentAddress } from '@zecpay/core';
 import { LIMITS } from '../config.js';
 import type { FinderPorts, ReceiptHint } from '../ports.js';

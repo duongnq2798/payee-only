@@ -8,7 +8,7 @@ import { readerOf } from '../reader.js';
 import type { BrowserWindow } from './page.js';
 import { sourcePorts } from './sources.js';
 
-export function receiptPorts(win: BrowserWindow = window): SourcePorts {
+export function receiptPorts(win: BrowserWindow = window): Required<SourcePorts> {
   const bnbNodes = BNB_NODES.map(({ operator, urls }) => ({ operator, read: readerOf(createClient({ chain: bsc, transport: bnbTransport(urls) })) }));
   return { ...sourcePorts(win), bnbNodes };
 }

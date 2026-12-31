@@ -2,7 +2,7 @@
 // never from what this page has read: a fact that is public and was not read here is `yes` with a value of null.
 import { isMainnetTransparentAddress, type StatusResponse } from '@zecpay/core';
 import { arrivalOf, recordOf, type Checked } from './receipt/words.js';
-import { zatoshiFromString } from './rules.js';
+import { hasSaid, zatoshiFromString } from './rules.js';
 import type { PaySnapshot, PublicFact, PublicFacts } from './types.js';
 
 const NO = { at: 'no' } as const;
@@ -27,31 +27,33 @@ function onBnbChain(state: { totalPaid: bigint; pending: bigint | null } | null,
 }
 
 /** For the page that pays. Null: the link was refused, so there is no payment to speak of. */
-export function publicFactsOf({ link, chain, pay }: PaySnapshot): PublicFacts | null {
+export function publicFactsOf(snapshot: PaySnapshot): PublicFacts | null {
+  const { link, chain, pay, other } = snapshot;
   if (link.at !== 'ok') return null;
   const { amount, payee } = link.terms;
   const track = pay.at === 'sent' ? pay.track : null;
   const stage = track?.stage;
   const invoice = track?.invoice ?? (chain.at === 'ok' || chain.at === 'blocked' ? chain.invoice : null);
-  const bnb = onBnbChain(invoice, payee, stage === 'converting' ? MAYBE : NO);
+  // Of a payment from another wallet this page knows only what BNB Chain shows.
+  const bnb = onBnbChain(invoice, payee, stage === 'converting' || hasSaid(other) ? MAYBE : NO);
   // Nothing is read any more for a payment that is over: what its end means is known.
   const hasArrived = stage === 'delivered' || stage === 'settled';
   return {
-    ...onZcash(pay),
+    ...onZcash(snapshot),
     arrived: hasArrived && bnb.arrived.at !== 'yes' ? { at: 'yes', amount, time: null } : bnb.arrived,
     settled: stage === 'settled' ? { at: 'yes', payee } : bnb.settled,
   };
 }
-function onZcash(pay: PaySnapshot['pay']): OnZcash {
+function onZcash({ pay, other }: PaySnapshot): OnZcash {
   if (pay.at === 'sent' && pay.track.stage !== 'sent') {
     const { zcash, route } = pay.track;
     // Without an answer of a Zcash source it is what the wallet was asked for.
     return { sent: { at: 'yes', zat: zcash?.zat ?? zatoshiFromString(pay.zec), time: zcash?.time ?? null }, refund: { at: 'yes', address: route.refundTo } };
   }
   if (pay.at === 'unclear' && pay.seen.at === 'something') return { sent: { at: 'yes', zat: null, time: null }, refund: { at: 'yes', address: null } };
-  // The wallet may have sent it, and nobody has shown it yet.
-  const other = pay.at === 'sent' || pay.at === 'unclear' ? MAYBE : NO;
-  return { sent: other, refund: other };
+  // The wallet may have sent it, and nobody has shown it yet. Of another wallet there is only the word of the payer.
+  const unseen = pay.at === 'sent' || pay.at === 'unclear' || hasSaid(other) ? MAYBE : NO;
+  return { sent: unseen, refund: unseen };
 }
 
 /** For a receipt, from the answers that its check was given. */

@@ -56,8 +56,8 @@ const OPENINGS = {
 } satisfies Record<string, (w: Arena, t: Tab, r: Random) => Promise<void>>;
 type Opening = keyof typeof OPENINGS;
 
-/** The kinds with an opening of their own go on like a plain run. The others have any of them, or none. */
-export type Kind = 'plain' | 'store-fails' | 'clock-jumps' | 'data-cleared' | Opening;
+/** The kinds with an opening of their own go on like a plain run. The others have any of them, or none: a payment that is there leaves no room for another wallet. */
+export type Kind = 'plain' | 'store-fails' | 'clock-jumps' | 'data-cleared' | 'other-wallet' | Opening;
 const STEPS = 26;
 /** Minutes by which the clock of the computer is off after a jump. */
 const JUMPS = [0, 2, -2, 40, -40, 100, -100];
@@ -208,6 +208,22 @@ async function step(w: Arena, r: Random, kind: Kind): Promise<string> {
   return t.session.acceptTerms(r.chance(0.8)), 'terms';
 }
 
+/** The payer says that another wallet has paid, in any tab, and thinks again. */
+function elsewhere(w: Arena, t: Tab, r: Random): string {
+  const { session: s } = t;
+  const n = r.int(10);
+  if (n < 4) {
+    s.openOther();
+    if (r.chance(0.7)) void s.saidOther();
+    return `another wallet ${t.id}`;
+  }
+  if (n < 5) return s.closeOther(), `no other wallet ${t.id}`;
+  if (n < 6) return void s.watchOther(), `watch ${t.id}`;
+  t.takesBack++;
+  void s.takeBackOther().then(() => t.takesBack--);
+  return `take back ${t.id}`;
+}
+
 /** The bridge and the public history on Zcash change by themselves. */
 function outside(w: Arena, r: Random): string {
   if (r.chance(0.12)) return (w.bridge = r.pick(['moving', 'moving', 'still', 'still', 'unread', 'never'])), `bridge ${w.bridge}`;
@@ -231,6 +247,22 @@ async function extra(w: Arena, r: Random, kind: Kind, opening: Opening | null): 
   if (kind === 'data-cleared' && r.chance(0.06)) {
     w.clear();
     return 'data cleared';
+  }
+  if (kind === 'other-wallet') {
+    if (r.chance(0.04)) {
+      w.clear();
+      return 'data cleared';
+    }
+    if (r.chance(0.08)) {
+      w.faulted = true;
+      return `store ${(w.storeFault = r.pick([null, 'get-throws', 'get-garbage', 'set-throws', 'set-drops', 'set-garbles'])) ?? 'works'}`;
+    }
+    if (r.chance(0.4)) {
+      const said = elsewhere(w, r.pick(w.tabs.filter((x) => x.alive)), r);
+      // Sometimes right behind a press, and sometimes before one.
+      if (r.chance(0.4)) press(w, r.pick(w.tabs.filter((x) => x.alive)), r);
+      return said;
+    }
   }
   if (opening === 'silent' && r.chance(0.12)) {
     const late = w.asks.filter((a) => a.told === null && a.over === 'gave-up' && a.tab.alive);
@@ -317,12 +349,12 @@ async function quietAtLast(w: Arena): Promise<void> {
 }
 
 export const found: Array<{ kind: Kind; seed: number; rule: string; what: string; story: string }> = [];
-export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0, paidWhileStill: 0, gaveUpByBridge: 0, paidAfterExpired: 0, typed: 0, typedEarlier: 0, again: 0, mined: 0, expired: 0, declinedByHand: 0, showedEarlier: 0 };
+export const done = { runs: 0, asks: 0, twice: 0, ids: 0, gaveUp: 0, forgotten: 0, tabs: 0, paidWhileStill: 0, gaveUpByBridge: 0, paidAfterExpired: 0, typed: 0, typedEarlier: 0, again: 0, mined: 0, expired: 0, declinedByHand: 0, showedEarlier: 0, said: 0, tookBack: 0 };
 
 export async function run(kind: Kind, seed: number, tell: (line: string, w: Arena) => void = () => {}): Promise<void> {
   const r = random(seed);
   const w = arena(r, r.pick([0, 0, 0.15, 0.4]));
-  const opening = kind in OPENINGS ? (kind as Opening) : kind === 'plain' || r.chance(0.4) ? null : r.pick(Object.keys(OPENINGS) as Opening[]);
+  const opening = kind in OPENINGS ? (kind as Opening) : kind === 'plain' || kind === 'other-wallet' || r.chance(0.4) ? null : r.pick(Object.keys(OPENINGS) as Opening[]);
   w.openTab();
   await flush();
   if (r.chance(0.4)) w.openTab();
@@ -383,5 +415,7 @@ export async function run(kind: Kind, seed: number, tell: (line: string, w: Aren
   done.expired += w.asks.filter((a) => a.expired && !a.again).length;
   done.declinedByHand += w.asks.filter((a) => a.told === 'declined' && byHand.has(a)).length;
   done.showedEarlier += w.showedEarlier;
+  done.said += w.said;
+  done.tookBack += w.tookBack;
   for (const t of w.tabs) w.kill(t);
 }

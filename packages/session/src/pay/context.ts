@@ -3,6 +3,7 @@ import type { Deployment } from '../config.js';
 import type { Live } from '../live.js';
 import type { Clock, PayPorts, Stop } from '../ports.js';
 import type { PaySnapshot, RequestFacts } from '../types.js';
+import type { MarkBox } from './other.js';
 import type { RealQuote } from './quote.js';
 import type { Attempt, PayRecord, RecordBox } from './record.js';
 
@@ -12,6 +13,8 @@ export interface PayContext {
   readonly facts: RequestFacts;
   readonly live: Live<PaySnapshot>;
   readonly box: RecordBox;
+  /** The word of the payer that another wallet has paid (M16). */
+  readonly mark: MarkBox;
   /** A record without attempts, for the first one. */
   readonly fresh: PayRecord;
   /** The name of the tab lock of this request (M10). */

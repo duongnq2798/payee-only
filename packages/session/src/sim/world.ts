@@ -97,6 +97,8 @@ export interface Sim {
   count(call: keyof SimulatedCalls): void;
   /** What ZEC costs now, in the route and in the pools of BNB Chain. */
   usdPerZec(): number;
+  /** The request whose state this page has read last. A wallet outside the page pays that one. */
+  open: { address: Address; amount: bigint } | null;
 }
 
 // ---- Values that look artificial and are valid for the library ----
@@ -110,7 +112,11 @@ export const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxy
 export function namedAddress(name: string, n = 0): string {
   const tail = 8;
   let v = 0n;
-  for (const c of name.padEnd(35 - tail, '1').padEnd(35, '5')) v = v * 58n + BigInt(BASE58.indexOf(c));
+  for (const c of name.padEnd(35 - tail, '1').padEnd(35, '5')) {
+    const digit = BASE58.indexOf(c);
+    if (digit < 0) throw new Error(`${name}: ${c} does not occur in an address`);
+    v = v * 58n + BigInt(digit);
+  }
   v += BigInt(n) * 58n ** BigInt(tail);
   // 26 bytes: a prefix of 2, the hash of 20, a checksum of 4.
   const hash = ((v >> 32n) & ((1n << 160n) - 1n)).toString(16).padStart(40, '0');

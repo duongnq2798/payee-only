@@ -1,22 +1,26 @@
 // The receipt of a paid request finds itself (docs/SESSION.md section 9.1). A public index names candidates, and the check of
 // the library decides: a wrong hint fails it, and a missing one costs only the link that the payer has anyway.
-import { encodeReceiptLink, verifyReceipt, type VerdictCode } from '@zecpay/core';
+import { encodeReceiptLink, verifyReceipt, type BnbNode, type VerdictCode } from '@zecpay/core';
 import { LIMITS, SIMULATED_ROUTE_KEY, type Deployment } from '../config.js';
 import { readInvoice } from '../invoices.js';
 import { createLive } from '../live.js';
 import { orElse } from '../pay/context.js';
 import { FIND } from '../payee/texts.js';
-import type { Ports, ReceiptHint, Stop } from '../ports.js';
+import type { BnbCalls, Ports, ReceiptHint, Stop } from '../ports.js';
 import type { FindSnapshot, FindView, Note, ReceiptFinder, RequestFacts } from '../types.js';
 import { nodesOf } from './session.js';
 
-type FindPorts = Pick<Ports, 'simulated' | 'route' | 'bnb' | 'bnbNodes' | 'zcash' | 'clock' | 'page' | 'hints'>;
+/** The ports of a page, together with `finderPorts()` or those of the simulation. The page of the payer has a smaller `bnb`, which is enough next to the nodes. */
+type FindPorts = Pick<Ports, 'simulated' | 'route' | 'zcash' | 'clock' | 'page' | 'hints'> & (Pick<Ports, 'bnb' | 'bnbNodes'> | { bnb: BnbCalls; bnbNodes: readonly BnbNode[] });
 
 /** With these the receipt is not one of a payment that has reached this request. */
 const NO_RECEIPT: readonly VerdictCode[] = ['NOT_VERIFIABLE', 'REFUNDED', 'IN_PROGRESS'];
 
-export function createReceiptFinder({ request, deployment, ports }: { request: RequestFacts; deployment: Deployment; ports: FindPorts }): ReceiptFinder {
+/** `arrived`: the page has seen money at the address of this request. A node that shows none is behind then, and does not end the search. */
+export function createReceiptFinder({ request, deployment, ports, arrived = false }: { request: RequestFacts; deployment: Deployment; ports: FindPorts; arrived?: boolean }): ReceiptFinder {
   const { clock } = ports;
+  // By its type a smaller `bnb` comes with nodes, and is not asked then.
+  const bnb = nodesOf(ports as Pick<Ports, 'simulated' | 'bnb' | 'bnbNodes'>);
   const live = createLive<FindSnapshot>({ simulated: ports.simulated, find: { at: 'idle' } });
   const show = (find: FindView): void => live.set({ find });
   /** Changes with every search and every stop: what was asked for before it is dropped. */
@@ -31,7 +35,7 @@ export function createReceiptFinder({ request, deployment, ports }: { request: R
     const key = `${depositAddress} ${zcashTxid}`;
     if ((refused.get(key) ?? 0) >= 2) return null;
     const { verdict, checks } = await verifyReceipt(receipt, {
-      route: ports.route, zcash: ports.zcash, bnb: nodesOf(ports), ...deployment,
+      route: ports.route, zcash: ports.zcash, bnb, ...deployment,
       routeKeys: ports.simulated ? [SIMULATED_ROUTE_KEY] : undefined,
       wait: (ms) => new Promise((done) => void clock.after(ms, done)),
     });
@@ -44,7 +48,7 @@ export function createReceiptFinder({ request, deployment, ports }: { request: R
   async function round(goesOn: () => boolean): Promise<{ end: FindView } | { yet: Note }> {
     const { state } = await readInvoice(ports, deployment, request.terms);
     if (state === null) return { yet: FIND.unread };
-    if (state.totalPaid + state.pending === 0n) return { end: { at: 'none', note: FIND.unpaid } };
+    if (state.totalPaid + state.pending === 0n) return arrived ? { yet: FIND.unread } : { end: { at: 'none', note: FIND.unpaid } };
     const hints = goesOn() ? await orElse(async () => ports.hints?.(request.invoiceAddress) ?? null, null) : null;
     if (hints === null) return { yet: FIND.unread };
     for (const hint of hints.slice(0, LIMITS.findCandidates)) {

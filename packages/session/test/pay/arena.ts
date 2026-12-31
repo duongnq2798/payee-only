@@ -1,7 +1,7 @@
 // A small hostile world for the random test: one browser with several tabs over the same storage and the same tab locks,
 // a wallet, a route, a bridge, Zcash and BNB Chain whose answers can be held back, fail or change. What really happened is written down
 // apart from what the pages believe, so that a rule can be checked at the very moment the wallet is asked.
-import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteError, USDT_BNB, formatZatoshi, invoiceFactoryAbi, scriptToAddress, type QuoteRequest, type Terms, type ZcashTxInfo } from '@zecpay/core';
+import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteError, USDT_BNB, formatZatoshi, invoiceFactoryAbi, scriptToAddress, type QuoteRequest, type QuoteSignature, type Terms, type ZcashTxInfo } from '@zecpay/core';
 import { encodeFunctionResult, parseUnits, type Hex } from 'viem';
 import { LIMITS, TERMS_VERSION } from '../../src/config.js';
 import { factsOf } from '../../src/links.js';
@@ -239,7 +239,7 @@ export function arena(r: Random, hold: number) {
     route: 'pending' as 'pending' | 'seen' | 'unread' | 'garbage' | 'partly' | 'refunded' | 'success',
     /** The route calls a deposit known when it was only told of one. Whether the real one does that is not known. */
     echoes: r.chance(0.5),
-    quote: { dry: 5_000_000n, real: 5_000_000n, lie: null as null | 'recipient' | 'amount' | 'memo' | 'refund' | 'high' | 'old-address' | 'short' | 'fails' },
+    quote: { dry: 5_000_000n, real: 5_000_000n, lie: null as null | 'recipient' | 'amount' | 'memo' | 'refund' | 'high' | 'old-address' | 'short' | 'fails' | 'swapped' },
     /** How often the wallet was asked to sign and to shield. */
     windows: { sign: 0, shield: 0 },
     maximum: 'enough' as 'enough' | 'little' | 'unread',
@@ -364,6 +364,7 @@ export function arena(r: Random, hold: number) {
       },
       quoteRequest: echo,
       timestamp: new Date(clock.real()).toISOString(),
+      signature: lie === 'swapped' ? 'invalid' : 'valid',
     };
   }
 
@@ -647,6 +648,8 @@ export function arena(r: Random, hold: number) {
         readContract: (a: { functionName: string; args: unknown[] }) =>
           answer(tab, () => {
             if (a.functionName === 'isSanctioned') return false;
+            // The pools do not answer here: they are for test/pay/guards.test.ts.
+            if (a.functionName === 'observe') throw new Error('synthetic: no pool');
             if (w.chain.fails) {
               tab.covered = null;
               throw new Error('synthetic: no node answered');
@@ -657,6 +660,7 @@ export function arena(r: Random, hold: number) {
           }),
       } as unknown as Bnb,
       evm: null as unknown as Ports['evm'],
+      quoteSignature: (q) => answer(tab, () => (q as { signature: QuoteSignature }).signature, false),
       zcash: [{ name: 'fake', getTx: (txid) => answer(tab, () => transaction(tab, txid)) as Promise<ZcashTxInfo | null> }],
       history: (address) => answer(tab, () => history(tab, address)) as never,
       bridge: () => look(tab) as never,

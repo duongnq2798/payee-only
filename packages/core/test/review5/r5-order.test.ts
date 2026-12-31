@@ -10,7 +10,7 @@ import { readDestinationTx, readSettlementHistory, readSettlementRecord, type Hi
 import { ASSET_ID_BNB, MAX_HISTORY_HOPS, NATIVE_TOKEN, TOKENS_WITH_NATIVE } from '../../src/constants.js';
 import { invoiceAddress } from '../../src/invoice.js';
 import type { Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { DEPOSIT, FACTORY, ID, PAYEE, PIN, RH, TERMS, TXID, T_TRANSFER, USDT, VAULT, actualOf, honestWorld, line, routeBody, sourcesOf, statusOf } from '../review4/sim.js';
 import { N, block, chainOf, r5Reader, seeded, settle, transfer, tx, verifyOn, type R5Block, type R5Chain, type R5Log, type R5Tx } from './r5-chain.js';
 
@@ -279,8 +279,9 @@ describe('review 5, R4-F6: the block returned must be the block asked for (SIMUL
     const r = await verifyOn(swapped, [h(1), h(2)]);
     expect(r.verdict.code, line(r)).toBe('NOT_VERIFIABLE');
     expect(statusOf(r, 'bnb-transfer')).toBe('unavailable');
-    // the time of another block under the RIGHT number cannot be told apart by this rule; it is the node's word
-    const lying = chainOf(blocks, { mutateBlock: (b, asked) => (asked === late ? { number: late, timestamp: BigInt(blocks[0]!.time) } : b) });
+    // the hash of the block is compared as well; a wrong time under the right number and hash is that node's word, and a
+    // second node contradicts it (bnb-nodes.test.ts)
+    const lying = chainOf(blocks, { mutateBlock: (b, asked) => (asked === late ? { ...b, timestamp: BigInt(blocks[0]!.time) } : b) });
     expect((await verifyOn(lying, [h(1), h(2)])).verdict.code).toBe(PAID);
   });
 });

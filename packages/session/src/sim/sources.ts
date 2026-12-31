@@ -1,7 +1,8 @@
 // The simulated public sources: two for Zcash transactions, and the history of an address.
-import { SourceError, type AddressHistorySource, type HistoryOutcome, type RefundAddressAssessment, type ZcashSource } from '@zecpay/core';
-import { addressHistory } from '../browser/history.js';
+import { SourceError, askAddressSources, type AddressHistorySource, type HistoryOutcome, type RefundAddressAssessment, type ZcashSource } from '@zecpay/core';
+import { orCouldNotCheck } from '../browser/history.js';
 import { ZCASH_CHAIN } from '../config.js';
+import type { Ports } from '../ports.js';
 import type { SimulatedFault } from './control.js';
 import { fundingOf, paymentsTo } from './route.js';
 import type { Sim } from './world.js';
@@ -59,5 +60,17 @@ export function simulatedHistory(sim: Sim): (address: string) => Promise<RefundA
       return { outcome, txCount, source: this.name, detail: 'simulated answer' };
     },
   };
-  return (address) => addressHistory(address, { sources: [source] });
+  return (address) => orCouldNotCheck(askAddressSources(address, [source]));
 }
+
+/** The index of swaps: it names the payments that the route has delivered, and says no more than a real one. */
+export const simulatedHints =
+  (sim: Sim): NonNullable<Ports['hints']> =>
+  async (invoiceAddress) => {
+    sim.count('index');
+    if (sim.has('index-down')) throw new Error('simulated: the index does not answer');
+    const w = sim.world();
+    return w.deposits
+      .filter((d) => d.end === 'delivered' && d.quote.quoteRequest.recipient === invoiceAddress && (fundingOf(w, d)?.doneAt ?? Infinity) <= sim.now())
+      .flatMap((d) => paymentsTo(w, d.address).map((p) => ({ depositAddress: d.address, zcashTxid: p.txid })));
+  };

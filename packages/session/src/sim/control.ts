@@ -40,6 +40,8 @@ export type SimulatedFault =
   /** Payments that are not delivered yet, and every new one, end refunded. */
   | 'route-refund'
   | 'route-failure'
+  /** Something between the page and the route puts another deposit address into every real quote. */
+  | 'quote-swapped'
   /** Half of the next payment arrives at the deposit address. */
   | 'route-short'
   | 'status-unreadable'
@@ -55,6 +57,8 @@ export type SimulatedFault =
   // The simulated BNB Chain and the wallet for it
   | 'chain-unreadable'
   | 'no-factory'
+  /** ZEC is worth a tenth more in the simulated pools than the route gives for it. */
+  | 'market-apart'
   | 'payee-flagged'
   /** When the next settle is sent, someone else settles its first invoice just before. */
   | 'settled-by-other'
@@ -67,7 +71,9 @@ export type SimulatedFault =
   | 'zcash-second-down'
   /** For every address but a deposit address, whose history is what was paid to it. */
   | 'history-found'
-  | 'history-unreadable';
+  | 'history-unreadable'
+  /** The index that the list of the payee asks for a receipt. */
+  | 'index-down';
 
 /** How often each simulated service was asked by this page. */
 export interface SimulatedCalls {
@@ -89,6 +95,7 @@ export interface SimulatedCalls {
   evmSend: number;
   zcash: number;
   history: number;
+  index: number;
 }
 export const noCalls = (): SimulatedCalls => ({
   walletConnect: 0,
@@ -109,6 +116,7 @@ export const noCalls = (): SimulatedCalls => ({
   evmSend: 0,
   zcash: 0,
   history: 0,
+  index: 0,
 });
 
 /** Text a simulated wallet chose: too long, with a character that turns the reading direction and a control character. */

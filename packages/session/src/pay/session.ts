@@ -4,7 +4,7 @@
 import { TERMS_VERSION, keyPrefix, type Deployment } from '../config.js';
 import { isSimulatedRequest, readPayLink } from '../links.js';
 import { createLive } from '../live.js';
-import type { Ports, Stop } from '../ports.js';
+import type { PayPorts, Stop } from '../ports.js';
 import { requestTime } from '../rules.js';
 import { note } from '../texts.js';
 import type { PaySession, PaySnapshot, RequestFacts } from '../types.js';
@@ -21,7 +21,7 @@ import { createShield } from './shield.js';
 /** The clock is looked at this often, for everything that passes with time. */
 const LOOK_MS = 1000;
 
-export function createPaySession(a: { link: string; deployment: Deployment; ports: Ports }): PaySession {
+export function createPaySession(a: { link: string; deployment: Deployment; ports: PayPorts }): PaySession {
   const { ports, deployment } = a;
   const link = readPayLink(a.link, deployment, ports.page.origin);
   // T5: a request out of a demonstration is not paid with real money.
@@ -78,7 +78,7 @@ const noSession: Omit<PaySession, 'getSnapshot' | 'subscribe'> = {
   signReceipt: async () => {},
 };
 
-function sessionOf(facts: RequestFacts, deployment: Deployment, ports: Ports, live: PayContext['live'], known: BridgeKnown, signed: ProofKnown): typeof noSession {
+function sessionOf(facts: RequestFacts, deployment: Deployment, ports: PayPorts, live: PayContext['live'], known: BridgeKnown, signed: ProofKnown): typeof noSession {
   const key = recordKey(ports.simulated, facts.invoiceId);
   const late = lateKey(ports.simulated, facts.invoiceId);
   const fresh: PayRecord = { v: 1, payLink: facts.payLink, factory: deployment.factory, attempts: [], final: null };

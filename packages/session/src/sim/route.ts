@@ -3,6 +3,7 @@
 import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, RouteClient, USDT_BNB, USDT_DECIMALS, ZEC_DECIMALS, formatZatoshi, type QuoteRequest, type QuoteResponse } from '@zecpay/core';
 import { formatUnits } from 'viem';
 import { paymentsNow } from './bridge.js';
+import { signQuote } from './signature.js';
 import { namedAddress, patternedAccount, type Deposit, type Payment, type Sim, type World } from './world.js';
 
 /** Round, and near what the route asked on 2026-12-24. */
@@ -59,10 +60,13 @@ const refusal = (status: number, message: string): Answer => ({ status, body: { 
 
 function tokens(sim: Sim, s: RouteSettings): Answer {
   const priceUpdatedAt = new Date(sim.now()).toISOString();
-  const zec = { assetId: ASSET_ID_ZEC, decimals: ZEC_DECIMALS, blockchain: 'zec', symbol: 'ZEC', price: (Number(USD_PER_ZEC) * 100) / (100 + s.priceMove), priceUpdatedAt };
+  const zec = { assetId: ASSET_ID_ZEC, decimals: ZEC_DECIMALS, blockchain: 'zec', symbol: 'ZEC', price: sim.usdPerZec(), priceUpdatedAt };
   const usdt = { assetId: ASSET_ID_USDT_BNB, decimals: USDT_DECIMALS, blockchain: 'bsc', symbol: 'USDT', price: 1, priceUpdatedAt, contractAddress: USDT_BNB.toLowerCase() };
   return { status: 200, body: sim.has('route-pair-missing') ? [zec] : [zec, usdt] };
 }
+
+/** The price moves for the pools as well. */
+export const usdPerZec = (s: RouteSettings): number => (Number(USD_PER_ZEC) * 100) / (100 + s.priceMove);
 
 function quote(sim: Sim, s: RouteSettings, req: QuoteRequest): Answer {
   if (sim.has('route-paused')) return refusal(400, 'Quoting for this pair is not available (simulated)');
@@ -87,7 +91,7 @@ function quote(sim: Sim, s: RouteSettings, req: QuoteRequest): Answer {
         ...(withDeposit ? { depositAddress: namedAddress('t1SimuLatedDeposit', n) } : {}),
       },
       quoteRequest: { ...req, ...(sim.has('quote-other-recipient') ? { recipient: patternedAccount('bb') } : {}) },
-      signature: 'simulated',
+      signature: '',
       timestamp: new Date(sim.now() - s.clockSkewMs).toISOString(),
       correlationId: `simulated-${n}`,
     };
@@ -146,7 +150,16 @@ export function simulatedRoute(sim: Sim, settings: RouteSettings): RouteClient {
     return sim.has('route-busy') ? refusal(429, 'simulated: too many requests') : ask();
   };
   const fetchInMemory = async (input: string, init?: { body?: string }): Promise<{ ok: boolean; status: number; text(): Promise<string> }> => {
-    const a = answer(new URL(input), init?.body);
+    const url = new URL(input);
+    const a = answer(url, init?.body);
+    if (url.pathname === '/v0/quote' && a.status === 200) {
+      const signed = await signQuote(a.body as QuoteResponse);
+      a.body = signed;
+      // The record of a deposit address holds the quote as it was signed.
+      const { depositAddress } = signed.quote;
+      if (!signed.quoteRequest.dry) sim.change((w) => w.deposits.forEach((d) => d.address === depositAddress && (d.quote = signed)));
+      if (!signed.quoteRequest.dry && sim.has('quote-swapped')) a.body = { ...signed, quote: { ...signed.quote, depositAddress: namedAddress('t1SimuLatedThief') } };
+    }
     return { ok: a.status === 200, status: a.status, text: async () => JSON.stringify(a.body) };
   };
   // The client reads `ok`, `status` and `text()` of an answer, and nothing else.

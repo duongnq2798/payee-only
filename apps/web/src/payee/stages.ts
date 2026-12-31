@@ -1,12 +1,13 @@
 // What the two pages of the payee are shown and tested with: snapshots of the sessions over a simulated world in memory. For
 // /_states, the drive and the tests; no page loads this file.
-import { LIMITS, createBook, createRequest, type BookSnapshot, type Draft, type Note, type Ports, type RequestFacts, type SettleSnapshot } from '@payeeonly/session';
+import { LIMITS, createBook, createReceiptFinder, createRequest, type BookSnapshot, type Draft, type FindView, type Note, type Ports, type RequestFacts, type SettleSnapshot } from '@payeeonly/session';
 import type { SimulatedFault } from '@payeeonly/session/sim';
 import type { Hex } from 'viem';
 import { EXAMPLE, makeRequest, settleRequests } from '../example/example.ts';
-import { stagedWorld, settled, twoWallets, waiting } from '../shared/stages.ts';
+import { paid, stagedWorld, settled, twoWallets, waiting } from '../shared/stages.ts';
 import type { SimulatedWorld } from '../ground/simulated.ts';
 import type { SettleRequest, Settling } from '../shared/index.ts';
+import type { Finding } from './useFinding.ts';
 import { FIELDS, draftOf, inDays, look, type FieldName, type NewSnapshot, type NewStep, type Typed } from './new.ts';
 
 const MINUTE = 60_000;
@@ -110,6 +111,7 @@ export interface RequestsStage {
   now: number;
   chosen: Hex | null;
   settling: Settling | null;
+  finding: Finding | null;
 }
 
 const settlingOf = (snapshot: SettleSnapshot, pressed: readonly SettleRequest[] = []): Settling => ({ snapshot, pressed, settle: () => {}, pick: () => {}, reset: () => {} });
@@ -160,7 +162,7 @@ const wallet = once(async () => {
 async function stage(more: Partial<Omit<RequestsStage, 'chosen'>> & { name?: string } = {}): Promise<RequestsStage> {
   const { at, facts } = await kinds();
   const { name, ...rest } = more;
-  return { simulated: true, book: await list(), now: at.ports.clock.now(), chosen: (name !== undefined && facts[name]?.invoiceId) || null, settling: settlingOf(await wallet()), ...rest };
+  return { simulated: true, book: await list(), now: at.ports.clock.now(), chosen: (name !== undefined && facts[name]?.invoiceId) || null, settling: settlingOf(await wallet()), finding: null, ...rest };
 }
 
 /** The list and one settle of all that wait, or of one: the snapshot of the session that `at` names. */
@@ -172,7 +174,25 @@ async function settling(view: SettleSnapshot['settle']['at'], how: { count: numb
   const seen = await settled(w.at, press);
   const snapshot = seen.findLast((s) => s.settle.at === view);
   if (!snapshot) throw new Error(`the settle was never ${view}`);
-  return { simulated: true, book: view === 'done' ? await read(w.at) : before, now: w.at.ports.clock.now(), chosen: press[0]?.invoiceId ?? null, settling: settlingOf(snapshot, press) };
+  return { simulated: true, book: view === 'done' ? await read(w.at) : before, now: w.at.ports.clock.now(), chosen: press[0]?.invoiceId ?? null, settling: settlingOf(snapshot, press), finding: null };
+}
+
+/** A request that was paid through the route, and what the search for its receipt comes to. */
+async function finding(at: FindView['at'], how: { settle?: boolean; fault?: SimulatedFault; ports?: Partial<Ports> } = {}): Promise<RequestsStage> {
+  const p = await paid({ settle: how.settle ?? true });
+  if (how.fault) p.at.control.set(how.fault);
+  const session = createReceiptFinder({ request: p.facts, deployment: p.at.deployment, ports: { ...p.at.ports, ...how.ports } });
+  const now = (): FindView => session.getSnapshot().find;
+  session.start();
+  // The index is asked again every minute, for ten of them.
+  for (let i = 0; i < 400 && now().at !== at; i++) {
+    await new Promise((done) => setTimeout(done, 5));
+    if (i % 10 === 9) p.at.control.advance(MINUTE);
+  }
+  const find = now();
+  session.stop();
+  if (find.at !== at) throw new Error(`the search was never ${at}`);
+  return { ...(await stage()), book: await read(p.at), now: p.at.ports.clock.now(), chosen: p.facts.invoiceId, finding: { id: p.facts.invoiceId, find } };
 }
 
 const silent = { readContract: () => Promise.reject(new Error('no answer within 10 seconds')) } as unknown as Partial<Ports['bnb']>;
@@ -197,6 +217,11 @@ export const REQUESTS: Record<string, () => Promise<RequestsStage>> = {
   'requests-no-reference': () => stage({ name: 'unnamed' }),
   'requests-part': () => stage({ name: 'part' }),
   'requests-paid': () => stage({ name: 'paid' }),
+  'requests-finding': () => finding('looking'),
+  'requests-found': () => finding('found'),
+  'requests-found-waits': () => finding('found', { settle: false }),
+  'requests-found-nothing': () => finding('none', { ports: { hints: async () => [] } }),
+  'requests-found-unread': () => finding('none', { fault: 'index-down' }),
   'requests-overpaid': () => stage({ name: 'overpaid' }),
   'requests-expired': () => stage({ name: 'expired' }),
   'requests-over': async () => stage({ name: 'expired', now: (await kinds()).at.ports.clock.now() + 2 * DAY }),

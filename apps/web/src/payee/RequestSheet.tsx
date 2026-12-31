@@ -3,8 +3,10 @@ import { copyText } from '../ground/copy.ts';
 import { Action, Address, Band, Button, Copy, Facts, Holding, Mark, Notice, Row, Sheet, Terms } from '../kit/index.ts';
 import { Settle, settlesHere, type Settling } from '../shared/index.ts';
 import { CheckAgain } from './CheckAgain.tsx';
+import { FindReceipt } from './FindReceipt.tsx';
 import { LinkText } from './LinkText.tsx';
 import { sheetOf, type Entry, type SheetView } from './requests.ts';
+import type { Finding } from './useFinding.ts';
 
 const READ = 'Being read';
 
@@ -91,11 +93,13 @@ interface RequestSheetProps {
   /** All that wait can be settled with one press over the list: that one is the main action. */
   besideAll: boolean;
   check: () => Promise<void>;
+  finding: Finding | null;
+  find: () => void;
   remove: () => boolean;
 }
 
 /** One request of the list: what was asked, what came, and what can be done. */
-export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, remove }: RequestSheetProps) {
+export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, finding, find, remove }: RequestSheetProps) {
   const v = sheetOf(entry, simulated, now);
   const amount = (value: string | null): ReactNode => value ?? <Holding like={v.amount} name={READ} />;
   return (
@@ -129,6 +133,12 @@ export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, 
             </Notice>
           </Row>
         )}
+        {/* The receipt says who paid what and when. There is none before money has come. */}
+        {v.arrived.value !== null && (
+          <Row>
+            <FindReceipt find={finding?.id === entry.invoiceId ? finding.find : { at: 'idle' }} simulated={simulated} look={find} />
+          </Row>
+        )}
         <Row>
           <p className="mb-1 text-small text-ink-2">Address of this request</p>
           <Address address={entry.invoiceAddress} whole />
@@ -145,7 +155,7 @@ export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, 
         </Row>
         <Row>
           <p className="text-small text-ink-2">In this list since {v.since}</p>
-          {v.readAt !== null && <p className="text-small text-ink-2">Read on BNB Chain {v.readAt}</p>}
+          {v.readAt !== null && <p className="text-small text-ink-2">Read from one node of BNB Chain {v.readAt}</p>}
           {v.remove !== 'no' && <Remove how={v.remove} link={entry.payLink} remove={remove} />}
         </Row>
       </Sheet>

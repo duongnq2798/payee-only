@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { blockchairAddressSource } from '../../src/linkability.js';
 import { QuoteValidationError, checkQuoteAgainstAddress, parseStatusResponse, readRouteHashes, validateQuoteResponse, type QuoteRequest, type QuoteRulesContext } from '../../src/route.js';
 import type { Terms } from '../../src/terms.js';
-import { VERDICT_CODES, VERDICT_FLAGS, verifyReceipt } from '../../src/verify.js';
+import { FLAGS_WITH_TWO_NODES, zcashPart, VERDICT_CODES, verifyReceipt } from '../two-nodes.js';
 import { zecblockSource, type ZcashSource } from '../../src/zcash/sources.js';
 import {
   B_SETTLE, DEPOSIT, DEST, EXPIRY, PIN, TERMS, TXID, actualOf, honestFacts, honestWorld, jsonFetch, line, routeBody, setZcash, sourcesOf, statusOf, verifyWorld, type World,
@@ -25,7 +25,7 @@ describe('review 5 regression: the honest payment from SIMULATED sources', () =>
     expect(line(r)).toBe('PAID_ON_TIME_SHIELDED [terms:pass route:pass zcash-a:pass zcash-b:pass bnb-transfer:pass settlement:pass] {}');
     expect(r.verdict).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', reason: null, flags: [], label: 'Paid on time from shielded funds' });
     expect(r.trust.zcashTxMapping).toEqual(['zecblock', 'blockchair']);
-    expect(r.trust.statement).toBe('Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
+    expect(zcashPart(r.trust.statement)).toBe('Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
     expect(r.settlement.history).toMatchObject({ status: 'complete', reason: null });
     expect(actualOf(r, 'settlement')).toBe(`totalPaid ${A} of ${A} in 1 settlement(s); last settle in block ${B_SETTLE}, at or after the last transfer of this receipt (block ${N}); 0 waiting at the invoice address; history complete: 1 of 1 event(s) read`);
   });
@@ -77,7 +77,7 @@ describe('review 5 regression: every verdict code of the SPEC table is reached b
       expect(r.verdict, `${flag}: ${line(r)}`).toMatchObject({ code, flags: [flag] });
       seen.add(flag);
     }
-    expect([...seen].sort()).toEqual([...VERDICT_FLAGS].sort());
+    expect([...seen].sort()).toEqual([...FLAGS_WITH_TWO_NODES].sort());
   });
   it('the reasons of the three verdicts that state no payment name the fact that was changed', async () => {
     const reasonOf = async (change: (w: World) => void): Promise<string | null> => {
@@ -155,7 +155,7 @@ describe('review 5 regression: the synthetic route fixtures and the recorded rea
       const want = byLabel(label);
       const fx = fixture(`spike05-cipherscan-tx-v${v}.json`);
       const info = await zecblockSource(jsonFetch(fx.body)).getTx(want.txid);
-      expect(info, label).toMatchObject({ txid: want.txid, version: v, height: want.height, transparentInputs: 0, blockTime: fx.body.data.decoded.blocktime, idCheckedFromBytes: v === 4 });
+      expect(info, label).toMatchObject({ txid: want.txid, version: v, height: want.height, transparentInputs: 0, blockTime: fx.body.data.decoded.blocktime, idCheckedFromBytes: true });
       expect(info!.outputs, label).toHaveLength(1);
     }
   });

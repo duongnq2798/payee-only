@@ -7,7 +7,7 @@
 // which the table is walked. Three thousand worlds are drawn from a seeded generator: the honest payment with one to
 // three facts changed.
 import { describe, expect, it } from 'vitest';
-import type { VerifyResult } from '../../src/verify.js';
+import type { VerifyResult } from '../two-nodes.js';
 import type { ZcashSource, ZcashTxInfo } from '../../src/zcash/sources.js';
 import {
   B_SETTLE, B_TRANSFER, CHANGE_T, DEPOSIT, EXPIRY, QUOTED, TERMS, TXID, T_TRANSFER, VAULT, honestWorld, routeBody, timeOfBlock, verifyWorld, line, type SimTx, type World,

@@ -1,6 +1,6 @@
 // The whole command, without the network: arguments and sources in, lines out, exit code back.
 import {
-  BLOCKCHAIR_ZCASH_TX_URL, BNB_RPC_ALTERNATES, BNB_RPC_URL, LIGHTWALLETD_DEFAULT_HOST, ROUTE_BASE_URL, TermsError, USDT_DECIMALS, ZECBLOCK_API_URL,
+  BLOCKCHAIR_ZCASH_TX_URL, BNB_NODES, LIGHTWALLETD_DEFAULT_HOST, ROUTE_BASE_URL, TermsError, USDT_DECIMALS, ZECBLOCK_API_URL,
   checkPayerProof, decodeProofLink, invoiceAddress, remoteText, verifyReceipt,
   type PayerProof, type PayerProofResult, type ReceiptLinkData, type VerdictCode, type VerifyResult, type VerifySources,
 } from '@zecpay/core';
@@ -52,7 +52,7 @@ export const SERVICES: readonly string[] = [
   `ZecBlock: ${origin(ZECBLOCK_API_URL)}`,
   `Blockchair: ${origin(BLOCKCHAIR_ZCASH_TX_URL)}`,
   `lightwalletd: ${LIGHTWALLETD_DEFAULT_HOST}`,
-  `BNB Chain RPC: ${[BNB_RPC_URL, ...BNB_RPC_ALTERNATES].map(origin).join(', ')}`,
+  `BNB Chain RPC: ${BNB_NODES.flatMap((n) => n.urls).map(origin).join(', ')}`,
 ];
 const NOTICE = 'Nothing is sent anywhere except questions about this receipt to these public services.';
 

@@ -40,6 +40,7 @@ export const SECTIONS: readonly TermsSection[] = [
     blocks: [
       'Your ZEC is changed into USDT by the 1Click Swap API, a public service of Intents Technology Limited (British Virgin Islands). They provide the technology. We do not run it, we are not their partner, and they have not looked at this site.',
       'You have no contract with Intents Technology and no claim against them because of this site. As far as the law allows, you release them, their affiliates and their people from liability for your use of it. They give you no warranty of any kind, and they do not promise a price, that a swap goes through, or that the service is up.',
+      'Since 27 October 2026 the route settles every swap on a part of the NEAR network that is not public. What goes in and what comes out can be seen, the steps between cannot be checked. That your ZEC paid for the USDT is said by the route alone.',
     ],
   },
   {
@@ -51,14 +52,14 @@ export const SECTIONS: readonly TermsSection[] = [
         ['It can wait.', 'The route, a bridge or a network can delay, block or hold a payment, for a time or without an end. Their rules against crime and sanctions can be the reason, and nobody has to tell you.'],
         ['It can come back.', 'If the route cannot deliver, it sends the ZEC to your refund address, less its fees. Fees are not returned, even when a swap fails.'],
         ['It can go wrong on the way between chains.', 'A bridge is software, run by others. It can fail or stand still.'],
-        ['It can take longer than we think.', 'Our estimate is 8 to 15 minutes. It is not a promise.'],
+        ['It can take longer than we think.', 'Our own four payments took one to three minutes after the Zcash block. Allow 15 minutes. That is an estimate and not a promise.'],
       ],
     ],
   },
   {
     title: '5. The price',
     blocks: [
-      'The price you see first is a preview. When you press Pay, the site takes the real price. If it is more than 2% higher than the one on your screen, you are asked again. More than 10% higher is refused. The payee gets exactly the USDT amount of the request.',
+      'The price you see first is a preview. When you press Pay, the site takes the real price. It has to carry the signature of the route, otherwise nothing is sent. If it is more than 2% higher than the one on your screen, you are asked again. More than 10% higher is refused. You are also asked when it is more than 5% above the average price of ZEC on BNB Chain in the last half hour. The payee gets exactly the USDT amount of the request.',
       "The ZEC amount that your wallet shows is the most the payment takes, apart from Zcash's network fee. It holds:",
       [
         ['', "the route's fees: the services that change and move the money are paid from it, and the route charges 0.25% more because this site uses it without a key;"],
@@ -84,7 +85,7 @@ export const SECTIONS: readonly TermsSection[] = [
     blocks: [
       "The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.",
       'This site has no server of its own that stores anything, no cookies and no statistics. Your browser keeps your payments and requests on your computer until you remove them. The terms of a request stand behind the # of its link, and a browser does not send that part to the host.',
-      'The site asks these services from your browser. Each of them sees your IP address.',
+      'The site asks these services from your browser. Each of them sees your IP address, and that you come from this site.',
       'services',
       'The page with live data asks all of them when you open it: for the newest blocks, for the ZEC on the bridge and about four payments of our own. It asks nothing about you.',
       'Your wallet asks services of its own. Its maker says which.',
@@ -110,10 +111,12 @@ const owners = (origins: readonly string[]): string => origins.map((o) => new UR
 
 /** Who is asked, when, and what it learns. The hosts are those that the content security policy of the pages lets through. */
 export const TABLE: ReadonlyArray<[service: string, when: string, learns: string]> = [
-  ['1Click Swap API', 'You look at a price, you pay, somebody checks a receipt', 'The amount, the address of the request, your refund address, the id of your transaction'],
-  ['ZecBlock and Blockchair', 'Before you pay, while a payment is on its way, somebody checks a receipt', 'The refund address, the deposit address, the id of the transaction'],
-  ['A Zcash node of ChainSafe', 'A payment is on its way, somebody checks a receipt', 'The deposit address, the id of the transaction'],
-  [`Public nodes of BNB Chain: ${owners(SERVICES.bnb)}`, 'Every page with a request', 'The address of the request and the payee'],
+  ['1Click Swap API', 'You open a request, you look at a price, you pay, somebody checks a receipt', 'When you open a request, only that somebody did. After you accept the terms the amount, the address of the request and your refund address, again and again while the page is open. The id of your transaction'],
+  ['ZecBlock and Blockchair', 'Before you pay, while a payment is on its way, somebody checks a receipt', 'The refund address, the deposit address, the id of the transaction and its block'],
+  ['ZecBlock', 'A payee presses Find the receipt', 'The address of a request that was paid, and which payments may belong to it. What is found is then checked like any receipt'],
+  ['A Zcash node of ChainSafe', 'A payment is on its way, somebody checks a receipt', 'The deposit address, the id of the transaction and its block'],
+  [`Public nodes of BNB Chain: ${owners(SERVICES.bnb)}`, 'Every page with a request', 'The address, the payee, the amount and the expiry of the request. From the list of a payee, all of its requests together. Just before the wallet is asked, publicnode.com hears the id and the address of the request as well'],
+  [`More nodes of BNB Chain: ${owners(SERVICES.nodes)}`, 'Somebody checks a receipt, a payee looks for one', 'The transactions of the payment on BNB Chain, and the id, the address, the payee, the amount and the expiry of the request'],
   [`A public node of NEAR: ${owners(SERVICES.near)}`, 'Before you pay, while a payment is on its way', 'That somebody asked whether the ZEC bridge moves. Nothing about your payment'],
   ['The host of this site', 'Always', 'Which page you open, not which request'],
 ];

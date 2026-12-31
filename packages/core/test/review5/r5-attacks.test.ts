@@ -11,8 +11,9 @@ import { assessRefundAddress, blockchairAddressSource, zecblockAddressSource, MA
 import { QuoteValidationError, RouteError, buildQuoteRequest, validateQuoteResponse, type QuoteRequest } from '../../src/route.js';
 import { scriptToAddress } from '../../src/zcash/address.js';
 import { SourceError, blockchairSource, type ZcashSource, type ZcashTxInfo } from '../../src/zcash/sources.js';
+import { zcashPart } from '../two-nodes.js';
 import {
-  CHANGE_T, DEPOSIT, PIN, QUOTED, REFUND_T, TERMS, TXID, T_TRANSFER, blockchairBody, honestFacts, honestWorld, jsonFetch, line, verifyWorld, zecblockBody,
+  CHANGE_T, DEPOSIT, PIN, QUOTED, REFUND_T, TERMS, TXID, T_TRANSFER, blockchairBody, honestFacts, honestWorld, jsonFetch, line, setZcash, verifyWorld,
 } from '../review4/sim.js';
 
 const fixture = (name: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)), 'utf8'));
@@ -72,7 +73,7 @@ describe('review 5, R4-F1: the sentence that names the Zcash sources follows the
     for (const does of combos) {
       const want = expectOf(does);
       const r = await verifyWorld(honestWorld(), sourcesFor(does));
-      const s = r.trust.statement;
+      const s = zcashPart(r.trust.statement);
       codes.add(r.verdict.code);
       const problems: string[] = [];
       if (r.verdict.code !== want.code) problems.push(`verdict ${r.verdict.code}, want ${want.code}`);
@@ -89,7 +90,7 @@ describe('review 5, R4-F1: the sentence that names the Zcash sources follows the
   }, 120_000);
 
   it('the exact sentences of the case of the finding and of its neighbours', async () => {
-    const say = async (does: Does[]): Promise<string> => (await verifyWorld(honestWorld(), sourcesFor(does))).trust.statement;
+    const say = async (does: Does[]): Promise<string> => zcashPart((await verifyWorld(honestWorld(), sourcesFor(does))).trust.statement);
     // the finding: two agree, a third lags
     expect(await say(['X', 'X', 'N'])).toBe('Zcash details on this page come from Alder and Birch, public services run by others; the page compared their answers and did not check the Zcash chain itself. Cedar answered and does not report the transaction as mined.');
     expect(await say(['N', 'X', 'U', 'X'])).toBe('Zcash details on this page come from Birch and Dogwood, public services run by others; the page compared their answers and did not check the Zcash chain itself. Alder and Cedar answered and do not report the transaction as mined.');
@@ -108,7 +109,7 @@ describe('review 5, R4-F1: the sentence that names the Zcash sources follows the
     ];
     const r = await verifyWorld(honestWorld(), twice);
     expect(r.verdict, line(r)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED_ONE_SOURCE', flags: ['SINGLE_ZCASH_SOURCE'] });
-    expect(r.trust.statement).toBe('Only Alder answered, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(r.trust.statement)).toBe('Only Alder answered, so the Zcash payment is not confirmed by a second source.');
   });
 });
 
@@ -415,7 +416,7 @@ describe('review 5, R4-F5: a Blockchair transaction answer needs the service cod
       (w.blockchair.body as any).context = context;
       const r = await verifyWorld(w);
       expect(line(r), JSON.stringify(context)).toMatch(/^PAID_ON_TIME_SHIELDED_ONE_SOURCE \[terms:pass route:pass zcash-a:pass zcash-b:unavailable bnb-transfer:pass settlement:pass\] \{SINGLE_ZCASH_SOURCE\}$/);
-      expect(r.trust.statement).toBe('Only ZecBlock answered, so the Zcash payment is not confirmed by a second source.');
+      expect(zcashPart(r.trust.statement)).toBe('Only ZecBlock answered, so the Zcash payment is not confirmed by a second source.');
     }
   });
   it('coinbase: one transparent input, in every shape the count can take; a value that is neither true nor false is refused', async () => {
@@ -442,8 +443,10 @@ describe('review 5, R4-F5: a Blockchair transaction answer needs the service cod
     expect(line(a)).toBe('PAID_FROM_TRANSPARENT [terms:pass route:pass zcash-a:fail zcash-b:unavailable bnb-transfer:pass settlement:pass] {FUNDED_FROM_TRANSPARENT,SINGLE_ZCASH_SOURCE}');
     // ZecBlock (the bytes carry one transparent input, as the bytes of a coinbase do) and Blockchair (coinbase, no input listed) agree
     const both = honestWorld();
-    both.zecblock.body = zecblockBody(TXID, { ...honestFacts(), transparentInputs: 1 });
-    (both.blockchair.body as any).data[TXID].transaction.is_coinbase = true;
+    setZcash(both, { ...honestFacts(), transparentInputs: 1 });
+    const said = (both.blockchair.body as any).data[both.txid];
+    Object.assign(said.transaction, { is_coinbase: true, input_count: 0 });
+    said.inputs = [];
     const b = await verifyWorld(both);
     expect(line(b)).toBe('PAID_FROM_TRANSPARENT [terms:pass route:pass zcash-a:fail zcash-b:fail bnb-transfer:pass settlement:pass] {FUNDED_FROM_TRANSPARENT}');
     // ZecBlock says no transparent input, Blockchair says coinbase: they differ, nothing is stated

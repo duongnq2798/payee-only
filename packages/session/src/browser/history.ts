@@ -10,9 +10,7 @@ export function zcashHeightAt(time: number): number {
 
 /** The port promises an outcome for every text; the library throws for one that is no address. `upTo` as in the port. */
 export async function addressHistory(address: string, options: AssessOptions, upTo?: number): Promise<RefundAddressAssessment> {
-  try {
-    return await assessRefundAddress(address, upTo === undefined ? options : { ...options, minIndexedHeight: zcashHeightAt(upTo) });
-  } catch {
-    return { outcome: 'COULD_NOT_CHECK', hasHistory: null, txCount: null, source: null, answers: [] };
-  }
+  return orCouldNotCheck(assessRefundAddress(address, upTo === undefined ? options : { ...options, minIndexedHeight: zcashHeightAt(upTo) }));
 }
+export const orCouldNotCheck = (asked: Promise<RefundAddressAssessment>): Promise<RefundAddressAssessment> =>
+  asked.catch(() => ({ outcome: 'COULD_NOT_CHECK', hasHistory: null, txCount: null, source: null, answers: [] }));

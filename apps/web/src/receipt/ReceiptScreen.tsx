@@ -4,6 +4,7 @@ import { useAnnounce } from '../ground/announce.tsx';
 import type { PageProps } from '../ground/page.ts';
 import { PageFrame, settlesHere, type Settling } from '../shared/index.ts';
 import { aroundOf } from '../shared/head.tsx';
+import type { BlockView } from './block.ts';
 import { PasteSheet, type PasteSheetProps } from './PasteSheet.tsx';
 import { ReceiptSheet } from './ReceiptSheet.tsx';
 import { receiptView, settlesOf } from './view.ts';
@@ -17,13 +18,14 @@ export interface ReceiptScreenProps extends PageProps {
   last: ReceiptSnapshot | null;
   now: number | null;
   settling: Settling | null;
+  block: BlockView | null;
   /** "Try to cheat": it has a session of its own, so the page brings it. */
   cheat: ReactNode;
   onCheck: () => void;
   onPrint: () => void;
 }
 
-export function ReceiptScreen({ name, band, beside, offer, receipt, paste, last, now, settling, cheat, onCheck, onPrint }: ReceiptScreenProps) {
+export function ReceiptScreen({ name, band, beside, offer, receipt, paste, last, now, settling, block, cheat, onCheck, onPrint }: ReceiptScreenProps) {
   const link = receipt?.link.at === 'ok' ? receipt.link : null;
   const settles = settlesOf(settling, link !== null && settlesHere({ at: settling, on: 'r', request: { ...link, state: receipt?.invoice ?? null } }));
   const view = receiptView(receipt, { now, settles });
@@ -35,7 +37,7 @@ export function ReceiptScreen({ name, band, beside, offer, receipt, paste, last,
         <PasteSheet {...paste} simulated={name.startsWith('demo/')} beside={beside} offer={offer} />
       ) : (
         <>
-          <ReceiptSheet receipt={receipt} view={view} before={isRunning && last ? receiptView(last, { now, settles }) : null} settling={settling} onCheck={onCheck} onPrint={onPrint} beside={beside} />
+          <ReceiptSheet receipt={receipt} view={view} before={isRunning && last ? receiptView(last, { now, settles }) : null} settling={settling} block={block} onCheck={onCheck} onPrint={onPrint} beside={beside} />
           {cheat}
         </>
       )}

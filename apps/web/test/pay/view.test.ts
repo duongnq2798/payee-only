@@ -66,9 +66,11 @@ const ROWS: Array<[Name, string, string, string]> = [
   ['clock-off', 'connected', '', `${PAY}, off: Set the clock of this computer first`],
   ['too-small', 'connected', '', 'Try again'],
   ['paused', 'connected', '', 'Try again'],
+  ['quote-unsigned', 'connected', '', 'Try again'],
   ['bridge-still', 'connected', '', `${PAY}, off: The bridge stands still: see above`],
   ['bridge-unread', 'connected', '', PAY],
   ['declined', 'connected', '', PAY],
+  ['signature', 'connected', '', PAY],
   ['given-up', 'connected', '', PAY],
   ['preparing', 'preparing', '', `${PAY}, busy: Getting ready`],
   ['ask-maximum', 'ask-maximum', '', 'Ask the wallet anyway, gold'],
@@ -97,6 +99,11 @@ test('the new price stands on the button', () => {
   if (s.pay.at !== 'ask-price') throw new Error('no question');
   expect(shown(viewOf(s, CHROME))).toMatch(/^Pay \d\.\d+\sZEC, gold$/);
   expect(shown(viewOf({ ...s, blockers: played['bridge-still'].blockers }, CHROME))).toMatch(/off: The bridge stands still: see above$/);
+});
+
+test('a price above the market is not called a change of the amount', () => {
+  expect(viewOf(played['ask-price'], CHROME).said).toBe('The amount has changed');
+  expect(viewOf(played['ask-market'], CHROME)).toMatchObject({ row: 'ask-price', said: 'The route asks for more than the market' });
 });
 
 test('a browser that cannot have the wallet hands the link on, and does not look for it first', () => {

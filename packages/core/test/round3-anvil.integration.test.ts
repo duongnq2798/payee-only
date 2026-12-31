@@ -12,7 +12,7 @@ import { invoiceFactoryAbi, readDestinationTx, readSettlementRecord, toContractT
 import { CREATE2_DEPLOYER } from '../src/constants.js';
 import { invoiceAddress } from '../src/invoice.js';
 import type { Terms } from '../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../src/verify.js';
+import { finalAtHead, verifyReceipt, type VerifyResult } from './two-nodes.js';
 import { REPO_ROOT } from './helpers.js';
 import { DEPOSIT, FACTORY, PIN, TERMS, TXID, USDT, VAULT_IMPL, actualOf, honestFacts, honestWorld, line, routeBody, setZcash, sourcesOf, statusOf } from './review4/sim.js';
 
@@ -49,7 +49,7 @@ describe.skipIf(!RPC)('round 3 (R4-F8): the order inside one block against the r
   const settleData = (t: Terms): Hex => encodeFunctionData({ abi: invoiceFactoryAbi, functionName: 'settle', args: [toContractTerms(t)] });
   const chainTime = async (): Promise<number> => Number((await pub.getBlock()).timestamp);
   const freshTerms = async (): Promise<Terms> => ({ ...TERMS, salt: `0x${(BigInt(Date.now()) * 1000n + 500n + BigInt(n++)).toString(16).padStart(64, '0')}`, expiry: BigInt((await chainTime()) + 86_400) });
-  const verify = async (t: Terms, dest: Hex[], bnb: BnbReader = pub as unknown as BnbReader): Promise<VerifyResult> => {
+  const verify = async (t: Terms, dest: Hex[], bnb: BnbReader = finalAtHead(pub)): Promise<VerifyResult> => {
     const w = honestWorld();
     w.terms = t;
     setZcash(w, { ...honestFacts(), blockTime: (await chainTime()) - 600 });
@@ -86,10 +86,10 @@ describe.skipIf(!RPC)('round 3 (R4-F8): the order inside one block against the r
     const t = await freshTerms();
     const vault = invoiceAddress(t, PIN);
     const [pay, settle] = await oneBlock([{ to: USDT, data: transferData(vault, A) }, { to: FACTORY, data: settleData(t) }]);
-    const record = await readSettlementRecord(pub as unknown as BnbReader, { factory: FACTORY, terms: t });
+    const record = await readSettlementRecord(finalAtHead(pub), { factory: FACTORY, terms: t });
     expect(record).toMatchObject({ totalPaid: A, settlements: 1n, lastSettledBlock: pay!.blockNumber, pending: 0n });
     // what the reader takes from the real receipt
-    const read = await readDestinationTx(pub as unknown as BnbReader, { txHash: pay!.transactionHash, token: USDT, invoiceAddress: vault });
+    const read = await readDestinationTx(finalAtHead(pub), { txHash: pay!.transactionHash, token: USDT, invoiceAddress: vault });
     expect(read).toMatchObject({ state: 'success', amount: A, blockNumber: pay!.blockNumber, logIndex: pay!.logs[0]!.logIndex, transactionIndex: pay!.transactionIndex });
     // the settle transaction emits the InvoiceSettled log (from the factory) and the token Transfer of the sweep
     const settledLogIndex = settle!.logs.find((l) => l.address.toLowerCase() === FACTORY.toLowerCase())!.logIndex;
@@ -103,7 +103,7 @@ describe.skipIf(!RPC)('round 3 (R4-F8): the order inside one block against the r
     expect(r.settlement.history).toMatchObject({ status: 'complete', reason: null, blocksRead: 1 });
 
     // the same chain through a reader that serves neither block receipts nor logs: the order cannot be read
-    const blind = { ...pub, getBlockReceipts: async () => { throw new Error('SIMULATED: the method is not available'); }, getLogs: async () => { throw new Error('SIMULATED: the method is not available'); } } as unknown as BnbReader;
+    const blind = { ...finalAtHead(pub), getBlockReceipts: async () => { throw new Error('SIMULATED: the method is not available'); }, getLogs: async () => { throw new Error('SIMULATED: the method is not available'); } } as unknown as BnbReader;
     const u = await verify(t, [pay!.transactionHash], blind);
     console.log('ROUND3-ANVIL same block, order unreadable', line(u), '|', u.verdict.reason);
     expect(u.verdict.code, line(u)).toBe('AWAITING_SETTLEMENT');

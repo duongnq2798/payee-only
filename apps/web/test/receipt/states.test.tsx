@@ -28,8 +28,9 @@ describe.each([...pages])('%s', (name, html) => {
   test('no link to a place on the page: the address holds the receipt', () => expect([...html.matchAll(/href="(#[^"]*)"/g)].map((m) => m[1]).filter((h) => h !== '#main')).toEqual([]));
   test('a band where there is a receipt, and none where there is none', () => expect(html.includes('Everyone can see')).toBe(!name.startsWith('paste')));
   test('no link to an explorer from a simulated receipt', () => {
+    if (name.startsWith('real')) expect(html).toContain('Paid on time from shielded funds');
     // The foot of a real page leads to the contract.
-    if (name !== 'real') expect(html.slice(0, html.indexOf('<footer'))).not.toMatch(/href="https:\/\/(?:bscscan|blockchair)/);
+    if (!name.startsWith('real')) expect(html.slice(0, html.indexOf('<footer'))).not.toMatch(/href="https:\/\/(?:bscscan|blockchair)/);
   });
 });
 

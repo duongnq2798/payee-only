@@ -3,7 +3,7 @@
 // ZecBlock and Blockchair answers read by the library's own sources (the SIMULATED transaction bytes are parsed), and
 // a fake chain that models the factory's record and events. No network.
 import { describe, expect, it } from 'vitest';
-import { VERDICT_CODES, VERDICT_FLAGS, VERDICT_HEADLINES } from '../../src/verify.js';
+import { FLAGS_WITH_TWO_NODES, zcashPart, VERDICT_CODES, VERDICT_FLAGS, VERDICT_HEADLINES } from '../two-nodes.js';
 import {
   B_SETTLE, B_TRANSFER, CHANGE_T, DEPOSIT, DEST, EXPIRY, FACTORY, ID, QUOTED, RH, TERMS, TXID, T_TRANSFER, VAULT, actualOf, blockchairBody, honestFacts, honestWorld, line, routeBody, setZcash,
   statusOf, verifyWorld, zecblockBody, type World,
@@ -41,8 +41,8 @@ describe('review 4 regression (SIMULATED sources): the honest payment, end to en
   it('the trust statement names both services; the settlement record and its history are handed out', async () => {
     const r = await verifyWorld(world());
     expect(r.trust.zcashTxMapping).toEqual(['zecblock', 'blockchair']);
-    expect(r.trust.idRecomputedBy).toEqual([]); // a version 5 id cannot be recomputed from the transparent part
-    expect(r.trust.statement).toBe('Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
+    expect(r.trust.idRecomputedBy).toEqual(['zecblock']); // Blockchair hands over fields, not bytes
+    expect(zcashPart(r.trust.statement)).toBe('Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
     expect(r.settlement.record).toEqual({ totalPaid: A, firstSettledBlock: B_SETTLE, lastSettledBlock: B_SETTLE, settlements: 1n, pending: 0n, pendingNote: null });
     expect(r.settlement.history).toMatchObject({ status: 'complete', reason: null, blocksRead: 1, ignoredLogs: 0 });
     expect(r.settlement.history!.events).toHaveLength(1);
@@ -64,9 +64,9 @@ describe('review 4 regression (SIMULATED sources): the honest payment, end to en
     const strip = (x: unknown): string => JSON.stringify(x, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
     expect(strip(await verifyWorld(w))).toBe(strip(await verifyWorld(w)));
   });
-  it('the constants of the verdict table are the nine codes and five flags of SPEC section 7, in its order', () => {
+  it('the constants of the verdict table are the nine codes and six flags of SPEC section 7, in its order', () => {
     expect([...VERDICT_CODES]).toEqual(['NOT_VERIFIABLE', 'REFUNDED', 'IN_PROGRESS', 'PARTIALLY_PAID', 'AWAITING_SETTLEMENT', 'PAID_LATE', 'PAID_FROM_TRANSPARENT', 'PAID_ON_TIME_SHIELDED_ONE_SOURCE', 'PAID_ON_TIME_SHIELDED']);
-    expect([...VERDICT_FLAGS]).toEqual(['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'OVERPAID', 'HISTORY_INCOMPLETE']);
+    expect([...VERDICT_FLAGS]).toEqual(['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'SINGLE_BNB_NODE', 'OVERPAID', 'HISTORY_INCOMPLETE']);
     expect(VERDICT_HEADLINES).toEqual({
       NOT_VERIFIABLE: 'Not verifiable', REFUNDED: 'Refunded by the route', IN_PROGRESS: 'Payment in progress', PARTIALLY_PAID: 'Partially paid',
       AWAITING_SETTLEMENT: 'Delivered to the invoice address, not yet settled to the payee', PAID_LATE: 'Paid after the expiry',
@@ -126,7 +126,7 @@ describe('review 4 regression (SIMULATED sources): one fact changed at a time re
       r.verdict.flags.forEach((f) => flags.add(f));
     }
     expect([...codes].sort()).toEqual([...VERDICT_CODES].sort());
-    expect([...flags].sort()).toEqual([...VERDICT_FLAGS].sort());
+    expect([...flags].sort()).toEqual([...FLAGS_WITH_TWO_NODES].sort());
   });
 });
 

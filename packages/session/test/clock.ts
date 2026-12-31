@@ -1,9 +1,20 @@
 // A clock a test moves by hand. No timer of the system decides anything.
 import type { Clock } from '../src/ports.js';
 
+/** WebCrypto answers from another thread: `settled` waits for its questions that are open. */
+let open = 0;
+const subtle = Object.getPrototypeOf(crypto.subtle) as Record<string, (...a: unknown[]) => Promise<unknown>>;
+for (const name of ['digest', 'importKey', 'sign', 'verify']) {
+  const ask = subtle[name] as (...a: unknown[]) => Promise<unknown>;
+  subtle[name] = function (...a) {
+    open++;
+    return ask.apply(this, a).finally(() => open--);
+  };
+}
+
 /** Lets every promise that can settle now settle. */
 export async function settled(): Promise<void> {
-  for (let i = 0; i < 3; i++) await new Promise<void>((r) => setImmediate(r));
+  for (let quiet = 0; quiet < 3; quiet = open === 0 ? quiet + 1 : 0) await new Promise<void>((r) => setImmediate(r));
 }
 
 export interface TestClock extends Clock {

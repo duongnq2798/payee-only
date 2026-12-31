@@ -1,11 +1,11 @@
-// Which transaction paid the deposit address first, said by a source that lists transactions without their ids, and the
-// one repeat of a question that failed. The ChainSafe answers are recorded: the payment of the real sale of 2026-12-26
+// Which transaction completed the quoted amount at the deposit address, also said by a source that lists transactions
+// without their ids, and the one repeat of a question that failed. The ChainSafe answers are recorded: the payment of the real sale of 2026-12-26
 // (public data, test/fixtures/first-payment-chainsafe.json). What is changed in them is SIMULATED. No network.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lightwalletdSource, type LightwalletdClient, type LightwalletdRawTx, type LightwalletdStream } from '../src/node/index.js';
-import { LISTED_MAX, isFirstToPay } from '../src/zcash/first.js';
-import { parseTransparentPrefix } from '../src/zcash/tx.js';
+import { LISTED_MAX, coveringPayment, type PaymentTo } from '../src/zcash/first.js';
+import { parseTransparentPrefix, parseTx } from '../src/zcash/tx.js';
 import { blockchairSource, chainsafeLightwalletdSource, zecblockSource, type ZcashSource } from '../src/zcash/sources.js';
 import { DEPOSIT, TXID } from './helpers.js';
 import { QUOTED, routeRec, run, sources, zinfo } from './review/harness.js';
@@ -27,8 +27,6 @@ const REAL = (() => {
   const [len, at] = [(m[1] as number) - 128 + (m[2] as number) * 128, 3];
   return m.subarray(at, at + len).toString('hex');
 })();
-/** Another transaction that pays the same: the last byte, inside the shielded part, differs. */
-const TWIN = REAL.slice(0, -2) + (REAL.endsWith('00') ? '01' : '00');
 const FOREIGN = others.find((t) => t.version === 5) as (typeof others)[number];
 
 interface Call { method: string; body: Buffer }
@@ -63,101 +61,24 @@ const node = (txs: LightwalletdRawTx[] | Error, seen: unknown[] = [], tx: Lightw
 const entry = (hex: string, height: number | string): LightwalletdRawTx => ({ data: Buffer.from(hex, 'hex'), height: String(height) });
 const H = real.height;
 
-describe('both lightwalletd sources say whether a transaction was the first payment', () => {
-  const both = (txs: Array<[string, number]>): Array<[string, Promise<boolean | null>]> => [
-    ['proxy', proxy(listOf(...txs)).isFirstPaymentTo!(real.address, real.txid)],
-    ['node', node(txs.map(([hex, h]) => entry(hex, h))).isFirstPaymentTo!(real.address, real.txid)],
-  ];
-  it('the recorded answer: the payment of the real sale was the first, and the requests are the recorded ones byte for byte', async () => {
-    const calls: Call[] = [];
-    expect(await proxy(b64(real.list.bodyBase64), calls).isFirstPaymentTo!(real.address, real.txid)).toBe(true);
-    expect(calls.map((c) => [c.method, c.body.toString('base64')])).toEqual([['GetTransaction', real.transaction.requestBase64], ['GetTaddressTxids', real.list.requestBase64]]);
-    const seen: unknown[] = [];
-    expect(await node([entry(REAL, H)], seen).isFirstPaymentTo!(real.address, real.txid)).toBe(true);
-    expect(seen).toEqual([{ address: real.address, range: { start: { height: '1' }, end: { height: String(H) } } }]);
-  });
-  it.each<[string, Array<[string, number]>, boolean]>([
-    ['another transaction paid in an earlier block', [[TWIN, H - 1], [REAL, H]], false],
-    ['the same in the other order', [[REAL, H], [TWIN, H - 1]], false],
-    ['two others in one earlier block: which of them does not matter', [[TWIN, H - 9], [TWIN, H - 9], [REAL, H]], false],
-    ['an earlier transaction of the address that pays it nothing', [[FOREIGN.rawHex, H - 5], [REAL, H]], true],
-  ])('%s', async (_, txs, is) => {
-    for (const [who, answer] of both(txs)) expect(await answer, who).toBe(is);
-  });
-  it.each<[string, Array<[string, number]>, RegExp]>([
-    ['an empty list', [], /does not hold this transaction/],
-    ['a list without the transaction: an index that is behind says nothing about what came before', [[TWIN, H - 1]], /does not hold this transaction/],
-    ['the same bytes at another height', [[REAL, H - 1]], /does not hold this transaction/],
-    ['two payments in the first block', [[TWIN, H], [REAL, H]], /several payments in the first block/],
-    ['a block behind the one asked for', [[REAL, H], [TWIN, H + 1]], /a block that was not asked for/],
-    ['a transaction in no block', [[REAL, H], [TWIN, 0]], /a block that was not asked for/],
-    ['bytes that are no transaction', [[REAL, H], ['00ff', H - 1]], /is not readable/],
-    ['more than it reads', [...Array.from({ length: LISTED_MAX }, (): [string, number] => [FOREIGN.rawHex, H - 1]), [REAL, H]], /more than 100 transactions/],
-  ])('gives no answer for %s', async (_, txs, why) => {
-    for (const [who, answer] of both(txs)) await expect(answer, who).rejects.toThrow(why);
-  });
-  it('stops a node that lists without end', async () => {
-    const seen: unknown[] = [];
-    await expect(node(Array.from({ length: 5_000 }, () => entry(FOREIGN.rawHex, H)), seen).isFirstPaymentTo!(real.address, real.txid)).rejects.toThrow(/more than 100/);
-    expect(seen).toContain('cancelled');
-  });
-  it('an answer that is cut or carries an error is no answer', async () => {
-    const whole = listOf([TWIN, H - 1], [REAL, H]);
-    const cutBehindTheSecond = whole.subarray(0, whole.length - OK.length);
-    await expect(proxy(cutBehindTheSecond).isFirstPaymentTo!(real.address, real.txid)).rejects.toThrow(/no gRPC status/);
-    await expect(proxy(Buffer.concat([message(REAL, H), frame(0x80, Buffer.from('grpc-status: 4\r\n'))])).isFirstPaymentTo!(real.address, real.txid)).rejects.toThrow(/gRPC status/);
-    await expect(proxy(frame(0x80, Buffer.from('grpc-status: 5\r\n'))).isFirstPaymentTo!(real.address, real.txid)).rejects.toThrow(/address is not known/);
-    await expect(node(new Error('14 UNAVAILABLE')).isFirstPaymentTo!(real.address, real.txid)).rejects.toThrow(/lightwalletd: /);
-  });
-  it('null for a transaction that it does not know in a block', async () => {
-    expect(await proxy(OK, [], frame(0x80, Buffer.from('grpc-status: 5\r\n'))).isFirstPaymentTo!(real.address, real.txid)).toBeNull();
-    expect(await proxy(OK, [], Buffer.concat([message(REAL, 0), OK])).isFirstPaymentTo!(real.address, real.txid)).toBeNull();
-    expect(await node([], [], null).isFirstPaymentTo!(real.address, real.txid)).toBeNull();
-    expect(await node([], [], entry(REAL, '18446744073709551615')).isFirstPaymentTo!(real.address, real.txid)).toBeNull();
-  });
-  it('a version 4 transaction must be the one asked for', async () => {
-    const v4 = others.find((t) => t.version === 4) as (typeof others)[number];
-    const tx = Buffer.concat([message(v4.rawHex, v4.height), OK]);
-    await expect(proxy(OK, [], tx).isFirstPaymentTo!(real.address, real.txid)).rejects.toThrow(/do not hash/);
-  });
-  it('asks nothing about a text that is no address or no id', async () => {
-    for (const s of [proxy(OK), node([])]) {
-      await expect(s.isFirstPaymentTo!('t1x', real.txid)).rejects.toThrow('not a mainnet transparent address');
-      await expect(s.isFirstPaymentTo!(real.address, 'x')).rejects.toThrow('invalid transaction id');
-    }
-  });
-  it('the real bytes pay the address: what these tests rest on', () => {
-    const pays = (hex: string): bigint[] => parseTransparentPrefix(hex).outputs.filter((o) => o.address === real.address).map((o) => o.valueZat);
-    expect([pays(REAL), pays(TWIN), pays(FOREIGN.rawHex)]).toEqual([[192604n], [192604n], []]);
-    expect(isFirstToPay(real.address, { rawHex: REAL, height: H }, [{ rawHex: REAL, height: H }], Error)).toBe(true);
-  });
-});
-
 describe('verifyReceipt counts such a source like any other', () => {
   const src = (name: string, first?: Partial<ZcashSource>): ZcashSource => ({ name, getTx: async () => zinfo(), ...first });
-  const named = (id: string | Error): Partial<ZcashSource> => ({ firstPaymentTo: async () => { if (id instanceof Error) throw id; return id; } });
-  const said = (is: boolean | null | Error): Partial<ZcashSource> => ({
-    isFirstPaymentTo: async (address, txid) => {
-      expect([address, txid]).toEqual([DEPOSIT, TXID]);
-      if (is instanceof Error) throw is;
-      return is;
-    },
-  });
+  const named = (id: string | null | Error): Partial<ZcashSource> => ({ coveringPaymentTo: async (address, amountZat) => { expect([address, amountZat]).toEqual([DEPOSIT, QUOTED]); if (id instanceof Error) throw id; return id as string; } });
   const check = (...zcash: ZcashSource[]) => run(sources({ route: routeRec({ origin: [], depositedAmount: QUOTED.toString() }), zcash }));
   const busy = new Error('HTTP 430');
   it('one source blocked, as on 2026-12-26: the third one confirms, and the verdict is the full one', async () => {
-    const r = await check(src('zecblock', named(TXID)), { ...src('blockchair', named(busy)), getTx: async () => { throw busy; } }, src('proxy', said(true)));
+    const r = await check(src('zecblock', named(TXID)), { ...src('blockchair', named(busy)), getTx: async () => { throw busy; } }, src('proxy', named(TXID)));
     expect([r.verdict.code, r.verdict.flags]).toEqual(['PAID_ON_TIME_SHIELDED', []]);
-    expect(r.checks.find((c) => c.id === 'route')!.actual).toMatch(/is the first payment to it \(proxy and zecblock\)$/);
+    expect(r.checks.find((c) => c.id === 'route')!.actual).toMatch(/\(proxy and zecblock\); the quote/);
   });
-  it('when it says another one was first, that is a contradiction', async () => {
-    const r = await check(src('zecblock', named(TXID)), src('blockchair', named(TXID)), src('proxy', said(false)));
+  it('when it names another one, that is a contradiction', async () => {
+    const r = await check(src('zecblock', named(TXID)), src('blockchair', named(TXID)), src('proxy', named('5e'.repeat(32))));
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
-    expect(r.checks.find((c) => c.id === 'route')!.actual).toContain('proxy names another transaction as the first payment');
+    expect(r.checks.find((c) => c.id === 'route')!.actual).toContain('proxy names another transaction as the one that completed');
   });
   it('null, a failure or nonsense is no confirmation, and the text says why nobody else confirmed', async () => {
-    for (const [is, why] of [[null, 'names no transaction'], [new Error('HTTP 503'), 'HTTP 503'], ['yes' as never, 'names no transaction']] as Array<[boolean | null | Error, string]>) {
-      const r = await check(src('zecblock', named(TXID)), src('proxy', said(is)));
+    for (const [is, why] of [[null, 'names no transaction'], [new Error('HTTP 503'), 'HTTP 503'], ['yes' as never, 'names no transaction']] as Array<[string | null | Error, string]>) {
+      const r = await check(src('zecblock', named(TXID)), src('proxy', named(is)));
       expect(r.verdict.code).toBe('PAID_ON_TIME_SHIELDED_ONE_SOURCE');
       const b = r.checks.find((c) => c.id === 'zcash-b')!;
       expect([b.status, b.actual]).toEqual(['unavailable', expect.stringMatching(new RegExp(`is said by zecblock alone \\(proxy: ${why}\\)$`))]);
@@ -180,7 +101,8 @@ describe('a question that failed is put once more', () => {
   const play = async (steps: Array<() => Response>, make = zecblockSource): Promise<{ asked: number; answer: unknown }> => {
     let asked = 0;
     const s = make((async () => (steps[asked++] as () => Response)()) as unknown as typeof fetch);
-    const answer = s.firstPaymentTo!(DEPOSIT).catch((e: Error) => e.message);
+    s.getTx = async () => zinfo(); // what the payment pays is another question
+    const answer = s.coveringPaymentTo!(DEPOSIT, 1n).catch((e: Error) => e.message);
     await vi.runAllTimersAsync();
     return { answer: await answer, asked };
   };
@@ -196,7 +118,7 @@ describe('a question that failed is put once more', () => {
     for (const end of [() => { throw new TypeError('fetch failed'); }, status(504)]) {
       let asked = 0;
       const s = zecblockSource((async () => { asked++; await new Promise((done) => setTimeout(done, 5_001)); return end(); }) as unknown as typeof fetch);
-      const answer = s.firstPaymentTo!(DEPOSIT).catch((e: Error) => e.message);
+      const answer = s.coveringPaymentTo!(DEPOSIT, 1n).catch((e: Error) => e.message);
       await vi.runAllTimersAsync();
       expect([asked, await answer]).toEqual([1, expect.stringMatching(/^zecblock: /)]);
     }
@@ -205,10 +127,134 @@ describe('a question that failed is put once more', () => {
     const calls: Call[] = [];
     let n = 0;
     const s = proxy(() => (n++ === 0 ? new Response('', { status: 503 }) : new Response(b64(real.list.bodyBase64) as never, { headers: { 'content-type': 'application/grpc-web+proto' } })), calls);
-    const answer = s.isFirstPaymentTo!(real.address, real.txid);
+    const answer = s.coveringPaymentTo!(real.address, 192_604n);
     await vi.runAllTimersAsync();
-    expect(await answer).toBe(true);
-    expect(calls.map((c) => c.method)).toEqual(['GetTransaction', 'GetTaddressTxids', 'GetTaddressTxids']);
-    expect(calls[1]!.body.equals(calls[2]!.body)).toBe(true);
+    expect(await answer).toBe(real.txid);
+    expect(calls.map((c) => c.method)).toEqual(['GetTaddressTxids', 'GetTaddressTxids']);
+    expect(calls[0]!.body.equals(calls[1]!.body)).toBe(true);
+  });
+});
+
+describe('coveringPaymentTo: with which transaction the running total first reached the amount', () => {
+  const QUOTE = 192_604n; // what the real payment paid
+  /** SIMULATED: the real payment with another amount, and so with another id. */
+  const paying = (zat: bigint): string => { const v = Buffer.alloc(8); v.writeBigUInt64LE(zat); return REAL.slice(0, 44) + v.toString('hex') + REAL.slice(60); };
+  const idOf = (rawHex: string): string => parseTx(rawHex).txid;
+  const HALF = paying(QUOTE / 2n);
+  const HALF2 = paying(QUOTE / 2n + 1n);
+  const DUST = paying(1_000n);
+  const MORE = paying(QUOTE * 2n);
+
+  it.each<[string, Array<[string, number]>, string | null]>([
+    ['one payment of the whole amount', [[REAL, H]], REAL],
+    ['dust one block earlier does not change it', [[DUST, H - 1], [REAL, H]], REAL],
+    ['dust in the same block does not change it', [[DUST, H], [REAL, H]], REAL],
+    ['whatever comes later does not change it', [[REAL, H], [MORE, H + 1], ['00ff', H + 2]], REAL],
+    ['two halves complete it, the full payment after them does not', [[HALF, H - 2], [HALF2, H - 1], [REAL, H]], HALF2],
+    ['the list in another order', [[REAL, H], [HALF2, H - 1], [HALF, H - 2]], HALF2],
+    ['two halves in one block: their order is not known', [[HALF, H], [HALF2, H]], null],
+    ['two full payments in one block', [[REAL, H], [MORE, H]], null],
+    ['a half and a full payment in one block', [[HALF, H], [REAL, H]], REAL],
+    ['a half before, then a half and a full payment in one block', [[HALF, H - 1], [HALF2, H], [REAL, H]], null],
+    ['not enough yet', [[HALF, H]], null],
+    ['none', [], null],
+    ['a transaction that pays another address', [[FOREIGN.rawHex, H - 1]], null],
+    ['one that is not in a block does not count', [[REAL, 0]], null],
+  ])('lightwalletd: %s', async (_, txs, want) => {
+    for (const s of [proxy(listOf(...txs)), node(txs.map(([hex, h]) => entry(hex, h)))]) expect(await s.coveringPaymentTo!(real.address, QUOTE), s.name).toBe(want === null ? null : idOf(want));
+  });
+  it('lightwalletd: the recorded list of the real payment, asked for without an end', async () => {
+    const calls: Call[] = [];
+    expect(await proxy(b64(real.list.bodyBase64), calls).coveringPaymentTo!(real.address, QUOTE)).toBe(real.txid);
+    expect(calls.map((c) => c.method)).toEqual(['GetTaddressTxids']);
+    // the recorded request without its last part, "end" (2 bytes and a height of 4): the lengths around it are 6 lower
+    const asked = b64(real.list.requestBase64);
+    expect(calls[0]!.body.length).toBe(asked.length - 7);
+    const seen: unknown[] = [];
+    expect(await node([entry(REAL, H)], seen).coveringPaymentTo!(real.address, QUOTE)).toBe(real.txid);
+    expect(seen).toEqual([{ address: real.address, range: { start: { height: '1' } } }]);
+  });
+  it('the real bytes pay the address: what these tests rest on', () => {
+    const pays = (hex: string): bigint[] => parseTransparentPrefix(hex).outputs.filter((o) => o.address === real.address).map((o) => o.valueZat);
+    expect([pays(REAL), pays(FOREIGN.rawHex)]).toEqual([[QUOTE], []]);
+  });
+  it('lightwalletd: a node that lists without end is stopped, and its oldest transactions must come first', async () => {
+    const many = (from: number, step: number): LightwalletdRawTx[] => Array.from({ length: 5_000 }, (_, i) => entry(FOREIGN.rawHex, from + step * i));
+    const seen: unknown[] = [];
+    await expect(node(many(H, 0), seen).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/more than 100/);
+    expect(seen).toContain('cancelled');
+    expect(await node([entry(REAL, H - 1), ...many(H, 1)]).coveringPaymentTo!(real.address, QUOTE)).toBe(real.txid);
+    await expect(node([entry(REAL, H), ...many(H - 1, -1)]).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/the oldest do not come first/);
+  });
+  it('lightwalletd: an answer that is cut or carries an error is no answer', async () => {
+    const whole = listOf([DUST, H - 1], [REAL, H]);
+    await expect(proxy(whole.subarray(0, whole.length - OK.length)).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/no gRPC status/);
+    await expect(proxy(Buffer.concat([message(REAL, H), frame(0x80, Buffer.from('grpc-status: 4\r\n'))])).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/gRPC status/);
+    await expect(node(new Error('14 UNAVAILABLE')).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/lightwalletd: /);
+  });
+  it('lightwalletd: what cannot be read is an error, and not more than 100 are read', async () => {
+    await expect(proxy(listOf(['00ff', H - 1], [REAL, H])).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/is not readable/);
+    const dust = (n: number): Array<[string, number]> => Array.from({ length: n }, () => [FOREIGN.rawHex, H - 1]);
+    await expect(proxy(listOf(...dust(LISTED_MAX), [REAL, H])).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/more than 100 transactions/);
+    // behind the payment there may be as many as there are
+    expect(await proxy(listOf([REAL, H - 2], ...dust(LISTED_MAX + 5))).coveringPaymentTo!(real.address, QUOTE)).toBe(real.txid);
+    await expect(proxy(frame(0x80, Buffer.from('grpc-status: 5\r\n'))).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/address is not known/);
+  });
+
+  const json = (body: unknown): typeof fetch => (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
+  const chair = (rows: Array<[string, number, number]>, count = rows.length): ZcashSource =>
+    blockchairSource(json({ data: { [real.address]: { address: { transaction_count: count }, transactions: rows.map(([hash, block_id, balance_change]) => ({ hash, block_id, balance_change, time: '' })) } }, context: { code: 200 } }));
+  const [A, B, C] = ['aa', 'bb', 'cc'].map((x) => x.repeat(32)) as [string, string, string];
+  it.each<[string, Array<[string, number, number]>, string | null]>([
+    ['dust first', [[A, 7, 50], [B, 5, 1]], A],
+    ['two halves, then a full one', [[C, 9, 50], [B, 7, 30], [A, 5, 20]], B],
+    ['money that leaves the address is no payment', [[C, 9, 50], [B, 7, -30], [A, 5, 30]], C],
+    ['the mempool does not count', [[C, -1, 50], [A, 5, 20]], null],
+    ['two in one block', [[A, 5, 50], [B, 5, 50]], null],
+  ])('Blockchair: %s', async (_, rows, want) => {
+    expect(await chair(rows).coveringPaymentTo!(real.address, 50n)).toBe(want);
+  });
+  it('Blockchair: a list that is cut is no answer', async () => {
+    await expect(chair([[A, 5, 50]], 2).coveringPaymentTo!(real.address, 50n)).rejects.toThrow(/lists 1 of the 2 transactions/);
+  });
+
+  const block = (first: string | null, rawHex = REAL, mined = true): ZcashSource =>
+    zecblockSource((async (url: string) => {
+      const data = url.includes('/addresses/')
+        ? { address: real.address, firstFunding: first === null ? null : { txid: first } }
+        : { txid: first, hex: rawHex, decoded: { txid: first, hex: rawHex, ...(mined ? { in_active_chain: true, height: H, blocktime: 1_798_259_688 } : {}) } };
+      return new Response(JSON.stringify({ data, meta: { network: 'mainnet' } }));
+    }) as unknown as typeof fetch);
+  it('ZecBlock knows the first payment only: an answer when that one alone reaches the amount', async () => {
+    expect(await block(real.txid).coveringPaymentTo!(real.address, QUOTE)).toBe(real.txid);
+    expect(await block(idOf(DUST), DUST).coveringPaymentTo!(real.address, QUOTE)).toBeNull();
+    expect(await block(null).coveringPaymentTo!(real.address, QUOTE)).toBeNull();
+    expect(await block(real.txid, REAL, false).coveringPaymentTo!(real.address, QUOTE)).toBeNull();
+    // the amount is read from the bytes, which must be those of the id it names
+    await expect(block(idOf(DUST), REAL).coveringPaymentTo!(real.address, QUOTE)).rejects.toThrow(/do not hash/);
+  });
+  it('no source asks about a text that is no address, and none names a payment for an amount of nothing', async () => {
+    for (const s of [proxy(listOf([REAL, H])), node([entry(REAL, H)]), chair([[A, 5, 50]]), block(real.txid)]) {
+      await expect(s.coveringPaymentTo!('t1x', 1n), s.name).rejects.toThrow('not a mainnet transparent address');
+      expect(await s.coveringPaymentTo!(real.address, 0n), s.name).toBeNull();
+    }
+  });
+  it('coveringPayment names a payment only when every order inside the block gives the same one', () => {
+    /** Every order of the list, by the definition: the payment at which the running total first reaches the amount. */
+    const orders = <T,>(l: readonly T[]): T[][] => (l.length < 2 ? [[...l]] : l.flatMap((x, i) => orders([...l.slice(0, i), ...l.slice(i + 1)]).map((r) => [x, ...r])));
+    const reached = (l: readonly PaymentTo[], amount: bigint): string | null => { let sum = 0n; for (const p of l) { sum += p.valueZat; if (sum >= amount) return p.txid; } return null; };
+    let named = 0;
+    for (let n = 0; n < 4 ** 4; n++) {
+      const values = [n & 3, (n >> 2) & 3, (n >> 4) & 3, (n >> 6) & 3].map((v) => BigInt(v * 2));
+      const payments = values.map((valueZat, i): PaymentTo => ({ txid: `${i}`, height: i === 0 ? 1 : 2, valueZat }));
+      for (const amount of [1n, 3n, 4n, 6n, 9n]) {
+        const [before, ...same] = payments as [PaymentTo, ...PaymentTo[]];
+        const all = new Set(orders(same).map((o) => reached([before, ...o], amount)));
+        const got = coveringPayment([...same, before], amount);
+        expect(got, `${values} for ${amount}`).toBe(all.size === 1 ? [...all][0] : null);
+        if (got !== null) named++;
+      }
+    }
+    expect(named).toBeGreaterThan(100);
   });
 });

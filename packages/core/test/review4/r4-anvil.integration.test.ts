@@ -11,7 +11,7 @@ import { invoiceFactoryAbi, readSettlementHistory, readSettlementRecord, toContr
 import { CREATE2_DEPLOYER } from '../../src/constants.js';
 import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import type { Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { finalAtHead, verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { DEPOSIT, FACTORY, PIN, TERMS, TXID, USDT, VAULT_IMPL, actualOf, honestFacts, honestWorld, line, routeBody, setZcash, sourcesOf, statusOf } from './sim.js';
 
 const RPC = process.env.R4_ANVIL_RPC;
@@ -54,7 +54,7 @@ describe.skipIf(!RPC)('review 4: O-1 and rule 9 against the real factory on a lo
     w.terms = t;
     setZcash(w, { ...honestFacts(), blockTime: (await chainTime()) - 600 });
     w.route.body = routeBody({ dest: dest.map((hash) => ({ hash })), request: { recipient: invoiceAddress(t, PIN), amount: t.amount.toString() } });
-    return verifyReceipt({ terms: t, depositAddress: DEPOSIT, zcashTxid: TXID }, { ...sourcesOf(w), bnb: pub as unknown as BnbReader });
+    return verifyReceipt({ terms: t, depositAddress: DEPOSIT, zcashTxid: TXID }, { ...sourcesOf(w), bnb: finalAtHead(pub) });
   };
 
   it('setup: the factory at the pinned address through the CREATE2 deployer, a mock token at the USDT address', async () => {
@@ -131,7 +131,7 @@ describe.skipIf(!RPC)('review 4: O-1 and rule 9 against the real factory on a lo
     expect(rs.map((r) => r.status)).toEqual(['success', 'success', 'success']);
     expect(new Set(rs.map((r) => r.blockNumber)).size).toBe(1);
     expect(rs[1]!.transactionIndex).toBeLessThan(rs[2]!.transactionIndex);
-    const record = await readSettlementRecord(pub as unknown as BnbReader, { factory: FACTORY, terms: t });
+    const record = await readSettlementRecord(finalAtHead(pub), { factory: FACTORY, terms: t });
     expect(record).toMatchObject({ totalPaid: A + 1n, settlements: 2n, lastSettledBlock: rs[2]!.blockNumber, pending: A });
     expect(await pub.readContract({ address: USDT, abi: erc20, functionName: 'balanceOf', args: [vault] })).toBe(A);
     const r = await verify(t, [rs[2]!.transactionHash]);
@@ -161,9 +161,9 @@ describe.skipIf(!RPC)('review 4: O-1 and rule 9 against the real factory on a lo
     }
     const p = await run({ to: USDT, data: transferData(vault, A) });
     const last = await run({ to: FACTORY, data: settleData(t) });
-    const record = await readSettlementRecord(pub as unknown as BnbReader, { factory: FACTORY, terms: t });
+    const record = await readSettlementRecord(finalAtHead(pub), { factory: FACTORY, terms: t });
     expect(record).toMatchObject({ totalPaid: A + 27n, settlements: 28n, firstSettledBlock: first, lastSettledBlock: last.blockNumber, pending: 0n });
-    const h = await readSettlementHistory(pub as unknown as BnbReader, { factory: FACTORY, invoiceId: invoiceId(t, FACTORY), record });
+    const h = await readSettlementHistory(finalAtHead(pub), { factory: FACTORY, invoiceId: invoiceId(t, FACTORY), record });
     console.log('R4-ANVIL rule 9            ', h.status, '|', h.reason, '| events', h.events.length, '| blocks read', h.blocksRead);
     expect(h.status).toBe('partial');
     expect(h.blocksRead).toBe(26);

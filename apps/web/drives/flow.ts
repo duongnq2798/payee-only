@@ -8,6 +8,7 @@
 //   reload    loaded anew, and left and come back to with the back button: before a payment, at the wallet, and once it is sent
 //   after     the same in every state from there to the settle
 //   tabs      two tabs of one request, and a third on the list of the payee
+//   finds     the payee looks for the receipt with the keyboard, settles after that, and leaves a search that is under way
 //   examples  what the empty pages offer
 //   time      a stop, a reload while time runs faster, and the way back from the receipt
 //   steady    while time runs, neither the wallet nor the band nor the main action moves by a pixel
@@ -188,7 +189,7 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await at('the payer has the link');
   await connect(page, way);
   await canPay(page);
-  await says(page, 'No public history seen');
+  await says(page, 'No history seen on Zcash');
   await at('the wallet is connected');
   await way.press(page, PAY);
   await question(page, 'Send this payment?');
@@ -242,6 +243,8 @@ const SWITCHES: Record<string, { title: string; play: (page: Page) => Promise<Re
     title: 'The ZEC is not shielded yet',
     async play(page) {
       await connect(page);
+      // An address with transparent funds has a history, whatever an index says.
+      await mouse.tick(page, /I accept that this payment is linked to its history/);
       await mouse.press(page, 'Shield your ZEC first');
       await question(page, 'Shield your ZEC?');
       await mouse.press(page, 'Approve');
@@ -465,6 +468,47 @@ const parts: Parts = {
     await comesTo(second, 'Settled');
     see('what went wrong with three tabs', problems, []);
     await page.context().close();
+  },
+
+  async finds(open) {
+    const { page, problems } = await example(open);
+    await pay(page);
+    await timeHasRun(page);
+    await visit(page, '/demo/new');
+    await mouse.type(page, 'Amount', '25');
+    await mouse.type(page, 'Reference', 'Another one');
+    await mouse.type(page, 'Your wallet on BNB Chain', '0xb0Ea289C81Dd4037Fb63Fd89324d11491297829d');
+    await mouse.press(page, 'Create the request');
+    await comesTo(page, 'Terms fixed');
+    await visit(page, '/demo/requests');
+    const row = (reference: string) => page.locator('ul[aria-label="Your requests"] > li > div > button', { hasText: reference }).first();
+    const sheet = (): Promise<string> => page.locator('.sheet').innerText().then(plain);
+    const focused = (): Promise<string> => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : ((document.activeElement as HTMLElement).innerText.split('\n')[0] ?? '')));
+    await row('Server rent').click();
+
+    // A search ends with the sheet that it was asked on.
+    await page.evaluate(() => window.simulation?.set('index-down'));
+    await keys.press(page, 'Find the receipt');
+    await says(page, 'Looking for the receipt');
+    await row('Another one').click();
+    await page.waitForFunction(() => document.querySelector('.sheet')?.textContent?.includes('Another one'));
+    await row('Server rent').click();
+    see('the search after another request was open', [/Find the receipt/.test(await sheet()), /Looking for/.test(await sheet())], [true, false]);
+    await page.evaluate(() => window.simulation?.clear());
+
+    await keys.press(page, 'Find the receipt');
+    await says(page, 'Receipt found.');
+    see('the focus when the receipt is found', await focused(), 'Open the receipt');
+    await mouse.press(page, 'Settle to the payee');
+    await question(page, 'Send this call on BNB Chain?');
+    await mouse.press(page, 'Approve');
+    await says(page, 'moved to the payee');
+    see('the sheet after the settle', [/Receipt found\./.test(await sheet()), /not settled/.test(await sheet())], [true, false]);
+    // What was found stays.
+    await row('Another one').click();
+    await row('Server rent').click();
+    see('the receipt after another request was open', /Receipt found\./.test(await sheet()), true);
+    see('what went wrong while the receipt was looked for', problems, []);
   },
 
   async examples(open) {

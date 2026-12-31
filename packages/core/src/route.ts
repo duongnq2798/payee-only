@@ -205,6 +205,38 @@ export function parseStatusResponse(j: unknown): StatusResponse {
   return { ...(o as object), status: o.status as RouteState, swapDetails: { ...sd } } as StatusResponse;
 }
 
+/** NOT PART OF THE PACKAGE ENTRY. */
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** What the caller knows about a payment to a deposit address. `refundTo` is compared only when it is known. */
+export interface RouteAttempt {
+  depositAddress: string;
+  /** The invoice address. */
+  recipient: string;
+  /** The amount of the terms. */
+  amount: bigint;
+  refundTo?: string | null;
+}
+
+/**
+ * Whether a status record is about this payment. fits: deposit address, recipient (without case), amount and refund address
+ * are those of the attempt. differs: one of them is not, or is left out, or the quote is a dry one, whose deposit address no
+ * signature covers. silent: the record carries no quote to compare with; nothing in it is known to belong to this payment.
+ */
+export function compareRouteRecord(record: StatusResponse, attempt: RouteAttempt): 'fits' | 'differs' | 'silent' {
+  const quote: unknown = record.quoteResponse?.quote;
+  const q: unknown = record.quoteResponse?.quoteRequest;
+  if (!isRecord(quote) || !isRecord(q)) return 'silent';
+  const fits =
+    q.dry !== true &&
+    quote.depositAddress === attempt.depositAddress &&
+    typeof q.recipient === 'string' &&
+    q.recipient.toLowerCase() === attempt.recipient.toLowerCase() &&
+    q.amount === attempt.amount.toString() &&
+    (attempt.refundTo === undefined || attempt.refundTo === null || q.refundTo === attempt.refundTo);
+  return fits ? 'fits' : 'differs';
+}
+
 /** Which of the two hash lists of a status record a value is. */
 export type RouteHashListName = 'origin' | 'destination';
 
@@ -305,7 +337,8 @@ export interface QuoteProblem {
     | 'AMOUNT_IN'
     | 'AMOUNT_IN_TOO_HIGH'
     | 'INDICATIVE_MISSING'
-    | 'QUOTE_DEADLINE';
+    | 'QUOTE_DEADLINE'
+    | 'TIMESTAMP';
   expected: string;
   actual: string;
 }
@@ -490,6 +523,8 @@ export function checkQuoteAgainstAddress(request: QuoteRequest, response: unknow
   } else if (request.dry !== true) {
     add('QUOTE_DEADLINE', 'a quote deadline', undefined);
   }
+  // The time of the answer is the only thing the clock of this computer can be held against, so a real quote must carry it.
+  if (request.dry !== true && parseIsoTime(r.timestamp) === null) add('TIMESTAMP', 'an ISO 8601 date and time with a zone (YYYY-MM-DDTHH:MM:SS[.fff]Z)', r.timestamp);
 
   // What would actually arrive must cover the terms.
   const need = typeof terms.amount === 'bigint' ? terms.amount : 0n;
@@ -621,7 +656,9 @@ export interface QuoteContext {
  *   (dry false) without the indicative amount is refused;
  * - amountInFormatted is a plain decimal with at most 8 decimals and equals amountIn exactly;
  * - times: `now` is in milliseconds; deadlines are ISO 8601 date-times with a zone; `now` is before the invoice expiry;
- *   the request deadline lies after `now` and not after the expiry; the quote's own deadline lies after `now`.
+ *   the request deadline lies after `now` and not after the expiry; the quote's own deadline lies after `now`; a real
+ *   quote carries the time at which it was made.
+ * The signature of the route is not looked at here: that takes checkQuoteSignature, which is asynchronous.
  */
 export function validateQuoteResponse(request: QuoteRequest, response: unknown, ctx: QuoteContext): ValidatedQuote {
   requirePinned(ctx);

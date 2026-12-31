@@ -97,7 +97,7 @@ describe('type', () => {
     const sizes = [...parts.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1] as string);
     expect(sizes.length).toBeGreaterThan(10);
     // The large number is as large as its length and its sheet allow, so that the currency stays beside it. On paper all is smaller.
-    expect(sizes.filter((s) => s !== 'inherit' && !/^var\(--text-[a-z]+\)$/.test(s))).toEqual(['min(var(--text-amount), calc((100cqi - var(--beside)) / var(--wide, 2.63)))', '75%']);
+    expect(sizes.filter((s) => s !== 'inherit' && !/^var\(--text-[a-z]+\)$/.test(s))).toEqual(['min(var(--text-amount), calc((100cqi - var(--beside)) / var(--wide, 2.63)))', '72%']);
   });
   test('has a width for an amount of every length, and the longest one stays larger than the smallest type', () => {
     const wide = Object.fromEntries([...parts.matchAll(/\[data-chars='(\d+)'\] \{\s*--wide: ([\d.]+);/g)].map(([, chars, em]) => [chars, Number(em)]));

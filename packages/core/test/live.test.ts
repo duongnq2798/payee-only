@@ -121,7 +121,7 @@ describe.skipIf(!LIVE)('live (LIVE=1)', () => {
       zecblockTimes.set(label, info!.blockTime as number);
       expect(info!.transparentInputs).toBe(f.compact.transparentInputs);
       expect(info!.outputs).toEqual(local.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })));
-      expect(info!.idCheckedFromBytes).toBe(f.version === 4);
+      expect(info!.idCheckedFromBytes).toBe(true);
       await sleep(300);
     }
     const unknown = await src.getTx('00'.repeat(31) + '01').then((r) => ({ result: r }), (e: Error) => ({ error: e.message }));

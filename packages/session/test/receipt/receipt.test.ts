@@ -180,11 +180,11 @@ describe('the check', () => {
       { source: 'Source B', at: 'asked', ms: null, checks: ['zcash-b'] },
     ]);
     await w.clock.advance(300);
-    expect(asked(session.getSnapshot())).toMatchObject([{ at: 'answered', ms: 300 }, { at: 'asked' }, { at: 'answered', ms: 300 }, { at: 'asked' }]);
+    expect(asked(session.getSnapshot())).toMatchObject([{ at: 'answered', ms: 400 }, { at: 'asked' }, { at: 'answered', ms: 300 }, { at: 'asked' }]);
     await w.clock.advance(5000);
     expect(verdict(session.getSnapshot())).toBe('PAID_ON_TIME_SHIELDED');
-    // Chain id, record, status, receipt, block, and one block of events: the time with a question open, without the waits between.
-    expect(asked(session.getSnapshot()).map((a) => [a.source, a.at, a.ms])).toEqual([['BNB Chain', 'answered', 600], ['The route, NEAR Intents', 'answered', 700], ['Source A', 'answered', 300], ['Source B', 'answered', 1200]]);
+    // Chain id, last final block, record, status, receipt, block, and one block of events: the time with a question open, without the waits between.
+    expect(asked(session.getSnapshot()).map((a) => [a.source, a.at, a.ms])).toEqual([['BNB Chain', 'answered', 700], ['The route, NEAR Intents', 'answered', 700], ['Source A', 'answered', 300], ['Source B', 'answered', 1200]]);
   });
   it('a service without an answer has failed; one that knows no such record has answered', async () => {
     const w = setup();
@@ -210,20 +210,43 @@ describe('the check', () => {
     };
     const session = w.open();
     await session.check();
-    expect(session.getSnapshot().check).toMatchObject({ result: { verdict: { code: 'PAID_ON_TIME_SHIELDED', flags: [] } } });
+    expect(session.getSnapshot().check).toMatchObject({ result: { verdict: { code: 'PAID_ON_TIME_SHIELDED', flags: ['SINGLE_BNB_NODE'] } } });
     expect(asked(session.getSnapshot())[0]).toMatchObject({ source: 'BNB Chain', at: 'answered' });
+  });
+  it('two nodes of BNB Chain: a row for each, and no other one is asked while both answer', async () => {
+    const w = setup();
+    const node = (operator: string, over: object = {}) => ({ operator, read: { ...w.chain.bnb, ...over } });
+    const down = Object.fromEntries(Object.keys(w.chain.bnb).map((k) => [k, async () => { throw new Error('synthetic: silent'); }]));
+    const check = async (bnbNodes: ReturnType<typeof node>[]) => {
+      const session = createReceiptSession({ link: LINK, deployment: DEPLOYMENT, ports: { ...w.ports, bnbNodes } });
+      await session.check();
+      const s = session.getSnapshot();
+      if (s.check.at !== 'done') throw new Error(s.check.at);
+      return { rows: asked(s).filter((a) => a.source.startsWith('BNB')).map((a) => [a.source, a.at]), beside: s.check.words.checks[4]?.sources, verdict: s.check.result.verdict, also: s.check.words.also };
+    };
+    const both = await check([node('one'), node('two'), node('three')]);
+    expect([both.rows, both.verdict.flags]).toEqual([[['BNB Chain, one', 'answered'], ['BNB Chain, two', 'answered']], []]);
+    // The link to the block explorer stands once.
+    expect(both.beside?.map((x) => [x.name, x.url === null])).toEqual([['BNB Chain, one', false], ['BNB Chain, two', true]]);
+    const spare = await check([node('one', down), node('two'), node('three')]);
+    expect([spare.rows.map((r) => r[1]), spare.verdict.flags, spare.beside?.map((x) => x.name)]).toEqual([['failed', 'answered', 'answered'], [], ['BNB Chain, two', 'BNB Chain, three']]);
+    const one = await check([node('one'), node('two', down)]);
+    expect([one.verdict.code, one.also]).toEqual(['PAID_ON_TIME_SHIELDED', [{ flag: 'SINGLE_BNB_NODE', text: 'One node alone stands behind the facts about BNB Chain.' }]]);
+    const none = await check([node('one', down), node('two', down)]);
+    expect([none.verdict.code, none.beside?.map((x) => x.name)]).toEqual(['NOT_VERIFIABLE', ['BNB Chain, one', 'BNB Chain, two']]);
   });
   it('T3: simulated services are called simulated', async () => {
     const session = setup({ simulated: true }).open();
     await session.check();
     expect(session.getSnapshot().simulated).toBe(true);
-    expect(asked(session.getSnapshot()).slice(0, 2).map((a) => a.source)).toEqual(['BNB Chain (simulated)', 'The route, NEAR Intents (simulated)']);
+    expect(asked(session.getSnapshot()).slice(0, 3).map((a) => a.source)).toEqual(['BNB Chain, node A (simulated)', 'BNB Chain, node B (simulated)', 'The route, NEAR Intents (simulated)']);
     const { check } = session.getSnapshot();
     if (check.at !== 'done') throw new Error(check.at);
     // No link of the library leads out of a simulation, and each of its sources says what it is.
     expect(check.result.checks.map((c) => c.url)).toEqual(Array(6).fill(null));
     for (const c of check.result.checks) expect(c.source).toMatch(c.id === 'terms' ? /^local$/ : /simulated/);
-    expect(check.result.verdict.code).toBe('PAID_ON_TIME_SHIELDED');
+    expect(check.result.verdict).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: [] });
+    expect(check.result.trust.bnbNodes).toEqual(['node A (simulated)', 'node B (simulated)']);
   });
   it('a second press while a check runs asks nobody twice', async () => {
     const w = setup({ ms: { route: 500 } });
@@ -259,6 +282,40 @@ describe('the repeats', () => {
     expect(session.getSnapshot()).toMatchObject({ nextCheckAt: null, invoice: { status: 'paid' } });
     await w.clock.advance(600_000);
     expect(w.calls.route).toBe(3);
+    session.stop();
+  });
+  it('a block that is not final yet: again after 3 seconds, and then the full verdict', async () => {
+    const w = setup();
+    w.chain.fault.finalBlock = 1000n;
+    const session = w.open();
+    session.start();
+    await settled();
+    expect([verdict(session.getSnapshot()), session.getSnapshot().nextCheckAt]).toEqual(['IN_PROGRESS', w.clock.now() + 3_000]);
+    // The transfer is final, the settle is not.
+    w.chain.fault.finalBlock = 1001n;
+    await w.clock.advance(3_000);
+    expect([verdict(session.getSnapshot()), session.getSnapshot().nextCheckAt]).toEqual(['AWAITING_SETTLEMENT', w.clock.now() + 3_000]);
+    w.chain.fault.finalBlock = undefined;
+    await w.clock.advance(3_000);
+    expect([verdict(session.getSnapshot()), session.getSnapshot().nextCheckAt]).toEqual(['PAID_ON_TIME_SHIELDED', null]);
+    session.stop();
+  });
+  it('a node that stays behind: the pauses get longer, so that the public services are not asked without end', async () => {
+    const w = setup();
+    w.chain.fault.finalBlock = 1000n;
+    const session = w.open();
+    session.start();
+    await settled();
+    const pauses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const ms = (session.getSnapshot().nextCheckAt as number) - w.clock.now();
+      pauses.push(ms / 1000);
+      await w.clock.advance(ms);
+    }
+    expect(pauses).toEqual([3, 3, 3, 10, 30, 30]);
+    // A press starts anew.
+    await session.check();
+    expect((session.getSnapshot().nextCheckAt as number) - w.clock.now()).toBe(3_000);
     session.stop();
   });
   it('in progress: 30 seconds; not verifiable with an unread service: 60; not verifiable for another reason: never', async () => {

@@ -1,6 +1,6 @@
 // Review 6 kit (round 3b, SPEC draft 5). EVERYTHING HERE IS SIMULATED: hostile values a remote party might choose,
 // and the walk that puts one of them at every place of an answer. No network.
-import type { VerifyResult } from '../../src/verify.js';
+import type { VerifyResult } from '../two-nodes.js';
 
 /**
  * Every character SPEC section 4 calls hidden, by Unicode property. Draft 6: until then this was the list of draft 5

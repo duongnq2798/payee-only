@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserPorts } from '../../src/browser/index.js';
 import { browserClock, browserPage, browserStore, browserTabs } from '../../src/browser/page.js';
 import { payerPorts } from '../../src/browser/payer.js';
+import { receiptPorts } from '../../src/browser/receipt.js';
 import { sourcePorts } from '../../src/browser/sources.js';
 import type { Ports } from '../../src/ports.js';
 import { settled } from '../clock.js';
@@ -112,6 +113,18 @@ describe('the real ports', () => {
     const salts = [ports.salt(), ports.salt()];
     for (const s of salts) expect(s).toMatch(/^0x[0-9a-f]{64}$/);
     expect(salts[0]).not.toBe(salts[1]);
+  });
+  it('a receipt has nodes of several operators besides, asks nobody when they are made, and each one is asked at its own address', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => { urls.push(new URL(url instanceof Request ? url.url : url).hostname); return new Response('{"jsonrpc":"2.0","id":1,"result":"0x38"}', { headers: { 'content-type': 'application/json' } }); }));
+    const { bnbNodes = [], zcash } = receiptPorts(fakeWindow({ fetch }));
+    await settled();
+    expect([urls, zcash.length]).toEqual([[], 3]);
+    expect(bnbNodes.map((n) => n.operator)).toEqual(['bnbchain.org', 'pocket.network', 'publicnode.com', 'blockmachine.io']);
+    for (const n of bnbNodes) expect(await n.read.getChainId()).toBe(56);
+    expect(urls).toEqual(['bsc-dataseed.bnbchain.org', 'bsc.api.pocket.network', 'bsc-rpc.publicnode.com', 'rpc-bnb.blockmachine.io']);
+    // The page of the payer does without them.
+    expect(sourcePorts(fakeWindow({ fetch })).bnbNodes).toBeUndefined();
   });
   it('give every question to the route a time limit', async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('[]'));

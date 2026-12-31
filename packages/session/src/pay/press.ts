@@ -2,17 +2,19 @@
 // `askWallet` only, at most once per press, and never before the attempt is stored and read back (M1).
 import { QUOTE_MAX_PERCENT_OF_INDICATIVE, formatZatoshi } from '@zecpay/core';
 import { LIMITS, keyPrefix } from '../config.js';
-import { readInvoice } from '../invoices.js';
+import { isCoveredAt, readInvoice } from '../invoices.js';
+import { inZec } from '../format.js';
 import type { Stop } from '../ports.js';
 import { isRecent, readMaximum, realQuoteProblem, sendTimeLeft } from '../rules.js';
-import { UNCLEAR, note, notSent } from '../texts.js';
+import { UNCLEAR, aboveMarket, note, notSent } from '../texts.js';
 import type { Note, PayView } from '../types.js';
 import { bridgeBlocker, openPoints, refundInUse } from './blockers.js';
 import type { Bridge } from './bridge.js';
-import { orElse, sameRun, setWalletAsked, type PayContext } from './context.js';
+import { orElse, sameRun, setWalletAsked, within, type PayContext } from './context.js';
 import type { Follow } from './follow.js';
+import { marketZat, percentAbove } from './market.js';
 import type { Prepare } from './prepare.js';
-import { clockIsOff, mostFor, priceMoved, realQuote, refusalOf, type RealQuote } from './quote.js';
+import { QuoteUnsigned, clockIsOff, mostFor, priceMoved, realQuote, refusalOf, type RealQuote } from './quote.js';
 import { addAttempt, current, gaveUp, isUsed, type Attempt } from './record.js';
 import { askToSend, minedFor, readAccount } from './wallet-answers.js';
 
@@ -76,6 +78,7 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
     try {
       q = await realQuote({ ports, deployment: c.deployment, terms: facts.terms, refundTo }, shownZat);
     } catch (e) {
+      if (e instanceof QuoteUnsigned) return end(note('QUOTE_SIGNATURE', e.signature === 'unsupported'));
       if (!priceMoved(e)) return end(note('QUOTE_REFUSED', notSent(refusalOf(e).text)));
       renewAfter = true;
       return end(note('PRICE_MOVED'));
@@ -100,14 +103,23 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
     prepare.holdQuote();
 
     show({ at: 'preparing', doing: 'quote' });
-    // M13. Next to the rest, so that the payer does not wait twice.
-    const looked = bridge.forPress();
+    // M13, M15 and P6. Next to the rest, so that the payer does not wait twice.
+    const looked = Promise.all([bridge.forPress(), prepare.freshHistory()]);
+    const priced = marketZat(ports, facts.terms.amount);
     const q = await takeQuote(quote.zat);
     if (!q) return;
     if (!goesOn()) return idle(null);
-    // 2. M5: the amount on the screen plus LIMITS.priceMovePercent, or what the payer accepted.
-    if (q.zat > mostFor(quote.zat) && (accepted.zat === null || q.zat > accepted.zat)) {
-      return show({ at: 'ask-price', shownZec: quote.zec, nowZec: formatZatoshi(q.zat), nowZat: q.zat });
+    // 2. M5 and M15: the amount on the screen plus LIMITS.priceMovePercent and about what ZEC costs elsewhere, or what the payer accepted.
+    if (accepted.zat === null || q.zat > accepted.zat) {
+      const market = await priced;
+      if (!goesOn()) return idle(null);
+      const percent = percentAbove(q.zat, market);
+      // An amount that was accepted is the most that this press may cost, however little more it is now.
+      if (accepted.zat !== null || percent !== null || q.zat > mostFor(quote.zat)) {
+        const there = BigInt(Math.round(market ?? 0));
+        const above = percent === null ? null : { zec: formatZatoshi(there), percent, text: aboveMarket(inZec(q.zat), inZec(there), percent) };
+        return show({ at: 'ask-price', shownZec: formatZatoshi(accepted.zat ?? quote.zat), nowZec: formatZatoshi(q.zat), nowZat: q.zat, market: above });
+      }
     }
     show({ at: 'preparing', doing: 'maximum' });
     const most = await orElse(async () => readMaximum(await ports.wallet.maximum(q.depositAddress), q.zat), 'unread');
@@ -159,12 +171,17 @@ export function createPress(c: PayContext, bridge: Bridge, prepare: Prepare, fol
       if (seen.at === 'unread') return stop(goesOn() ? note('ROUTE_UNREAD') : null);
     }
     if (!goesOn()) return stop(null);
-    // c. M6
-    const invoice = (await readInvoice(ports, c.deployment, facts.terms)).state;
+    // c. M6. One node can lag behind: a second operator is asked as well, and "paid" by either of them stops the press.
+    const { secondNode: node } = ports;
+    const [{ state: invoice }, isPaidThere] = await Promise.all([
+      readInvoice(ports, c.deployment, facts.terms),
+      node ? within(ports.clock, LIMITS.sideAnswerMs, () => isCoveredAt(node, c.deployment, facts), false) : false,
+    ]);
     if (!goesOn()) return stop(null);
     if (!invoice) return stop({ code: 'CHAIN_UNREAD', text: notSent(note('CHAIN_UNREAD').text) });
     prepare.takeInvoice(invoice);
     if (invoice.covered) return stop(note('ALREADY_PAID'));
+    if (isPaidThere) return stop(note('NODES_DIFFER'));
     // d. M8. The wallet is asked last, so that its answer is the freshest one.
     const account = await readAccount(() => ports.wallet.account());
     if (account.at === 'wrong-network') {

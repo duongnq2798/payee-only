@@ -71,6 +71,9 @@ describe('shielding from the page', () => {
     w.balance = holds('1.4', '0');
     await w.clock.advance(LIMITS.shieldAgainMs + 1000);
     expect(w.snap()).toMatchObject({ wallet: { enough: 'yes' }, shield: { at: 'idle', notice: null } });
+    // The address held transparent funds, so it has a history (P6).
+    expect(w.codes()).toEqual(['HISTORY_ACCEPT']);
+    w.session.acceptHistory(true);
     await w.session.pay();
     w.pay('sent');
     expect(w.count('wallet.shield')).toBe(1);
@@ -114,6 +117,7 @@ describe('shielding from the page', () => {
   test('M12 while the wallet has the question it is asked nothing else, and nothing can be paid', async () => {
     const answer = later<unknown>();
     const w = await open((x) => (x.shield = () => answer.promise));
+    w.session.acceptHistory(true);
     const shielding = w.session.shield();
     await settled();
     expect(w.snap()).toMatchObject({ shield: { at: 'wallet' }, walletBusy: true });
@@ -135,6 +139,7 @@ describe('shielding from the page', () => {
   test('a press that is under way is not disturbed', async () => {
     const price = later<unknown>();
     const w = await open((x) => (x.maximum = () => price.promise));
+    w.session.acceptHistory(true);
     const paying = w.session.pay();
     await settled();
     await w.session.shield();

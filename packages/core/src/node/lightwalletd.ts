@@ -5,7 +5,7 @@ import { loadSync } from '@grpc/proto-loader';
 import { CHAINSAFE_LIGHTWALLETD_URL, LIGHTWALLETD_DEFAULT_HOST, ZEC_ROCKS_OPERATOR } from '../constants.js';
 import { errorText, own } from '../errors.js';
 import { isMainnetTransparentAddress } from '../zcash/address.js';
-import { LISTED_MAX, isFirstToPay, type MinedTx } from '../zcash/first.js';
+import { LISTED_MAX, coveringPaymentIn, type MinedTx } from '../zcash/first.js';
 import { SourceError, txInfoFromRaw, type ZcashSource, type ZcashTxInfo } from '../zcash/sources.js';
 
 const PROTO = fileURLToPath(new URL('../../proto/lightwalletd.proto', import.meta.url));
@@ -35,8 +35,8 @@ export interface LightwalletdStream {
 export interface LightwalletdClient {
   GetTransaction(req: { hash: Uint8Array }, opts: { deadline: number }, cb: (e: ServiceError | null, r: LightwalletdRawTx) => void): void;
   GetBlock(req: { height: string }, opts: { deadline: number }, cb: (e: ServiceError | null, r: LightwalletdBlock) => void): void;
-  /** Every transaction of a transparent address in a range of blocks. */
-  GetTaddressTxids(req: { address: string; range: { start: { height: string }; end: { height: string } } }, opts: { deadline: number }): LightwalletdStream;
+  /** Every transaction of a transparent address, the oldest first; without an end in the range, up to the tip. */
+  GetTaddressTxids(req: { address: string; range: { start: { height: string } } }, opts: { deadline: number }): LightwalletdStream;
   close(): void;
 }
 
@@ -55,8 +55,8 @@ function operatorOf(host: string): string {
 }
 
 /**
- * Reads a transaction from lightwalletd and parses the bytes locally. For a version 4 transaction the id is recomputed
- * from the bytes (double SHA-256) and must equal the requested id, so the server is not trusted for that mapping.
+ * Reads a transaction from lightwalletd and parses the bytes locally. The id is recomputed from the bytes and must equal
+ * the requested id, so the server is not trusted for that mapping.
  */
 export function lightwalletdSource(opts: LightwalletdOptions = {}): ZcashSource & { close(): void } {
   const name = 'lightwalletd';
@@ -96,17 +96,22 @@ export function lightwalletdSource(opts: LightwalletdOptions = {}): ZcashSource 
       throw sourceError(name, errorText(e));
     }
   };
-  /** The transactions of the address up to a block. One more than LISTED_MAX is enough to know that there are too many. */
-  const listUpTo = (c: LightwalletdClient, address: string, height: number): Promise<LightwalletdRawTx[]> =>
+  /**
+   * The transactions of the address, the oldest first. One more than LISTED_MAX is enough: the payment asked for is among
+   * them, or there are too many. A long list in another order is refused, because then the oldest ones may be missing.
+   */
+  const listOf = (c: LightwalletdClient, address: string): Promise<LightwalletdRawTx[]> =>
     new Promise((resolve, reject) => {
       const got: LightwalletdRawTx[] = [];
-      const stream = c.GetTaddressTxids({ address, range: { start: { height: '1' }, end: { height: String(height) } } }, deadline());
+      const stream = c.GetTaddressTxids({ address, range: { start: { height: '1' } } }, deadline());
       stream.on('error', (e) => reject(sourceError(name, errorText(e))));
       stream.on('end', () => resolve(got));
       stream.on('data', (tx) => {
         got.push(tx);
         if (got.length !== LISTED_MAX + 1) return;
-        resolve(got);
+        const isInOrder = got.every((t, i) => i === 0 || Number(t.height) >= Number(got[i - 1]?.height));
+        if (isInOrder) resolve(got);
+        else reject(sourceError(name, `the address has more than ${LISTED_MAX} transactions, and the oldest do not come first`));
         stream.cancel();
       });
     });
@@ -125,7 +130,7 @@ export function lightwalletdSource(opts: LightwalletdOptions = {}): ZcashSource 
       const raw = await rawTx(c, txid);
       if (raw === null) return null;
       const height = heightOf(raw);
-      // Parse and, for version 4, check the id against the bytes before anything else is asked.
+      // Parse, and check the id against the bytes, before anything else is asked.
       const info = txInfoFromRaw({ source: name, txid, rawHex: hexOf(raw), height, blockTime: null });
       if (height !== null) {
         try {
@@ -138,17 +143,10 @@ export function lightwalletdSource(opts: LightwalletdOptions = {}): ZcashSource 
       }
       return info;
     },
-    async isFirstPaymentTo(address: string, txid: string): Promise<boolean | null> {
+    async coveringPaymentTo(address: string, amountZat: bigint): Promise<string | null> {
       if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
-      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
-      const c = get();
-      const raw = await rawTx(c, txid);
-      const height = raw === null ? null : heightOf(raw);
-      if (raw === null || height === null) return null;
-      const rawHex = hexOf(raw);
-      txInfoFromRaw({ source: name, txid, rawHex, height, blockTime: null }); // the bytes are those of this id, as far as that can be told
-      const listed = (await listUpTo(c, address, height)).map((t): MinedTx => ({ height: heightOf(t) ?? 0, rawHex: hexOf(t) }));
-      return isFirstToPay(address, { rawHex, height }, listed, (detail) => sourceError(name, detail));
+      const mined = (await listOf(get(), address)).map((t) => ({ rawHex: hexOf(t), height: heightOf(t) })).filter((t): t is MinedTx => t.height !== null);
+      return coveringPaymentIn(address, amountZat, mined, (detail) => sourceError(name, detail));
     },
   };
 }

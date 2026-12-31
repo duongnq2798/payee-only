@@ -17,7 +17,7 @@ interface Known {
   name: string;
 }
 
-const HEADS = { expected: 'Expected', found: 'Found', source: 'Source' };
+const HEADS = { expected: 'Expected', found: 'Found', computed: 'Computed here', source: 'Source' };
 const RESULTS: Record<CheckWords['status'], [MarkState, string]> = {
   pass: ['done', 'Pass'],
   fail: ['refused', 'Failed'],
@@ -59,8 +59,9 @@ function withAddresses(text: string, known: readonly Known[]): ReactNode {
   );
 }
 
-/** A name that begins a line. The simulation writes its own small. */
-const named = (source: string): string => source.charAt(0).toUpperCase() + source.slice(1);
+/** Names in one line. The first begins it, and the simulation writes its own small. The chain is named once for its nodes. */
+const CHAIN = 'BNB Chain, ';
+const named = (source: string, i: number): string => (i > 0 && source.startsWith(CHAIN) ? source.slice(CHAIN.length) : source.charAt(0).toUpperCase() + source.slice(1));
 
 /** Words of a length and of no meaning, short and long ones as in a sentence, for the place of a text that is not there yet. */
 const blank = (length: number): string => 'retina on a train in rain '.repeat(Math.ceil(length / 26)).slice(0, length).trim();
@@ -77,12 +78,15 @@ function runningOf(id: Id, asked: readonly Asked[]): Check {
     : mine.some((a) => a.at === 'answered') ? ['waiting', 'Answered']
     : ['unknown', 'No answer'];
   // The first check asks nobody.
-  const sources = id === 'terms' ? [{ text: 'This device' }] : mine.map((a) => ({ text: named(a.source), took: a.ms === null ? NO_TIME : took(a.ms) }));
+  const sources = id === 'terms' ? [{ text: 'This device' }] : mine.map((a, i) => ({ text: named(a.source, i), took: a.ms === null ? NO_TIME : took(a.ms) }));
   const [expected, found] = LENGTHS[id];
   return { mark, word, what: CHECK_TITLES[id], expected: held(expected), found: held(found), sources };
 }
 
-function resultOf({ status, title, expected, found, sources }: CheckWords, known: readonly Known[]): Check {
+/** Where a source hands over the bytes of the transaction, this browser takes nobody's word for what it pays. */
+const FROM_BYTES = 'The id of the transaction, from its bytes. What it pays, and that it has no transparent input, follow from the id.';
+
+function resultOf({ status, title, expected, found, sources }: CheckWords, known: readonly Known[], computed: readonly string[]): Check {
   const [mark, word] = RESULTS[status];
   return {
     mark,
@@ -90,19 +94,25 @@ function resultOf({ status, title, expected, found, sources }: CheckWords, known
     what: title,
     expected: withAddresses(expected, known),
     found: withAddresses(found, known),
-    sources: sources.map((s) => ({ text: named(s.name), ...(s.url !== null && { href: s.url }), ...(s.ms !== null && { took: took(s.ms) }) })),
+    computed,
+    sources: sources.map((s, i) => ({ text: named(s.name, i), ...(s.url !== null && { href: s.url }), ...(s.ms !== null && { took: took(s.ms) }) })),
   };
 }
 
 /** In the order in which the money comes through the gates of the picture (src/path): the picture and the rows say the same. */
 const inOrder = <T extends { id: Id }>(checks: readonly T[]): T[] => CHECK_GATES.flatMap((id) => checks.filter((c) => c.id === id));
 
-/** The six rows, whatever the check has come to. `null`: there is no snapshot yet, as in the static HTML. */
-export function checksOf(receipt: ReceiptSnapshot | null): Check[] {
+/** The six rows, whatever the check has come to. `null`: there is no snapshot yet, as in the static HTML. `block`: what this browser found out about the block of the Zcash transaction. */
+export function checksOf(receipt: ReceiptSnapshot | null, block: string | null = null): Check[] {
   const check = receipt?.check;
   if (check?.at === 'done') {
     const known = receipt?.link.at === 'ok' ? [{ address: receipt.link.invoiceAddress, name: 'Address of this request' }, { address: receipt.link.terms.payee, name: "The payee's wallet" }] : [];
-    return inOrder(check.words.checks).map((c) => resultOf(c, known));
+    const { checks, trust } = check.result;
+    const computedFor = (id: Id): string[] => {
+      const isRead = trust.idRecomputedBy.includes(checks.find((c) => c.id === id)?.source ?? '');
+      return [...(isRead && (id === 'zcash-a' || id === 'zcash-b') ? [FROM_BYTES] : []), ...(id === 'zcash-a' && block !== null ? [block] : [])];
+    };
+    return inOrder(check.words.checks).map((c) => resultOf(c, known, computedFor(c.id)));
   }
   if (check?.at === 'failed') return CHECK_GATES.map((id) => ({ mark: 'unknown', word: 'Could not check', what: CHECK_TITLES[id], sources: [] }));
   return CHECK_GATES.map((id) => runningOf(id, check?.at === 'running' ? check.asked : []));
@@ -129,12 +139,12 @@ export function gatesOf(receipt: ReceiptSnapshot | null): Record<Id, CheckWords[
 }
 
 /** The checks of a receipt as rows of its sheet, with whom the reader trusts under them, and folded the library's own words. */
-export function SixChecks({ receipt }: { receipt: ReceiptSnapshot | null }) {
+export function SixChecks({ receipt, block = null }: { receipt: ReceiptSnapshot | null; block?: string | null }) {
   const check = receipt?.check;
   const done = check?.at === 'done' ? check : null;
   return (
     <>
-      <Checks name="Six checks on public data" heads={HEADS} checks={checksOf(receipt)} />
+      <Checks name="Six checks on public data" heads={HEADS} checks={checksOf(receipt, block)} />
       {check?.at !== 'failed' && (
         <Row>
           <p className="max-w-text text-small text-ink-2">{done ? done.result.trust.statement : <Holding name="Being checked" like={blank(receipt?.simulated ? 165 : 190)} />}</p>

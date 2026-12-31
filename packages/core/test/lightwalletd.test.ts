@@ -71,11 +71,11 @@ describe('lightwalletdSource with an injected client', () => {
     const f = fake({ [v4.txid]: { data: changed, height: String(v4.height) } });
     await expect(lightwalletdSource({ client: f.client }).getTx(v4.txid)).rejects.toBeInstanceOf(SourceError);
   });
-  it('v5 and v6: the id is not recomputed and the result says so', async () => {
+  it('v5 and v6: the id is recomputed too and the result says so', async () => {
     const f = fake({ [v5.txid]: { data: bytes(v5.rawHex), height: String(v5.height) }, [v6.txid]: { data: bytes(v6.rawHex), height: String(v6.height) } });
     const src = lightwalletdSource({ client: f.client });
-    expect(await src.getTx(v5.txid)).toMatchObject({ version: 5, height: v5.height, idCheckedFromBytes: false });
-    expect(await src.getTx(v6.txid)).toMatchObject({ version: 6, height: v6.height, idCheckedFromBytes: false });
+    expect(await src.getTx(v5.txid)).toMatchObject({ version: 5, height: v5.height, idCheckedFromBytes: true });
+    expect(await src.getTx(v6.txid)).toMatchObject({ version: 6, height: v6.height, idCheckedFromBytes: true });
   });
   it('unknown transaction, unmined transaction, side-chain block', async () => {
     const f = fake({ [v5.txid]: { data: bytes(v5.rawHex), height: '0' }, [v6.txid]: { data: bytes(v6.rawHex), height: '18446744073709551615' } });

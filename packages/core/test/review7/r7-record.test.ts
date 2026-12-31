@@ -6,7 +6,7 @@ import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import { blockchairAddressSource, zecblockAddressSource } from '../../src/linkability.js';
 import type { StatusResponse } from '../../src/route.js';
 import { refHash } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { ASSET_ID_BNB, TOKENS_WITH_NATIVE } from '../../src/constants.js';
 import { fakeChain, type FakeTransferTx } from '../fake-chain.js';
 import { DEPOSIT, FACTORY, nativeTerms, PIN, REFUND, TXID } from '../helpers.js';
@@ -20,11 +20,12 @@ const hashes = (n: number): Hex[] => Array.from({ length: n }, (_, i) => `0x${(0
 const spellings = (h: Hex): string[] => [h, h.slice(2), h.slice(2).toUpperCase(), `0x${h.slice(2).toUpperCase()}`, `0X${h.slice(2)}`, ` ${h}\n`];
 
 /** Runs a record whose destination list is exactly `list`, and says which transactions the reader was asked for. */
-async function withDest(list: unknown[], o: { status?: State; txs?: Record<string, FakeTransferTx>; chain?: BnbOver['chain']; origin?: unknown[] } = {}): Promise<{ r: VerifyResult; asked: string[] }> {
+async function withDest(list: unknown[], o: { status?: State; txs?: Record<string, FakeTransferTx>; chain?: BnbOver['chain']; origin?: unknown[]; /** The Zcash sources name the transaction of the receipt as the one that completed the amount. */ tied?: boolean } = {}): Promise<{ r: VerifyResult; asked: string[] }> {
   const rec = routeRec({ status: o.status }) as unknown as { swapDetails: Record<string, unknown> };
   rec.swapDetails.destinationChainTxHashes = list;
   if (o.origin) rec.swapDetails.originChainTxHashes = o.origin;
   const s = sources({ route: rec as unknown as StatusResponse, bnb: { txs: o.txs } });
+  if (o.tied) for (const z of s.zcash) z.coveringPaymentTo = async () => TXID;
   const asked: string[] = [];
   for (const k of ['getTransactionReceipt', 'getTransaction'] as const) {
     const real = (s.bnb as unknown as Record<string, (a: { hash: string }) => Promise<unknown>>)[k]!;
@@ -142,7 +143,7 @@ describe('review 7, point 6: the link and the origin id, in every route state', 
     const code: Record<State, string> = { PENDING_DEPOSIT: 'IN_PROGRESS', KNOWN_DEPOSIT_TX: 'IN_PROGRESS', INCOMPLETE_DEPOSIT: 'IN_PROGRESS', PROCESSING: 'IN_PROGRESS', SUCCESS: 'PAID_ON_TIME_SHIELDED', REFUNDED: 'REFUNDED', FAILED: 'NOT_VERIFIABLE' };
     const other = { hash: 'ee'.repeat(32) };
     const h = hashes(1);
-    const at = async (status: State, sent: string): Promise<VerifyResult> => (await withDest(entries(h), { status, origin: [other, { hash: sent }] })).r;
+    const at = async (status: State, sent: string): Promise<VerifyResult> => (await withDest(entries(h), { status, origin: [other, { hash: sent }], tied: true })).r;
     for (const status of STATES) {
       for (const sent of [TXID, TXID.toUpperCase(), `0x${TXID}`, `0X${TXID}`, `0x${TXID.toUpperCase()}`]) expect((await at(status, sent)).verdict.code, `${status} ${sent}`).toBe(code[status]);
       for (const sent of [` ${TXID}`, `${TXID} `, `0x${TXID}\n`, `\ufeff${TXID}`]) {

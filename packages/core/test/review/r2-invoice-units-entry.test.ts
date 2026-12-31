@@ -168,8 +168,8 @@ describe('R2 entry: "." is free of Node built-ins and of the Node-only entry', (
   };
   it('the module graph of src/index.ts stays out of src/node and imports only browser-safe packages', () => {
     const g = walk(join(srcDir, 'index.ts'));
-    expect(g.files).toEqual(['bnb.ts', 'constants.ts', 'errors.ts', 'index.ts', 'invoice.ts', 'linkability.ts', 'proof.ts', 'route.ts', 'terms.ts', 'verify.ts', 'zatoshi.ts', 'zcash/address.ts', 'zcash/first.ts', 'zcash/message.ts', 'zcash/sources.ts', 'zcash/tx.ts']);
-    expect([...g.bare].sort()).toEqual(['@noble/curves/secp256k1', '@noble/hashes/legacy.js', '@noble/hashes/sha2.js', '@noble/hashes/utils.js', '@scure/base', 'viem']);
+    expect(g.files).toEqual(['bnb-nodes.ts', 'bnb.ts', 'constants.ts', 'errors.ts', 'index.ts', 'invoice.ts', 'linkability.ts', 'proof.ts', 'quote-signature.ts', 'route.ts', 'terms.ts', 'verify.ts', 'zatoshi.ts', 'zcash/address.ts', 'zcash/first.ts', 'zcash/hash.ts', 'zcash/message.ts', 'zcash/sources.ts', 'zcash/tx.ts']);
+    expect([...g.bare].sort()).toEqual(['@noble/curves/secp256k1', '@noble/hashes/blake2.js', '@noble/hashes/utils.js', '@scure/base', 'viem']);
     for (const f of g.files) {
       const text = readFileSync(join(srcDir, f), 'utf8');
       expect(/\bBuffer\b|\bprocess\.|__dirname|import\.meta\.url|node:/.test(text.replace(/\/\/.*$/gm, '')), f).toBe(false);
@@ -181,6 +181,13 @@ describe('R2 entry: "." is free of Node built-ins and of the Node-only entry', (
     const all = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? all(join(d, n)) : [join(d, n)]));
     const outside = all(srcDir).filter((f) => !relative(srcDir, f).replace(/\\/g, '/').startsWith('node/'));
     for (const f of outside) expect(importsOf(f).filter((s) => s.startsWith('node:') || s.startsWith('@grpc/') || /(^|\/)node(\/|$)/.test(s)), f).toEqual([]);
+  });
+  it('the block proof is reachable only from its own entry, which is free of Node built-ins too', () => {
+    const g = walk(join(srcDir, 'zcash/block.ts'));
+    expect(g.files).toEqual(['constants.ts', 'errors.ts', 'zcash/address.ts', 'zcash/block.ts', 'zcash/hash.ts', 'zcash/tx.ts']);
+    expect([...g.bare].sort()).toEqual(['@noble/hashes/blake2.js', '@noble/hashes/sha2.js', '@noble/hashes/utils.js', '@scure/base', 'viem']);
+    const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')) as { exports: Record<string, { import: string }> };
+    expect(pkg.exports['./zcash-block']!.import).toBe('./dist/zcash/block.js');
   });
   it('package.json maps "." and "./node" to different files', () => {
     const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')) as { exports: Record<string, { import: string }> };

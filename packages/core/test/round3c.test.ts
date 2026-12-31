@@ -9,7 +9,7 @@ import { remoteText, shownEntries } from '../src/errors.js';
 import { zecblockAddressSource } from '../src/linkability.js';
 import type { StatusResponse } from '../src/route.js';
 import { hiddenCharacterIn } from '../src/terms.js';
-import type { VerifyResult } from '../src/verify.js';
+import type { VerifyResult } from './two-nodes.js';
 import type { FakeTransferTx } from './fake-chain.js';
 import { REFUND, TXID } from './helpers.js';
 import { line, routeRec, run, sources, st, terms } from './review/harness.js';

@@ -1,7 +1,7 @@
 // Every document of the app. This file imports nothing: the build scripts, the test server, the tests and the pages
 // themselves read it.
 
-export type ServiceName = 'bnb' | 'route' | 'zecblock' | 'blockchair' | 'chainsafe' | 'near';
+export type ServiceName = 'bnb' | 'nodes' | 'route' | 'zecblock' | 'blockchair' | 'chainsafe' | 'near';
 
 export type PageName = 'index' | 'new' | 'requests' | 'pay' | 'r' | 'live' | 'terms' | '404' | 'demo/new' | 'demo/requests' | 'demo/pay' | 'demo/r';
 
@@ -26,6 +26,8 @@ export interface PageInfo {
 export const pathOf = (name: PageName): string => (name === 'index' ? '/' : `/${name}`);
 
 const NAME = 'Payee Only';
+/** Whom a check of a receipt asks. */
+const RECEIPT: readonly ServiceName[] = ['bnb', 'nodes', 'route', 'zecblock', 'blockchair', 'chainsafe'];
 const real = (name: PageName, title: string, description: string, services: readonly ServiceName[], indexed = false): PageInfo => ({
   name,
   path: pathOf(name),
@@ -51,10 +53,10 @@ const demo = (name: PageName, title: string): PageInfo => ({
 export const PAGES: readonly PageInfo[] = [
   real('index', 'request USDT, get paid from shielded ZEC', 'Send a link for an exact amount in USDT on BNB Chain. The payer approves one payment in Noir Wallet, from shielded ZEC. Anyone can check the receipt.', [], true),
   real('new', 'New request', 'Make a payment request in USDT on BNB Chain that can be paid from shielded ZEC.', ['bnb']),
-  real('requests', 'Your requests', 'The payment requests this browser has made, and what came in.', ['bnb']),
+  real('requests', 'Your requests', 'The payment requests this browser has made, and what came in.', RECEIPT),
   real('pay', 'Pay a request', 'Pay a request in USDT on BNB Chain from shielded ZEC.', ['bnb', 'route', 'zecblock', 'blockchair', 'chainsafe', 'near']),
-  real('r', 'Receipt', 'Check a payment from public data, without a wallet.', ['bnb', 'route', 'zecblock', 'blockchair', 'chainsafe']),
-  real('live', 'Live from both chains', 'The newest blocks, the ZEC on the bridge, and our real payments, checked by your own browser while you look.', ['zecblock', 'bnb', 'near', 'route', 'blockchair', 'chainsafe'], true),
+  real('r', 'Receipt', 'Check a payment from public data, without a wallet.', RECEIPT),
+  real('live', 'Live from both chains', 'The newest blocks, the ZEC on the bridge, and our real payments, checked by your own browser while you look.', [...RECEIPT, 'near'], true),
   real('terms', 'Terms of use', 'The terms of use, what is public, and which services learn what.', [], true),
   real('404', 'Page not found', 'There is no page at this address.', []),
   demo('demo/new', 'New request'),

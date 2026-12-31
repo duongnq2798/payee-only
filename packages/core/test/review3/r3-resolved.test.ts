@@ -11,12 +11,13 @@ import { FACTORY_DEPLOY_SALT, FACTORY_DEPLOY_SALT_TEXT, MIN_ROUTE_ZATOSHI, QUOTE
 import * as entry from '../../src/index.js';
 import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import { blockchairAddressSource, zecblockAddressSource } from '../../src/linkability.js';
+import { zcashPart } from '../two-nodes.js';
 import {
   QuoteValidationError, RouteError, buildQuoteRequest, checkQuoteAgainstAddress, parseIsoTime, validateQuoteResponse, type QuoteContext, type QuoteProblem, type QuoteRequest,
 } from '../../src/route.js';
 import { TermsError, decodePayLink, decodeReceiptLink, encodePayLink, encodeReceiptLink, hiddenCharacterIn, validateTerms, type Terms } from '../../src/terms.js';
 import { SourceError, blockchairSource, chainsafeLightwalletdSource, sameTxFacts, txInfoProblem, zecblockSource } from '../../src/zcash/sources.js';
-import { shieldedTailProblem } from '../../src/zcash/tx.js';
+import { parseTx } from '../../src/zcash/tx.js';
 import { fakeChain, newCalls, type FakeChainOptions } from '../fake-chain.js';
 import { DEPOSIT, FACTORY, PAYEE, PIN, PREDICTED, REFUND, REPO_ROOT, SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS, TXID, VAULT_IMPL, sampleTerms } from '../helpers.js';
 import { DEST, EXPIRY, ID, OTHER, QUOTED, RH, VAULT, line, routeRec, run, sources, st, terms, zinfo, zsrc, type Over } from '../review/harness.js';
@@ -81,6 +82,16 @@ const proxy = (answers: { tx: Uint8Array; block?: Uint8Array | 'http-500' | 'not
 interface TxFixture { label: string; txid: string; height: number; version: number; rawHex: string }
 const txFixtures = read('../fixtures/zcash-tx.json') as TxFixture[];
 const v5 = txFixtures.find((t) => t.label === 'v5 shielded to transparent') as TxFixture;
+
+/** Why the bytes are not one whole transaction, or null when they are. */
+const tailProblem = (rawHex: string): string | null => {
+  try {
+    parseTx(rawHex);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+};
 
 describe('R3-F1 (a): the ChainSafe source reads the block time with GetBlock (SIMULATED proxy)', () => {
   const T = 1_797_692_710;
@@ -172,6 +183,7 @@ describe('R3-F3 and R3-F10 on the public validateQuoteResponse (the invoice addr
   const answer = (req: QuoteRequest): any => ({
     quote: { amountIn: '4321005', amountInFormatted: '0.04321005', amountOut: t.amount.toString(), minAmountOut: t.amount.toString(), ...(req.dry ? {} : { depositAddress: DEPOSIT, deadline: '2026-12-04T14:00:00.000Z' }) },
     quoteRequest: { ...req },
+    timestamp: new Date(NOW).toISOString(), // a real quote says when it was made
   });
   const ctx: QuoteContext = { terms: t, ...PIN, now: NOW, indicativeAmountIn: SYN_AMOUNT_IN };
   const codes = (req: QuoteRequest, res: unknown, c: QuoteContext = ctx): QuoteProblem['code'][] => {
@@ -338,17 +350,17 @@ describe('R3-F5: SINGLE_ZCASH_SOURCE counts the independent sources in use; the 
     const r = await run(sources({ zcash: [zsrc('source-a', zinfo())] }));
     expect(r.verdict.code, line(r)).toBe('PAID_ON_TIME_SHIELDED_ONE_SOURCE');
     expect(flagged(r)).toBe(true);
-    expect(r.trust.statement).toBe('Only source-a answered, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(r.trust.statement)).toBe('Only source-a answered, so the Zcash payment is not confirmed by a second source.');
     // the second source failed: the facts still rest on one source
     const failed = await run(sources({ b: new Error('down') }));
     expect(flagged(failed), line(failed)).toBe(true);
-    expect(failed.trust.statement).toBe('Only source-a answered, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(failed.trust.statement)).toBe('Only source-a answered, so the Zcash payment is not confirmed by a second source.');
   });
   it('two sources agree', async () => {
     const r = await run(sources());
     expect(r.verdict.code, line(r)).toBe('PAID_ON_TIME_SHIELDED');
     expect(flagged(r)).toBe(false);
-    expect(r.trust.statement).toBe('Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
+    expect(zcashPart(r.trust.statement)).toBe('Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
     // three sources of which two agree and one failed: two independent sources are in use
     const three = await run(sources({ zcash: [zsrc('source-a', zinfo()), zsrc('source-c', new Error('down')), zsrc('source-b', zinfo())] }));
     expect(flagged(three), line(three)).toBe(false);
@@ -357,18 +369,18 @@ describe('R3-F5: SINGLE_ZCASH_SOURCE counts the independent sources in use; the 
     const r = await run(sources({ b: zinfo({ height: 3_700_001 }) }));
     expect(r.verdict.code, line(r)).toBe('NOT_VERIFIABLE');
     expect(flagged(r)).toBe(true);
-    expect(r.trust.statement).toBe('source-a and source-b answered and report different details of this transaction, so the Zcash payment is not confirmed.');
+    expect(zcashPart(r.trust.statement)).toBe('source-a and source-b answered and report different details of this transaction, so the Zcash payment is not confirmed.');
   });
   it('the second source answered and does not know the transaction: zcash-b is pending, not unavailable, and the flag is set all the same', async () => {
     const r = await run(sources({ b: null }));
     expect(st(r, 'zcash-b'), line(r)).toBe('pending');
     expect(flagged(r)).toBe(true);
-    expect(r.trust.statement).toBe('source-a reports the transaction as mined; source-b answered and does not, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(r.trust.statement)).toBe('source-a reports the transaction as mined; source-b answered and does not, so the Zcash payment is not confirmed by a second source.');
   });
   it('no source reports the transaction as mined: no source is in use, and the flag is not set', async () => {
     const r = await run(sources({ a: null, b: null }));
     expect(flagged(r), line(r)).toBe(false);
-    expect(r.trust.statement).toBe('No Zcash source confirmed the transaction.');
+    expect(zcashPart(r.trust.statement)).toBe('No Zcash source confirmed the transaction.');
   });
 });
 
@@ -519,11 +531,11 @@ describe('R3-F8: the fields of one answer must agree with each other (SIMULATED 
   it('ZecBlock: bytes cut behind the transparent part are refused', async () => {
     // hand-made version 5 transaction: header, no input, one output, then the three counts of the shielded parts
     const head = `050000800a27a726${'b4d0d6c2'}${'00000000'}${'00000000'}00` + `01${'0500000000000000'}1976a914${'42'.repeat(20)}88ac`;
-    expect(shieldedTailProblem(`${head}000000`)).toBeNull();
-    expect(shieldedTailProblem(head)).toMatch(/end right after the transparent part/);
-    expect(shieldedTailProblem(`${head}0000`)).toMatch(/cut short/);
-    expect(shieldedTailProblem(`${head}00000000`)).toMatch(/1 byte\(s\) follow the end/);
-    expect(shieldedTailProblem(`${head}010000`)).toMatch(/cut short/); // one Sapling spend announced, none there
+    expect(tailProblem(`${head}000000`)).toBeNull();
+    expect(tailProblem(head)).toMatch(/truncated/);
+    expect(tailProblem(`${head}0000`)).toMatch(/truncated/);
+    expect(tailProblem(`${head}00000000`)).toMatch(/1 byte\(s\) follow the end/);
+    expect(tailProblem(`${head}010000`)).toMatch(/truncated/); // one Sapling spend announced, none there
     // the same for the recorded answer: the bytes and the decoded part cut alike
     for (const keep of [112, 120, 2000]) {
       await expect(askZb((b) => {
@@ -535,10 +547,10 @@ describe('R3-F8: the fields of one answer must agree with each other (SIMULATED 
   it('every recorded real transaction (v4, v5, v6) passes the length check untouched; a v5 with one byte more or less does not', () => {
     expect(txFixtures.length).toBeGreaterThanOrEqual(8);
     for (const f of txFixtures) {
-      expect(shieldedTailProblem(f.rawHex), f.label).toBeNull();
+      expect(tailProblem(f.rawHex), f.label).toBeNull();
       if (f.version === 5) {
-        expect(shieldedTailProblem(f.rawHex.slice(0, -2)), f.label).not.toBeNull();
-        expect(shieldedTailProblem(`${f.rawHex}00`), f.label).not.toBeNull();
+        expect(tailProblem(f.rawHex.slice(0, -2)), f.label).not.toBeNull();
+        expect(tailProblem(`${f.rawHex}00`), f.label).not.toBeNull();
       }
     }
   });

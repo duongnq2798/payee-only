@@ -1,9 +1,8 @@
 // Signed messages of a Zcash transparent address, as zcashd's `signmessage` and Noir Wallet make them. Browser-safe.
-import { ripemd160 } from '@noble/hashes/legacy.js';
-import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, concatBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { Hex } from 'viem';
 import { scriptToAddress } from './address.js';
+import { dsha, hash160 } from './hash.js';
 
 const MAGIC = utf8ToBytes('Zcash Signed Message:\n');
 
@@ -17,7 +16,7 @@ function compactSize(n: number): Uint8Array {
 /** What is signed: twice the SHA-256 of the magic text and the message, each behind its length. */
 export function zcashMessageHash(message: string): Hex {
   const text = utf8ToBytes(message);
-  return `0x${bytesToHex(sha256(sha256(concatBytes(compactSize(MAGIC.length), MAGIC, compactSize(text.length), text))))}`;
+  return `0x${bytesToHex(dsha(concatBytes(compactSize(MAGIC.length), MAGIC, compactSize(text.length), text)))}`;
 }
 
 /**
@@ -39,7 +38,7 @@ export async function zcashMessageSigner(message: string, signature: string): Pr
   const { secp256k1 } = await import('@noble/curves/secp256k1');
   try {
     const key = secp256k1.Signature.fromCompact(signature.slice(2)).addRecoveryBit(recovery).recoverPublicKey(zcashMessageHash(message).slice(2)).toRawBytes(true);
-    return scriptToAddress(`76a914${bytesToHex(ripemd160(sha256(key)))}88ac`);
+    return scriptToAddress(`76a914${bytesToHex(hash160(key))}88ac`);
   } catch {
     return null;
   }

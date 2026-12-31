@@ -13,7 +13,8 @@ import { encodeAbiParameters, encodeEventTopics, getAddress, parseAbiItem, type 
 import type { BnbReader } from '../../src/bnb.js';
 import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import { refHash, type Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { FINAL_BLOCK, blockHashOf } from '../fake-chain.js';
+import { verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { B_TRANSFER, DEPOSIT, FACTORY, PIN, TERMS, TXID, honestWorld, routeBody, sourcesOf, timeOfBlock, type World } from '../review4/sim.js';
 
 const settledEvent = parseAbiItem(
@@ -143,7 +144,7 @@ export function r5Reader(c: R5Chain, terms: Terms = TERMS): BnbReader {
       return out === null ? [] : [out];
     });
   const receiptOf = (p: Placed, via: 'receipt' | 'block'): Record<string, unknown> => {
-    const r = { status: p.tx.status ?? 'success', blockNumber: p.block.number, transactionHash: p.tx.hash, transactionIndex: p.txIndex, logs: handOut(p, via) };
+    const r = { status: p.tx.status ?? 'success', blockNumber: p.block.number, blockHash: blockHashOf(p.block.number), transactionHash: p.tx.hash, transactionIndex: p.txIndex, logs: handOut(p, via) };
     return via === 'receipt' && c.mutateReceipt ? c.mutateReceipt(r) : r;
   };
 
@@ -163,11 +164,12 @@ export function r5Reader(c: R5Chain, terms: Terms = TERMS): BnbReader {
       const p = layout().placed.find((x) => x.tx.hash.toLowerCase() === hash.toLowerCase());
       return p ? { hash, to: p.tx.to ?? terms.token, value: p.tx.value ?? 0n } : null;
     },
-    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
+    getBlock: async ({ blockNumber, blockTag }: { blockNumber: bigint; blockTag?: string }) => {
+      if (blockTag === 'finalized') return { number: FINAL_BLOCK };
       c.calls.push(`block ${blockNumber}`);
       const b = c.blocks.find((x) => x.number === blockNumber);
       if (!b) throw new Error(`SIMULATED: block ${blockNumber} is not known`);
-      const answer = { number: b.number, timestamp: BigInt(b.time) };
+      const answer = { number: b.number, hash: blockHashOf(b.number), timestamp: BigInt(b.time) };
       return c.mutateBlock ? c.mutateBlock(answer, blockNumber) : answer;
     },
     readContract: async (a: { address: Address; functionName: string; args: readonly unknown[] }) => {

@@ -1,4 +1,5 @@
 // Every state of the page as HTML: one heading for the page, one main action, no word that the product may not say.
+import { LINKED } from '@payeeonly/session';
 import { expect, test } from 'vitest';
 import { SCENES } from '../../src/pay/stages.ts';
 import { SHOWN, STATIC, screenOf } from '../../src/pay/states.tsx';
@@ -69,6 +70,37 @@ test('who has no wallet can try the simulation from the sheet, in a tab of its o
     expect(wordsIn(sheet).replaceAll('\u00a0', ' '), name).toContain('It does not pay this request.');
   }
   expect(await openly('found')).not.toContain('It does not pay this request.');
+});
+
+test('a price far above the market: what it costs elsewhere stands beside what the route asks, and nobody is told that the price moved', async () => {
+  const s = await SCENES['ask-market']();
+  if (s.pay.at !== 'ask-price' || !s.pay.market) throw new Error('nothing was asked about the market');
+  const words = await openly('ask-market');
+  expect(words).toContain(s.pay.market.text.replaceAll('\u00a0', ' '));
+  expect(words).toContain('Nothing was sent.');
+  expect(words).not.toContain('The price moved');
+  expect(await openly('ask-price')).toContain('The price moved');
+});
+
+test('an answer that the route did not sign: no amount before the press, and nothing sent after it', async () => {
+  expect(await openly('quote-unsigned')).toContain('The signature of the route does not fit its answer, so the amount is not used.');
+  expect(await openly('signature')).toMatch(/Not sent.*The signature of the route could not be checked, so nothing was sent/s);
+  // Said where the amount would stand, before anything is shielded or pressed for a payment that cannot start here.
+  expect(await openly('signature-old-browser')).toMatch(/No amount.*This browser is too old to check the signature of the route/s);
+});
+
+test('what the payer should know about the amounts stands under the steps', async () => {
+  expect(await openly('sent-less')).toMatch(/This transaction pays [\d.]+ ZEC, the route asked for [\d.]+ ZEC/);
+  expect(await openly('arrived-more')).toMatch(/This request received [\d.]+ USDT, and it asked for [\d.]+ USDT/);
+  expect(await openly('settled-more')).toMatch(/The payee got [\d.]+ USDT, the request asked for/);
+  expect(await openly('settled')).not.toMatch(/asked for/);
+});
+
+test('no history seen is said about Zcash alone, with what is true of every address', async () => {
+  const words = await openly('ready');
+  expect(words).toContain(LINKED.noHistory);
+  expect(words).toContain(LINKED.sameAddress);
+  expect(await openly('not-shielded')).toContain(LINKED.shielding);
 });
 
 test('ZEC that is not shielded: what the press does stands there before it, and also what everyone can see of it', async () => {

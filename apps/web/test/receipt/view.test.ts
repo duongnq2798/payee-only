@@ -1,5 +1,5 @@
 // Every row of docs/WEB.md section 3, "/r", and what wins where several are true.
-import type { InvoiceState, ReceiptSnapshot } from '@payeeonly/session';
+import { LIMITS, type InvoiceState, type ReceiptSnapshot } from '@payeeonly/session';
 import { describe, expect, test } from 'vitest';
 import { RECEIPTS } from '../../src/receipt/states.tsx';
 import { receiptView, settlesOf, type Settles } from '../../src/receipt/view.ts';
@@ -38,6 +38,8 @@ describe('the verdict', () => {
     ['noRecord', 'unknown', 'Not verifiable'],
     ['noSource', 'unknown', 'Not verifiable'],
     ['routeDown', 'unknown', 'Not verifiable'],
+    ['oneNode', 'done', 'Paid on time from shielded funds'],
+    ['nodesDiffer', 'unknown', 'Not verifiable'],
   ])('%s', (n, mark, headline) => {
     const { verdict, head } = view(last(n));
     expect(verdict).toMatchObject({ mark, headline: expect.stringContaining(headline) as string });
@@ -79,6 +81,18 @@ describe('the verdict', () => {
   test('in progress: the ring turns while the page looks again, and stands still when it has stopped', () => {
     expect(view(looking('inProgress')).verdict?.mark).toBe('now');
     expect(view(last('inProgress')).verdict?.mark).toBe('partway');
+  });
+});
+
+describe('what a receipt says about the nodes of BNB Chain', () => {
+  test('one node alone: the verdict stands, and the reader is told', () => expect(view(last('oneNode')).verdict?.reasons.join(' ')).toContain('One node alone stands behind the facts about BNB Chain.'));
+  test('two that contradict each other: nothing is concluded', () => expect(view(last('nodesDiffer')).verdict?.reasons.join(' ')).toContain('The BNB Chain nodes contradict each other'));
+  test('a block that is not final yet: the page looks again within seconds', () => {
+    const s = looking('notFinal');
+    if (s.check.at !== 'done') throw new Error('not done');
+    expect(s.check.result.notFinal).toBe(true);
+    expect((s.nextCheckAt as number) - s.check.finishedAt).toBeLessThanOrEqual(LIMITS.receiptRepeatFinalMs);
+    expect(view(s).verdict).toMatchObject({ mark: 'now', reasons: [expect.stringContaining('in a block that is not final yet. That takes a few seconds.')] });
   });
 });
 

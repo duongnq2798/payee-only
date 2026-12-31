@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../src/config.js';
 import { readPayLink } from '../src/links.js';
 import { BOOK, CREATE, DRAFT, RECEIPT, SETTLE } from '../src/payee/texts.js';
-import { BRIDGE_SAYS, EARLIER_SENT, LINK_REFUSED, OWN_WINDOW, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, chainUnread, forAtLeast, type Words } from '../src/texts.js';
+import { BRIDGE_SAYS, EARLIER_SENT, LINKED, LINK_REFUSED, OWN_WINDOW, REFUSALS, ROUTE_SAYS, TEXTS, UNCLEAR, UNSIGNED, aboveMarket, chainUnread, forAtLeast, type Words } from '../src/texts.js';
 import { DEPLOYMENT, ORIGIN, TXID } from './pay/world.js';
 import { terms } from './payee/world.js';
 
@@ -44,8 +44,9 @@ const BAD_LINKS: Array<[string, string]> = [
 ];
 
 const PAYER: Made[] = [
-  ...make('TEXTS', TEXTS, 'a detail').filter(([k]) => k !== 'TEXTS.QUOTE_REFUSED'),
+  ...make('TEXTS', TEXTS, 'a detail', 'another').filter(([k]) => k !== 'TEXTS.QUOTE_REFUSED'),
   ['TEXTS.HISTORY_ACCEPT(false)', TEXTS.HISTORY_ACCEPT(false)],
+  ['TEXTS.QUOTE_SIGNATURE(false)', TEXTS.QUOTE_SIGNATURE(false)],
   ['TEXTS.NOT_NOW(open)', TEXTS.NOT_NOW(false, false)],
   ['TEXTS.NOT_NOW(ended, nothing earlier)', TEXTS.NOT_NOW(true, false)],
   ['TEXTS.NOT_NOW(ended, earlier)', TEXTS.NOT_NOW(true, true)],
@@ -61,6 +62,10 @@ const PAYER: Made[] = [
   ...make('OWN_WINDOW', OWN_WINDOW),
   ...OPEN,
   ['chainUnread', chainUnread('a detail')],
+  ['UNSIGNED', UNSIGNED],
+  ['aboveMarket', aboveMarket('0.055 ZEC', '0.05 ZEC', 10)],
+  ['LINKED.sameAddress', LINKED.sameAddress],
+  ['LINKED.shielding', LINKED.shielding],
 ];
 const PAYEE: Made[] = [...make('DRAFT', DRAFT, 2), ...make('CREATE', CREATE, 'a detail'), ...make('BOOK', BOOK, 2), ...make('SETTLE', SETTLE, 'a detail'),
   ['RECEIPT.stopped', RECEIPT.stopped('a detail')], ['RECEIPT.simulatedTrust', RECEIPT.simulatedTrust(['source A', 'source B'])], ['RECEIPT.simulatedTrust(none)', RECEIPT.simulatedTrust([])], ['RECEIPT.simulatedNote', RECEIPT.simulatedNote]];

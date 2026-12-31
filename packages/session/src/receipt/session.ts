@@ -2,10 +2,10 @@
 // The checks and the verdict are the library's. words.ts puts them into words, and this file adds the label of a simulation.
 import {
   RouteError, checkPayerProof, decodeProofLink, encodeProofLink, encodeReceiptLink, txInfoProblem, verifyReceipt,
-  type BnbReader, type Check, type CheckId, type PayerProof, type ReceiptLinkData, type Terms, type VerifyResult, type ZcashSource, type ZcashTxInfo,
+  type BnbNode, type BnbReader, type Check, type CheckId, type PayerProof, type ReceiptLinkData, type Terms, type VerifyResult, type ZcashSource, type ZcashTxInfo,
 } from '@zecpay/core';
 import type { Address, Hex } from 'viem';
-import { LIMITS, type Deployment } from '../config.js';
+import { LIMITS, SIMULATED_ROUTE_KEY, type Deployment } from '../config.js';
 import { readInvoice } from '../invoices.js';
 import { factsOf, linkRefusal } from '../links.js';
 import { createLive } from '../live.js';
@@ -16,10 +16,11 @@ import { errorText } from '../rules.js';
 import type { Asked, CheckWords, PayerSays, ReceiptSession, ReceiptSnapshot } from '../types.js';
 import { receiptWords, recordOf, type Answers } from './words.js';
 
-type ReceiptPorts = Pick<Ports, 'simulated' | 'route' | 'bnb' | 'zcash' | 'clock' | 'page'>;
+type ReceiptPorts = Pick<Ports, 'simulated' | 'route' | 'bnb' | 'bnbNodes' | 'zcash' | 'clock' | 'page'>;
 
-/** How long until the check is worth repeating; null when the verdict does not change by itself. */
-function repeatAfter({ verdict, checks }: VerifyResult): number | null {
+/** How long until the check is worth repeating; null when the verdict does not change by itself. `waited`: how many checks before this one found a block that was not final either. */
+function repeatAfter({ verdict, checks, notFinal }: VerifyResult, waited: number): number | null {
+  if (notFinal) return waited < 3 ? LIMITS.receiptRepeatFinalMs : waited === 3 ? LIMITS.receiptRepeatFinalLaterMs : LIMITS.receiptRepeatMs;
   if (verdict.code === 'IN_PROGRESS' || verdict.code === 'AWAITING_SETTLEMENT') return LIMITS.receiptRepeatMs;
   if (verdict.code !== 'NOT_VERIFIABLE') return null;
   const routeFailed = checks.some((c) => c.id === 'route' && c.status === 'fail');
@@ -75,23 +76,30 @@ const BNB_QUESTIONS = ['getChainId', 'getTransactionReceipt', 'getTransaction', 
 /** The names of the services on the screen. */
 function names(ports: ReceiptPorts) {
   const label = (service: string): string => (ports.simulated ? RECEIPT.simulated(service) : service);
-  return { route: label(RECEIPT.route), bnb: label(RECEIPT.bnb), zcash: (z: ZcashSource): string => z.label ?? z.name };
+  return { route: label(RECEIPT.route), bnb: (operator?: string): string => label(operator ? `${RECEIPT.bnb}, ${operator}` : RECEIPT.bnb), zcash: (z: ZcashSource): string => z.label ?? z.name };
 }
 
+/** The simulation has one chain in memory: two simulated nodes answer from it, so that its receipts end like real ones. */
+export const nodesOf = ({ bnbNodes, bnb, simulated }: Pick<ReceiptPorts, 'bnbNodes' | 'bnb' | 'simulated'>): readonly BnbNode[] =>
+  bnbNodes ?? (simulated ? ['node A', 'node B'].map((operator) => ({ operator, read: { ...bnb } })) : [{ operator: '', read: bnb }]);
+
 /** The ports as the library's check takes them, with every question and the answers of the route and of Zcash on record. */
-function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { sources: { route: Pick<Ports['route'], 'status'>; zcash: ZcashSource[]; bnb: BnbReader }; answers: Answers } {
+function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { sources: { route: Pick<Ports['route'], 'status'>; zcash: ZcashSource[]; bnb: BnbNode[] }; answers: Answers } {
   const name = names(ports);
   const askRoute = q.service(name.route, ['route']);
-  const askBnb = q.service(name.bnb, ['bnb-transfer', 'settlement']);
   const zcash = new Map<string, ZcashTxInfo | null>();
   const first: string[] = [];
   const answers = { route: null as unknown, none: false, zcash, first };
-  const bnb: Record<string, unknown> = {};
-  for (const m of BNB_QUESTIONS) {
-    const read = ports.bnb[m] as ((a?: unknown) => Promise<unknown>) | undefined;
-    // The library asks getLogs when a node does not serve getBlockReceipts: that alone is no failure.
-    if (typeof read === 'function') bnb[m] = (a?: unknown) => askBnb(() => read.call(ports.bnb, a), { mayFail: m === 'getBlockReceipts' });
-  }
+  const node = ({ operator, read }: BnbNode): BnbNode => {
+    const askNode = q.service(name.bnb(operator), ['bnb-transfer', 'settlement']);
+    const asked: Record<string, unknown> = {};
+    for (const m of BNB_QUESTIONS) {
+      const question = read[m] as ((a?: unknown) => Promise<unknown>) | undefined;
+      // The library asks getLogs when a node does not serve getBlockReceipts: that alone is no failure.
+      if (typeof question === 'function') asked[m] = (a?: unknown) => askNode(() => question.call(read, a), { mayFail: m === 'getBlockReceipts' });
+    }
+    return { operator, read: asked as unknown as BnbReader };
+  };
   const sources = {
     route: {
       async status(depositAddress: string) {
@@ -105,7 +113,7 @@ function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { source
         }
       },
     },
-    bnb: bnb as unknown as BnbReader,
+    bnb: nodesOf(ports).map(node),
     zcash: ports.zcash.map((z, i): ZcashSource => {
       const ask = q.service(name.zcash(z), [i === 0 ? 'zcash-a' : 'zcash-b']);
       return {
@@ -118,23 +126,13 @@ function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { source
           if (txid === zcashTxid && (tx === null || txInfoProblem(tx, txid) === null)) zcash.set(z.name, tx);
           return tx;
         },
-        ...(z.firstPaymentTo
+        ...(z.coveringPaymentTo
           ? {
-              async firstPaymentTo(address: string) {
-                const txid = await ask(() => (z.firstPaymentTo as NonNullable<ZcashSource['firstPaymentTo']>)(address));
+              async coveringPaymentTo(address: string, amountZat: bigint) {
+                const txid = await ask(() => (z.coveringPaymentTo as NonNullable<ZcashSource['coveringPaymentTo']>)(address, amountZat));
                 if (txid === zcashTxid) first.push(name.zcash(z));
                 first.sort();
                 return txid;
-              },
-            }
-          : {}),
-        ...(z.isFirstPaymentTo
-          ? {
-              async isFirstPaymentTo(address: string, txid: string) {
-                const is = await ask(() => (z.isFirstPaymentTo as NonNullable<ZcashSource['isFirstPaymentTo']>)(address, txid));
-                if (is === true && txid === zcashTxid) first.push(name.zcash(z));
-                first.sort();
-                return is;
               },
             }
           : {}),
@@ -146,15 +144,21 @@ function watched(ports: ReceiptPorts, zcashTxid: string, q: Questions): { source
 }
 
 /** Who was asked for a check: their names on the screen, a link to the same record, and the time that the answer took. */
-function sourcesOf(ports: ReceiptPorts, asked: readonly Asked[], first: readonly string[]): (c: Check) => CheckWords['sources'] {
+function sourcesOf(ports: ReceiptPorts, asked: readonly Asked[], first: readonly string[], nodes: readonly string[]): (c: Check) => CheckWords['sources'] {
   const name = names(ports);
   return (c) => {
     const url = ports.simulated ? null : c.url;
     const by = (source: string): CheckWords['sources'][number] => ({ name: source, url, ms: asked.find((a) => a.source === source)?.ms ?? null });
     if (c.id === 'terms') return [{ name: RECEIPT.here, url: null, ms: null }];
-    // The Zcash sources that named the first payment stand beside a route that lists no Zcash transaction. The link is the route's.
+    // The Zcash sources that named this transaction stand beside a route that lists none, or several. The link is the route's.
     if (c.id === 'route') return [by(name.route), ...(c.status === 'pass' ? first : []).map((source) => ({ ...by(source), url: null }))];
-    if (c.id === 'bnb-transfer' || c.id === 'settlement') return [by(name.bnb)];
+    if (c.id === 'bnb-transfer' || c.id === 'settlement') {
+      // The nodes whose answers were used; without one, all that were asked. The link is a block explorer and stands once.
+      const all = nodesOf(ports).map((n) => n.operator);
+      const used = all.filter((o) => nodes.includes(o));
+      const shown = (used.length > 0 ? used : all).map((o) => name.bnb(o)).filter((source) => used.length > 0 || asked.some((a) => a.source === source));
+      return (shown.length > 0 ? shown : [name.bnb(all[0])]).map((source, i) => ({ ...by(source), ...(i > 0 ? { url: null } : {}) }));
+    }
     // The library joins the names of several sources that gave no answer.
     const asks = c.source.split(', ');
     return ports.zcash.filter((z) => asks.includes(z.name)).map((z) => by(name.zcash(z)));
@@ -168,7 +172,7 @@ function sourcesOf(ports: ReceiptPorts, asked: readonly Asked[], first: readonly
  */
 function withLabel(result: VerifyResult): VerifyResult {
   const label = (source: string): string => (source === '-' || source === 'local' || source.includes('simulated') ? source : RECEIPT.simulated(source));
-  const trust = { ...result.trust, statement: RECEIPT.simulatedTrust(result.trust.zcashTxMapping), note: RECEIPT.simulatedNote };
+  const trust = { ...result.trust, bnbNodes: result.trust.bnbNodes.map(label), statement: RECEIPT.simulatedTrust(result.trust.zcashTxMapping), note: RECEIPT.simulatedNote };
   return { ...result, trust, checks: result.checks.map((c) => ({ ...c, source: label(c.source), url: null })) };
 }
 
@@ -203,6 +207,9 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
   /** The repeats end LIMITS.trackLimitMs after the start or the last press. */
   let repeatUntil = 0;
 
+  /** The checks in a row that ended with a block that was not final yet. */
+  let waited = 0;
+
   function run(quiet: boolean): Promise<void> {
     if (data === null) return Promise.resolve();
     if (running !== null) {
@@ -228,16 +235,18 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
   async function verify(receipt: ReceiptLinkData, questions: Questions, current: () => boolean): Promise<void> {
     try {
       const { sources, answers } = watched(ports, receipt.zcashTxid, questions);
-      const result = await verifyReceipt(receipt, { ...sources, ...deployment });
+      const result = await verifyReceipt(receipt, { ...sources, ...deployment, routeKeys: ports.simulated ? [SIMULATED_ROUTE_KEY] : undefined, wait: (ms) => new Promise((done) => void clock.after(ms, done)) });
       if (!current() || address === null) return;
       const payer = await payerSays(receipt, result, answers);
       if (!current()) return;
       const asked = questions.asked();
       const checked = { ...receipt, address, result, answers };
-      const words = receiptWords(checked, sourcesOf(ports, asked, answers.first));
+      const words = receiptWords(checked, sourcesOf(ports, asked, answers.first, result.trust.bnbNodes));
       running = null;
-      live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, words, publicFacts: publicFactsOfReceipt(checked), asked, finishedAt: clock.now() }, payer });
-      repeatLater(repeatAfter(result));
+      const finishedAt = clock.now();
+      live.set({ check: { at: 'done', result: ports.simulated ? withLabel(result) : result, words, publicFacts: publicFactsOfReceipt(checked), asked, finishedAt }, payer });
+      repeatLater(repeatAfter(result, waited), finishedAt);
+      waited = result.notFinal ? waited + 1 : 0;
     } catch (e) {
       if (!current()) return;
       running = null;
@@ -266,9 +275,9 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
     live.set({ invoice: state });
   }
 
-  function repeatLater(ms: number | null): void {
-    const repeats = ms !== null && stops !== null && clock.now() + ms <= repeatUntil;
-    live.set({ nextCheckAt: repeats ? clock.now() + ms : null });
+  function repeatLater(ms: number | null, from: number): void {
+    const repeats = ms !== null && stops !== null && from + ms <= repeatUntil;
+    live.set({ nextCheckAt: repeats ? from + ms : null });
     if (repeats) cancelTimer = clock.after(ms, repeatIfDue);
   }
 
@@ -282,6 +291,7 @@ export function createReceiptSession({ link, deployment, ports }: { link: string
 
   function check(): Promise<void> {
     repeatUntil = clock.now() + LIMITS.trackLimitMs;
+    waited = 0;
     return run(false);
   }
 

@@ -42,21 +42,26 @@ const Leave = ({ snapshot: { bridge }, acceptStill, notNow }: QuestionProps) => 
   </>
 );
 
-/** How much more it is, in percent with one digit. */
-const moreIn = (shown: string, now: string): string => ((Number(now) / Number(shown) - 1) * 100).toFixed(1);
+/** How much more it is, in percent with one digit. A payer who said yes to an amount is asked for any rise after that. */
+const moreIn = (shown: string, now: string): string => {
+  const percent = ((Number(now) / Number(shown) - 1) * 100).toFixed(1);
+  return percent === '0.0' ? 'less than 0.1' : percent;
+};
 
 export function AskPrice({ pay, ...rest }: QuestionProps & { pay: At<'ask-price'> }) {
   const { link } = rest.snapshot;
+  const { market } = pay;
   return (
     <div className="grid gap-4">
-      <p className="text-lead">The price moved. It costs {moreIn(pay.shownZec, pay.nowZec)}% more than you saw.</p>
+      <p className="text-lead">{market ? market.text : `The price moved. It costs ${moreIn(pay.shownZec, pay.nowZec)}% more than you saw.`}</p>
       <Facts
         as="columns"
         facts={[
-          { name: 'You saw', value: <span className="text-ink-2"><Amount size="lead" value={zec(pay.shownZec)} unit="ZEC" /></span> },
-          { name: 'It is now', value: <Amount size="lead" value={zec(pay.nowZec)} unit="ZEC" token="zec" /> },
+          { name: market ? 'On BNB Chain, about' : 'You saw', value: <span className="text-ink-2"><Amount size="lead" value={zec(market ? market.zec : pay.shownZec)} unit="ZEC" /></span> },
+          { name: market ? 'The route asks for' : 'It is now', value: <Amount size="lead" value={zec(pay.nowZec)} unit="ZEC" token="zec" /> },
         ]}
       />
+      {market && pay.shownZec !== pay.nowZec && <p>Before the press this page showed {zec(pay.shownZec)}{'\u00a0'}ZEC.</p>}
       <p>Nothing was sent. {link.at === 'ok' && `The payee still receives exactly ${inUsdt(link.terms.amount)}.`}</p>
       <Leave {...rest} />
     </div>

@@ -278,11 +278,15 @@ export function blockchairAddressSource(fetchFn: FetchFn = defaultFetch, opts: {
  * t1/t3 address.
  */
 export async function assessRefundAddress(address: string, options: FetchFn | AssessOptions = {}): Promise<RefundAddressAssessment> {
-  if (!isMainnetTransparentAddress(address)) throw new Error('not a mainnet transparent address');
   const opts: AssessOptions = typeof options === 'function' ? { fetch: options } : options;
   const fetchFn = opts.fetch ?? defaultFetch;
   const floor = { minIndexedHeight: opts.minIndexedHeight };
-  const sources = opts.sources ?? [zecblockAddressSource(fetchFn, floor), blockchairAddressSource(fetchFn, floor)];
+  return askAddressSources(address, opts.sources ?? [zecblockAddressSource(fetchFn, floor), blockchairAddressSource(fetchFn, floor)]);
+}
+
+/** The same with these sources and no others, for a page that must not bring along the readers of the real services. */
+export async function askAddressSources(address: string, sources: readonly AddressHistorySource[]): Promise<RefundAddressAssessment> {
+  if (!isMainnetTransparentAddress(address)) throw new Error('not a mainnet transparent address');
   const answers: AddressHistoryAnswer[] = [];
   for (const s of sources) {
     let answer: AddressHistoryAnswer;

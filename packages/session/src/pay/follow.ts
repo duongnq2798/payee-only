@@ -14,6 +14,7 @@ import { createDeposits, type Shown } from './deposits.js';
 import { createReading, newestOnly } from './reading.js';
 import {
   asKnown,
+  clearFinal,
   countingId,
   current,
   endAttempt,
@@ -193,7 +194,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   let lookedAt: number | null = null;
   function showTrack(stopped: Note | null): void {
     const p = pay();
-    if (p.at === 'sent') live.set({ pay: { ...p, track: trackView(track, p.txid, reading.state() === 'on', stopped) } });
+    if (p.at === 'sent') live.set({ pay: { ...p, track: trackView(track, p.txid, BigInt(shown?.zat ?? 0), reading.state() === 'on', stopped) } });
   }
   const reading = createReading(c, {
     pace() {
@@ -257,7 +258,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   }
   async function trackRoute(p: Sent, n: number): Promise<void> {
     const newest = newestRoute();
-    const r = await readRoute(ports.route, p.depositAddress);
+    const r = await readRoute(ports.route, c.facts, p.depositAddress);
     // What the route has seen once stays seen (M2), also when no id is on the screen any more.
     deposits.take(p.depositAddress, hearRoute(p.depositAddress, r, newest()));
     if (!newest()) return;
@@ -427,17 +428,20 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
         // Then a Zcash source had seen the other one, and nobody has seen this one.
         if (stageOf(track) === 'sent') track = { ...track, since: {} };
       }
-      show({ ...old, ...id, track: trackView(track, id.txid, old.track.polling, old.track.stopped) });
+      // Another tab has found that the payment goes on after all.
+      const isOpenAgain = track.final !== null && final === null;
+      if (isOpenAgain) track = { ...noFacts(null), since: track.since };
+      show({ ...old, ...id, track: trackView(track, id.txid, BigInt(a.zat), old.track.polling, old.track.stopped) });
       if (final && !track.final) {
         track = { ...track, final };
         done();
-      } else if (!track.final && reading.state() === 'off') void reading.start();
+      } else if (isOpenAgain || (!track.final && reading.state() === 'off')) void reading.start();
       return;
     }
     reading.stop();
     lookedAt = null;
     track = noFacts(final);
-    show({ at: 'sent', ...id, zec: formatZatoshi(BigInt(a.zat)), depositAddress: a.depositAddress, track: trackView(track, id.txid, false, null) });
+    show({ at: 'sent', ...id, zec: formatZatoshi(BigInt(a.zat)), depositAddress: a.depositAddress, track: trackView(track, id.txid, BigInt(a.zat), false, null) });
     if (final) done();
     else void reading.start();
   }
@@ -539,7 +543,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
 
   async function askRoute(depositAddress: string): Promise<DepositSeen> {
     const newest = newestRoute();
-    const r = await readRoute(ports.route, depositAddress);
+    const r = await readRoute(ports.route, c.facts, depositAddress);
     const isNewest = newest();
     const route = hearRoute(depositAddress, r, isNewest);
     const seen = learn(depositAddress, route);
@@ -816,7 +820,7 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   const byWallet = (txid: string): KnownTxid => ({ txid, source: 'wallet', sentAt: now(), zcash: null });
 
   async function hasEnded(depositAddress: string): Promise<boolean> {
-    const r = await readRoute(ports.route, depositAddress);
+    const r = await readRoute(ports.route, c.facts, depositAddress);
     return r.at === 'record' && isEnd(r.state);
   }
   async function takeLate(a: Attempt, sending: Promise<SendAnswer>): Promise<void> {
@@ -946,10 +950,29 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
     if (state) prepare.takeInvoice(state);
   }
 
+  /**
+   * After "refunded" and "failed" nothing is read any more, and the request can be paid again. So the route is asked once more
+   * before that payment is removed: when it goes on after all, it is followed again. False also when nobody knows. A route that no
+   * longer has the record cannot say anything else any more: then the end counts that this browser has read and stored.
+   */
+  async function isStillOver(p: Sent): Promise<boolean> {
+    if (p.track.stage !== 'refunded' && p.track.stage !== 'failed') return true;
+    const r = await readRoute(ports.route, c.facts, p.depositAddress);
+    if (r.at === 'unread' && r.isGone && track.final) return true;
+    // The screen says why the payment stays.
+    takeFacts(p, r.at === 'bad-record' ? { unread: r.text } : {}, { route: r.at === 'unread' ? ROUTE_SAYS.unread(r.text) : null });
+    if (r.at !== 'record') return false;
+    if (r.state === 'REFUNDED' || r.state === 'FAILED') return true;
+    // Shows the payment as open, here and in every other tab. Without a stored end the regular reading goes on by itself.
+    await locked(() => save(clearFinal(p.depositAddress)) === 'stored' && showRecord());
+    await checkNow();
+    return false;
+  }
+
   async function forget(): Promise<boolean> {
     c.lastAct = now();
     const p = pay();
-    if (p.at !== 'sent' || !isOver(p)) return false;
+    if (p.at !== 'sent' || !isOver(p) || !(await isStillOver(p))) return false;
     const write = await locked(() => save(forgetPayment(p.depositAddress)));
     if (!write || write.value === 'failed') return false;
     noteRemoved(p.depositAddress);

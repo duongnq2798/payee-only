@@ -1,4 +1,4 @@
-import type { BookSnapshot, Note } from '@payeeonly/session';
+import type { BookSnapshot, Note, RequestFacts } from '@payeeonly/session';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Hex } from 'viem';
 import { copyText } from '../ground/copy.ts';
@@ -14,10 +14,13 @@ import { HeldSheet, RequestSheet } from './RequestSheet.tsx';
 import { useInView } from './useInView.ts';
 import { Track, TrackNames } from './Track.tsx';
 import { listOf, rowOf, trackOf, type Entry, type ListView } from './requests.ts';
+import type { Finding } from './useFinding.ts';
 
 interface RequestsActions {
   choose(id: Hex): void;
   check(): Promise<void>;
+  /** Looks for the receipt of a request that has got money. */
+  find(request: RequestFacts): void;
   add(link: string): Note | null;
   remove(id: Hex): boolean;
   download(): void;
@@ -85,11 +88,12 @@ export interface RequestsScreenProps extends PageProps {
   now: number | null;
   chosen: Hex | null;
   settling: Settling | null;
+  finding: Finding | null;
   actions: RequestsActions;
   deployed?: string | null;
 }
 
-export function RequestsScreen({ name, band, beside, offer, book, now, chosen, settling, actions, deployed = DEPLOYED }: RequestsScreenProps) {
+export function RequestsScreen({ name, band, beside, offer, book, now, chosen, settling, finding, actions, deployed = DEPLOYED }: RequestsScreenProps) {
   const view = listOf(book, chosen);
   const { simulated } = pageOf(name);
   const low = band !== undefined;
@@ -164,7 +168,7 @@ export function RequestsScreen({ name, band, beside, offer, book, now, chosen, s
         false,
       );
     case 'list':
-      return page(<List view={view} low={low} simulated={simulated} now={now} settling={settling} actions={actions} />);
+      return page(<List view={view} low={low} simulated={simulated} now={now} settling={settling} finding={finding} actions={actions} />);
   }
 }
 
@@ -194,10 +198,11 @@ interface ListProps {
   simulated: boolean;
   now: number | null;
   settling: Settling | null;
+  finding: Finding | null;
   actions: RequestsActions;
 }
 
-function List({ view, low, simulated, now, settling, actions }: ListProps) {
+function List({ view, low, simulated, now, settling, finding, actions }: ListProps) {
   const { entries, open } = view;
   const sheet = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -264,6 +269,8 @@ function List({ view, low, simulated, now, settling, actions }: ListProps) {
                     at={settling}
                     besideAll={settlesAll(all)}
                     check={actions.check}
+                    finding={finding}
+                    find={() => actions.find(e)}
                     remove={() => {
                       const removed = actions.remove(e.invoiceId);
                       // The press went with its sheet. The next stop is the row that is open now.

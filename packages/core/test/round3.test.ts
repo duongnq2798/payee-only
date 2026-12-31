@@ -12,7 +12,8 @@ import { invoiceAddress, invoiceId } from '../src/invoice.js';
 import { assessRefundAddress, blockchairAddressSource, MAX_ANSWER_AGE_SECONDS, zecblockAddressSource, ZCASH_INDEX_HEIGHT_FLOOR, ZECBLOCK_FRESHNESS_STATUS_RECORDED } from '../src/linkability.js';
 import { buildQuoteRequest, parseStatusResponse, QuoteValidationError, readRouteHashes, validateQuoteResponse, type QuoteContext, type QuoteProblem, type QuoteRequest, type StatusResponse } from '../src/route.js';
 import { refHash } from '../src/terms.js';
-import type { VerifyResult, VerifySources } from '../src/verify.js';
+import type { VerifyResult, VerifySources } from './two-nodes.js';
+import { zcashPart } from './two-nodes.js';
 import { blockchairSource, SourceError } from '../src/zcash/sources.js';
 import { fakeChain, newCalls, type FakeChainOptions, type FakeSettlement, type FakeTransferTx } from './fake-chain.js';
 import { DEPOSIT, FACTORY, nativeTerms, PAYEE, PIN, REFUND, sampleTerms, SYN_AMOUNT_IN, SYN_NOW, TXID, VAULT_IMPL } from './helpers.js';
@@ -30,12 +31,12 @@ describe('R4-F1: the trust sentence follows the facts in use (SIMULATED sources)
 
   it('one independent source reports and no other answered: the sentence says so', async () => {
     const r = await stmt([zsrc('source-a', zinfo()), zsrc('source-b', new Error('down'))]);
-    expect(r.trust.statement).toBe('Only source-a answered, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(r.trust.statement)).toBe('Only source-a answered, so the Zcash payment is not confirmed by a second source.');
     expect(r.verdict.flags).toContain('SINGLE_ZCASH_SOURCE');
   });
   it('one source reports and another answered without it: not confirmed by a second source', async () => {
     const r = await stmt([zsrc('source-a', zinfo()), none]);
-    expect(r.trust.statement).toBe('source-a reports the transaction as mined; source-c answered and does not, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(r.trust.statement)).toBe('source-a reports the transaction as mined; source-c answered and does not, so the Zcash payment is not confirmed by a second source.');
     expect(r.trust.zcashTxMapping).toEqual(['source-a']);
   });
   it('two sources agree and a third answered without it: both are named, the third is added, and the payment is never called unconfirmed', async () => {
@@ -43,7 +44,7 @@ describe('R4-F1: the trust sentence follows the facts in use (SIMULATED sources)
       const r = await stmt(zcash);
       expect(r.verdict, line(r)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: [] });
       expect(r.trust.zcashTxMapping).toEqual(['source-a', 'source-b']);
-      expect(r.trust.statement).toBe(
+      expect(zcashPart(r.trust.statement)).toBe(
         'Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself. source-c answered and does not report the transaction as mined.',
       );
       expect(r.trust.statement).not.toMatch(/not confirmed/);
@@ -53,12 +54,12 @@ describe('R4-F1: the trust sentence follows the facts in use (SIMULATED sources)
     const r = await stmt([none, zsrc('source-d', zinfo({ height: null, blockTime: null })), zsrc('source-a', zinfo()), zsrc('source-b', zinfo())]);
     expect(r.verdict.code).toBe('PAID_ON_TIME_SHIELDED');
     expect(r.trust.statement).toMatch(/come from source-a and source-b, public services run by others/);
-    expect(r.trust.statement).toMatch(/ source-c and source-d answered and do not report the transaction as mined\.$/);
+    expect(zcashPart(r.trust.statement)).toMatch(/ source-c and source-d answered and do not report the transaction as mined\.$/);
     expect(r.trust.statement).not.toMatch(/not confirmed/);
   });
   it('two sources agree and nothing else answered: the sentence of the earlier drafts, word for word', async () => {
     const r = await stmt([zsrc('source-a', zinfo()), zsrc('source-b', zinfo())]);
-    expect(r.trust.statement).toBe('Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
+    expect(zcashPart(r.trust.statement)).toBe('Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
   });
   it('sources that report differ: the sentence says they differ, and there is no paid verdict', async () => {
     const r = await stmt([zsrc('source-a', zinfo()), zsrc('source-b', zinfo({ transparentInputs: 3 }))]);
@@ -431,7 +432,7 @@ describe('R4-F6: the block returned must be the block asked for (SIMULATED chain
     const late = chainOf({ tx: { block: 5000n, time: EXPIRY + 3600 }, settlements: [{}] });
     const honest = await run(withBnb(late));
     expect(honest.verdict.code).toBe('PAID_LATE');
-    const lying = { ...late, getBlock: (async (a: { blockNumber: bigint }) => ({ number: a.blockNumber - 9n, timestamp: BigInt(EXPIRY - 3600) })) as never } as BnbReader;
+    const lying = { ...late, getBlock: (async (a: { blockNumber: bigint }) => (a.blockNumber === undefined ? late.getBlock(a as never) : { number: a.blockNumber - 9n, timestamp: BigInt(EXPIRY - 3600) })) as never } as BnbReader;
     const r = await run(withBnb(lying));
     expect(st(r, 'bnb-transfer'), line(r)).toBe('unavailable');
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');

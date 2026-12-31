@@ -11,7 +11,7 @@ import type { BnbReader } from '../../src/bnb.js';
 import { remoteText } from '../../src/errors.js';
 import { assessRefundAddress, blockchairAddressSource, zecblockAddressSource } from '../../src/linkability.js';
 import { RouteClient, RouteError, QuoteValidationError, buildQuoteRequest, parseStatusResponse, readRouteHashes, validateQuoteResponse } from '../../src/route.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { blockchairSource, chainsafeLightwalletdSource, zecblockSource, type ZcashSource } from '../../src/zcash/sources.js';
 import { lightwalletdSource } from '../../src/node/lightwalletd.js';
 import { DEPOSIT, FACTORY, PIN, TERMS, TXID, VAULT_IMPL, honestWorld, jsonFetch, routeBody, simReader, sourcesOf, verifyWorld, type World } from '../review4/sim.js';

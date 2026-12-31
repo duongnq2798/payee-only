@@ -1,7 +1,7 @@
 // Everything the app touches outside itself, behind interfaces. `src/browser/` implements them with the real services,
 // `src/sim/` with a labelled simulation, a test with whatever it needs. The logic never reaches past them: no
 // `window`, `localStorage`, `Date.now`, `setTimeout`, `fetch` or `crypto` in the files outside those two folders.
-import type { BnbReader, QuoteRequest, QuoteResponse, RefundAddressAssessment, RouteToken, StatusResponse, ZcashSource } from '@zecpay/core';
+import type { BnbNode, BnbReader, QuoteRequest, QuoteResponse, QuoteSignature, RefundAddressAssessment, RouteToken, StatusResponse, ZcashSource } from '@zecpay/core';
 import type { Address, Hex, PublicClient } from 'viem';
 
 /** Stops what was started. Calling it twice does nothing more. */
@@ -62,6 +62,15 @@ export interface Route {
 
 /** Reads of BNB Chain. A public client of viem has this shape. */
 export type Bnb = BnbReader & Pick<PublicClient, 'waitForTransactionReceipt'>;
+
+/** What the page of the payer reads of BNB Chain: calls of contracts. */
+export type BnbCalls = Pick<Bnb, 'getChainId' | 'getCode' | 'readContract'>;
+
+/** With the terms, all that a receipt link holds. */
+export interface ReceiptHint {
+  depositAddress: string;
+  zcashTxid: string;
+}
 
 /** Whether the bridge that credits ZEC records anything. `quietMs`: for how long it has not, at least, never more than the truth. */
 export type BridgeLook = { moving: true } | { moving: false; quietMs: number };
@@ -134,7 +143,18 @@ export interface Ports {
   simulated: boolean;
   wallet: ZcashWallet;
   route: Route;
+  /** Whether the route signed this answer to a quote request. The real ports know the keys of the route and no others. */
+  quoteSignature(answer: unknown): Promise<QuoteSignature>;
   bnb: Bnb;
+  /** A node of another operator than the first one of `bnb`, asked once in each press whether the request is paid. It hears its id and its address only. */
+  secondNode?: Pick<Bnb, 'getChainId' | 'readContract'>;
+  /**
+   * What a public index of the route's swaps names for an invoice address, the most likely first. A hint and no fact: anybody
+   * can send dust to a deposit address, and the index can be wrong. Only the list of the payee has it. Throws when it does not answer.
+   */
+  hints?(invoiceAddress: Address): Promise<ReceiptHint[]>;
+  /** Nodes of BNB Chain by their operators, in the order they are asked. A receipt compares the answers of two. Without them it asks `bnb`, and says that one node stands behind the facts. */
+  bnbNodes?: readonly BnbNode[];
   evm: EvmWallets;
   /** Zcash sources in the order they are asked. */
   zcash: ZcashSource[];
@@ -154,8 +174,12 @@ export interface Ports {
 }
 
 /** What only the page of the payer asks. */
-export type PayerPorts = Pick<Ports, 'wallet' | 'history' | 'bridge'>;
-/** What can say how a payment went: for the page of the payer and for a receipt. */
-export type SourcePorts = Pick<Ports, 'route' | 'zcash'>;
+export type PayerPorts = Pick<Ports, 'wallet' | 'history' | 'bridge' | 'quoteSignature' | 'secondNode'>;
+/** What can say how a payment went: for the page of the payer and for a receipt, which brings the nodes as well. */
+export type SourcePorts = Pick<Ports, 'route' | 'zcash' | 'bnbNodes'>;
 /** What every page needs: this browser, and BNB Chain with the wallet for it. Enough to create, list and settle requests. */
 export type BasePorts = Omit<Ports, keyof PayerPorts | keyof SourcePorts>;
+/** What the search for a receipt asks, next to BNB Chain (src/browser/find.ts). */
+export type FinderPorts = SourcePorts & Required<Pick<Ports, 'hints'>>;
+/** All that a session of the payer needs. */
+export type PayPorts = Omit<Ports, 'bnb' | 'bnbNodes' | 'evm' | 'salt'> & { bnb: BnbCalls };

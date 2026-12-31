@@ -7,7 +7,7 @@ import { CHAINSAFE_LIGHTWALLETD_URL, ZECBLOCK_API_URL } from '../src/constants.j
 import {
   blockchairSource, browserZcashSources, chainsafeLightwalletdSource, SourceError, txInfoFromRaw, txInfoProblem, zecblockSource, type ZcashTxInfo,
 } from '../src/zcash/sources.js';
-import { computeV4Txid, parseTransparentPrefix, UnsupportedTxVersion } from '../src/zcash/tx.js';
+import { parseTransparentPrefix, parseTx } from '../src/zcash/tx.js';
 import { DEPOSIT } from './helpers.js';
 
 const read = (n: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${n}`, import.meta.url)), 'utf8'));
@@ -22,9 +22,9 @@ const jsonFetch = (status: number, body: unknown, seen?: string[]): typeof fetch
   }) as unknown as typeof fetch;
 const b64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-describe('computeV4Txid: the id of a version 4 transaction is recomputed from its bytes', () => {
+describe('parseTx: the id of a version 4 transaction is recomputed from its bytes', () => {
   it('equals the recorded id for both v4 fixtures', () => {
-    for (const f of txs.filter((t) => t.version === 4)) expect(computeV4Txid(f.rawHex)).toBe(f.txid);
+    for (const f of txs.filter((t) => t.version === 4)) expect(parseTx(f.rawHex).txid).toBe(f.txid);
     expect(txs.filter((t) => t.version === 4)).toHaveLength(2);
   });
   it('changes when any byte changes, including bytes after the transparent bundle', () => {
@@ -36,13 +36,13 @@ describe('computeV4Txid: the id of a version 4 transaction is recomputed from it
     for (const at of [50, 100, 300, f.rawHex.length / 2 - 1]) {
       const changed = flip(at);
       // the transparent part parses the same when the change is behind it; only the hash notices
-      expect(computeV4Txid(changed)).not.toBe(f.txid);
+      expect(parseTx(changed).txid).not.toBe(f.txid);
     }
     expect(parseTransparentPrefix(flip(300)).outputs).toEqual(parseTransparentPrefix(f.rawHex).outputs);
   });
-  it('refuses v5 and v6, whose id is not a hash of the bytes', () => {
-    expect(() => computeV4Txid(V[5].rawHex)).toThrow(UnsupportedTxVersion);
-    expect(() => computeV4Txid(V[6].rawHex)).toThrow(UnsupportedTxVersion);
+  it('v5 and v6 too (more in zcash-txid.test.ts)', () => {
+    expect(parseTx(V[5].rawHex).txid).toBe(V[5].txid);
+    expect(parseTx(V[6].rawHex).txid).toBe(V[6].txid);
   });
 });
 
@@ -59,13 +59,12 @@ describe('txInfoFromRaw and txInfoProblem', () => {
     const changed = f.rawHex.slice(0, i) + (f.rawHex[i] === '0' ? '1' : '0') + f.rawHex.slice(i + 1);
     expect(() => txInfoFromRaw({ source: 't', txid: f.txid, rawHex: changed, height: f.height, blockTime: null })).toThrow(SourceError);
   });
-  it('v5 and v6: the id cannot be recomputed, and the result says so', () => {
+  it('v5 and v6: the bytes must hash to the requested id too', () => {
     for (const v of [5, 6] as const) {
       const info = txInfoFromRaw({ source: 't', txid: V[v].txid, rawHex: V[v].rawHex, height: V[v].height, blockTime: 1_797_692_710 });
-      expect(info.idCheckedFromBytes).toBe(false);
+      expect(info.idCheckedFromBytes).toBe(true);
       expect(info.version).toBe(v);
-      // nothing ties these bytes to another id either: this is the trust the verifier names
-      expect(txInfoFromRaw({ source: 't', txid: 'ee'.repeat(32), rawHex: V[v].rawHex, height: 1, blockTime: null }).txid).toBe('ee'.repeat(32));
+      expect(() => txInfoFromRaw({ source: 't', txid: 'ee'.repeat(32), rawHex: V[v].rawHex, height: 1, blockTime: null })).toThrow(/do not hash to the requested transaction id/);
     }
   });
   it('bytes that do not parse, and heights or times out of range, are SourceError', () => {
@@ -105,7 +104,7 @@ describe('zecblockSource on the answers recorded by spike 05', () => {
     const local = parseTransparentPrefix(V[v].rawHex);
     expect(info).toEqual({
       txid: V[v].txid, version: v, height: V[v].height, blockTime: fx[v].body.data.decoded.blocktime, transparentInputs: 0,
-      outputs: local.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })), idCheckedFromBytes: v === 4,
+      outputs: local.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })), blockHash: fx[v].body.data.decoded.blockhash, idCheckedFromBytes: true,
     });
     expect(info!.outputs.length).toBe(V[v].compact.outputCount);
     expect(txInfoProblem(info, V[v].txid)).toBeNull();
@@ -195,7 +194,7 @@ describe('chainsafeLightwalletdSource on the answers recorded by spike 05 (gRPC-
     const local = parseTransparentPrefix(V[v].rawHex);
     expect(info).toEqual({
       txid: V[v].txid, version: v, height: V[v].height, blockTime: null, transparentInputs: 0,
-      outputs: local.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })), idCheckedFromBytes: v === 4,
+      outputs: local.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })), idCheckedFromBytes: true,
     });
   });
   it('is labelled with the operator it forwards to, so it never counts as a second source next to lightwalletd', () => {

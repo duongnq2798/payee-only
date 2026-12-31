@@ -2,9 +2,11 @@
 // the clock is never read. Once the terms check has passed it never throws: a source that fails or answers with an
 // unexpected shape makes its check "unavailable". Browser-safe.
 import type { Address, Hex } from 'viem';
-import { chainIdProblem, readDestinationTx, readSettlementHistory, readSettlementRecord, type BnbReader, type DestinationTx, type SettlementHistory, type SettlementRecord } from './bnb.js';
+import { invoiceFactoryAbi, readDestinationTx, readSettlementHistory, readSettlementRecord, type BnbReader, type DestinationTx, type SettlementHistory, type SettlementRecord } from './bnb.js';
+import { openBnb, type BnbNode } from './bnb-nodes.js';
 import { ASSET_ID_ZEC, MAX_DESTINATION_TRANSACTIONS, MAX_ZATOSHI, NATIVE_TOKEN, ROUTE_BASE_URL, ZCASH_AFTER_BNB_MAX_SECONDS, routeAssetIdOf } from './constants.js';
 import { invoiceAddress as deriveInvoiceAddress, invoiceId as deriveInvoiceId } from './invoice.js';
+import { checkQuoteSignature, type QuoteSignature } from './quote-signature.js';
 import { RouteError, parseStatusResponse, readRouteHashes, type StatusResponse } from './route.js';
 import { refHash, validateTerms, type Terms } from './terms.js';
 import { errorText, remoteText, shownEntries } from './errors.js';
@@ -38,7 +40,7 @@ export const VERDICT_CODES = [
 export type VerdictCode = (typeof VERDICT_CODES)[number];
 
 /** The flags, in the order they are reported. A flag is set whenever its fact holds, whatever the headline says. */
-export const VERDICT_FLAGS = ['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'OVERPAID', 'HISTORY_INCOMPLETE'] as const;
+export const VERDICT_FLAGS = ['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'SINGLE_BNB_NODE', 'OVERPAID', 'HISTORY_INCOMPLETE'] as const;
 export type VerdictFlag = (typeof VERDICT_FLAGS)[number];
 
 export const VERDICT_HEADLINES: Record<VerdictCode, string> = {
@@ -58,8 +60,9 @@ export interface Verdict {
   /** The headline of the code. */
   label: string;
   /**
-   * Always set for NOT_VERIFIABLE and IN_PROGRESS. Also set for AWAITING_SETTLEMENT when the last settle and the last
-   * transfer of the receipt are in one block and the settle does not come after the transfer, or the order could not be read.
+   * Always set for NOT_VERIFIABLE and IN_PROGRESS. Also set for AWAITING_SETTLEMENT when a settle is in a block that is not
+   * final yet, and when the last settle and the last transfer of the receipt are in one block and the settle does not come
+   * after the transfer, or the order could not be read.
    */
   reason: string | null;
   flags: VerdictFlag[];
@@ -78,23 +81,38 @@ export interface VerifySources {
    * sources with the same operator count as one source. Names and operators are compared after trimming and lowercasing.
    */
   zcash: ZcashSource[];
-  bnb: BnbReader;
+  /**
+   * Nodes of BNB Chain in the order they are asked: two operators are compared, a further one stands in for one that gives
+   * no answer. A plain reader is one node, and the result then says that these facts rest on one (SINGLE_BNB_NODE).
+   */
+  bnb: BnbReader | readonly BnbNode[];
+  /** The keys that the route signs its quotes with. Default: ROUTE_QUOTE_KEYS. */
+  routeKeys?: readonly string[];
   /** From the app's pinned deployment file, never from a link. */
   factory: Address;
   vaultImplementation: Address;
   /** Tokens the terms may name. Default: USDT only. */
   allowedTokens?: readonly Address[];
+  /** Replaces the pause before a node is asked again for a block that it does not know yet (tests). */
+  wait?: (ms: number) => Promise<void>;
 }
 
 export interface VerifyResult {
   checks: Check[];
   verdict: Verdict;
-  /** Which sources the Zcash facts rest on. */
+  /**
+   * True when the verdict waits for nothing but this: a block of BNB Chain that holds the transfer or the settle is not
+   * final yet. That takes about a second, so it is worth asking again after a few.
+   */
+  notFinal: boolean;
+  /** Which sources the facts rest on. */
   trust: {
     /** Sources whose answers were used for the mapping from transaction id to content (the first one and those that agree). */
     zcashTxMapping: string[];
-    /** Of those, the sources that recomputed a version 4 id from the bytes. */
+    /** Of those, the sources that handed over the bytes, from which the id was recomputed. */
     idRecomputedBy: string[];
+    /** The operators of the BNB Chain nodes whose answers were used. Empty for a plain reader, which has no name. */
+    bnbNodes: string[];
     /** A sentence for the receipt page. */
     statement: string;
     note: string;
@@ -114,12 +132,26 @@ const msg = (e: unknown): string => errorText(e);
 const bscTx = (h: string): string => `https://bscscan.com/tx/${h}`;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const TRUST_NOTE =
-  'The id of a version 4 transaction is recomputed from its bytes where a source provides them. The id of a version 5 or 6 transaction cannot be recomputed from the transparent part, so for those the mapping from id to content rests on the named sources.';
+  'The id of a transaction is recomputed from its bytes where a source hands them over: then what it pays, and that it has no transparent input, follow from the id. Where a source hands over fields only, this rests on that source. The block of the transaction, its time and the order of payments always rest on the sources.';
+
+/** Part of the text of a check when a transfer or a settle is there, in a block that can still be replaced. */
+export const NOT_FINAL_YET = 'not final yet';
+/** Only the route knows which ZEC paid for which USDT; everything else on a receipt can be checked against a chain. */
+const ROUTE_ALONE_LINKS = 'That this ZEC paid for this USDT is said by the route alone.';
 
 /** Part of the text of the route check when a finished record has an origin list without an entry, so that a page can tell. */
 export const ROUTE_LISTS_NO_ZCASH_TX = 'the route lists no Zcash transaction';
-/** Part of the text of the check zcash-b when the second source reports the same transaction, and one source alone says that it was the first to pay. */
-export const FIRST_PAYMENT_BY_ONE_SOURCE = 'this transaction was the first payment to the deposit address is said by';
+/** The same when the list names this transaction and others. */
+export const ROUTE_LISTS_SEVERAL_ZCASH_TX = 'the route lists several Zcash transactions';
+/** Part of the text of the check zcash-b when the second source reports the same transaction, and one source alone says that the payments to the deposit address reached the quoted amount with it. */
+export const FIRST_PAYMENT_BY_ONE_SOURCE = 'this transaction completed the quoted amount at the deposit address is said by';
+/** What the route check says about the signature of the route on the quote in its record. `invalid` is a contradiction and stands among the problems. */
+const SIGNATURE_TEXT: Record<Exclude<QuoteSignature, 'invalid'>, string> = {
+  valid: 'the quote in the record carries a valid signature of the route',
+  missing: 'the quote in the record carries no signature of the route',
+  malformed: 'the signature of the quote in the record cannot be read',
+  unsupported: 'the signature of the quote in the record cannot be checked here',
+};
 /** An amount of ZEC as the route writes it in swapDetails: a text of digits, above zero, at most the supply. Null for anything else. */
 const zatoshiOf = (v: unknown): bigint | null => (typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v) && BigInt(v) <= MAX_ZATOSHI ? BigInt(v) : null);
 /** What a transaction pays to an address, over all its outputs. */
@@ -179,7 +211,7 @@ function trustOf(names: string[], recomputed: string[], labels: string[] = names
     statement = `Zcash details on this page come from ${listOf(labels)}, public services run by others; the page compared their answers and did not check the Zcash chain itself.`;
     if (notConfirming.length > 0) statement += ` ${listOf(notConfirming)} answered and ${doNot} report the transaction as mined.`;
   }
-  return { zcashTxMapping: names, idRecomputedBy: recomputed, statement, note: TRUST_NOTE };
+  return { zcashTxMapping: names, idRecomputedBy: recomputed, bnbNodes: [], statement, note: TRUST_NOTE };
 }
 
 const unavailableChecks = (ids: CheckId[], why: string): Check[] => ids.map((id) => ({ id, status: 'unavailable', expected: '-', actual: why, source: '-', url: null }));
@@ -189,6 +221,7 @@ export async function verifyReceipt(input: ReceiptInput, s: VerifySources): Prom
   const notVerifiable = (checks: Check[], reason: string): VerifyResult => ({
     checks,
     verdict: { code: 'NOT_VERIFIABLE', label: VERDICT_HEADLINES.NOT_VERIFIABLE, reason, flags: [] },
+    notFinal: false,
     trust: trustOf([], []),
     settlement: { record: null, history: null },
   });
@@ -264,6 +297,20 @@ function orderInBlock(native: boolean, block: bigint, transfers: ReadTransfer[],
   return { after, text: `${what} ${lastSettle} of the last settle, ${lastArrival} of the transfer` };
 }
 
+/**
+ * A settle above the last final block, in words; null when there is none. One node is asked, for this text and for when to
+ * look again: nothing is stated from it.
+ */
+async function newerSettle(bnb: BnbReader, factory: Address, id: Hex, lastFinal: bigint): Promise<string | null> {
+  try {
+    const newest: unknown = await bnb.readContract({ address: factory, abi: invoiceFactoryAbi, functionName: 'invoices', args: [id], blockTag: 'latest' });
+    const last: unknown = Array.isArray(newest) ? newest[2] : null;
+    return typeof last === 'bigint' && last > lastFinal ? `a settle in block ${last} is ${NOT_FINAL_YET}` : null;
+  } catch {
+    return null;
+  }
+}
+
 async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult> {
   const { terms, depositAddress, zcashTxid, id, vault, rh, termsCheck } = c;
 
@@ -280,9 +327,9 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     else zsources.push(z);
   }
 
-  // The BNB Chain reader must be a reader of chain 56. It is asked once, before anything is read from it; a reader of
-  // another chain is never read, and every BNB Chain check is then unavailable.
-  const chainProblem = await chainIdProblem(s.bnb);
+  // A node must be a node of chain 56 and name its last final block. It is asked that once, before anything is read from
+  // it. Without a node that can be used every BNB Chain check is unavailable.
+  const opening = openBnb(s.bnb, s.wait);
 
   // The first reads run concurrently; results are assembled in a fixed order.
   const [routeRes, zreads, recordRes] = await Promise.all([
@@ -296,26 +343,32 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     })(),
     Promise.all(zsources.map((z) => readZcash(z, zcashTxid))),
     (async () => {
-      if (chainProblem !== null) return { ok: false as const, error: chainProblem };
+      const opened = await opening;
+      if ('problem' in opened) return { ok: false as const, error: opened.problem };
       try {
-        return { ok: true as const, record: await readSettlementRecord(s.bnb, { factory: s.factory, terms }) };
+        return { ok: true as const, record: await readSettlementRecord(opened.read, { factory: s.factory, terms }) };
       } catch (e) {
         return { ok: false as const, error: msg(e) };
       }
     })(),
   ]);
 
+  const opened = await opening;
+  const bnb = 'problem' in opened ? null : opened;
+  const chainProblem = 'problem' in opened ? opened.problem : null;
+
   // 2. route
   const routeUrl = `${ROUTE_BASE_URL}/v0/status?depositAddress=${encodeURIComponent(depositAddress)}`;
   const routeExpected =
-    'the record of this deposit address; swap type EXACT_OUTPUT from ZEC; recipient = invoice address; destination asset and amount = terms; quoted amountIn a positive integer; status SUCCESS; origin hashes contain the Zcash txid (also required for REFUNDED; when that list is empty under SUCCESS: the transaction is the first payment to the deposit address and pays it exactly the deposited amount of the record); a destination hash exists';
+    'the record of this deposit address; swap type EXACT_OUTPUT from ZEC; recipient = invoice address; destination asset and amount = terms; quoted amountIn a positive integer; status SUCCESS; origin hashes contain the Zcash txid (also required for REFUNDED; when that list is empty or names several transactions under SUCCESS: the payments to the deposit address first reach the quoted amountIn with this one); a destination hash exists; a signature on the quote is the route\'s';
   let route: StatusResponse | null = null;
   let routeCheck: Check;
   let routeMismatch: string | null = null;
   /** The record is of this deposit address and these terms, but does not list the receipt's Zcash transaction. */
   let originMissing = false;
-  /** SUCCESS on a record that fits, with an origin list that can be read and has no entry: see tieByDeposit below. */
-  let originEmpty = false;
+  /** SUCCESS on a record that fits, whose origin list does not single out one transaction: what it does instead. See tieByDeposit below. */
+  let unclearOrigin: string | null = null;
+  let signature: QuoteSignature | null = null;
   let quotedZat: bigint | null = null;
   let destHashes: Hex[] = [];
   /** What could not be read of the destination list: it is no list, or holds an entry that cannot be read. Stated in bnb-transfer only. */
@@ -354,9 +407,13 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
       if (qr.amount !== terms.amount.toString()) problems.push(`amount ${remoteText(qr.amount)} differs from the terms`);
       if (typeof q.amountIn === 'string' && /^[0-9]{1,16}$/.test(q.amountIn) && BigInt(q.amountIn) > 0n && BigInt(q.amountIn) <= MAX_ZATOSHI) quotedZat = BigInt(q.amountIn);
       else problems.push(`quoted amountIn ${remoteText(q.amountIn)} is not a positive integer`);
+      signature = await checkQuoteSignature(route.quoteResponse, s.routeKeys);
+      if (signature === 'invalid') problems.push('the signature on the quote in the record is not one of the route: the quote was changed after it was signed, somebody else signed it, or the route has a new key that this version does not know');
       // SUCCESS and REFUNDED are statements about a transaction: the record must list the one of this receipt.
+      const listedIds = new Set(originRead.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')));
+      if (st === 'SUCCESS' && originListed && listedIds.size > 1) unclearOrigin = ROUTE_LISTS_SEVERAL_ZCASH_TX;
       if ((st === 'SUCCESS' || st === 'REFUNDED') && !originListed) {
-        if (st === 'SUCCESS' && Array.isArray(rawOrigin) && rawOrigin.length === 0) originEmpty = true;
+        if (st === 'SUCCESS' && Array.isArray(rawOrigin) && rawOrigin.length === 0) unclearOrigin = ROUTE_LISTS_NO_ZCASH_TX;
         else if (st === 'SUCCESS') problems.push('origin hashes do not contain the Zcash transaction id');
         else originMissing = true;
       }
@@ -391,7 +448,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     quotedZat === null
       ? 'the transaction asked for; mined; no transparent inputs; an output to the deposit address of at least the quoted amount'
       : `the transaction asked for; mined; no transparent inputs; one output pays ${depositAddress} at least ${quotedZat} zatoshi`;
-  const expectB = 'an independent second source (another name and another operator) reports the same height, the same number of transparent inputs and the same outputs' + (originEmpty ? '; and, as the route lists no Zcash transaction, names it as the first payment to the deposit address' : '');
+  const expectB = 'an independent second source (another name and another operator) reports the same height, the same number of transparent inputs and the same outputs' + (unclearOrigin !== null ? `; and, as ${unclearOrigin}, says that the payments to the deposit address first reached the quoted amount with it` : '');
   const urlOf = (z: ZcashSource): string | null => {
     try {
       return typeof z.url === 'function' ? z.url(zcashTxid) : null;
@@ -490,67 +547,60 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     return i !== null && i.height !== null && i.transparentInputs > 0;
   });
 
-  // 2, continued: a finished record that lists no Zcash transaction for good (seen on the live route). It is tied to the
-  // receipt by the one-time deposit address and the exact amount. An amount alone does not tell two transactions to one
-  // address apart, so this one must also be the first that paid it. `untied`: why that is not shown, without a contradiction.
+  // 2, continued: a finished record can list no Zcash transaction for good (seen on the live route), or several, and only
+  // one of them paid for the swap. The deposit address is made for one quote, so that is the transaction with which the
+  // payments to it first reached the quoted amount. Dust of a stranger before it does not count, and neither does what came
+  // later. The amount that the record names as deposited is not compared: how the route counts a second payment in it is
+  // not known, and it adds nothing to this. `untied`: why that is not shown, without a contradiction.
   let untied: string | null = null;
-  /** The sources that named this transaction as the first payment; empty while the record is not tied this way. */
-  let firstSaidBy: string[] = [];
+  /** The sources that named this transaction; empty while the record is not tied this way. */
+  let completedSaidBy: string[] = [];
   /** Why the others did not say which one it was. */
-  let firstNotSaid = '';
-  const tieByDeposit = async (): Promise<{ status: CheckStatus; text: string }> => {
-    const not = (status: CheckStatus, text: string): { status: CheckStatus; text: string } => ({ status, text: `${ROUTE_LISTS_NO_ZCASH_TX}, and ${text}` });
-    const named: unknown = route?.swapDetails.depositedAmount;
-    const deposited = zatoshiOf(named);
-    if (deposited === null) return not('unavailable', `its record names no deposited amount that can be read (${remoteText(named)})`);
+  let completedNotSaid = '';
+  const tieByDeposit = async (amount: bigint): Promise<{ status: CheckStatus; text: string }> => {
+    const not = (status: CheckStatus, text: string): { status: CheckStatus; text: string } => ({ status, text: `${unclearOrigin}, and ${text}` });
     if (minedA === null) return aCheck.status === 'unavailable' ? not('unavailable', 'no Zcash source shows what this transaction pays') : not('pending', 'no Zcash source shows this transaction in a block');
     if (disagree !== null) return not('unavailable', 'the Zcash sources report different details of this transaction');
     if (agreeing.length === 0 && notConfirming.length > 0) return not('pending', `only ${nameAt(ia as number)} shows this transaction in a block`);
-    const paid = paidTo(minedA, depositAddress);
-    if (paid !== deposited) return not('fail', `it names ${deposited} zatoshi as deposited, while this transaction pays the deposit address ${paid}`);
     const same: string[] = [];
     const other: string[] = [];
     const mute: string[] = [];
     await Promise.all(
       zsources.map(async (z) => {
-        if (typeof z.firstPaymentTo !== 'function' && typeof z.isFirstPaymentTo !== 'function') return;
+        if (typeof z.coveringPaymentTo !== 'function') return;
         try {
-          let is: unknown;
-          if (typeof z.firstPaymentTo === 'function') {
-            const first: unknown = await z.firstPaymentTo(depositAddress);
-            if (typeof first === 'string' && TXID_RE.test(first)) is = first === zcashTxid;
-          } else is = await (z.isFirstPaymentTo as NonNullable<ZcashSource['isFirstPaymentTo']>)(depositAddress, zcashTxid);
-          if (typeof is !== 'boolean') mute.push(`${z.name}: names no transaction`);
-          else (is ? same : other).push(z.name);
+          const completing: unknown = await z.coveringPaymentTo(depositAddress, amount);
+          if (typeof completing !== 'string' || !TXID_RE.test(completing)) mute.push(`${z.name}: names no transaction`);
+          else (completing === zcashTxid ? same : other).push(z.name);
         } catch (e) {
           mute.push(`${z.name}: ${msg(e)}`);
         }
       }),
     );
-    if (other.length > 0) return not('fail', `${listOf(other.sort())} ${other.length === 1 ? 'names' : 'name'} another transaction as the first payment to the deposit address`);
-    if (same.length === 0) return not('unavailable', `no Zcash source could say which transaction paid the deposit address first${mute.length > 0 ? ` (${shownEntries(mute.sort())})` : ''}`);
-    firstSaidBy = same;
-    if (mute.length > 0) firstNotSaid = ` (${shownEntries(mute.sort())})`;
+    if (other.length > 0) return not('fail', `${listOf(other.sort())} ${other.length === 1 ? 'names' : 'name'} another transaction as the one that completed the quoted amount at the deposit address`);
+    if (same.length === 0) return not('unavailable', `no Zcash source could say which transaction completed the quoted amount at the deposit address${mute.length > 0 ? ` (${shownEntries(mute.sort())})` : ''}`);
+    completedSaidBy = same;
+    if (mute.length > 0) completedNotSaid = ` (${shownEntries(mute.sort())})`;
     return {
       status: 'pass',
-      text: `${ROUTE_LISTS_NO_ZCASH_TX}; this one is tied to the record by the one-time deposit address and the exact amount: it pays that address exactly what the record names as deposited, and is the first payment to it (${listOf(same.sort())})`,
+      text: `${unclearOrigin}; this one is tied to the record by the one-time deposit address: with it the payments to that address first reached the quoted ${amount} zatoshi (${listOf(same.sort())})`,
     };
   };
-  if (originEmpty && (routeCheck.status === 'pass' || routeCheck.status === 'pending')) {
-    const tie = await tieByDeposit();
+  if (unclearOrigin !== null && quotedZat !== null && (routeCheck.status === 'pass' || routeCheck.status === 'pending')) {
+    const tie = await tieByDeposit(quotedZat);
     if (tie.status === 'fail') routeMismatch = tie.text;
     else if (tie.status !== 'pass') untied = tie.text;
     routeCheck = { ...routeCheck, status: tie.status === 'pass' ? routeCheck.status : tie.status, actual: `${routeCheck.actual}; ${tie.text}` };
   }
-  // Which payment was the first is a Zcash fact like the others: when one source alone states it, no second source
+  // Which payment completed the amount is a Zcash fact like the others: when one source alone states it, no second source
   // reports the same facts, although it may report the same transaction.
-  const soleWitness = firstSaidBy.length === 1 ? zsources.findIndex((z) => z.name === firstSaidBy[0]) : -1;
-  if (soleWitness >= 0 && agreeing.length > 0) bCheck = { ...bCheck, status: bCheck.status === 'pass' ? 'unavailable' : bCheck.status, actual: `${bCheck.actual}; that ${FIRST_PAYMENT_BY_ONE_SOURCE} ${nameAt(soleWitness)} alone${firstNotSaid}` };
+  const soleWitness = completedSaidBy.length === 1 ? zsources.findIndex((z) => z.name === completedSaidBy[0]) : -1;
+  if (soleWitness >= 0 && agreeing.length > 0) bCheck = { ...bCheck, status: bCheck.status === 'pass' ? 'unavailable' : bCheck.status, actual: `${bCheck.actual}; that ${FIRST_PAYMENT_BY_ONE_SOURCE} ${nameAt(soleWitness)} alone${completedNotSaid}` };
 
   // 5. BNB Chain transfer
   const nativeToken = terms.token === NATIVE_TOKEN;
   const bnbSource = 'BNB Chain RPC';
-  const bnbExpected = `the reader reports chain id 56; each destination transaction succeeded and transfers token ${terms.token} to ${vault} (one entry may be the Zcash refund of a surplus); the transfers sum to at least ${terms.amount}; the amount is reached at or before expiry ${terms.expiry}; the latest Zcash block time reported is not more than two hours later`;
+  const bnbExpected = `chain id 56; the same facts from two nodes of different operators, in blocks that are final; each destination transaction succeeded and transfers token ${terms.token} to ${vault} (one entry may be the Zcash refund of a surplus); the transfers sum to at least ${terms.amount}; the amount is reached at or before expiry ${terms.expiry}; the latest Zcash block time reported is not more than two hours later`;
   /** Why the destination list is not read, in words; null when it is read in full. */
   const destListProblem =
     destProblems.length > 0
@@ -559,11 +609,12 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
         ? `the route record lists ${destHashes.length} different destination transactions; more than ${MAX_DESTINATION_TRANSACTIONS} are not read, and nothing is stated from a part of them`
         : null;
   // Nothing is read from a reader of another chain, and nothing from a record whose list is not read in full.
-  const readable = chainProblem === null && destListProblem === null ? destHashes : [];
+  const readable = bnb !== null && destListProblem === null ? destHashes : [];
   const destReads: DestRead[] = await Promise.all(
     readable.map(async (hash): Promise<DestRead> => {
       try {
-        return { hash, tx: await readDestinationTx(s.bnb, { txHash: hash, token: terms.token, invoiceAddress: vault }) };
+        // `readable` is empty without a node that can be used.
+        return { hash, tx: await readDestinationTx((bnb as NonNullable<typeof bnb>).read, { txHash: hash, token: terms.token, invoiceAddress: vault, finalBlock: bnb?.finalBlock }) };
       } catch (e) {
         return { hash, error: msg(e) };
       }
@@ -572,11 +623,13 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   const transfers: ReadTransfer[] = [];
   const readErrors: string[] = [];
   const notVisible: Hex[] = [];
+  const notFinalYet: string[] = [];
   const notPaying: string[] = [];
   const hiddenNative: Hex[] = [];
   for (const d of destReads) {
     if ('error' in d) readErrors.push(`${d.hash}: ${d.error}`);
     else if (d.tx.state === 'not-found') notVisible.push(d.hash);
+    else if (d.tx.state === 'not-final') notFinalYet.push(`${d.hash} is in block ${d.tx.blockNumber}`);
     else if (d.tx.state === 'reverted') notPaying.push(`${d.hash} reverted`);
     else if (d.tx.amount === 0n) {
       if (nativeToken) hiddenNative.push(d.hash);
@@ -653,6 +706,9 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     bnbStatus = 'fail';
     bnbBad = `destination transaction ${shownEntries(notPaying)}`;
     bnbActual = bnbBad;
+  } else if (notFinalYet.length > 0) {
+    bnbStatus = 'pending';
+    bnbActual = `destination transaction ${shownEntries(notFinalYet)}, which is ${NOT_FINAL_YET}`;
   } else if (hiddenNative.length > 0) {
     bnbStatus = 'unavailable';
     bnbActual = `no direct native transfer to the invoice address in ${shownEntries(hiddenNative, ', ')}; transfers made inside a contract call are not visible without traces`;
@@ -692,13 +748,17 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
    * transfer. In one block, "not older" is read off the positions inside the block.
    */
   let settled = false;
+  let orderRead = false;
   /** Why the receipt counts as not yet settled although the last settle is in the block of its last transfer. */
   let sameBlockReason: string | null = null;
-  if (!recordRes.ok) {
-    settleCheck = { id: 'settlement', status: 'unavailable', expected: settlementExpected, actual: `the settlement record could not be read: ${recordRes.error}`, source: settlementSource, url: factoryUrl };
+  /** A settle that is there, in a block that is not final yet. */
+  let settleNotFinal: string | null = null;
+  if (!recordRes.ok || bnb === null) {
+    const error = recordRes.ok ? chainProblem : recordRes.error;
+    settleCheck = { id: 'settlement', status: 'unavailable', expected: settlementExpected, actual: `the settlement record could not be read: ${error}`, source: settlementSource, url: factoryUrl };
   } else {
     record = recordRes.record;
-    history = await readSettlementHistory(s.bnb, {
+    history = await readSettlementHistory(bnb.read, {
       factory: s.factory,
       invoiceId: id,
       record, // carries firstSettledBlock: a walk that stops at the bound still shows the first settlement
@@ -707,6 +767,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     const covered = record.totalPaid >= terms.amount;
     // Draft 4 (R4-F8): a settle in the block of the transfer counts only when it comes after the transfer.
     const sameBlock = covered && lastTransferBlock !== null && record.lastSettledBlock === lastTransferBlock;
+    orderRead = sameBlock;
     const order = sameBlock ? orderInBlock(nativeToken, lastTransferBlock as bigint, transfers, history) : null;
     settled = covered && lastTransferBlock !== null && (record.lastSettledBlock > lastTransferBlock || (order !== null && 'after' in order && order.after));
     if (order !== null && !settled) {
@@ -715,6 +776,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
           ? `the last settle and the last transfer of this receipt are both in block ${lastTransferBlock}, and the order inside the block could not be read: ${order.unreadable}`
           : `the last settle of block ${lastTransferBlock} ran BEFORE the transfer of this receipt in the same block (${order.text})`;
     }
+    if (!settled && lastTransferBlock !== null) settleNotFinal = await newerSettle(bnb.read, s.factory, id, record.lastSettledBlock);
     // Covered by the record, but not yet for this receipt: either its last transfer came after the last settle (the
     // funds wait at the invoice address: pending), or no transfer of this receipt was read (not comparable: unavailable).
     const status: CheckStatus = settled ? 'pass' : covered ? (lastTransferBlock !== null ? 'pending' : 'unavailable') : reachedAt !== null || record.totalPaid === 0n ? 'pending' : 'fail';
@@ -737,28 +799,44 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
       id: 'settlement',
       status,
       expected: settlementExpected,
-      actual: `totalPaid ${record.totalPaid} of ${terms.amount} in ${record.settlements} settlement(s)${coverText}${pendingText}; ${historyText}`,
+      actual: `totalPaid ${record.totalPaid} of ${terms.amount} in ${record.settlements} settlement(s)${coverText}${pendingText}; ${historyText}${settleNotFinal === null ? '' : `; ${settleNotFinal}`}`,
       source: settlementSource,
       url: last && last.txHash ? bscTx(last.txHash) : factoryUrl,
     };
   }
 
-  const checks = [termsCheck, routeCheck, aCheck, bCheck, bnbCheck, settleCheck];
+  // Answers that contradict each other: the record may still be the same, but nothing is stated on such ground.
+  const bnbDiffers = bnb?.difference() ?? null;
+  if (bnbDiffers !== null && settleCheck.status !== 'unavailable') settleCheck = { ...settleCheck, status: 'unavailable', actual: `${settleCheck.actual}; ${bnbDiffers}` };
+
+  // What the signature says stands behind everything else in this check; the reasons below do not repeat it. It says
+  // nothing about a record that is not used.
+  const signatureText = signature === null || signature === 'invalid' || (routeCheck.status !== 'pass' && routeCheck.status !== 'pending') ? '' : `; ${SIGNATURE_TEXT[signature]}`;
+  const checks = [termsCheck, { ...routeCheck, actual: `${routeCheck.actual}${signatureText}` }, aCheck, bCheck, bnbCheck, settleCheck];
+  /** The order inside a block is read from the events; elsewhere they are detail, and one node is enough for them. */
+  const oneNode = bnb === null ? null : (bnb.aloneFor('transfer') ?? bnb.aloneFor('record') ?? (orderRead ? bnb.aloneFor('history') : null));
   const facts: Record<VerdictFlag, boolean> = {
     LATE: late,
     FUNDED_FROM_TRANSPARENT: transparentSeen,
     // Exactly when the Zcash facts in use rest on one independent source: counted, never read off the status of zcash-b.
-    // Which payment was the first is one of these facts when the record is tied by it.
+    // Which payment completed the amount is one of these facts when the record is tied by it.
     SINGLE_ZCASH_SOURCE: usedIdx.length === 1 || soleWitness >= 0,
+    SINGLE_BNB_NODE: oneNode !== null,
     OVERPAID: (record !== null && record.totalPaid > terms.amount) || (allRead && received > terms.amount),
     HISTORY_INCOMPLETE: record !== null && history !== null && record.settlements > 0n && history.status !== 'complete',
   };
   const flags = VERDICT_FLAGS.filter((f) => facts[f]);
   const trust = trustOf(trustNames, recomputedBy, trustLabels, minedA ? differing.map(labelAt) : [], minedA ? notConfirming.map(labelAt) : []);
   if (soleWitness >= 0) trust.statement += ` That ${FIRST_PAYMENT_BY_ONE_SOURCE} ${labelAt(soleWitness)} alone.`;
+  trust.bnbNodes = bnb === null ? [] : bnb.operators().filter((o) => o !== '');
+  if (minedA && recomputedBy.length > 0) trust.statement += ` What the transaction pays, and from what, follows from its id, which was recomputed from the bytes that ${listOf(usedIdx.filter((k) => txAt(k)?.idCheckedFromBytes === true).map(labelAt))} handed over. Its block, its time and the order of payments rest on the services.`;
+  if (oneNode !== null) trust.statement += ` The BNB Chain details come from one node only${oneNode === '' ? '' : ` (${oneNode})`}.`;
+  else if (trust.bnbNodes.length > 0) trust.statement += ` The BNB Chain details come from nodes of ${listOf(trust.bnbNodes)}; the page compared their answers.`;
+  if (minedA && route?.status === 'SUCCESS') trust.statement += ` ${ROUTE_ALONE_LINKS}`;
   const done = (code: VerdictCode, reason: string | null = null): VerifyResult => ({
     checks,
     verdict: { code, label: VERDICT_HEADLINES[code], reason, flags },
+    notFinal: (code === 'IN_PROGRESS' && notFinalYet.length > 0 && notVisible.length === 0) || (code === 'AWAITING_SETTLEMENT' && settleNotFinal !== null),
     trust,
     settlement: { record, history },
   });
@@ -790,6 +868,8 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   if (noBlockTime) return done('NOT_VERIFIABLE', 'no Zcash source gave a block time, so the rule that the Zcash block is at most two hours later than the BNB Chain transfer could not be applied');
   if (bnbCheck.status === 'unavailable') return done('NOT_VERIFIABLE', `BNB Chain transfer not checkable: ${bnbCheck.actual}`);
   if (bnbBad) return done('NOT_VERIFIABLE', bnbBad);
+  if (bnbDiffers !== null) return done('NOT_VERIFIABLE', `the BNB Chain nodes contradict each other: ${bnbDiffers}`);
+  if (notFinalYet.length > 0) return done('IN_PROGRESS', `the route reports SUCCESS and the transfer is there, but not for good yet: ${bnbCheck.actual}`);
   if (isOpenEntry) return done('IN_PROGRESS', `the route reports SUCCESS and its destination list is not accounted for in full yet: ${bnbCheck.actual}`);
   if (bnbCheck.status === 'pending') return done('IN_PROGRESS', `the route reports SUCCESS and the destination transfer is not visible yet: ${bnbCheck.actual}`);
   if (orderBad) return done('NOT_VERIFIABLE', 'the Zcash transaction was mined more than two hours after the BNB Chain transfer it is said to fund');
@@ -797,7 +877,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
   if (reachedAt === null) return done('PARTIALLY_PAID');
   // Settled only when the record covers the amount AND the last settle is not older than this receipt's last transfer
   // (inside one block: the settle after the transfer, and an order that cannot be read counts as not yet settled).
-  if (!settled) return done('AWAITING_SETTLEMENT', sameBlockReason);
+  if (!settled) return done('AWAITING_SETTLEMENT', settleNotFinal ?? sameBlockReason);
   if (late) return done('PAID_LATE');
   if (evalA.transparentFunded) return done('PAID_FROM_TRANSPARENT');
   if (bCheck.status === 'unavailable') return done('PAID_ON_TIME_SHIELDED_ONE_SOURCE');

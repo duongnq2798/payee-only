@@ -24,13 +24,15 @@ export const ROUTE = [
   'other-both', 'other-asset', 'other-deposit', 'other-tx', 'no-amount', 'no-quote', 'bad-origin', 'gone', 'down', 'garbage',
   // Done for good without a Zcash transaction in its list. The record names as deposited: what this one paid, another amount, nothing.
   'unlisted', 'unlisted-other-amount', 'unlisted-no-amount', 'unlisted-other-address',
-  // The same, and the sources say that another transaction was the first to pay the address, or do not answer that, or one alone answers it.
+  // Done with two Zcash transactions in its list: this one brought the amount, or the other one did before it.
+  'several', 'several-not-first',
+  // No list, and the sources say that the amount was reached with another transaction, or do not answer that, or one alone answers it.
   'unlisted-not-first', 'unlisted-first-unread', 'unlisted-first-by-one',
   // A surplus was paid back, and the route lists that Zcash transaction beside the delivery.
   'surplus',
 ] as const;
 export const ZCASH = ['mined', 'short', 'elsewhere', 'transparent', 'waiting', 'unknown', 'down', 'garbage', 'timeless', 'after'] as const;
-export const BNB = ['full', 'less', 'late', 'reverted', 'elsewhere', 'invisible', 'receipt-down', 'down', 'wrong-chain'] as const;
+export const BNB = ['full', 'contradicted', 'not-final', 'settle-not-final', 'less', 'late', 'reverted', 'elsewhere', 'invisible', 'receipt-down', 'down', 'wrong-chain'] as const;
 export const SETTLED = ['settled', 'waiting', 'partly', 'before', 'over', 'unread', 'same-block'] as const;
 export interface Scene {
   route: (typeof ROUTE)[number];
@@ -77,9 +79,9 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
     settle();
     const block = chain.receipts.get(delivery)?.blockNumber ?? 0n;
     const invoices = chain.raw.readContract as (a: { functionName: string }) => Promise<unknown>;
-    chain.raw.readContract = async (a: { functionName: string }) => {
+    chain.raw.readContract = async (a: { functionName: string; blockNumber?: bigint }) => {
       const x = await invoices(a);
-      return a.functionName === 'invoices' ? [(x as bigint[])[0], block, block, 1n] : x;
+      return a.functionName === 'invoices' && (a.blockNumber === undefined || a.blockNumber > block) ? [(x as bigint[])[0], block, block, 1n] : x;
     };
     chain.raw.getBlockReceipts = async () => {
       throw new Error('rate limited');
@@ -92,6 +94,8 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
       return read(a);
     };
   }
+  if (s.bnb === 'settle-not-final') chain.fault.finalBlock = chain.receipts.get(delivery)?.blockNumber ?? 0n;
+  if (s.bnb === 'not-final') chain.fault.finalBlock = (chain.receipts.get(delivery)?.blockNumber ?? 0n) - 1n;
   if (s.bnb === 'down') chain.fault.down = 'rpc down';
   if (s.bnb === 'wrong-chain') chain.fault.chainId = 1;
   if (s.bnb === 'receipt-down') {
@@ -106,7 +110,7 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
   const other = 'd2'.repeat(32);
   const isUnlisted = s.route.startsWith('unlisted');
   const deposited = s.route === 'unlisted-other-amount' ? '5000000' : s.route === 'unlisted-no-amount' ? undefined : QUOTED.toString();
-  const origin = isUnlisted ? [] : s.route === 'bad-origin' ? [{ hash: TXID }, { hash: 7 }] : s.route === 'other-tx' || s.route === 'refunded-other' ? [{ hash: other }] : s.route === 'pending' ? [] : [{ hash: TXID }];
+  const origin = isUnlisted ? [] : s.route.startsWith('several') ? [{ hash: other }, { hash: TXID }] : s.route === 'bad-origin' ? [{ hash: TXID }, { hash: 7 }] : s.route === 'other-tx' || s.route === 'refunded-other' ? [{ hash: other }] : s.route === 'pending' ? [] : [{ hash: TXID }];
   const record = {
     status,
     swapDetails: {
@@ -155,17 +159,19 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
       };
     },
     url: (id) => `https://zcash.example/${name}/${id}`,
-    // Source A names the first payment. Source B knows no ids of an address and says whether this one was the first.
-    ...(name === 'a' ? { firstPaymentTo: async (to: string) => firstTo(name, to) } : { isFirstPaymentTo: async (to: string, id: string) => firstTo(name, to) === id }),
+    // A transaction that pays the address nothing, or too little, cannot have brought the amount.
+    coveringPaymentTo: async (to, amount) => (s[name] === 'elsewhere' || s[name] === 'short' ? null : completing(name, to, amount)),
   });
-  const firstTo = (name: 'a' | 'b', to: string): string => {
-    if (to !== DEPOSIT || s[name] === 'down' || s.route === 'unlisted-first-unread' || (s.route === 'unlisted-first-by-one' && name === 'b')) throw new Error('rate limited');
-    return s.route === 'unlisted-not-first' ? other : TXID;
+  const completing = (name: 'a' | 'b', to: string, amount: bigint): string => {
+    if (to !== DEPOSIT || amount !== QUOTED || s[name] === 'down' || s.route === 'unlisted-first-unread' || (s.route === 'unlisted-first-by-one' && name === 'b')) throw new Error('rate limited');
+    return s.route.endsWith('-not-first') ? other : TXID;
   };
+  // Two nodes with one chain behind them. For one scene the second lies about the time of a block.
+  const second = s.bnb === 'contradicted' ? { ...chain.bnb, getBlock: async (a: { blockTag?: string }) => { const b = await (chain.bnb.getBlock as (a: unknown) => Promise<{ timestamp: bigint }>)(a); return a.blockTag ? b : { ...b, timestamp: b.timestamp + 7200n }; } } : { ...chain.bnb };
   const session = createReceiptSession({
     link: encodeReceiptLink(ORIGIN, { terms: t, depositAddress: DEPOSIT, zcashTxid: TXID }, DEPLOYMENT),
     deployment: DEPLOYMENT,
-    ports: { simulated: o.simulated ?? false, route, bnb: chain.bnb, zcash: [zcash('a'), zcash('b')], clock, page: fakePage().page },
+    ports: { simulated: o.simulated ?? false, route, bnb: chain.bnb, bnbNodes: [{ operator: 'node one', read: chain.bnb }, { operator: 'node two', read: second as unknown as typeof chain.bnb }], zcash: [zcash('a'), zcash('b')], clock, page: fakePage().page },
   });
   await session.check();
   const snapshot = session.getSnapshot();

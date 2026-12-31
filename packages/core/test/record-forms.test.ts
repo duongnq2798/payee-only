@@ -4,7 +4,7 @@
 // Everything here is SIMULATED (./review/harness.ts): fake sources with synthetic data, no network.
 import { describe, expect, it } from 'vitest';
 import type { StatusResponse } from '../src/route.js';
-import { ROUTE_LISTS_NO_ZCASH_TX, type VerifyResult } from '../src/verify.js';
+import { NO_SIGNATURE, ROUTE_LISTS_NO_ZCASH_TX, type VerifyResult } from './two-nodes.js';
 import { blockchairSource, zecblockSource, type ZcashSource, type ZcashTxInfo } from '../src/zcash/sources.js';
 import { DEPOSIT, REFUND, TXID } from './helpers.js';
 import { DEST, OTHER, OTHER_T, QUOTED, SETTLED_CODES, line, routeRec, run, sources, st, terms, zinfo, type Over, type RouteOver } from './review/harness.js';
@@ -15,7 +15,7 @@ const PAID = 'PAID_ON_TIME_SHIELDED [terms:pass route:pass zcash-a:pass zcash-b:
 const SECOND = '5e'.repeat(32);
 
 interface Src { tx?: ZcashTxInfo | null | Error; /** Other transactions the source knows. */ knows?: ZcashTxInfo[]; /** Ids for which it gives no answer. */ mute?: string[]; first?: string | null | Error }
-/** A source that knows its transactions by their ids and, when `first` is given, says which one paid the address first. */
+/** A source that knows its transactions by their ids and, when `first` is given, says which one completed the quoted amount. */
 function src(name: string, o: Src = {}): ZcashSource {
   const tx = o.tx === undefined ? zinfo() : o.tx;
   return {
@@ -29,8 +29,8 @@ function src(name: string, o: Src = {}): ZcashSource {
     },
     ...('first' in o
       ? {
-          firstPaymentTo: async (address: string) => {
-            expect(address).toBe(DEPOSIT);
+          coveringPaymentTo: async (address: string, amountZat: bigint) => {
+            expect([address, amountZat]).toEqual([DEPOSIT, QUOTED]);
             if (o.first instanceof Error) throw o.first;
             return o.first as string | null;
           },
@@ -42,42 +42,28 @@ const emptyOrigin = (o: RouteOver = {}): StatusResponse => routeRec({ origin: []
 const two = (tx?: ZcashTxInfo | null | Error, first: string | null | Error = TXID): ZcashSource[] => [src('source-a', { tx, first }), src('source-b', { tx, first })];
 
 describe('A. SUCCESS and an origin list without an entry', () => {
-  it('is tied by the deposit address and the exact amount, and the check says so', async () => {
+  it('is tied by the payment that completed the quoted amount at the deposit address, and the check says so', async () => {
     const r = await run(sources({ route: emptyOrigin(), zcash: two() }));
     expect(line(r)).toBe(PAID);
     expect(actual(r, 'route')).toContain(ROUTE_LISTS_NO_ZCASH_TX);
-    expect(actual(r, 'route')).toMatch(/one-time deposit address and the exact amount/);
+    expect(actual(r, 'route')).toMatch(/one-time deposit address: with it the payments to that address first reached the quoted 1500000 zatoshi/);
     expect(r.verdict.reason).toBeNull();
     expect(r.checks.find((c) => c.id === 'route')!.expected).toMatch(/when that list is empty/);
   });
   it('a listed id is taken as before: nobody is asked about the address, and the text is unchanged', async () => {
     const zcash = two();
-    for (const z of zcash) z.firstPaymentTo = async () => Promise.reject(new Error('must not be asked'));
+    for (const z of zcash) z.coveringPaymentTo = async () => Promise.reject(new Error('must not be asked'));
     const r = await run(sources({ route: routeRec({ depositedAmount: '1' }), zcash }));
     expect(line(r)).toBe(PAID);
-    expect(actual(r, 'route')).toBe('status SUCCESS');
+    expect(actual(r, 'route')).toBe(`status SUCCESS${NO_SIGNATURE}`);
   });
-  it('what the transaction pays is the sum of its outputs to the address, compared exactly', async () => {
-    const more = zinfo({ outputs: [{ address: DEPOSIT, valueZat: QUOTED }, { address: DEPOSIT, valueZat: 7n }, { address: OTHER_T, valueZat: 9n }] });
-    expect(line(await run(sources({ route: emptyOrigin({ depositedAmount: (QUOTED + 7n).toString() }), zcash: two(more) })))).toBe(PAID);
-    const r = await run(sources({ route: emptyOrigin(), zcash: two(more) }));
-    expect([r.verdict.code, st(r, 'route')]).toEqual(['NOT_VERIFIABLE', 'fail']);
+  // Changed on 2026-12-31: the amount that the record names as deposited is no longer compared. It is written by the same
+  // party as the rest of the record, and a stranger's dust, or a second payment, can stand in it.
+  it.each([QUOTED - 1n, QUOTED + 1n, 2n * QUOTED, 1n, undefined, null, '', '0', '-1500000', '1.5e6', 1_500_000, {}, '9'.repeat(400)])('the deposited amount of the record decides nothing (case %#)', async (amount) => {
+    const r = await run(sources({ route: emptyOrigin({ depositedAmount: typeof amount === 'bigint' ? amount.toString() : amount }), zcash: two() }));
+    expect(line(r)).toBe(PAID);
+    expect(actual(r, 'route').length).toBeLessThan(400);
   });
-
-  it.each([QUOTED - 1n, QUOTED + 1n, 2n * QUOTED, 1n])('another deposited amount fails: %s', async (amount) => {
-    const r = await run(sources({ route: emptyOrigin({ depositedAmount: amount.toString() }), zcash: two() }));
-    expect([r.verdict.code, st(r, 'route')]).toEqual(['NOT_VERIFIABLE', 'fail']);
-    expect(r.verdict.reason).toBe(`route record does not match the terms or the deposit address: ${ROUTE_LISTS_NO_ZCASH_TX}, and it names ${amount} zatoshi as deposited, while this transaction pays the deposit address ${QUOTED}`);
-  });
-  it.each([undefined, null, '', '0', '-1500000', '1500000.0', '01500000', ' 1500000', '1.5e6', '0x16e360', 1_500_000, 1_500_000n, ['1500000'], {}, '2100000000000001', '9'.repeat(400)])(
-    'a deposited amount that is missing or cannot be read contradicts nothing and passes nothing (case %#)',
-    async (depositedAmount) => {
-      const r = await run(sources({ route: emptyOrigin({ depositedAmount }), zcash: two() }));
-      expect([r.verdict.code, st(r, 'route')]).toEqual(['NOT_VERIFIABLE', 'unavailable']);
-      expect(r.verdict.reason).toMatch(/^route record not tied to this transaction: .*names no deposited amount that can be read/);
-      expect(actual(r, 'route').length).toBeLessThan(400);
-    },
-  );
   it('a list with entries but without this transaction still fails, whatever the amount says; so does a list that is not there', async () => {
     const other = await run(sources({ route: emptyOrigin({ origin: ['ee'.repeat(32)] }), zcash: two() }));
     expect([other.verdict.code, st(other, 'route')]).toEqual(['NOT_VERIFIABLE', 'fail']);
@@ -128,18 +114,18 @@ describe('A. SUCCESS and an origin list without an entry', () => {
     expect((await run(s)).verdict.code).toBe('PAID_FROM_TRANSPARENT');
     const taken = await run(s, { zcashTxid: SECOND });
     expect([taken.verdict.code, st(taken, 'route')]).toEqual(['NOT_VERIFIABLE', 'fail']);
-    expect(taken.verdict.reason).toMatch(/source-a and source-b names? another transaction as the first payment to the deposit address$/);
-    // Nobody can say which one was first: that is no contradiction, and it passes nothing.
+    expect(taken.verdict.reason).toMatch(/source-a and source-b names? another transaction as the one that completed the quoted amount at the deposit address$/);
+    // Nobody can say which one it was: that is no contradiction, and it passes nothing.
     const mute = [src('source-a', { tx: first, knows: [second] }), src('source-b', { tx: first, knows: [second], first: new Error('rate limited') })];
     const unknown = await run(sources({ route: emptyOrigin(), zcash: mute }), { zcashTxid: SECOND });
     expect([unknown.verdict.code, st(unknown, 'route')]).toEqual(['NOT_VERIFIABLE', 'unavailable']);
-    expect(unknown.verdict.reason).toMatch(/no Zcash source could say which transaction paid the deposit address first \(source-b: rate limited\)$/);
+    expect(unknown.verdict.reason).toMatch(/no Zcash source could say which transaction completed the quoted amount at the deposit address \(source-b: rate limited\)$/);
   });
-  it.each([null, 'not an id', 'A1'.repeat(32), 7 as never, {} as never])('an answer about the first payment that names no id is no answer: %j', async (first) => {
+  it.each([null, 'not an id', 'A1'.repeat(32), 7 as never, {} as never])('an answer about the payment that names no id is no answer: %j', async (first) => {
     const r = await run(sources({ route: emptyOrigin(), zcash: two(undefined, first) }));
     expect([r.verdict.code, st(r, 'route')]).toEqual(['NOT_VERIFIABLE', 'unavailable']);
   });
-  it('one source that names another first payment outweighs one that names this', async () => {
+  it('one source that names another payment outweighs one that names this', async () => {
     const r = await run(sources({ route: emptyOrigin(), zcash: [src('source-a', { first: TXID }), src('source-b', { first: SECOND })] }));
     expect(st(r, 'route')).toBe('fail');
   });
@@ -150,7 +136,7 @@ describe('A. SUCCESS and an origin list without an entry', () => {
     ['no source knows the transaction', two(null), 'pending', /not confirmed by any source/],
     ['it waits for a block', two(zinfo({ height: null, blockTime: null })), 'pending', /not confirmed by any source/],
     ['one of two does not know it', [src('source-a', { first: TXID }), src('source-b', { tx: null })], 'pending', /^only source-a confirms/],
-    ['it pays somebody else', two(zinfo({ outputs: [{ address: OTHER_T, valueZat: QUOTED }] })), 'fail', /pays the deposit address 0$/],
+    ['it pays somebody else, whatever the sources say about the address', two(zinfo({ outputs: [{ address: OTHER_T, valueZat: QUOTED }] })), 'pass', /does not pay the deposit address the quoted amount$/],
   ];
   it.each(CASES)('%s', async (_, zcash, status, reason) => {
     const r = await run(sources({ route: emptyOrigin(), zcash }));
@@ -161,16 +147,16 @@ describe('A. SUCCESS and an origin list without an entry', () => {
     const r = await run(sources({ route: emptyOrigin(), zcash: [src('source-a', { first: TXID }), src('source-b', { tx: down })] }));
     expect(r.verdict.code).toBe('PAID_ON_TIME_SHIELDED_ONE_SOURCE');
   });
-  it('one source alone says which payment was first: never the verdict of two sources, and every text names that source', async () => {
+  it('one source alone says which payment completed the amount: never the verdict of two sources, and every text names that source', async () => {
     // The payment came from transparent funds. A later one from shielded funds pays the same, and source-a names it falsely.
     const zcash = [src('source-a', { first: TXID }), src('source-b')];
     for (const zs of [zcash, [src('source-a'), src('source-b', { first: TXID })], [src('source-a', { first: TXID }), src('source-b', { first: new Error('rate limited') })]]) {
-      const by = zs.find((z) => z.firstPaymentTo)!.name;
+      const by = zs.find((z) => z.coveringPaymentTo)!.name;
       const r = await run(sources({ route: emptyOrigin(), zcash: zs }));
       expect(line(r)).toBe('PAID_ON_TIME_SHIELDED_ONE_SOURCE [terms:pass route:pass zcash-a:pass zcash-b:unavailable bnb-transfer:pass settlement:pass] {SINGLE_ZCASH_SOURCE}');
-      const said = `that this transaction was the first payment to the deposit address is said by ${by} alone`;
+      const said = `that this transaction completed the quoted amount at the deposit address is said by ${by} alone`;
       expect(actual(r, 'zcash-b')).toContain(`the same as source-a; ${said}`);
-      expect(r.trust.statement).toMatch(new RegExp(`come from source-a and source-b, .* That this transaction was the first payment to the deposit address is said by ${by} alone\\.$`));
+      expect(r.trust.statement).toMatch(new RegExp(`come from source-a and source-b, .* That this transaction completed the quoted amount at the deposit address is said by ${by} alone\\. `));
       expect(r.trust.zcashTxMapping).toEqual(['source-a', 'source-b']);
     }
     // The other verdicts keep their code and carry the flag.
@@ -181,10 +167,10 @@ describe('A. SUCCESS and an origin list without an entry', () => {
   it('two sources that name it: nobody is said to be alone', async () => {
     const r = await run(sources({ route: emptyOrigin(), zcash: two() }));
     expect([r.verdict.code, r.verdict.flags]).toEqual(['PAID_ON_TIME_SHIELDED', []]);
-    expect(actual(r, 'route')).toMatch(/is the first payment to it \(source-a and source-b\)$/);
-    expect(JSON.stringify(r.checks) + r.trust.statement).not.toMatch(/alone/);
-    expect(r.checks.find((c) => c.id === 'zcash-b')!.expected).toMatch(/names it as the first payment to the deposit address$/);
-    expect((await run(sources())).checks.find((c) => c.id === 'zcash-b')!.expected).not.toMatch(/first payment/);
+    expect(actual(r, 'route')).toMatch(/\(source-a and source-b\); the quote in the record carries no signature of the route$/);
+    expect(JSON.stringify(r.checks) + r.trust.statement.replace('is said by the route alone', '')).not.toMatch(/alone/);
+    expect(r.checks.find((c) => c.id === 'zcash-b')!.expected).toMatch(/says that the payments to the deposit address first reached the quoted amount with it$/);
+    expect((await run(sources())).checks.find((c) => c.id === 'zcash-b')!.expected).not.toMatch(/first reached/);
   });
   it('a deposit below the quoted amount still fails', async () => {
     const less = zinfo({ outputs: [{ address: DEPOSIT, valueZat: QUOTED - 5n }] });
@@ -193,14 +179,15 @@ describe('A. SUCCESS and an origin list without an entry', () => {
   });
 });
 
-describe('ZecBlock names the first payment to an address', () => {
+describe('ZecBlock knows the first payment to an address', () => {
   const body = (over: object = {}, meta: object = {}): unknown => ({ data: { address: DEPOSIT, firstFunding: { txid: TXID }, ...over }, meta: { network: 'mainnet', ...meta } });
   const ask = (json: unknown, status = 200): Promise<string | null> => {
     const s = zecblockSource((async (url: string) => {
       expect(url).toBe(`https://api.zecblock.com/v1/addresses/${DEPOSIT}`);
       return new Response(JSON.stringify(json), { status });
     }) as unknown as typeof fetch);
-    return s.firstPaymentTo!(DEPOSIT);
+    s.getTx = async () => zinfo(); // what it pays is read with the other call
+    return s.coveringPaymentTo!(DEPOSIT, QUOTED);
   };
   it('reads the id, and null when there is no payment', async () => {
     expect(await ask(body())).toBe(TXID);
@@ -211,11 +198,11 @@ describe('ZecBlock names the first payment to an address', () => {
     await expect(ask(json)).rejects.toThrow(/^zecblock: /);
   });
   it('asks nothing about a text that is no address', async () => {
-    await expect(zecblockSource((async () => { throw new Error('asked'); }) as never).firstPaymentTo!('t1x')).rejects.toThrow('not a mainnet transparent address');
+    await expect(zecblockSource((async () => { throw new Error('asked'); }) as never).coveringPaymentTo!('t1x', QUOTED)).rejects.toThrow('not a mainnet transparent address');
   });
 });
 
-describe('Blockchair names the first payment to an address', () => {
+describe('Blockchair names the payment that completed the amount at an address', () => {
   // The form of the live answer of 2026-12-24: newest first, one entry for each transaction, with what it changed.
   const at = (block_id: number, hash: string, balance_change: number): object => ({ block_id, hash, time: '2026-12-24 01:02:03', balance_change });
   const SPEND = 'c4'.repeat(32);
@@ -229,9 +216,9 @@ describe('Blockchair names the first payment to an address', () => {
       expect(url).toBe(`https://api.blockchair.com/zcash/dashboards/address/${DEPOSIT}?transaction_details=true&limit=100,0`);
       return new Response(JSON.stringify(json), { status });
     }) as unknown as typeof fetch);
-    return s.firstPaymentTo!(DEPOSIT);
+    return s.coveringPaymentTo!(DEPOSIT, QUOTED);
   };
-  it('takes the payment in the lowest block, whatever the order of the list', async () => {
+  it('takes the earliest payment that reaches it, whatever the order of the list', async () => {
     expect(await ask(body())).toBe(TXID);
     expect(await ask(body([...usual].reverse()))).toBe(TXID);
     expect(await ask(body([at(3_700_009, SECOND, 5), ...usual]))).toBe(TXID);
@@ -244,10 +231,11 @@ describe('Blockchair names the first payment to an address', () => {
     expect(await ask({}, 404)).toBeNull();
     expect(await ask({ data: null, context: { code: 200 } })).toBeNull();
   });
-  it('does not guess: two payments in one block, a list that is cut, a lowest block without a payment', async () => {
-    await expect(ask(body([at(3_700_000, SECOND, 1_500_000), at(3_700_000, TXID, 1_500_000)]))).rejects.toThrow('blockchair: several payments in the first block, and their order is not known');
+  it('does not guess: two payments in one block, a list that is cut', async () => {
+    expect(await ask(body([at(3_700_000, SECOND, 1_500_000), at(3_700_000, TXID, 1_500_000)]))).toBeNull();
     await expect(ask(body(usual, { count: 101 }))).rejects.toThrow('blockchair: the answer lists 2 of the 101 transactions of the address');
-    await expect(ask(body([at(3_699_000, SPEND, -1), ...usual]))).rejects.toThrow(/^blockchair: /);
+    // money that left the address in an earlier block is no payment to it
+    expect(await ask(body([at(3_699_000, SPEND, -1), ...usual]))).toBe(TXID);
   });
   it.each([
     {}, body(usual, { code: 402 }), body(usual, { code: undefined }), body(usual, { address: REFUND, count: 2 }), body(usual, { count: '2' }), body(usual, { count: undefined }), body({}, { count: 0 }), body([7]),
@@ -256,7 +244,7 @@ describe('Blockchair names the first payment to an address', () => {
     await expect(ask(json)).rejects.toThrow(/^blockchair: /);
   });
   it('asks nothing about a text that is no address', async () => {
-    await expect(blockchairSource((async () => { throw new Error('asked'); }) as never).firstPaymentTo!('t1x')).rejects.toThrow('not a mainnet transparent address');
+    await expect(blockchairSource((async () => { throw new Error('asked'); }) as never).coveringPaymentTo!('t1x', QUOTED)).rejects.toThrow('not a mainnet transparent address');
   });
 });
 
@@ -298,7 +286,7 @@ describe('B. the refund of a surplus among the destination hashes', () => {
   });
   it('together with an empty origin list', async () => {
     const zcash = know();
-    for (const z of zcash) z.firstPaymentTo = async () => TXID;
+    for (const z of zcash) z.coveringPaymentTo = async () => TXID;
     expect(line(await play({ origin: [], depositedAmount: QUOTED.toString() }, zcash))).toBe(PAID);
   });
   it('the settlement is still compared with the delivery', async () => {

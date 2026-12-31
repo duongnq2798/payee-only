@@ -2,7 +2,8 @@
 
 Terms, links, invoice addresses, route client, Zcash readers, BNB Chain readers and receipt verification
 (docs/SPEC.md, sections 2 to 7). Entry `.` is browser-safe (no Node built-ins, checked by `pnpm check:browser`);
-`./node` adds `lightwalletdSource` (gRPC).
+`./node` adds `lightwalletdSource` (gRPC). `./zcash-block` proves from a raw block that a transaction stands in it; it is
+browser-safe as well, and a page loads it only when it imports it.
 
 Commands: `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm check:browser`.
 No answer of the route API is kept in the repository (SPEC section 8). `test/fixtures/route-quote-synthetic.json` and
@@ -12,13 +13,16 @@ synthetic quote and stores nothing: `LIVE=1 pnpm exec vitest run test/live.test.
 
 `LIVE=1 pnpm test` adds read-only network checks (a dry route quote and its key set, `eth_call` and `eth_getBlockReceipts` on the public
 BNB Chain RPC, ZecBlock, the ChainSafe proxy, lightwalletd). The Blockchair check also needs `LIVE_BLOCKCHAIR=1`.
+After a build, `node scripts/probe-quote-signature.mjs` asks the route for one dry quote and exits with 0 when a pinned key
+still signs it.
 
 Factory and vault implementation addresses always come from the caller (the pinned deployment file
 `contracts/deployments/56.json`), never from a link. The link decoders and the quote functions require them.
 The tests read `predicted.json`, which holds the same addresses.
 
 If your code was written against the previous version, read "Migration from the previous version" at the end first;
-its part "Round 3" lists what SPEC draft 4 changed, and its part "Round 3b" what SPEC draft 5 changed.
+its part "Round 3" lists what SPEC draft 4 changed, its part "Round 3b" what SPEC draft 5 changed, and its part "Round 5"
+what SPEC draft 8 changed.
 
 ## Public API
 
@@ -88,9 +92,30 @@ The rules are in SPEC section 7.1.
   - times: `now` is in milliseconds (below 10^12 is refused with `RouteError`); `now` is before `terms.expiry`
     (`EXPIRED`); the request deadline is a strict ISO 8601 date-time with a zone
     (`YYYY-MM-DDTHH:MM:SS[.fff]Z` or with `+hh:mm`), lies after `now` and not after the expiry (`DEADLINE`); the quote's
-    own deadline has the same form and lies after `now` (`QUOTE_DEADLINE`). The function does not read the clock.
+    own deadline has the same form and lies after `now` (`QUOTE_DEADLINE`). A real quote must carry the time at which it
+    was made, `timestamp`, in the same form (`TIMESTAMP`); a dry one may go without. The function does not compare that
+    time with `now`, and it does not read the clock.
+  It does not look at the signature of the route: that takes `checkQuoteSignature`, which is asynchronous.
 - `amountInFormatted` is produced here by `formatZatoshi(amountInZat)`. The route's own string must equal it exactly;
   it is never passed on to the wallet.
+- `checkQuoteSignature(answer, keys = ROUTE_QUOTE_KEYS)` -> `Promise<QuoteSignature>`: whether the route signed an answer to
+  a quote request, or the `quoteResponse` of a status record (Ed25519). `valid`: one of the keys signed it; `invalid`: none
+  did; `missing`: there is no signature; `malformed`: it cannot be read as a signed answer; `unsupported`: this platform has
+  no Ed25519 (Chrome has it from version 137 on), so nothing is known. It never throws for an answer; an empty list of keys
+  or a key that cannot be used throws `RouteError` (`BAD_INPUT`). It finds a change made on the way, above all another
+  deposit address. **`valid` does not mean:**
+  - that the route is honest: whoever holds the key signs any deposit address;
+  - that the fields outside the signature are untouched. Not signed are `depositMode`, `appFees`, `confidentiality`,
+    `correlationId`, an optional field that is empty, in a real quote the `deadline` of the request, and in a dry one
+    everything about a deposit: a signed dry quote stays `valid` with any deposit address put in;
+  - that it answers this request: an older or another signed answer is `valid` too.
+
+  So call it beside `validateQuoteResponse` and `compareRouteRecord`, never in their place, and let only `valid` lead a real
+  quote to a wallet. `quoteMessage(answer)` gives the bytes that are signed, or null, for a simulated route with its own key.
+- `compareRouteRecord(record, { depositAddress, recipient, amount, refundTo? })` -> `'fits' | 'differs' | 'silent'`: whether a
+  status record is about this payment. `recipient` is the invoice address, compared without case; `amount` is the amount of
+  the terms; `refundTo` is compared only when it is given. `differs`: one of them is another or is left out, or the quote in
+  the record is a dry one. `silent`: the record carries no quote, so nothing in it is known to belong to this payment.
 - `parseStatusResponse(json)`: checks that the answer is an object with a known state. A `swapDetails` that is
   present, not null and not an object (a text, a number, a truth value, a list) is a problem of the record: the function
   throws `RouteError` (`BAD_RESPONSE`, "swapDetails of the status record is a number, not an object: ..."), naming the
@@ -107,27 +132,41 @@ The rules are in SPEC section 7.1.
   `positions` are their places in the list. Every entry is accounted for: `hashes.length + problems.length` is the
   length of the list. A caller that finds `problems` must not state anything from that list.
 - `RouteError`, `QuoteValidationError`, types `BuildQuoteInput`, `QuoteContext`, `QuoteRequest`, `QuoteResponse`,
-  `StatusResponse`, `QuoteProblem`, `ValidatedQuote`, `RouteState`, `RouteHashes`, `RouteHashListName`, `TxDetails`.
+  `StatusResponse`, `QuoteProblem`, `ValidatedQuote`, `QuoteSignature`, `RouteAttempt`, `RouteState`, `RouteHashes`,
+  `RouteHashListName`, `TxDetails`.
 
-### Zcash (`zcash/address`, `zcash/tx`, `zcash/sources`)
+### Zcash (`zcash/address`, `zcash/message`, `zcash/tx`, `zcash/sources`)
 - `isMainnetTransparentAddress`, `scriptToAddress`, `addressToScript` (t1 and t3).
-- `parseTransparentPrefix(rawHex)`: header and transparent bundle of v4, v5 and v6 transactions. Compact sizes must use
-  the shortest form and an output value is at most 21,000,000 ZEC. It never reads shielded bundles.
-- `shieldedTailProblem(rawHex)`: null, or why the bytes behind the transparent part cannot be a whole transaction. A
-  version 5 transaction must end exactly where its own Sapling and Orchard counts say; a version 5 or 6 transaction may
-  not end right behind its transparent part. Nothing shielded is decoded: only lengths are walked.
-- `computeV4Txid(rawHex)`: the id of a version 4 transaction (double SHA-256 of all its bytes). Throws for v5 and v6,
-  whose id cannot be computed from the transparent part.
-- `ZcashSource { name, operator?, label?, getTx(txid), url?(txid), firstPaymentTo?(address), isFirstPaymentTo?(address, txid) }`, `ZcashTxInfo { txid, version, height, blockTime,
-  transparentInputs, outputs, idCheckedFromBytes? }`.
+- `zcashMessageSigner(message, signature)`: the t1 address whose key signed a message, or null; `zcashMessageHash(message)`.
+- `parseTx(rawHex)` -> `ZcashTx { version, versionGroupId, txid, transparentInputs, outputs, coinbaseHeight }`: one whole
+  transaction of version 4, 5, 6 or 7. `txid` is recomputed from the bytes: double SHA-256 for version 4, ZIP 244 for 5,
+  ZIP 229 for 6, ZIP 248 for 7. Bytes that are cut off or go on behind the end throw `TruncatedTx`; another version, or an
+  unknown version group or bundle, throws `UnsupportedTxVersion`. Compact sizes must use the shortest form and an output
+  value is at most 21,000,000 ZEC. A coinbase counts as one transparent input. The post-quantum inputs of version 7 count as
+  transparent inputs; its post-quantum outputs have no t-address and are not listed. `coinbaseHeight` is the block height in
+  a coinbase of version 5 or later, otherwise null. The id commits to every input, output and amount; from version 5 on it
+  does not commit to proofs, signatures and input scripts, and from version 6 on not to the anchors either. None of these is
+  checked.
+- `parseTransparentPrefix(rawHex)`: the header and the transparent bundle only, for versions 4 to 6. It gives no id and says
+  nothing about the bytes behind them.
+- `ZcashSource { name, operator?, label?, getTx(txid), url?(txid), coveringPaymentTo?(address, amountZat) }`,
+  `ZcashTxInfo { txid, version, height, blockTime, transparentInputs, outputs, blockHash?, idCheckedFromBytes? }`.
+  - `coveringPaymentTo`: the id of the transaction in a block with which the payments to a transparent address first reached
+    `amountZat` in total. Payments that are too small and payments that come later do not change the answer. Null is no
+    answer: the total is not reached, or two payments of one block could each be it. It throws when the list of the address
+    cannot be read.
+  - `blockHash`: the hash of the block, when the source names one (ZecBlock and the ChainSafe proxy do). It is there for the
+    block proof below; no verdict rests on it.
+  - `idCheckedFromBytes`: true when the source had the bytes and their recomputed id is the one asked for.
 - `zecblockSource(fetch?)`: ZecBlock (`api.zecblock.com`). Parses the returned bytes locally, checks the id, the
   network, the main-chain flag, and that the service's own decoding agrees with the bytes: version, number of inputs,
-  every output in value, address and script, and `decoded.hex` equal to the bytes. It also has `firstPaymentTo(address)`:
-  the id of the first transaction that paid a transparent address, null when it knows of none.
-- `blockchairSource(fetch?)`: Blockchair. Every field is range-checked and the returned hash must be the requested id.
+  every output in value, address and script, and `decoded.hex` equal to the bytes. The service names the first payment to
+  an address only, so its `coveringPaymentTo` answers only when that one alone reaches the amount.
+- `blockchairSource(fetch?)`: Blockchair. It hands over fields, not bytes, so the id is not recomputed. Every field is
+  range-checked and the returned hash must be the requested id.
   The answer must list its inputs, as many as `input_count` says; `output_count`, when present, equals the outputs
-  listed; an output that names another transaction is refused. It also has `firstPaymentTo(address)`, which gives no
-  answer when the list of the address is cut or when two payments are in its first block. An answer is read only when
+  listed; an output that names another transaction is refused. Its `coveringPaymentTo` throws when the answer does not list
+  every transaction of the address (it lists up to 100). An answer is read only when
   it carries the service's own status code 200 (`context.code`): another code, no code or no `context` object is a source error, also with empty
   data, and never "unknown transaction". A coinbase transaction counts as one transparent input: an answer with
   `is_coinbase: true`, an `input_count` of 0 or 1 and an empty `inputs` list is accepted in both forms (the live
@@ -135,26 +174,49 @@ The rules are in SPEC section 7.1.
   inputs, the count must equal the number of inputs listed. An `is_coinbase` that is neither true, false nor null is
   refused.
 - `chainsafeLightwalletdSource(fetch?, baseUrl?)`: lightwalletd through a gRPC-web proxy hosted by ChainSafe:
-  `GetTransaction`, then `GetBlock` for the time of the block at the reported height. When `GetBlock` fails or answers
-  for another height, `blockTime` stays null. An answer whose content type does not start with `application/grpc-web`
-  is refused. `isFirstPaymentTo(address, txid)` reads `GetTaddressTxids` up to the block of the transaction and compares
-  bytes, because that list carries no ids; it throws when the list does not decide it. Its operator label is `zec.rocks`, because the proxy appears to forward there: it does not count as a
-  second source next to the Node lightwalletd source.
+  `GetTransaction`, then `GetBlock` for the time and the hash of the block at the reported height. When `GetBlock` fails or
+  answers for another height, `blockTime` stays null. An answer whose content type does not start with `application/grpc-web`
+  is refused. `coveringPaymentTo` reads `GetTaddressTxids` and computes the ids from the bytes, because that list carries
+  none; it throws when more than 100 transactions come before the answer. Its operator label is `zec.rocks`, because the
+  proxy appears to forward there: it does not count as a second source next to the Node lightwalletd source.
 - `browserZcashSources(fetch?)`: `[zecblock, blockchair, chainsafe-lightwalletd]`, the list to hand to `verifyReceipt`
   in a browser. They put a question once more, after a second, when the connection failed or the server answered 500,
   502, 503 or 504 within five seconds; never after 429, 430 or a time limit.
-- `txInfoFromRaw({ source, txid, rawHex, height, blockTime })`: builds a `ZcashTxInfo` from bytes; for v4 it recomputes
-  the id and throws `SourceError` on a mismatch; bytes that fail `shieldedTailProblem` are refused.
+- `payerZcashSources(fetch?)`: the same three services for the page of a payer, which asks whether and when its own
+  transaction is seen. They leave out the whole reader, so the page is smaller: from bytes they read versions 4 to 6
+  only, and the id is recomputed for version 4 only (`idCheckedFromBytes` says so). **No receipt may rest on them.**
+- `txInfoFromRaw({ source, txid, rawHex, height, blockTime })`: builds a `ZcashTxInfo` from bytes. It recomputes the id and
+  throws `SourceError` when the bytes are not one whole transaction or have another id.
   `txInfoProblem(info, txid)`: why an answer cannot be used, or null; an output address must be null or a valid mainnet
-  t1/t3 address. `sameTxFacts(a, b)`: whether two answers report the same height, number of transparent inputs and
-  outputs, compared pair by pair.
-- `@zecpay/core/node`: `lightwalletdSource({ host?, timeoutMs?, client? })` (Node only, gRPC). For a v4 transaction the
-  id is recomputed from the bytes the server returned. A block answer that names its height must name the height asked.
-  It has `isFirstPaymentTo` as well.
+  t1/t3 address, `blockHash` 64 lowercase hexadecimal digits when present, and a transaction below version 5 cannot be in a
+  block at or above height 3,543,405 (NU7). `sameTxFacts(a, b)`: whether two answers report the same height, number of
+  transparent inputs and outputs, compared pair by pair.
+- `@zecpay/core/node`: `lightwalletdSource({ host?, timeoutMs?, client? })` (Node only, gRPC). The id is recomputed from the
+  bytes the server returned. When a block answer names another height than the one asked, `blockTime` stays null.
+  It has `coveringPaymentTo` as well.
+
+### Block proof (`@zecpay/core/zcash-block`)
+Whether a transaction stands in a block, computed from the raw block. `verifyReceipt` does not use it.
+- `proveInBlock(rawBlock, txid, named?, leastWork?)` -> `BlockProof`, from bytes the caller has. It never throws.
+- `proveMined({ txid, height, named?, fetch? })` -> `Promise<BlockProof>`: reads the raw block at that height from Blockchair
+  (`BLOCKCHAIR_ZCASH_RAW_BLOCK_URL`) and proves the same; a block of another height is `refused`. It never throws.
+- `BlockProof.state`: `proven`, with `BlockFacts { hash, height, time, work, txCount, position, tx }`; `refused`: the bytes do
+  not show it; `unread`: no block came. The last two carry a `reason`.
+- Checked: the ids of all transactions, the merkle root over them (a block that repeats transactions is refused), the hash of
+  the header against its target, the least work (`LEAST_BLOCK_WORK`, 2^38 hashes), the Equihash(200,9) solution
+  (`equihashHolds(header, solution)`), and the height in the coinbase.
+- Not checked: signatures and proofs, whether the difficulty is the right one for that height, and whether the block is in the
+  main chain. For the last, pass the hashes that other sources give the block as `named`, a list of
+  `NamedBlockHash { source, hash }` (`blockHash` of their answers): `sameHash` and `otherHash` of a proven result name the
+  sources that agree and those that do not. What follows from an entry in `otherHash` is for the caller to decide.
 
 ### BNB Chain (`bnb`)
 All functions take a `BnbReader` (a viem public client, or any object with the same methods). `BnbReader` now includes
 `getChainId`.
+- `BnbNode { operator, read }`: a node of BNB Chain, by who runs it; `read` is a `BnbReader`. `verifyReceipt` takes a list of
+  them. `BNB_NODES` lists public nodes that a browser can ask, as `{ operator, urls }`: `bnbchain.org`, `pocket.network`,
+  `publicnode.com`, `blockmachine.io`. `bnbTransport(urls)` is the viem transport for the addresses of one operator: each in
+  turn with a limit of 6 seconds, all of them once more after a second, and no long wait for a node that is busy.
 - `chainIdProblem(client)`: null when the reader reports chain id 56, otherwise the reason. Never throws.
 - `readSettlementRecord(client, { factory, terms })` -> `SettlementRecord { totalPaid, firstSettledBlock,
   lastSettledBlock, settlements, pending, pendingNote }`. Two `eth_call`s on the pinned factory: `invoices(invoiceId)`
@@ -175,12 +237,13 @@ All functions take a `BnbReader` (a viem public client, or any object with the s
   `unavailable`. `Settlement.txHash` is null when the log's transaction hash is not `0x` + 64 lowercase hex;
   `Settlement.logIndex` and `Settlement.transactionIndex` are the positions of the log in its block (null when the log
   does not state a usable one). It never throws.
-- `readDestinationTx(client, { txHash, token, invoiceAddress })` -> `not-found`, `reverted` or `success` with the amount
-  moved to the invoice address, the block, its time, and where in the block the value arrived: `logIndex` (the last
-  Transfer log of the token that moves a value above zero to the invoice address; null when a log carries no usable
-  index, and for native BNB) and `transactionIndex` (as the receipt states it, or null). Throws when the receipt
-  returned is not the receipt of the hash asked for, and when the block returned is not the block asked for (the block
-  answer must carry `number` equal to the receipt's block number).
+- `readDestinationTx(client, { txHash, token, invoiceAddress, finalBlock? })` -> `not-found`, `not-final`, `reverted` or
+  `success` with the amount moved to the invoice address, the block, its time, and where in the block the value arrived:
+  `logIndex` (the last Transfer log of the token that moves a value above zero to the invoice address; null when a log
+  carries no usable index, and for native BNB) and `transactionIndex` (as the receipt states it, or null). `not-final` is given only with
+  `finalBlock`, for a transaction in a block above it, reverted or not; only its `blockNumber` is stated. Throws when the
+  receipt returned is not the receipt of the hash asked for, and when the block returned is not the block of the receipt
+  (its `number` and its `hash` are compared with those the receipt names).
   `findTransferToInvoice` is the older form of it (null unless value arrived).
 - `invoiceFactoryAbi`, `invoiceSettledEvent`, `INVOICE_SETTLED_TOPIC`, `toContractTerms(terms)`, `SETTLEMENT_STATUS`.
   A test compares these fragments with `contracts/abi/InvoiceFactory.json`.
@@ -189,15 +252,48 @@ All functions take a `BnbReader` (a viem public client, or any object with the s
   traces; the verifier reports that check as unavailable.
 
 ### Receipt verification (`verify`)
-`verifyReceipt({ terms, depositAddress, zcashTxid }, { route, zcash, bnb, factory, vaultImplementation, allowedTokens? })`
-returns `{ checks, verdict, trust, settlement }`. All I/O goes through the injected sources and there is no clock, so
-the same answers give the same result. It throws only when the input terms are invalid; after that, every failure of a
-source becomes an `unavailable` check.
+`verifyReceipt({ terms, depositAddress, zcashTxid }, { route, zcash, bnb, factory, vaultImplementation, allowedTokens?, routeKeys?, wait? })`
+returns `{ checks, verdict, notFinal, trust, settlement }`. All I/O goes through the injected sources and the clock is never
+read, so the same answers give the same result. It does not throw: invalid terms fail the check `terms`, and every failure
+of a source becomes an `unavailable` check.
 
-- `bnb` must be a reader of chain 56. `getChainId` is asked once, before anything else is read from it; with any other
-  answer (or none) nothing is read and both BNB Chain checks are `unavailable`.
+```ts
+import { BNB_NODES, RouteClient, bnbTransport, browserZcashSources, decodeReceiptLink, verifyReceipt } from '@zecpay/core';
+import { createPublicClient } from 'viem';
+import { bsc } from 'viem/chains';
+
+// `link` is a receipt link; `factory` and `vaultImplementation` come from contracts/deployments/56.json.
+const receipt = decodeReceiptLink(link, { factory, vaultImplementation });
+const { verdict, notFinal, trust } = await verifyReceipt(receipt, {
+  factory,
+  vaultImplementation,
+  route: new RouteClient(),
+  zcash: browserZcashSources(),
+  bnb: BNB_NODES.map(({ operator, urls }) => ({ operator, read: createPublicClient({ chain: bsc, transport: bnbTransport(urls) }) })),
+});
+```
+
+- `bnb` is a list of `BnbNode`, in the order they are asked. The answers of the first two operators that can be used are
+  compared fact by fact.
+  - A node is used only when it reports chain id 56 and names its last final block (`getBlock({ blockTag: 'finalized' })`).
+    It is asked that once, before anything else is read from it. Without such a node both BNB Chain checks are `unavailable`.
+  - Two nodes with the same operator, or the same reader twice, count as one node. Operators are compared after trimming and
+    lowercasing.
+  - A node that gives no answer is replaced by the next one of the list. When one node alone stands behind the transfer, the
+    record, or the order inside a block, the verdict stays and `SINGLE_BNB_NODE` is set. A plain `BnbReader` is accepted as
+    `bnb` too: it is one node, so the flag is set.
+  - Answers that contradict each other are never used: the check says so with `BNB_NODES_DIFFER`, and a receipt whose route
+    record says `SUCCESS` is `NOT_VERIFIABLE`.
+  - The finalized height is the lower one of the two last final blocks. The contract record is read at that height, and
+    nothing above it counts: a transfer above it is `pending` and the verdict `IN_PROGRESS`; a settle above it gives
+    `AWAITING_SETTLEMENT`. The text of the check then holds `NOT_FINAL_YET`. Two nodes whose final blocks are more than 400
+    blocks apart are not compared.
+- `notFinal` is true when the verdict waits for nothing but a block that is not final yet. That takes about a second: ask
+  again after a few.
 - `zcash` is a list of sources, asked in order. The same object twice, two sources with the same name, or two sources
   with the same operator count as one source; names and operators are compared after trimming and lowercasing.
+- `routeKeys` replaces `ROUTE_QUOTE_KEYS`, for a simulated route. `wait` replaces the pause before a node is asked again for
+  a block it does not know yet, for tests.
 - `checks`: `terms`, `route`, `zcash-a`, `zcash-b`, `bnb-transfer`, `settlement`, each `pass`, `fail`, `pending` or
   `unavailable` with what was expected, what was seen, and the source.
 - `verdict { code, label, reason, flags }`. Codes, first match wins (SPEC section 7):
@@ -206,18 +302,19 @@ source becomes an `unavailable` check.
 |---|---|
 | `NOT_VERIFIABLE` | A check failed, or a check that the claim needs could not be made. `reason` says which. |
 | `REFUNDED` | The route reports a refund on a record that lists this Zcash transaction among its origin hashes. Without that: `NOT_VERIFIABLE`. |
-| `IN_PROGRESS` | The route is still working, or the destination transaction is not known to the RPC yet. |
+| `IN_PROGRESS` | The route is still working, or a destination transaction is not known to the nodes yet, not final yet, or not accounted for. |
 | `PARTIALLY_PAID` | Less than the amount due reached the invoice address. |
-| `AWAITING_SETTLEMENT` | Enough was delivered to the invoice address, and the contract record shows less than the amount due, or its last settle is older than the last transfer of this receipt. Inside one block: the settle does not come after the transfer, or the order could not be read; `reason` then says which. |
+| `AWAITING_SETTLEMENT` | Enough was delivered to the invoice address, and the contract record shows less than the amount due, or its last settle is older than the last transfer of this receipt. Inside one block: the settle does not come after the transfer, or the order could not be read; `reason` then says which. Also while the settle is in a block that is not final yet; `reason` says so. |
 | `PAID_LATE` | Settled in full, delivered after the expiry. |
 | `PAID_FROM_TRANSPARENT` | Settled in full, on time, funded from a transparent address. |
-| `PAID_ON_TIME_SHIELDED_ONE_SOURCE` | Settled in full, on time, shielded funding seen by one Zcash source; the others did not answer. Also when the route lists no Zcash transaction and one source alone names the first payment to the deposit address. |
+| `PAID_ON_TIME_SHIELDED_ONE_SOURCE` | Settled in full, on time, shielded funding seen by one Zcash source; the others did not answer. Also when the route lists no Zcash transaction, or several, and one source alone says that this one completed the quoted amount at the deposit address. |
 | `PAID_ON_TIME_SHIELDED` | Settled in full, on time, shielded funding seen by two sources that agree. |
 
-- Flags, in this order: `LATE`, `FUNDED_FROM_TRANSPARENT`, `SINGLE_ZCASH_SOURCE`, `OVERPAID`, `HISTORY_INCOMPLETE`.
+- Flags, in this order: `LATE`, `FUNDED_FROM_TRANSPARENT`, `SINGLE_ZCASH_SOURCE`, `SINGLE_BNB_NODE`, `OVERPAID`,
+  `HISTORY_INCOMPLETE`.
   `SINGLE_ZCASH_SOURCE` is set exactly when the Zcash facts in use rest on one independent source. It is counted from
-  the sources that agree, not read off the status of `zcash-b`. When the route lists no Zcash transaction, it is also
-  set when one source alone names the first payment to the deposit address.
+  the sources that agree, not read off the status of `zcash-b`. When the route lists no Zcash transaction, or several, it is
+  also set when one source alone says that this one completed the quoted amount at the deposit address.
 - "Settled" for a receipt means: `totalPaid` of the contract record covers the amount AND `lastSettledBlock` is not
   lower than the block of the last destination transfer of this receipt. An invoice that an earlier payer already
   settled does not make a later payment read as settled before its own funds were moved.
@@ -242,6 +339,9 @@ source becomes an `unavailable` check.
   is named in the check by list, position and kind, never by the value, and the verdict is `NOT_VERIFIABLE` in EVERY
   route state: never `IN_PROGRESS`, `REFUNDED`, `PARTIALLY_PAID` or a paid verdict. Nothing is read from BNB Chain for
   a record that was only partly read.
+  - The signature of the route on the quote in the record is checked with `checkQuoteSignature`. `invalid` makes `route` fail
+    and the verdict `NOT_VERIFIABLE`; so does a new key of the route that this version does not know. Every other result is
+    stated in the text of `route` and changes no verdict.
   - While the `route` check passes, its text says nothing about destination entries (`status SUCCESS`). "A destination
     hash exists" passes on a hash that was read; when the list has problems and no entry could be read the check is
     `pending` with `status SUCCESS; no destination transaction hash was read`.
@@ -255,19 +355,23 @@ source becomes an `unavailable` check.
     and with or without `0x`; an id with white space around it can be read, but is not counted.
   Every destination transaction must exist, succeed and pay the invoice address, except one entry that is accounted for
   as the Zcash refund of a surplus (SPEC section 7): BNB Chain does not know it, the rest covers the amount, the record
-  names a refunded amount, and every Zcash source that answers has it in a block and reports the same. The text of
-  `bnb-transfer` then names it. While an entry is not accounted for, that text gives what came and says what is open.
-- A `SUCCESS` record whose origin list has no entry is tied to the receipt by the one-time deposit address and the exact
-  amount: the transaction pays that address exactly `swapDetails.depositedAmount`, and at least one source with
-  `firstPaymentTo` or `isFirstPaymentTo` names it as the first payment there. The text of `route` then holds `ROUTE_LISTS_NO_ZCASH_TX` and says
-  how it was tied. Another amount or another first payment is a `fail`; what cannot be read is `unavailable`. Without a
-  source that has one of the two such a record is never tied. When one source alone names it, `zcash-b` is `unavailable`
-  at best, its text holds `FIRST_PAYMENT_BY_ONE_SOURCE` and the name, followed by why the others gave no answer, and `trust.statement` ends with the same sentence.
-  Both methods are asked in this case only.
+  names a refunded amount, every Zcash source that answers has it in a block, not below that of the payment, and reports the
+  same, and it pays the refund address of the record no more than was deposited and not used (a shielded refund address
+  cannot be read, and the text says so). The text of `bnb-transfer` then names it. While an entry is not accounted for, that text gives what came and says what is open.
+- A `SUCCESS` record whose origin list has no entry, or names this transaction and others, is tied to the receipt by the
+  one-time deposit address: at least one source with `coveringPaymentTo` says that the payments to that address first reached
+  the quoted `amountIn` with this transaction, and none names another one. The text of `route` then holds
+  `ROUTE_LISTS_NO_ZCASH_TX` or `ROUTE_LISTS_SEVERAL_ZCASH_TX` and says how it was tied. A source that names another
+  transaction makes the check `fail`; without a source that names one it is `unavailable`, and the verdict `NOT_VERIFIABLE`.
+  When one source alone names it, `zcash-b` is `unavailable` at best, its text holds `FIRST_PAYMENT_BY_ONE_SOURCE` and the
+  name, followed by why the others gave no answer, and `trust.statement` holds the same sentence.
+  The method is asked in this case only.
 - Every value of a remote answer that appears in `checks[].expected`, `checks[].actual`, `verdict.reason` or
   `trust.statement` went through `remoteText` (see "Values of a remote answer in a text").
-- `trust { zcashTxMapping, idRecomputedBy, statement, note }` names the sources the Zcash facts rest on; `statement` is
-  the sentence for the receipt page. It follows the facts in use:
+- `trust { zcashTxMapping, idRecomputedBy, bnbNodes, statement, note }`. `zcashTxMapping` names the sources the Zcash facts
+  rest on, `idRecomputedBy` those of them that handed over the bytes from which the id was recomputed, `bnbNodes` the
+  operators of the BNB Chain nodes whose answers were used (empty for a plain reader). `note` says what follows from an id
+  and what rests on the sources. `statement` is the text for the receipt page. It begins with the Zcash facts in use:
   - one independent source reports the transaction: "Only X answered, so the Zcash payment is not confirmed by a second
     source."; when another source answered and does not report it: "X reports the transaction as mined; Y answered and
     does not, so the Zcash payment is not confirmed by a second source.";
@@ -278,7 +382,16 @@ source becomes an `unavailable` check.
   - sources that report the transaction differ: "X and Y answered and report different details of this transaction, so
     the Zcash payment is not confirmed.";
   - no source reports it: "No Zcash source confirmed the transaction."
-- Constants: `VERDICT_CODES`, `VERDICT_FLAGS`, `VERDICT_HEADLINES`.
+
+  Then come, each only when it holds:
+  - "What the transaction pays, and from what, follows from its id, which was recomputed from the bytes that X handed over.
+    Its block, its time and the order of payments rest on the services.";
+  - "The BNB Chain details come from nodes of X and Y; the page compared their answers.", or "The BNB Chain details come from
+    one node only (X).";
+  - "That this ZEC paid for this USDT is said by the route alone.", for a mined transaction and a record that says `SUCCESS`.
+- Constants: `VERDICT_CODES`, `VERDICT_FLAGS`, `VERDICT_HEADLINES`, and the parts of check texts that an application can look
+  for: `NOT_FINAL_YET`, `BNB_NODES_DIFFER`, `ROUTE_LISTS_NO_ZCASH_TX`, `ROUTE_LISTS_SEVERAL_ZCASH_TX`,
+  `FIRST_PAYMENT_BY_ONE_SOURCE`.
 
 ### Linkability of the refund address (`linkability`)
 `assessRefundAddress(address, fetchOrOptions?)` -> `RefundAddressAssessment { outcome, hasHistory, txCount, source,
@@ -286,6 +399,8 @@ answers }` with three outcomes: `HAS_HISTORY`, `NO_HISTORY_SEEN`, `COULD_NOT_CHE
 Sources are asked in order (ZecBlock, then Blockchair) and asking stops at the first one that can check; `answers`
 lists every service that saw the address, so the page can say which. `zecblockAddressSource`,
 `blockchairAddressSource` and the `AddressHistorySource` interface allow another list through `{ sources }`.
+`askAddressSources(address, sources)` is the same with the sources given and no others, so a page that brings its own does
+not load the readers of the two services.
 
 - One field of the answer that shows use gives `HAS_HISTORY`: a transaction or output count, a listed transaction, a
   received, sent or held amount, a first-seen or last-seen time, a first funding, a pagination total.
@@ -357,22 +472,24 @@ is `MAX_DESTINATION_TRANSACTIONS` (16, the most different destination transactio
 
 ## What each data source is trusted for
 - Route status: which transactions belong to the swap (origin and destination hashes) and the quoted ZEC amount. It is
-  checked against the terms and the deposit address; it is not trusted for settlement.
-- Zcash sources: the mapping from a transaction id to its content, and the block time. For a version 4 transaction the
-  id is recomputed from the bytes where a source provides them. For version 5 and 6 it cannot be recomputed from the
-  transparent part, so the mapping rests on the named sources; two sources run by different operators must agree for
-  the two-source verdict.
-- BNB Chain RPC: that it is a reader of chain 56 (its own answer), the token transfer and its block time (lateness
-  against `expiry`), and the contract record of the pinned factory read with `eth_call`. Event logs are detail only and
-  are re-checked before they are shown.
+  checked against the terms, the deposit address and the signature of the route; it is not trusted for settlement. That this
+  ZEC paid for this USDT is the word of the route alone.
+- Zcash sources: the block of a transaction, its time and the order of payments. What a transaction pays, and that it has no
+  transparent input, follows from its id where a source hands over the bytes (versions 4 to 7: ZecBlock and lightwalletd).
+  Where a source hands over fields only (Blockchair), this rests on that source. Two sources run by different operators must
+  agree for the two-source verdict.
+- BNB Chain nodes: that they are nodes of chain 56 (their own answer), the token transfer and its block time (lateness
+  against `expiry`), and the contract record of the pinned factory read with `eth_call`. Two operators must give the same
+  facts, from final blocks; with one left the result carries `SINGLE_BNB_NODE`. Event logs are detail, except for the order
+  inside one block, and are re-checked before they are shown.
 
 ## Known limits
 - **Known false negative.** A payer who sends less than the quoted `amountIn` but at least the route's `minAmountIn` is
   not verified: the route may complete such a swap, and `verifyReceipt` still answers `NOT_VERIFIABLE`, because the
   `zcash-a` check asks for an output that pays the deposit address at least the quoted amount. The payment itself is
   not affected; only the receipt page cannot confirm it.
-- Version 6 transactions: the layout behind the transparent part is not in the SPEC, so the only length rule applied is
-  that the bytes do not end right behind the transparent part. Version 5 gets the full length walk.
+- Proofs, signatures and input scripts of a Zcash transaction are not checked, and from version 5 on its id does not commit to
+  them.
 - The order inside one block is read from log indexes for token transfers. For native BNB a plain transfer has no log,
   so the transaction indexes are compared; a transfer and a settle inside one transaction then count as "not after".
 - `remoteText` does not escape markup, and it does not mark letters of other scripts that look like Latin ones.
@@ -382,8 +499,9 @@ is `MAX_DESTINATION_TRANSACTIONS` (16, the most different destination transactio
 - The freshness status values of ZecBlock other than `"unknown"` are not documented by the service; the library treats
   every other value as a stale mark until one is recorded from a live answer and added to
   `ZECBLOCK_FRESHNESS_STATUS_RECORDED`.
-- Which transaction paid a deposit address first can be said by ZecBlock and Blockchair only. They are asked only for a
-  finished record that lists no Zcash transaction; without an answer of either the verdict is `NOT_VERIFIABLE`.
+- Which transaction completed the amount at a deposit address is asked only for a finished record that lists no Zcash
+  transaction, or several. ZecBlock can say it only when the first payment alone reaches the amount, and two payments in one
+  block can leave it open; without an answer of any source the verdict is `NOT_VERIFIABLE`.
 - `MIN_ROUTE_ZATOSHI` is carried as a constant of the SPEC table only. A quote below it is not refused here: the SPEC
   states no such rule and the route enforces its own minimum.
 
@@ -559,13 +677,34 @@ No verdict code, no flag, no function and no type was removed or renamed. No sig
 
 ### Round 4 (SPEC draft 7, two forms of a finished route record)
 No verdict code, no flag, no function and no type was removed or renamed. New: `ROUTE_LISTS_NO_ZCASH_TX`,
-`FIRST_PAYMENT_BY_ONE_SOURCE`, and the optional method `firstPaymentTo` of `ZcashSource`. Code that wraps a source
-must hand that method on.
+`FIRST_PAYMENT_BY_ONE_SOURCE`, and an optional method of `ZcashSource` that named the first payment to an address. Round 5
+replaced that method and the rule of the exact amount.
 
 | Before | After |
 |---|---|
 | `SUCCESS` with an empty origin list: `route` fails, `NOT_VERIFIABLE` | tied by the deposit address and the exact amount, or `NOT_VERIFIABLE` with the reason |
 | the Zcash id of a refund among the destination hashes: `bnb-transfer` stays `pending`, `IN_PROGRESS` | accounted for, when the evidence is there |
+
+### Round 5 (SPEC draft 8, after the audit)
+No verdict code was added, removed or renamed. New flag: `SINGLE_BNB_NODE`. New entry: `@zecpay/core/zcash-block`.
+
+| Before | After |
+|---|---|
+| `computeV4Txid(rawHex)`, `shieldedTailProblem(rawHex)` | `parseTx(rawHex)`: the whole transaction with its id, or an error |
+| `ZcashSource.firstPaymentTo(address)`, `ZcashSource.isFirstPaymentTo(address, txid)` | `ZcashSource.coveringPaymentTo(address, amountZat)`; code that wraps a source must hand it on |
+| `bnb: BnbReader` | `bnb: BnbReader \| readonly BnbNode[]`; a plain reader sets `SINGLE_BNB_NODE` |
+| `VerifyResult { checks, verdict, trust, settlement }` | plus `notFinal`, and `trust.bnbNodes` |
+| `DestinationTx`: `not-found`, `reverted`, `success` | plus `not-final`, only when `finalBlock` is given |
+| `QuoteProblem['code']` | plus `'TIMESTAMP'` |
+| `ZcashTxInfo` | plus optional `blockHash` |
+| (none) | `checkQuoteSignature`, `quoteMessage`, `ROUTE_QUOTE_KEYS`, `compareRouteRecord`, `BNB_NODES`, `bnbTransport`, `payerZcashSources`, `askAddressSources` |
+
+What to change in a caller:
+
+- **BNB Chain reader of your own, test doubles.** `getBlock({ blockTag: 'finalized' })` must answer with a `number`, or both
+  BNB Chain checks are `unavailable`. The `hash` of a block must be the `blockHash` of the receipt.
+- **Quotes.** A mock real quote must carry a `timestamp`. Call `checkQuoteSignature` before a wallet is asked.
+- **Receipt page.** Ask again after a few seconds when `notFinal` is true. The text of `FIRST_PAYMENT_BY_ONE_SOURCE` is new.
 
 ## Moving from the first draft of this package
 - `verifyReceipt`: `zcashA` / `zcashB` became `zcash: ZcashSource[]`; `verdict.flags` and `settlement` are new; codes

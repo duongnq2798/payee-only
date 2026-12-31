@@ -1,7 +1,7 @@
 // Fakes for the tests of the payer's session. Every value is made up: nobody holds a key for an address of this file.
-import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, USDT_BNB, formatZatoshi, invoiceFactoryAbi, scriptToAddress, type QuoteRequest, type RouteToken, type Terms, type ZcashTxInfo } from '@zecpay/core';
-import { encodeFunctionResult, parseUnits, type Hex } from 'viem';
-import { LIMITS } from '../../src/config.js';
+import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, USDT_BNB, formatZatoshi, invoiceFactoryAbi, scriptToAddress, type QuoteRequest, type QuoteSignature, type RouteToken, type Terms, type ZcashTxInfo } from '@zecpay/core';
+import { encodeFunctionResult, parseUnits, type Address, type Hex } from 'viem';
+import { LIMITS, MARKET } from '../../src/config.js';
 import { factsOf } from '../../src/links.js';
 import { createPaySession } from '../../src/pay/session.js';
 import { countingId, type Attempt, type KnownTxid, type PayRecord, type TxidSource } from '../../src/pay/record.js';
@@ -36,6 +36,21 @@ export function later<T>(): { promise: Promise<T>; resolve: (v: T) => void; reje
 /** An error as the adapter hands it on: the wallet's text and the provider's code. */
 export const walletError = (message: string, providerCode: number, name = 'Error'): Error => Object.assign(new Error(message), { name, providerCode });
 export const DECLINE = (): Error => walletError('User rejected the transaction', -32603);
+
+/** The answer of a pool whose average over the time asked for is this price. */
+export function observed(price: number | null): unknown {
+  if (price === null) throw new Error('synthetic: the pool does not answer');
+  const tick = Math.round(Math.log(price) / Math.log(1.0001));
+  return [[-1000n, -1000n + BigInt(tick * MARKET.seconds)], [0n, 0n]];
+}
+
+/** A full answer of the route about a payment of `world`: the record holds the quote it is about. */
+export const recordOf = (w: { facts: { terms: Terms; invoiceAddress: string } }, depositAddress: string, more: Record<string, unknown> = {}, quoteRequest: Record<string, unknown> = {}) => ({
+  status: 'PENDING_DEPOSIT',
+  swapDetails: {},
+  quoteResponse: { quote: { depositAddress }, quoteRequest: { dry: false, recipient: w.facts.invoiceAddress, amount: w.facts.terms.amount.toString(), refundTo: MINE, ...quoteRequest } },
+  ...more,
+});
 
 /** What all tabs of one browser share. */
 export interface Browser {
@@ -97,6 +112,8 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     price: { dry: 5_000_000n, real: 5_000_000n },
     quoteChange: (answer: Record<string, any>, _req: QuoteRequest): unknown => answer,
     quoteFails: null as null | (() => unknown),
+    /** What the check of the route's signature on an answer says. */
+    signature: async (_answer: unknown): Promise<unknown> => 'valid',
     realQuotes: 0,
     tokens: async (): Promise<unknown> => [
       { assetId: ASSET_ID_ZEC, decimals: 8, blockchain: 'zec', symbol: 'ZEC', price: 500 },
@@ -105,6 +122,10 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
     status: async (_depositAddress: string): Promise<unknown> => ({ status: 'PENDING_DEPOSIT', swapDetails: {} }),
     submit: async (): Promise<unknown> => ({ status: 'KNOWN_DEPOSIT_TX', swapDetails: {} }),
     chain: { id: 56 as unknown, code: '0x60' as Hex, flagged: false, paid: 0n, pending: 0n, fails: false },
+    /** What the second operator says of the same request. */
+    second: { id: 56 as unknown, paid: 0n, pending: 0n, fails: false, args: [] as unknown[] },
+    /** The price of ZEC in USDT that each pool gives; null for one without an answer. */
+    pools: [null, null, null] as Array<number | null>,
     zcashTx: async (_txid: string): Promise<unknown> => null,
     history: async (_address: string, _upTo?: number): Promise<unknown> => ({ outcome: 'NO_HISTORY_SEEN', hasHistory: false, txCount: 0, source: 'fake', answers: [] }),
     /** What the look at the bridge finds. */
@@ -144,15 +165,26 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
   const bnb = {
     getChainId: async () => w.chain.id,
     getCode: async () => w.chain.code,
-    async readContract(a: { functionName: string; args: unknown[] }) {
+    async readContract(a: { address: Address; functionName: string; args: unknown[] }) {
       calls.push(`bnb.${a.functionName}`);
       if (w.chain.fails) throw new Error('synthetic: no node answered');
       if (a.functionName === 'isSanctioned') return w.chain.flagged;
+      if (a.functionName === 'observe') return observed(w.pools[(MARKET.pools as readonly Address[]).indexOf(a.address)] ?? null);
       const { paid, pending } = w.chain;
       const status = paid === 0n ? 0 : paid < terms.amount ? 1 : paid === terms.amount ? 2 : 3;
       return (a.args[0] as unknown[]).map(() => ({ success: true, returnData: encodeFunctionResult({ abi: invoiceFactoryAbi, functionName: 'statusOf', result: [status, paid, pending] }) }));
     },
   } as unknown as Bnb;
+
+  const secondNode = {
+    getChainId: async () => w.second.id,
+    async readContract(a: { address: string; functionName: string; args: unknown[] }) {
+      calls.push(`second.${a.functionName}`);
+      w.second.args.push([a.address, a.functionName, ...a.args]);
+      if (w.second.fails) throw new Error('synthetic: the second node does not answer');
+      return a.functionName === 'invoices' ? [w.second.paid, 0n, 0n, 0n] : w.second.pending;
+    },
+  } as unknown as Ports['secondNode'];
 
   /** A payment record, or a late transaction id next to one. */
   const ofPayment = (k: string): boolean => /\.(pay|late)\./.test(k);
@@ -181,7 +213,9 @@ export function world(o: { clock?: TestClock; browser?: Browser; amount?: bigint
       },
     },
     route,
+    quoteSignature: (answer) => w.signature(answer) as Promise<QuoteSignature>,
     bnb,
+    secondNode,
     evm: null as unknown as Ports['evm'],
     zcash: [{ name: 'fake zcash', getTx: (txid) => say(`zcash.tx ${txid}`, () => w.zcashTx(txid)) as Promise<ZcashTxInfo | null> }],
     history: (a, upTo) => say(`history ${a}`, () => w.history(a, upTo)),

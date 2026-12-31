@@ -12,9 +12,9 @@ import { invoiceAddress } from '../../src/invoice.js';
 import { assessRefundAddress, blockchairAddressSource, zecblockAddressSource } from '../../src/linkability.js';
 import { QuoteValidationError, RouteClient, RouteError, buildQuoteRequest, checkQuoteAgainstAddress, validateQuoteResponse, type QuoteContext, type QuoteRequest, type QuoteRulesContext } from '../../src/route.js';
 import { TermsError, decodePayLink, decodeReceiptLink, encodePayLink, encodeReceiptLink, hiddenCharacterIn, validateTerms, type Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { NO_SIGNATURE, zcashPart, verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { blockchairSource, chainsafeLightwalletdSource, sameTxFacts, txInfoProblem, zecblockSource, type ZcashSource, type ZcashTxInfo } from '../../src/zcash/sources.js';
-import { shieldedTailProblem } from '../../src/zcash/tx.js';
+import { parseTx } from '../../src/zcash/tx.js';
 import {
   B_SETTLE, B_TRANSFER, CHANGE_T, DEPOSIT, DEST, EXPIRY, FACTORY, ID, PIN, QUOTED, REFUND_T, TERMS, TXID, T_TRANSFER, USDT, VAULT, VAULT_IMPL, actualOf, blockchairBody, honestFacts, honestWorld, jsonFetch, line,
   routeBody, setZcash, simFetch, simReader, simV5Hex, sourcesOf, statusOf, verifyWorld, zecblockBody, type World,
@@ -68,6 +68,16 @@ const proxy = (tx: number[], block: number[], blockType = 'application/grpc-web+
     const body = Uint8Array.from([...frame(0, method === 'GetTransaction' ? tx : block), ...TRAILER_OK]);
     return new Response(body as never, { status: 200, headers: { 'content-type': method === 'GetTransaction' ? 'application/grpc-web+proto' : blockType } });
   }) as unknown as typeof fetch;
+
+/** Why the bytes are not one whole transaction, or null when they are. */
+const tailProblem = (rawHex: string): string | null => {
+  try {
+    parseTx(rawHex);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+};
 
 describe('R3-F1 / R3-F13 attacks: the block time and the two-hour rule', () => {
   const H = 3_702_800;
@@ -372,7 +382,7 @@ describe('R3-F5 attacks: SINGLE_ZCASH_SOURCE and the sentence that names the sou
     expect(r.verdict.code, line(r)).toBe('NOT_VERIFIABLE');
     expect(r.verdict.flags).toEqual(['SINGLE_ZCASH_SOURCE']);
     expect(r.trust.zcashTxMapping).toEqual(['b']);
-    expect(r.trust.statement).toBe('Beta reports the transaction as mined; Alpha answered and does not, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(r.trust.statement)).toBe('Beta reports the transaction as mined; Alpha answered and does not, so the Zcash payment is not confirmed by a second source.');
   });
   it('two agree and a third reports other facts: no SINGLE flag, and the sentence says that they differ', async () => {
     const r = await verifyWorld(world(), [src('a', info(), 'a', 'Alpha'), src('b', info(), 'b', 'Beta'), src('c', info({ transparentInputs: 1 }), 'c', 'Gamma')]);
@@ -395,13 +405,13 @@ describe('R3-F5 attacks: SINGLE_ZCASH_SOURCE and the sentence that names the sou
       expect(two.trust.zcashTxMapping).toEqual(['zecblock', 'blockchair']);
       const one = await verifyWorld(world((w) => { c(w); w.blockchair = { http: 500, body: {} }; }));
       expect(one.verdict.flags, line(one)).toContain('SINGLE_ZCASH_SOURCE');
-      expect(one.trust.statement).toBe('Only ZecBlock answered, so the Zcash payment is not confirmed by a second source.');
+      expect(zcashPart(one.trust.statement)).toBe('Only ZecBlock answered, so the Zcash payment is not confirmed by a second source.');
     }
   });
   it('no source reports the transaction as mined: nothing is in use, no flag, and the sentence says so', async () => {
     const r = await verifyWorld(world(), [src('a', info({ height: null, blockTime: null })), src('b', null)]);
     expect(r.verdict.flags).toEqual([]);
-    expect(r.trust).toMatchObject({ zcashTxMapping: [], statement: 'No Zcash source confirmed the transaction.' });
+    expect([r.trust.zcashTxMapping, zcashPart(r.trust.statement)]).toEqual([[], 'No Zcash source confirmed the transaction.']);
   });
 });
 
@@ -571,7 +581,7 @@ describe('R3-F8 / R3-F14 (9) attacks: one answer must agree with itself (SIMULAT
   it('the SIMULATED consistent answers are read by both sources and agree', async () => {
     const a = (await zb(() => {})) as ZcashTxInfo;
     const b = (await bc(() => {})) as ZcashTxInfo;
-    expect(a).toMatchObject({ txid: TXID, version: 5, height: 3_702_800, blockTime: T_TRANSFER - 600, transparentInputs: 0, idCheckedFromBytes: false });
+    expect(a).toMatchObject({ txid: TXID, version: 5, height: 3_702_800, blockTime: T_TRANSFER - 600, transparentInputs: 0, idCheckedFromBytes: true });
     expect(sameTxFacts(a, b)).toBe(true);
     expect(b.blockTime).toBe(T_TRANSFER - 600);
   });
@@ -632,21 +642,21 @@ describe('R3-F8 / R3-F14 (9) attacks: one answer must agree with itself (SIMULAT
   });
   it('version 5 bytes (SIMULATED): every cut of 1 to 400 bytes from the end and every added byte is refused', () => {
     const hex = simV5Hex(honestFacts());
-    expect(shieldedTailProblem(hex)).toBeNull();
+    expect(tailProblem(hex)).toBeNull();
     const total = hex.length / 2;
     let refused = 0;
     for (let cut = 1; cut <= 400; cut++) {
       const shorter = hex.slice(0, (total - cut) * 2);
       let problem: string | null;
       try {
-        problem = shieldedTailProblem(shorter);
+        problem = tailProblem(shorter);
       } catch (e) {
         problem = (e as Error).message;
       }
       if (problem !== null) refused++;
     }
     expect(refused).toBe(400);
-    for (const extra of ['00', 'ff', '0000000000']) expect(shieldedTailProblem(`${hex}${extra}`)).toMatch(/follow the end/);
+    for (const extra of ['00', 'ff', '0000000000']) expect(tailProblem(`${hex}${extra}`)).toMatch(/follow the end/);
   });
   it('version 5 bytes whose counts do not fit their length are refused by the ZecBlock source', async () => {
     const two = simV5Hex(honestFacts());
@@ -664,9 +674,9 @@ describe('R3-F8 / R3-F14 (9) attacks: one answer must agree with itself (SIMULAT
   it('the recorded real v5 and v6 transactions still pass the length check untouched', () => {
     const txs = fixture('zcash-tx.json') as Array<{ label: string; version: number; rawHex: string }>;
     expect(txs.length).toBeGreaterThanOrEqual(3);
-    for (const t of txs) expect(shieldedTailProblem(t.rawHex), t.label).toBeNull();
+    for (const t of txs) expect(tailProblem(t.rawHex), t.label).toBeNull();
     const v5 = txs.find((t) => t.version === 5)!;
-    expect(shieldedTailProblem(v5.rawHex.slice(0, -2))).toMatch(/cut short/);
+    expect(tailProblem(v5.rawHex.slice(0, -2))).toMatch(/truncated/);
   });
   it('ChainSafe (SIMULATED proxy): the transaction answer must be gRPC-web by its content type', async () => {
     const hex = simV5Hex(honestFacts());
@@ -803,7 +813,7 @@ describe('R3-F11 attacks: destination entries (the SIMULATED record handed to ve
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');
     expect(r.verdict.flags).toEqual([]);
     // Draft 5 (A4 a): an entry problem of the destination list is stated in bnb-transfer only.
-    expect(actualOf(r, 'route')).toBe('status SUCCESS');
+    expect(actualOf(r, 'route')).toBe(`status SUCCESS${NO_SIGNATURE}`);
   });
   it.each([['a bare text', DEST], ['null', null], ['a number', 7], ['a list', [{ hash: DEST }]], ['an object without a hash', { txHash: DEST }]])('an entry that is no object with a hash (%s): the same', async (_l, entry) => {
     const r = await direct([{ hash: DEST }, entry]);

@@ -1,13 +1,13 @@
 // What the parts of the payer's session share: the snapshot, the stored record and a few facts that no screen needs.
 import type { Deployment } from '../config.js';
 import type { Live } from '../live.js';
-import type { Ports } from '../ports.js';
+import type { Clock, PayPorts, Stop } from '../ports.js';
 import type { PaySnapshot, RequestFacts } from '../types.js';
 import type { RealQuote } from './quote.js';
 import type { Attempt, PayRecord, RecordBox } from './record.js';
 
 export interface PayContext {
-  readonly ports: Ports;
+  readonly ports: PayPorts;
   readonly deployment: Deployment;
   readonly facts: RequestFacts;
   readonly live: Live<PaySnapshot>;
@@ -63,4 +63,15 @@ export async function orElse<T>(ask: () => Promise<T>, otherwise: T): Promise<T>
   } catch {
     return otherwise;
   }
+}
+
+/** The same for an answer that does not come within `ms`. */
+export async function within<T>(clock: Clock, ms: number, ask: () => Promise<T>, otherwise: T): Promise<T> {
+  let cancel: Stop = () => {};
+  const late = new Promise<T>((r) => {
+    cancel = clock.after(ms, () => r(otherwise));
+  });
+  const answer = await Promise.race([orElse(ask, otherwise), late]);
+  cancel();
+  return answer;
 }

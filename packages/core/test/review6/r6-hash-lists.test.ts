@@ -8,7 +8,7 @@
 // only values JSON can carry are used. No network.
 import { describe, expect, it } from 'vitest';
 import { RouteClient, RouteError, parseStatusResponse, readRouteHashes } from '../../src/route.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { NO_SIGNATURE, verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { DEPOSIT, DEST, TERMS, TXID, actualOf, honestWorld, jsonFetch, line, routeBody, sourcesOf, statusOf, verifyWorld, type World } from '../review4/sim.js';
 import { BOTH, CTRL, FULL, LONG, MODE, dirty, longestRun, shownOf } from './r6-kit.js';
 
@@ -201,7 +201,7 @@ describe('review 6, A4 (a) and (b): what each check says', () => {
     for (const [name, entry] of UNREADABLE) {
       const r = await verifyWorld(withRoute(routeBody({ dest: [{ hash: DEST }, entry] })));
       expect(statusOf(r, 'route'), name).toBe('pass');
-      expect(actualOf(r, 'route'), name).toBe('status SUCCESS');
+      expect(actualOf(r, 'route'), name).toBe(`status SUCCESS${NO_SIGNATURE}`);
     }
   });
 
@@ -304,7 +304,7 @@ describe('review 6, A3/A4: the honest record is untouched', () => {
     const r = await verifyReceipt({ terms: TERMS, depositAddress: DEPOSIT, zcashTxid: TXID }, { ...sourcesOf(w), route: { status: async () => body as any } });
     expect(line(r)).toBe('PAID_ON_TIME_SHIELDED [terms:pass route:pass zcash-a:pass zcash-b:pass bnb-transfer:pass settlement:pass] {}');
     expect(JSON.stringify(body)).toBe(frozen);
-    expect(actualOf(r, 'route')).toBe('status SUCCESS');
+    expect(actualOf(r, 'route')).toBe(`status SUCCESS${NO_SIGNATURE}`);
   });
 
   it('unusual but readable spellings of honest hashes are paid: upper case, no 0x, white space around, the same hash twice (destination); upper case and 0x (origin)', async () => {

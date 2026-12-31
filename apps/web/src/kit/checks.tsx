@@ -17,13 +17,15 @@ export interface Check {
   /** What takes more than a line is a Holding while it is being read. */
   expected?: ReactNode;
   found?: ReactNode;
+  /** What this browser computed by itself, one sentence after the other. */
+  computed?: readonly string[];
   sources: readonly CheckSource[];
 }
 
 interface ChecksProps {
   name: string;
   /** What stands before the values of a row that is unfolded. */
-  heads: { expected: string; found: string; source: string };
+  heads: { expected: string; found: string; computed?: string; source: string };
   checks: readonly Check[];
 }
 
@@ -86,6 +88,18 @@ export const Checks = ({ name, heads, checks }: ChecksProps) => (
                       <dt>{heads.found}</dt> <dd>{c.found}</dd>
                     </div>
                   )}{' '}
+                  {heads.computed && c.computed && c.computed.length > 0 && (
+                    <>
+                      <div className="check-computed">
+                        <dt>{heads.computed}</dt>{' '}
+                        <dd>
+                          {c.computed.map((text) => (
+                            <p key={text}>{text}</p>
+                          ))}
+                        </dd>
+                      </div>{' '}
+                    </>
+                  )}
                   {linked && (
                     <div className="check-sources">
                       <dt>{heads.source}</dt>{' '}

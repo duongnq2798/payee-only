@@ -5,6 +5,10 @@ import { encodeAbiParameters, encodeEventTopics, parseAbiItem, type Address, typ
 import { invoiceSettledEvent, type BnbReader } from '../src/bnb.js';
 
 const transferEvent = parseAbiItem('event Transfer(address indexed from, address indexed to, uint256 value)');
+/** The hash of a SIMULATED block: its number. */
+export const blockHashOf = (block: bigint): Hex => `0x${block.toString(16).padStart(64, '0')}`;
+/** The last final block of a SIMULATED chain that names none: above every block of these tests. */
+export const FINAL_BLOCK = 900_000_000n;
 const SOMEONE: Address = '0x1111111111111111111111111111111111111111';
 
 export interface FakeTransferTx {
@@ -102,6 +106,8 @@ export interface FakeChainOptions {
   missingBlocks?: bigint[];
   /** Further raw logs to place in blocks (for example an InvoiceSettled log of another invoice or from another contract). */
   extraLogs?: Array<{ block: bigint } & Partial<FakeLogFields>>;
+  /** The last final block (`blockTag: 'finalized'`). Default FINAL_BLOCK. */
+  finalBlock?: bigint;
   /** Filled with every read, to assert which RPC methods were used. */
   calls?: FakeChainCalls;
   /** eth_chainId: default 56. 'throw' makes the call fail; any other value is returned as it is. */
@@ -193,16 +199,17 @@ export function fakeChain(o: FakeChainOptions): BnbReader {
         ...(firstLogIndex === null ? {} : { logIndex: firstLogIndex + i }),
       }));
       const transactionIndex = t.transactionIndex === undefined ? 0 : t.transactionIndex;
-      return { status: t.status ?? 'success', blockNumber: block, logs, transactionHash: o.receiptHash ?? hash, ...(transactionIndex === null ? {} : { transactionIndex }) };
+      return { status: t.status ?? 'success', blockNumber: block, blockHash: blockHashOf(block), logs, transactionHash: o.receiptHash ?? hash, ...(transactionIndex === null ? {} : { transactionIndex }) };
     },
     getTransaction: async ({ hash }: { hash: Hex }) => {
       const t = txOf(hash);
       return { to: t.nativeTo ?? o.vault, value: t.nativeValue ?? 0n, hash };
     },
-    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
+    getBlock: async ({ blockNumber, blockTag }: { blockNumber: bigint; blockTag?: string }) => {
+      if (blockTag === 'finalized') return { number: o.finalBlock ?? FINAL_BLOCK };
       if (o.throwBlock) throw new Error('rpc down');
       // round 3 (R4-F6): a block answer names its number; readDestinationTx compares it with the block asked for
-      return { number: blockNumber, timestamp: BigInt(times.get(blockNumber) ?? o.defaultTime) };
+      return { number: blockNumber, hash: blockHashOf(blockNumber), timestamp: BigInt(times.get(blockNumber) ?? o.defaultTime) };
     },
     readContract: async ({ functionName }: { functionName: string }) => {
       o.calls?.contract.push(functionName);

@@ -71,6 +71,13 @@ function ended(reverted: boolean): string {
   return reverted ? 'The transaction failed on BNB Chain and moved nothing.' : 'The transaction was cancelled or replaced in the wallet.';
 }
 
+/** The search for the receipt of a paid request. */
+export const FIND = {
+  nothing: note('FIND_NOTHING', 'No receipt was found. The index of ZecBlock names no payment through the route that fits this request. Ask the payer for the receipt link.'),
+  unread: note('FIND_UNREAD', 'No receipt was found, because the public index or BNB Chain did not answer. Try again later, or ask the payer for the receipt link.'),
+  unpaid: note('FIND_UNPAID', 'Nothing has arrived for this request yet, so there is no receipt.'),
+};
+
 export const RECEIPT = {
   stopped: (why: string) => `The check stopped, and nothing was concluded. Try again in a moment. ${details(why)}`,
   /** The sources, by the names on the screen. A Zcash source brings its own. */

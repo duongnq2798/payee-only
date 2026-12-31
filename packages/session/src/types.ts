@@ -1,6 +1,6 @@
 // What a screen gets to see. A session hands out one immutable snapshot at a time; a screen renders it and calls actions.
 // Nothing here holds a balance, a wallet's maximum or a shielded address (docs/SESSION.md, rule P1).
-import type { CheckId, CheckStatus, HistoryOutcome, RouteState, SettlementHistory, Terms, TermsErrorCode, VerdictFlag, VerifyResult } from '@zecpay/core';
+import type { CheckId, CheckStatus, HistoryOutcome, RouteState, SettlementHistory, Terms, TermsErrorCode, VerdictCode, VerdictFlag, VerifyResult } from '@zecpay/core';
 import type { Address, Hex } from 'viem';
 import type { EvmWalletInfo } from './ports.js';
 
@@ -215,6 +215,8 @@ export interface TrackView {
   certain: boolean;
   /** Further deposits the route lists for this deposit address, besides this one. Normally 0. */
   otherDeposits: number;
+  /** What the payer should know about the amounts: PAID_LESS (Zcash shows less than the route asked for), PAID_MORE (more than the amount of the request arrived). */
+  notes: Note[];
   polling: boolean;
   /** Why the reading stopped; null while it goes on. */
   stopped: Note | null;
@@ -227,10 +229,18 @@ export type PayView =
   | { at: 'idle'; notice: Note | null }
   | { at: 'preparing'; doing: 'quote' | 'maximum' | 'last-check' }
   /**
-   * The real quote asks more than LIMITS.priceMovePercent of the amount on the screen: `pay({ acceptZat })` goes on.
-   * `refreshQuote()` leaves this question and the next one without paying, and asks for a new amount.
+   * The real quote asks more than LIMITS.priceMovePercent of the amount on the screen, or costs more than MARKET.askPercent of
+   * what ZEC costs elsewhere: `pay({ acceptZat })` goes on. `refreshQuote()` leaves this question and the next one without
+   * paying, and asks for a new amount.
    */
-  | { at: 'ask-price'; shownZec: string; nowZec: string; nowZat: bigint }
+  | {
+      at: 'ask-price';
+      shownZec: string;
+      nowZec: string;
+      nowZat: bigint;
+      /** Set when the quote is that far above the market: what the amount costs there, by how many percent the quote is above it, and both in words. Then `nowZec` need not be more than `shownZec`. */
+      market: { zec: string; percent: number; text: string } | null;
+    }
   /** The wallet's maximum cannot be read: `pay({ acceptUnreadMaximum: true })` goes on. */
   | { at: 'ask-maximum' }
   /** Another tab of this browser is at the wallet for this request. */
@@ -444,6 +454,25 @@ export interface SettleSession extends Session<SettleSnapshot> {
   settle(requests: readonly RequestFacts[]): Promise<void>;
   /** Back to `idle` after an end, so that the next settle starts clean. Does nothing while one is under way. */
   reset(): void;
+}
+
+// ---- The receipt of a paid request, found by the payee ----
+
+export type FindView =
+  | { at: 'idle' }
+  /** The index is asked, a candidate is checked, or the next round is waited for: the index is some minutes behind. */
+  | { at: 'looking'; since: number }
+  /** This receipt passed the check of the library. `label` is its headline. */
+  | { at: 'found'; receiptLink: string; code: VerdictCode; label: string }
+  /** FIND_NOTHING, FIND_UNREAD (the index or BNB Chain gave no answer), FIND_UNPAID (nothing has arrived, so nobody was asked). */
+  | { at: 'none'; note: Note };
+export interface FindSnapshot {
+  simulated: boolean;
+  find: FindView;
+}
+export interface ReceiptFinder extends Session<FindSnapshot> {
+  /** Starts anew after an end. `start()` looks once by itself. Never throws. */
+  look(): Promise<void>;
 }
 
 // ---- The reader of a receipt ----

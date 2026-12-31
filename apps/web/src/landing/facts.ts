@@ -24,8 +24,8 @@ export const MARGIN_PERCENT = 1;
 export const ASKED_AGAIN_PERCENT = 2;
 /** docs/TERMS.md section 5; `QUOTE_MAX_PERCENT_OF_INDICATIVE` of the library. */
 export const REFUSED_PERCENT = 10;
-/** docs/TERMS.md section 4. An estimate: four payments of ours have been measured, and all were faster. */
-export const MINUTES = { from: 8, to: 15 } as const;
+/** docs/TERMS.md section 4. Measured on the payments below, from the Zcash block to the USDT; and how long a payer should allow. */
+export const MINUTES = { from: 'one', to: 'three', allow: 15 } as const;
 
 /** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
 export const BUILD = ['pnpm install', 'pnpm --filter @zecpay/core build && pnpm --filter @payeeonly/verify build'] as const;

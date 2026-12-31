@@ -1381,6 +1381,9 @@
       color: var(--color-ink-2);
     }
   }
+  .check-computed p + p {
+    margin-block-start: var(--spacing-1);
+  }
   .check-sources {
     dd {
       display: flex;
@@ -1751,7 +1754,7 @@
    the whole address takes the place of the short one, no button is left, and every check is unfolded. A break through the
    strokes would leave every page of Chrome empty. */
 @media print {
-  /* Paper is read from nearer than a screen. In this size a receipt is one page A4, with its checks unfolded. */
+  /* Paper is read from nearer than a screen. In this size a receipt is one page, A4 or Letter, with its checks unfolded. */
   :root {
     color-scheme: light;
     --color-ground: white;
@@ -1768,7 +1771,7 @@
     --shadow-light: none;
     --shadow-float: none;
     --spacing-page: 0rem;
-    font-size: 75%;
+    font-size: 72%;
   }
   body,
   .frame {
@@ -1779,7 +1782,7 @@
   }
   .frame-main,
   .frame-foot {
-    padding-block: var(--spacing-3);
+    padding-block: var(--spacing-2);
   }
   .sheet-ground {
     box-shadow: none;
@@ -1791,14 +1794,14 @@
   }
   /* The rows stand closer. The checks name their sources once. */
   .row {
-    padding-block: var(--spacing-2);
+    padding-block: var(--spacing-1);
   }
   .band {
-    padding-block: var(--spacing-4) var(--spacing-2);
+    padding-block: var(--spacing-3) var(--spacing-1);
   }
   .check > .check-line,
   .check > details > summary {
-    padding-block: var(--spacing-2) 0;
+    padding-block: var(--spacing-1) 0;
   }
   .check > details:has(.check-sources) > summary > .check-asked {
     display: none;
@@ -1809,7 +1812,7 @@
   }
   .check-seen {
     gap: 0;
-    padding-block-end: var(--spacing-2);
+    padding-block-end: var(--spacing-1);
   }
   .frame-band {
     position: static;
@@ -1821,7 +1824,10 @@
     content-visibility: visible;
     block-size: auto;
   }
+  /* What this browser computed besides is for whoever reads on the screen: it changes no verdict, the sentence under the
+     checks says it of the id, and a receipt has one page. */
   .check > details > summary > .check-more,
+  .check-computed,
   .gather {
     display: none;
   }

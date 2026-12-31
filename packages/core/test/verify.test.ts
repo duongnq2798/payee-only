@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TOKENS_WITH_NATIVE } from '../src/constants.js';
 import { invoiceAddress } from '../src/invoice.js';
 import { RouteError, type StatusResponse } from '../src/route.js';
-import { VERDICT_CODES, VERDICT_FLAGS, VERDICT_HEADLINES, verifyReceipt, type VerdictCode, type VerdictFlag } from '../src/verify.js';
+import { zcashPart, VERDICT_CODES, VERDICT_FLAGS, VERDICT_HEADLINES, verifyReceipt, type VerdictCode, type VerdictFlag } from './two-nodes.js';
 import { fakeChain } from './fake-chain.js';
 import { DEPOSIT, FACTORY, nativeTerms, PAYEE, TXID, VAULT_IMPL } from './helpers.js';
 import { DEST, EXPIRY, OTHER, QUOTED, line, routeRec, run, sources, st, terms, zinfo, zsrc } from './review/harness.js';
@@ -21,8 +21,9 @@ describe('verifyReceipt: one test per verdict code (SPEC section 7 table)', () =
     expect(r.checks.map((c) => c.id)).toEqual(['terms', 'route', 'zcash-a', 'zcash-b', 'bnb-transfer', 'settlement']);
     expect(r.trust.zcashTxMapping).toEqual(['source-a', 'source-b']);
     expect(r.trust.idRecomputedBy).toEqual([]);
-    expect(r.trust.statement).toBe('Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
-    expect(r.trust.note).toMatch(/version 5 or 6 transaction cannot be recomputed/);
+    expect(r.trust.bnbNodes).toEqual(['node-a', 'node-b']);
+    expect(r.trust.statement).toBe('Zcash details on this page come from source-a and source-b, public services run by others; the page compared their answers and did not check the Zcash chain itself. The BNB Chain details come from nodes of node-a and node-b; the page compared their answers. That this ZEC paid for this USDT is said by the route alone.');
+    expect(r.trust.note).toMatch(/^The id of a transaction is recomputed from its bytes where a source hands them over: .*The block of the transaction, its time and the order of payments always rest on the sources\.$/);
     for (const c of r.checks) expect(c).toEqual({ id: expect.any(String), status: expect.any(String), expected: expect.any(String), actual: expect.any(String), source: expect.any(String), url: expect.toSatisfy((u) => u === null || typeof u === 'string') });
     expect(r.settlement.record).toMatchObject({ totalPaid: terms.amount, settlements: 1n, firstSettledBlock: 5001n, lastSettledBlock: 5001n });
     expect(r.settlement.history).toMatchObject({ status: 'complete', reason: null, blocksRead: 1, ignoredLogs: 0 });
@@ -115,13 +116,14 @@ describe('verifyReceipt: one test per verdict code (SPEC section 7 table)', () =
 
 describe('verifyReceipt: one test per flag', () => {
   const flagsOf = async (o: Parameters<typeof sources>[0]): Promise<VerdictFlag[]> => (await run(sources(o))).verdict.flags;
-  it('the flags are the five of the spec, reported in that order', async () => {
-    expect(VERDICT_FLAGS).toEqual(['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'OVERPAID', 'HISTORY_INCOMPLETE']);
-    // every fact at once: late, transparent, one source, overpaid, history unreadable
+  it('the flags are the six of the spec, reported in that order', async () => {
+    expect(VERDICT_FLAGS).toEqual(['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'SINGLE_BNB_NODE', 'OVERPAID', 'HISTORY_INCOMPLETE']);
+    // every fact at once: late, transparent, one source, one node, overpaid, history unreadable
     const t = zinfo({ transparentInputs: 1 });
-    const r = await run(sources({ zcash: [zsrc('only', t)], bnb: { tx: { time: EXPIRY + 1, logs: [{ value: terms.amount + 5n }] }, settle: [{ totalPaid: terms.amount + 5n }], chain: { blockReceipts: 'throw', getLogs: 'throw' } } }));
+    const s = sources({ zcash: [zsrc('only', t)], bnb: { tx: { time: EXPIRY + 1, logs: [{ value: terms.amount + 5n }] }, settle: [{ totalPaid: terms.amount + 5n }], chain: { blockReceipts: 'throw', getLogs: 'throw' } } });
+    const r = await run({ ...s, bnb: [{ operator: 'node-a', read: s.bnb }] });
     expect(r.verdict.code).toBe('PAID_LATE');
-    expect(r.verdict.flags).toEqual(['LATE', 'FUNDED_FROM_TRANSPARENT', 'SINGLE_ZCASH_SOURCE', 'OVERPAID', 'HISTORY_INCOMPLETE']);
+    expect(r.verdict.flags).toEqual([...VERDICT_FLAGS]);
   });
   it('LATE', async () => {
     expect(await flagsOf({ bnb: { tx: { time: EXPIRY + 1 } } })).toEqual(['LATE']);
@@ -184,17 +186,17 @@ describe('verifyReceipt: failures that must not be hidden', () => {
     expect(r.checks[3]!.source).toBe('third');
     expect(r.trust.zcashTxMapping).toEqual(['second', 'third']);
   });
-  it('the trust statement names the sources by their labels and says which of them recomputed a v4 id', async () => {
-    const a = { ...zsrc('zecblock', zinfo({ version: 4, idCheckedFromBytes: true })), label: 'ZecBlock' };
-    const b = { ...zsrc('blockchair', zinfo({ version: 4, idCheckedFromBytes: false })), label: 'Blockchair' };
+  it('the trust statement names the sources by their labels and says which of them recomputed the id', async () => {
+    const a = { ...zsrc('zecblock', zinfo({ idCheckedFromBytes: true })), label: 'ZecBlock' };
+    const b = { ...zsrc('blockchair', zinfo({ idCheckedFromBytes: false })), label: 'Blockchair' };
     const r = await run(sources({ zcash: [a, b] }));
     expect(r.verdict.code).toBe('PAID_ON_TIME_SHIELDED'); // idCheckedFromBytes is not part of the comparison
     expect(r.trust).toMatchObject({ zcashTxMapping: ['zecblock', 'blockchair'], idRecomputedBy: ['zecblock'] });
-    expect(r.trust.statement).toBe('Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself.');
+    expect(r.trust.statement).toBe('Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself. What the transaction pays, and from what, follows from its id, which was recomputed from the bytes that ZecBlock handed over. Its block, its time and the order of payments rest on the services. The BNB Chain details come from nodes of node-a and node-b; the page compared their answers. That this ZEC paid for this USDT is said by the route alone.');
     const one = await run(sources({ zcash: [a] }));
-    expect(one.trust.statement).toBe('Only ZecBlock answered, so the Zcash payment is not confirmed by a second source.');
+    expect(zcashPart(one.trust.statement)).toBe('Only ZecBlock answered, so the Zcash payment is not confirmed by a second source.');
     const none = await run(sources({ a: null, b: null }));
-    expect(none.trust).toMatchObject({ zcashTxMapping: [], statement: 'No Zcash source confirmed the transaction.' });
+    expect([none.trust.zcashTxMapping, zcashPart(none.trust.statement)]).toEqual([[], 'No Zcash source confirmed the transaction.']);
   });
   it('no Zcash source at all, or none that answers', async () => {
     const none = await run(sources({ zcash: [] }));

@@ -109,6 +109,12 @@ export function readBalance(answer: unknown, zat: bigint): 'yes' | 'no' | 'after
   return open >= NOIR_LEAST_TO_SHIELD && spendable + open >= zat + NOIR_FEE + NOIR_KEEPS ? 'after-shielding' : 'no';
 }
 
+/** Whether the wallet names transparent funds. Then its transparent address has a public history. */
+export function hasTransparentFunds(answer: unknown): boolean {
+  const a = (typeof answer === 'object' && answer !== null ? answer : {}) as { transparent?: unknown };
+  return (zatoshiFromString(a.transparent) ?? 0n) > 0n;
+}
+
 // ---- Time ----
 
 /** Whether a moment lies at most this long ago. One in the future does not: the clock of the computer was set back since. */

@@ -211,6 +211,6 @@ export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_A
     head,
     main,
     notice,
-    said: head?.word ?? (news ? noticeHead(news).word : (SAID[row] ?? ready)),
+    said: head?.word ?? (news ? noticeHead(news).word : ((s.pay.at === 'ask-price' && s.pay.market ? 'The route asks for more than the market' : SAID[row]) ?? ready)),
   };
 }

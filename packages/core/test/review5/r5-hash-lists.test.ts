@@ -6,7 +6,7 @@
 // A test here passes while the rule holds. Behaviour that the SPEC does not decide is under "CHARACTERISATION".
 import { describe, expect, it } from 'vitest';
 import { RouteClient, parseStatusResponse, readRouteHashes } from '../../src/route.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { NO_SIGNATURE, verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { DEPOSIT, DEST, TERMS, TXID, actualOf, honestWorld, jsonFetch, line, routeBody, sourcesOf, statusOf, type World } from '../review4/sim.js';
 
 /** A text that must never appear in anything the library hands out. */
@@ -317,7 +317,7 @@ describe('review 5, R4-F2 CHARACTERISATION: what the SPEC does not decide (SIMUL
     // simply does not list the transaction (also when the id only differs by a space in front: it is compared as sent)
     const without = (await viaClient(routeBody({ origin: [{ hash: 'ee'.repeat(32) }, { hash: ` ${TXID}` }] }))).r;
     expect(without.verdict, line(without)).toMatchObject({ code: 'NOT_VERIFIABLE', reason: 'route record does not match the terms or the deposit address: origin hashes do not contain the Zcash transaction id' });
-    const withIt = (await viaClient(routeBody({ origin: [{ hash: 'ee'.repeat(32) }, { hash: `0x${TXID.toUpperCase()}` }] }))).r;
+    const withIt = (await viaClient(routeBody({ origin: [{ hash: TXID }, { hash: `0x${TXID.toUpperCase()}` }] }))).r;
     expect(withIt.verdict.code, line(withIt)).toBe('PAID_ON_TIME_SHIELDED');
   });
   // Draft 5 (A4 d): was "CHARACTERISATION: swapDetails that is no object reads as "no list reported yet": an in-progress
@@ -367,7 +367,7 @@ describe('review 5, R4-F2 CHARACTERISATION: what the SPEC does not decide (SIMUL
     expect(w.chain.calls.filter((c) => c.startsWith('receipt'))).toEqual([]);
     // Draft 5 (A4 a): while the route check passes it carries no text about destination entries that cannot be read
     const a = (await viaClient(routeBody({ dest: [{ hash: DEST }, 5] }))).r;
-    expect([statusOf(a, 'route'), actualOf(a, 'route')]).toEqual(['pass', 'status SUCCESS']);
+    expect([statusOf(a, 'route'), actualOf(a, 'route')]).toEqual(['pass', `status SUCCESS${NO_SIGNATURE}`]);
     // and when no destination entry can be read at all, it does not pass
     const none = (await viaClient(routeBody({ dest: [5] }))).r;
     expect(statusOf(none, 'route')).not.toBe('pass');

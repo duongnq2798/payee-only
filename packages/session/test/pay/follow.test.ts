@@ -1,8 +1,9 @@
 // After the wallet was asked: late answers, the unclear outcome, and following a payment to its end (sections 5.4 to 5.6).
+import { RouteError } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../../src/config.js';
 import { settled } from '../clock.js';
-import { DECLINE, MINE, MINUTE, SHIELDED, TXID, TXID_2, browser, deposit, later, tAddress, walletError, world, type World } from './world.js';
+import { DECLINE, MINE, MINUTE, SHIELDED, TXID, TXID_2, browser, deposit, later, recordOf, tAddress, walletError, world, type World } from './world.js';
 
 const ALL = { walletSynced: true, noActivity: true, balanceUnchanged: true };
 const record = (status: string, origin: unknown = []) => async (): Promise<unknown> => ({ status, swapDetails: { originChainTxHashes: origin } });
@@ -644,7 +645,7 @@ describe('T2 the stage of a sent payment', () => {
 });
 
 describe('the facts of a sent payment', () => {
-  const quoted = (refundTo: unknown, status = 'PROCESSING') => async (): Promise<unknown> => ({ status, swapDetails: {}, quoteResponse: { quoteRequest: { refundTo } } });
+  const quoted = (w: World, refundTo: unknown) => async (a: string): Promise<unknown> => recordOf(w, a, { status: 'PROCESSING' }, { refundTo });
   test('the ZEC that reached the deposit address, and the time of its block', async () => {
     const w = await paid((x) => {
       const outputs = [{ address: deposit(1), valueZat: 5_000_000n }, { address: MINE, valueZat: 7n }, { address: null, valueZat: 9n }, { address: deposit(1), valueZat: 11n }];
@@ -656,9 +657,9 @@ describe('the facts of a sent payment', () => {
     expect((await paid()).pay('sent').track.zcash).toEqual({ at: 'unseen', height: null, transparentInputs: null, source: 'fake zcash', zat: null, time: null });
   });
   test('the refund address comes from the record of the route, and only when it is one', async () => {
-    const w = await paid((x) => (x.status = quoted(MINE)));
+    const w = await paid((x) => (x.status = quoted(x, MINE)));
     expect(w.pay('sent').track.route.refundTo).toBe(MINE);
-    for (const other of [SHIELDED, 'tmXyz', 7, null, undefined, { a: MINE }]) expect((await paid((x) => (x.status = quoted(other)))).pay('sent').track.route.refundTo).toBeNull();
+    for (const other of [SHIELDED, 'tmXyz', 7, null, undefined, { a: MINE }]) expect((await paid((x) => (x.status = quoted(x, other)))).pay('sent').track.route.refundTo).toBeNull();
     expect((await paid()).pay('sent').track.route.refundTo).toBeNull();
   });
 
@@ -824,6 +825,7 @@ describe('forget', () => {
       { depositAddress: tAddress(31), ended: { at: 6, why: 'declined' } },
       { txid: TXID, source: 'wallet', sentAt: 7 },
     ], 'refunded');
+    w.status = record('REFUNDED', seenAs(TXID));
     w.session.start();
     await settled();
     const reads = w.count('bnb.aggregate3');
@@ -847,6 +849,22 @@ describe('forget', () => {
     expect(await w.session.forget()).toBe(true);
     expect(w.record()).toBeNull();
     expect(w.codes()[0]).toBe('ALREADY_PAID');
+  });
+
+  test('a refund that this browser has stored can be removed when the route no longer has the record, and not when it does not answer', async () => {
+    const answers: Array<[Error, boolean]> = [
+      [new RouteError('HTTP', 'not found', 404), true],
+      [new RouteError('HTTP', 'bad gateway', 502), false],
+      [new RouteError('NETWORK', 'offline'), false],
+      [new RouteError('BAD_RESPONSE', 'something else'), false],
+    ];
+    for (const [answer, isRemoved] of answers) {
+      const w = await paid((x) => (x.status = record('REFUNDED', seenAs(TXID))));
+      expect(w.record()?.final).toBe('refunded');
+      w.status = async () => Promise.reject(answer);
+      expect([answer.message, await w.session.forget()]).toEqual([answer.message, isRemoved]);
+      w.pay(isRemoved ? 'idle' : 'sent');
+    }
   });
 
   test('a payment that could not be removed stays on the screen', async () => {

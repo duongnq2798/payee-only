@@ -7,21 +7,22 @@ import { LIMITS } from '../../src/config.js';
 import { NOIR_SIGN_DECLINED } from '../../src/rules.js';
 import { PAYERS } from '../../src/sim/world.js';
 import { settled } from '../clock.js';
-import { DEPLOYMENT, SHIELDED, TXID, TXID_2, deposit, later, tAddress, walletError, world, type World } from './world.js';
+import { DEPLOYMENT, SHIELDED, TXID, TXID_2, deposit, later, recordOf, tAddress, walletError, world, type World } from './world.js';
 
 const [A, B] = PAYERS;
 const signWith = (key: string) => async (message: string): Promise<unknown> => {
   const s = secp256k1.sign(hexToBytes(zcashMessageHash(message)), sha256(stringToBytes(key), 'bytes'));
   return { signature: bytesToHex(Uint8Array.from([31 + s.recovery, ...s.toCompactRawBytes()])).slice(2), publicKey: '02', address: 'whatever the wallet says' };
 };
-const record = (refundTo: unknown = A.address, status = 'SUCCESS') => async (): Promise<unknown> => ({ status, swapDetails: { originChainTxHashes: [{ hash: TXID, explorerUrl: '' }] }, quoteResponse: { quoteRequest: { refundTo } } });
+const record = (w: World, refundTo: unknown = A.address, status = 'SUCCESS') => async (a: string): Promise<unknown> =>
+  recordOf(w, a, { status, swapDetails: { originChainTxHashes: [{ hash: TXID, explorerUrl: '' }] } }, { refundTo });
 
 /** A payment from the first account that has reached the payee. */
 async function paid(change: (w: World) => void = () => {}): Promise<World> {
   const w = world();
   w.account = A.address;
   w.sign = signWith(A.key);
-  w.status = record();
+  w.status = record(w);
   await w.ready();
   await w.session.pay();
   w.chain.paid = w.terms.amount;
@@ -39,7 +40,7 @@ describe('the payer signs the receipt', () => {
   test('is not possible before the payment has arrived', async () => {
     const w = world();
     w.account = A.address;
-    w.status = record(A.address, 'PROCESSING');
+    w.status = record(w, A.address, 'PROCESSING');
     expect(w.snap().proof).toEqual({ at: 'none' });
     await w.ready();
     await w.session.signReceipt('');
@@ -128,7 +129,7 @@ describe('the payer signs the receipt', () => {
   test('a refund address that starts with t3 cannot sign, and the wallet is not asked', async () => {
     const w = world();
     w.account = A.address;
-    w.status = record('t3Vz22vK5z2LcKEdg16Yv4FFneEL1zg9ojd');
+    w.status = record(w, 't3Vz22vK5z2LcKEdg16Yv4FFneEL1zg9ojd');
     await w.ready();
     await w.session.pay();
     w.chain.paid = w.terms.amount;
@@ -159,7 +160,7 @@ describe('the payer signs the receipt', () => {
     expect(w.pay('sent').track.route.refundTo).toBeNull();
     await w.session.signReceipt('');
     expect(notice(w)).toBe('PROOF_ROUTE_UNREAD');
-    w.status = record();
+    w.status = record(w);
     await w.session.signReceipt('');
     expect(w.snap().proof.at).toBe('signed');
   });

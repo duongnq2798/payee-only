@@ -92,6 +92,9 @@ describe('the simulated wallets ask a person', () => {
     await asked(desk, 'connect');
     desk.answer(true);
     const enough = (): unknown => { const { wallet } = now(); return wallet.at === 'connected' && wallet.enough; };
+    // Transparent funds on the address are a history, whatever an index says (docs/SESSION.md P6).
+    await soon(() => now().blockers.some((b) => b.code === 'HISTORY_ACCEPT'));
+    session.acceptHistory(true);
     await soon(() => now().blockers.length === 0 && enough() === 'after-shielding');
 
     void session.shield();

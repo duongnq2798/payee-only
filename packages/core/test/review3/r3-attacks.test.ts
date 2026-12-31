@@ -11,10 +11,10 @@ import { MAX_HISTORY_HOPS } from '../../src/constants.js';
 import { checkQuoteAgainstAddress as validateQuoteResponse, type QuoteRulesContext as QuoteContext } from '../../src/route.js';
 import { QuoteValidationError, formatZatoshi, type QuoteProblem, type QuoteRequest } from '../../src/route.js';
 import { TermsError, decodePayLink, decodeReceiptLink, encodePayLink, encodeReceiptLink, validateTerms } from '../../src/terms.js';
-import { VERDICT_CODES, VERDICT_FLAGS, verifyReceipt, type VerdictCode, type VerdictFlag } from '../../src/verify.js';
+import { NO_SIGNATURE, FLAGS_WITH_TWO_NODES, VERDICT_CODES, verifyReceipt, type VerdictCode, type VerdictFlag } from '../two-nodes.js';
 import { SourceError, blockchairSource, chainsafeLightwalletdSource, txInfoProblem, zecblockSource } from '../../src/zcash/sources.js';
 import { TruncatedTx, parseTransparentPrefix } from '../../src/zcash/tx.js';
-import { settledLog, type FakeLogFields } from '../fake-chain.js';
+import { blockHashOf, settledLog, type FakeLogFields } from '../fake-chain.js';
 import { DEPOSIT, FACTORY, PAYEE, PIN, REFUND, TXID, VAULT_IMPL, goodJson, rawBlob, sampleTerms, SYN_AMOUNT_IN, SYN_INVOICE, SYN_NOW, SYN_TERMS } from '../helpers.js';
 import { DEST, EXPIRY, ID, OTHER, PAID_CODES, QUOTED, RH, VAULT, line, routeRec, run, sources, st, terms, zinfo, zsrc } from '../review/harness.js';
 
@@ -52,7 +52,7 @@ describe('R3 verdict table: every code and every flag is reachable from inputs t
   });
   it('the list above reaches all nine codes and all five flags', () => {
     expect(new Set(cases.map((c) => c[0]))).toEqual(new Set(VERDICT_CODES));
-    expect(new Set(cases.flatMap((c) => c[1]))).toEqual(new Set(VERDICT_FLAGS));
+    expect(new Set(cases.flatMap((c) => c[1]))).toEqual(new Set(FLAGS_WITH_TWO_NODES));
   });
   it('the boundary of "late": the amount reached exactly at the expiry is on time, one second later is late', async () => {
     expect((await run(sources({ bnb: { tx: { time: EXPIRY } } }))).verdict.code).toBe('PAID_ON_TIME_SHIELDED');
@@ -123,7 +123,7 @@ describe('R3 verdict table: one unavailable check at a time never yields a verdi
   });
   it('logs of an unexpected shape inside a good receipt count as no transfer; a block of an unexpected shape makes the check unavailable', async () => {
     const s = sources();
-    s.bnb = { ...s.bnb, getTransactionReceipt: (async ({ hash }: { hash: string }) => ({ transactionHash: hash, status: 'success', blockNumber: 5n, logs: [null, 5, 'x', {}, { address: 5 }, { address: terms.token, topics: 'x' }, { address: terms.token, topics: [null] }, { address: terms.token, topics: ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'], data: '0x' }] })) as never };
+    s.bnb = { ...s.bnb, getTransactionReceipt: (async ({ hash }: { hash: string }) => ({ transactionHash: hash, status: 'success', blockNumber: 5n, blockHash: blockHashOf(5n), logs: [null, 5, 'x', {}, { address: 5 }, { address: terms.token, topics: 'x' }, { address: terms.token, topics: [null] }, { address: terms.token, topics: ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'], data: '0x' }] })) as never };
     const r = await run(s);
     expect(r.verdict.code, line(r)).toBe('NOT_VERIFIABLE');
     expect(r.verdict.reason).toMatch(/carries no transfer/);
@@ -323,7 +323,12 @@ describe('R3 hash normalisation: one transaction is read and counted once, whate
     expect(r.checks[4]!.actual).toMatch(/cannot be read as a transaction hash/);
   });
   it('the Zcash id is found among the origin hashes in upper case or with 0x; a near miss is not found', async () => {
-    for (const origin of [[TXID.toUpperCase()], [`0x${TXID}`], [`0x${TXID.toUpperCase()}`], ['ff'.repeat(32), TXID]]) expect((await run(sources({ route: routeRec({ origin }) }))).verdict.code).toBe('PAID_ON_TIME_SHIELDED');
+    for (const origin of [[TXID.toUpperCase()], [`0x${TXID}`], [`0x${TXID.toUpperCase()}`], [TXID, `0x${TXID}`]]) expect((await run(sources({ route: routeRec({ origin }) }))).verdict.code).toBe('PAID_ON_TIME_SHIELDED');
+    // Changed on 2026-12-31 (VER-5): next to another transaction the list alone does not say which one paid for the swap.
+    const both = { route: routeRec({ origin: ['ff'.repeat(32), TXID] }) };
+    expect((await run(sources(both))).verdict.reason).toMatch(/^route record not tied to this transaction: the route lists several Zcash transactions, and no Zcash source could say/);
+    const says = (name: string) => ({ ...zsrc(name, zinfo()), coveringPaymentTo: async () => TXID });
+    expect((await run(sources({ ...both, zcash: [says('source-a'), says('source-b')] }))).verdict.code).toBe('PAID_ON_TIME_SHIELDED');
     for (const origin of [[], [TXID.slice(1)], [`${TXID}0`], [` ${TXID}`], [[...TXID].reverse().join('')]]) expect((await run(sources({ route: routeRec({ origin }) }))).verdict.code).toBe('NOT_VERIFIABLE');
   });
   it('a route record for another deposit address, another recipient, asset, amount, swap kind or origin asset is never a paid verdict', async () => {
@@ -678,7 +683,7 @@ describe('R3 decisions of SPEC draft 3 on what was CURRENT BEHAVIOUR under draft
     // trimmed, it is the same hash, both are read, and the data reads as paid (draft 2: PARTIALLY_PAID from the first alone)
     const r = await run(sources({ route: routeRec({ dest: [h1, ` ${h2}`] }), bnb: { txs } }));
     expect(r.verdict.code, line(r)).toBe('PAID_ON_TIME_SHIELDED');
-    expect(r.checks[1]!.actual).toBe('status SUCCESS');
+    expect(r.checks[1]!.actual).toBe(`status SUCCESS${NO_SIGNATURE}`);
     // upper case and a repeat are the same hash, read once
     expect((await run(sources({ route: routeRec({ dest: [h1, h2.toUpperCase().replace('0X', '0x'), `${h2}\t`] }), bnb: { txs } }))).verdict.code).toBe('PAID_ON_TIME_SHIELDED');
     // an entry that is not a hash after trimming: no verdict from the rest, and the check names the entry

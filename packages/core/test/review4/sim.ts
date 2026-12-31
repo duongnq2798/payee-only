@@ -15,9 +15,11 @@ import type { BnbReader } from '../../src/bnb.js';
 import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import { RouteClient } from '../../src/route.js';
 import { refHash, type Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult, type VerifySources } from '../../src/verify.js';
+import { verifyReceipt, type VerifyResult, type VerifySources } from '../two-nodes.js';
+import { FINAL_BLOCK, blockHashOf } from '../fake-chain.js';
 import { scriptToAddress } from '../../src/zcash/address.js';
 import { blockchairSource, zecblockSource, type ZcashSource } from '../../src/zcash/sources.js';
+import { parseTx } from '../../src/zcash/tx.js';
 
 // ---- pinned deployment and terms ----
 
@@ -44,8 +46,6 @@ export const DEPOSIT = scriptToAddress(p2pkh('d1')) as string;
 export const CHANGE_T = scriptToAddress(p2pkh('c2')) as string;
 export const REFUND_T = scriptToAddress(p2pkh('e3')) as string;
 export const scriptOf: Record<string, string> = { [DEPOSIT]: p2pkh('d1'), [CHANGE_T]: p2pkh('c2'), [REFUND_T]: p2pkh('e3') };
-/** A SIMULATED transaction id (the id of a version 5 transaction cannot be recomputed from the transparent part). */
-export const TXID = `${'4f'.repeat(16)}${'a7'.repeat(16)}`;
 export const QUOTED = 1_650_000n;
 export const DEST: Hex = `0x${'d7'.repeat(32)}`;
 
@@ -244,12 +244,13 @@ export function simReader(c: SimChain, terms: Terms = TERMS): BnbReader {
         data: encodeAbiParameters([{ type: 'uint256' }], [x.value]),
         blockNumber: t.block, transactionHash: hash, logIndex: i, removed: false,
       }));
-      return { status: t.status, blockNumber: t.block, transactionHash: hash, logs };
+      return { status: t.status, blockNumber: t.block, blockHash: blockHashOf(t.block), transactionHash: hash, logs };
     },
     getTransaction: async ({ hash }: { hash: Hex }) => ({ hash, to: terms.token, value: 0n }),
-    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
+    getBlock: async ({ blockNumber, blockTag }: { blockNumber: bigint; blockTag?: string }) => {
+      if (blockTag === 'finalized') return { number: FINAL_BLOCK };
       c.calls.push(`block ${blockNumber}`);
-      return { number: blockNumber, timestamp: BigInt(c.timeOf(blockNumber)) };
+      return { number: blockNumber, hash: blockHashOf(blockNumber), timestamp: BigInt(c.timeOf(blockNumber)) };
     },
     readContract: async (a: { address: Address; functionName: string; args: readonly unknown[] }) => {
       c.calls.push(`eth_call ${a.functionName}`);
@@ -279,6 +280,8 @@ export function simReader(c: SimChain, terms: Terms = TERMS): BnbReader {
 
 export interface World {
   terms: Terms;
+  /** The id of the transaction of this world: it follows from what the transaction does (setZcash). */
+  txid: string;
   /** What the route's status endpoint answers (HTTP status and JSON body). */
   route: { http: number; body: unknown };
   zecblock: { http: number; body: unknown };
@@ -290,10 +293,14 @@ export interface World {
 
 export const honestFacts = (): ZFacts => ({ height: 3_702_800, blockTime: T_TRANSFER - 600, transparentInputs: 0, outputs: [{ address: DEPOSIT, value: QUOTED }, { address: CHANGE_T, value: 12_345n }] });
 
-/** Sets what both SIMULATED Zcash services report about the transaction. */
+/** The id of the SIMULATED honest transaction, recomputed from its bytes as the library does it. */
+export const TXID = parseTx(simV5Hex(honestFacts())).txid;
+
+/** Sets what the transaction does, and with it its id, and that both SIMULATED Zcash services report it so. */
 export function setZcash(w: World, f: ZFacts): void {
-  w.zecblock = { http: 200, body: zecblockBody(TXID, f) };
-  w.blockchair = { http: 200, body: blockchairBody(TXID, f) };
+  w.txid = parseTx(simV5Hex(f)).txid;
+  w.zecblock = { http: 200, body: zecblockBody(w.txid, f) };
+  w.blockchair = { http: 200, body: blockchairBody(w.txid, f) };
 }
 
 /**
@@ -304,6 +311,7 @@ export function setZcash(w: World, f: ZFacts): void {
 export function honestWorld(): World {
   const w: World = {
     terms: TERMS,
+    txid: TXID,
     route: { http: 200, body: routeBody() },
     zecblock: { http: 200, body: null },
     blockchair: { http: 200, body: null },
@@ -329,19 +337,19 @@ export function simFetch(w: World): typeof fetch {
     const url = String(input);
     w.requests.push(url);
     const answer = (x: { http: number; body: unknown }): Response => new Response(JSON.stringify(x.body), { status: x.http, headers: { 'content-type': 'application/json' } });
-    if (url.startsWith('https://1click.chaindefuser.com/v0/status?depositAddress=')) return answer(w.route);
+    if (url.startsWith('https://1click.chaindefuser.com/v0/status?depositAddress=')) return answer({ ...w.route, body: JSON.parse(JSON.stringify(w.route.body ?? null).replaceAll(TXID, w.txid)) }); // the record names the transaction of this world
     if (url.startsWith('https://api.zecblock.com/v1/transactions/')) return answer(w.zecblock);
     if (url.startsWith('https://api.blockchair.com/zcash/dashboards/transaction/')) return answer(w.blockchair);
     throw new Error(`SIMULATED fetch: no answer for ${url}`);
   }) as unknown as typeof fetch;
 }
 
-export function sourcesOf(w: World, zcash?: ZcashSource[]): VerifySources {
+export function sourcesOf(w: World, zcash?: ZcashSource[]): VerifySources & { bnb: BnbReader } {
   const f = simFetch(w);
   return { route: new RouteClient({ fetch: f }), zcash: zcash ?? [zecblockSource(f), blockchairSource(f)], bnb: simReader(w.chain, w.terms), factory: FACTORY, vaultImplementation: VAULT_IMPL };
 }
 
-export const verifyWorld = (w: World, zcash?: ZcashSource[]): Promise<VerifyResult> => verifyReceipt({ terms: w.terms, depositAddress: DEPOSIT, zcashTxid: TXID }, sourcesOf(w, zcash));
+export const verifyWorld = (w: World, zcash?: ZcashSource[]): Promise<VerifyResult> => verifyReceipt({ terms: w.terms, depositAddress: DEPOSIT, zcashTxid: w.txid }, sourcesOf(w, zcash));
 
 export const line = (r: VerifyResult): string => `${r.verdict.code} [${r.checks.map((c) => `${c.id}:${c.status}`).join(' ')}] {${r.verdict.flags.join(',')}}${r.verdict.reason ? ` reason: ${r.verdict.reason}` : ''}`;
 export const statusOf = (r: VerifyResult, id: string): string => (r.checks.find((c) => c.id === id) as { status: string }).status;

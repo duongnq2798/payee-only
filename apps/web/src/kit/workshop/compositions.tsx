@@ -156,7 +156,7 @@ export function Payment({ from }: { from: number | null }) {
           { name: 'You send', value: <Amount size="lead" value="0.0692" unit="ZEC" token="zec" /> },
           { name: 'The payee receives exactly', value: <Amount size="lead" value="48.50" unit="USDT" token="usdt" /> },
           { name: 'Refund address', value: <Address address={REFUND} name="Refund address" copy={copyText} /> },
-          { name: 'Its history', value: <Mark state="done">No public history seen</Mark> },
+          { name: 'Its history', value: <Mark state="done">No history seen on Zcash</Mark> },
         ]}
       />
       <Tick checked={accepted} onChange={setAccepted}>

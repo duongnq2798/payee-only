@@ -1,6 +1,6 @@
 // The way to the press: three questions, one under the other, that the payer answers once. The terms, the refund address, the
 // amount.
-import type { PaySession, PaySnapshot, QuoteView, RefundView } from '@payeeonly/session';
+import { LINKED, type PaySession, type PaySnapshot, type QuoteView, type RefundView } from '@payeeonly/session';
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, span, usdt, zec } from '../ground/format.ts';
@@ -38,7 +38,7 @@ export const Questions = ({ asked, actions, amount }: QuestionsProps) => (
 // ---- Where a refund goes ----
 
 const HISTORY = {
-  NO_HISTORY_SEEN: { state: 'done', word: 'No public history seen', accept: null },
+  NO_HISTORY_SEEN: { state: 'done', word: LINKED.noHistory, accept: null },
   HAS_HISTORY: { state: null, word: 'Has a public history', accept: 'I accept that this payment is linked to its history' },
   COULD_NOT_CHECK: { state: 'unknown', word: 'Could not check', accept: 'I accept that it may have a public history' },
 } as const;
@@ -53,8 +53,8 @@ function History({ history, accepted }: { history: RefundView['history']; accept
   return <span className="text-ink-2">{accepted ? 'Not looked up yet' : 'After the terms of use'}</span>;
 }
 
-/** Why the address becomes public. */
-const Why = () => <Small>Whoever sees the deposit on Zcash can ask the public record of the route for this address, the amount and the address of this request.</Small>;
+/** Why the address becomes public, and what is true of it with every history. */
+const Why = () => <Small>Whoever sees the deposit on Zcash can ask the public record of the route for this address, the amount and the address of this request. {LINKED.sameAddress}</Small>;
 
 function Refund({ refund, accepted, actions }: { refund: RefundView; accepted: boolean; actions: Answered }) {
   const { address, history } = refund;
@@ -177,10 +177,10 @@ function Price({ asked, amount, actions }: { asked: Asked; amount: bigint; actio
 // ---- The room of it ----
 
 const NOTHING: Answered = { acceptTerms() {}, acceptHistory() {}, useRefundAddress() {}, acceptStill() {} };
-/** As high as it gets in the usual course: an amount with eight decimals, and a refund address with a tick. Nobody sees it. */
+/** As high as it gets in the usual course: an amount with eight decimals, and a refund address with two sentences. Nobody sees it. */
 const HIGHEST: Asked = {
   terms: { version: '', accepted: true },
-  refund: { address: 't'.repeat(35), source: 'wallet', problem: null, own: true, history: { at: 'known', outcome: 'HAS_HISTORY', txCount: null, source: null, answers: [] }, accepted: false },
+  refund: { address: 't'.repeat(35), source: 'wallet', problem: null, own: true, history: { at: 'known', outcome: 'NO_HISTORY_SEEN', txCount: null, source: null, answers: [] }, accepted: false },
   quote: { at: 'shown', zec: '0.06920417', zat: 0n, mostZec: '0.07058825', usd: null, estimateSeconds: null, askedAt: 0, clock: null },
   bridge: { at: 'none' },
   wallet: { at: 'looking' },

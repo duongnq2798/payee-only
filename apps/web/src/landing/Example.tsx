@@ -107,7 +107,7 @@ const Quote = ({ snapshot: { pay, typed, looked } }: { snapshot: RunSnapshot }) 
       { name: 'You send', value: pay?.zat ? <Amount size="lead" value={pay.zat} unit="ZEC" token="zec" /> : <Holding name="Being read" like="0.0692 ZEC" /> },
       { name: 'The payee receives exactly', value: <Amount size="lead" value={looked?.amount ? usdt(looked.amount) : typed.amount} unit="USDT" token="usdt" /> },
       { name: 'Refund address', value: pay?.refund ? <Address address={pay.refund} name="Refund address" copy={copyText} /> : <Holding name="Being read" like="t1Simu…2fSL" /> },
-      { name: 'Its history', value: pay?.history ? <Mark state={pay.history.mark}>{pay.history.word}</Mark> : <Holding name="Being read" like="No public history seen" /> },
+      { name: 'Its history', value: pay?.history ? <Mark state={pay.history.mark}>{pay.history.word}</Mark> : <Holding name="Being read" like="No history seen on Zcash" /> },
     ]}
   />
 );

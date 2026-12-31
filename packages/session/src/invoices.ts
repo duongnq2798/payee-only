@@ -1,11 +1,11 @@
 // The state of invoices on BNB Chain, for every page that shows one: contract storage and the balance waiting at the
 // invoice address, read in one call (Multicall3). A receipt is not judged here: that is verifyReceipt of the library.
-import { MULTICALL3, SETTLEMENT_STATUS, chainIdProblem, invoiceFactoryAbi, invoiceId, isSanctioned, remoteText, toContractTerms, type Terms } from '@zecpay/core';
-import { decodeFunctionResult, encodeFunctionData, multicall3Abi, type Address, type Hex } from 'viem';
+import { MULTICALL3, SETTLEMENT_STATUS, USDT_BNB, chainIdProblem, invoiceFactoryAbi, invoiceId, isSanctioned, remoteText, toContractTerms, type Terms } from '@zecpay/core';
+import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi, type Address, type Hex } from 'viem';
 import type { Deployment } from './config.js';
-import type { Ports } from './ports.js';
+import type { BnbCalls, Clock, Ports } from './ports.js';
 import { errorText } from './rules.js';
-import type { InvoiceState } from './types.js';
+import type { InvoiceState, RequestFacts } from './types.js';
 
 export type InvoiceRead = { state: InvoiceState; error: null } | { state: null; error: string };
 
@@ -46,7 +46,7 @@ function stateFrom(answer: { success?: unknown; returnData?: unknown } | undefin
 }
 
 /** One result per request, in the same order. Never throws. */
-export async function readInvoices(ports: Pick<Ports, 'bnb' | 'clock'>, deployment: Deployment, terms: readonly Terms[]): Promise<InvoiceRead[]> {
+export async function readInvoices(ports: { bnb: Pick<BnbCalls, 'getChainId' | 'readContract'>; clock: Clock }, deployment: Deployment, terms: readonly Terms[]): Promise<InvoiceRead[]> {
   if (terms.length === 0) return [];
   const all = (error: string): InvoiceRead[] => terms.map(() => ({ state: null, error }));
   const wrongChain = await chainIdProblem(ports.bnb);
@@ -72,8 +72,22 @@ export async function readInvoices(ports: Pick<Ports, 'bnb' | 'clock'>, deployme
   return out;
 }
 
-export async function readInvoice(ports: Pick<Ports, 'bnb' | 'clock'>, deployment: Deployment, terms: Terms): Promise<InvoiceRead> {
+export async function readInvoice(ports: { bnb: Pick<BnbCalls, 'getChainId' | 'readContract'>; clock: Clock }, deployment: Deployment, terms: Terms): Promise<InvoiceRead> {
   return (await readInvoices(ports, deployment, [terms]))[0] as InvoiceRead;
+}
+
+/**
+ * Whether a second node says that the amount has arrived. It hears the id and the address of the request and no other part of
+ * the terms (P4), so the request must be one for USDT, as every request of this app is. Throws when it does not answer.
+ */
+export async function isCoveredAt(node: NonNullable<Ports['secondNode']>, deployment: Deployment, { terms, invoiceId: id, invoiceAddress }: RequestFacts): Promise<boolean> {
+  const wrongChain = await chainIdProblem(node);
+  if (wrongChain) throw new Error(wrongChain);
+  const [[totalPaid], pending] = await Promise.all([
+    node.readContract({ address: deployment.factory, abi: invoiceFactoryAbi, functionName: 'invoices', args: [id] }),
+    node.readContract({ address: USDT_BNB, abi: parseAbi(['function balanceOf(address) view returns (uint256)']), functionName: 'balanceOf', args: [invoiceAddress] }),
+  ]);
+  return totalPaid + pending >= terms.amount;
 }
 
 /**
@@ -81,7 +95,7 @@ export async function readInvoice(ports: Pick<Ports, 'bnb' | 'clock'>, deploymen
  * not on the sanctions list. Never throws; `unread` when a question had no answer.
  */
 export async function checkPayee(
-  ports: Pick<Ports, 'bnb'>,
+  ports: { bnb: BnbCalls },
   deployment: Deployment,
   payee: Address,
 ): Promise<{ at: 'ok' } | { at: 'no-factory' } | { at: 'flagged' } | { at: 'unread'; text: string }> {

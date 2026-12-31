@@ -5,6 +5,7 @@ import type { PageProps } from '../ground/page.ts';
 import { useHash, useNow, useSession } from '../ground/session.ts';
 import { useWorld, type WorldValue } from '../ground/world.tsx';
 import { useSettling } from '../shared/index.ts';
+import { overheard, useBlock, type Heard, type LoadProof } from './block.ts';
 import { forge, untouched, type Original, type Wanted } from './cheat.ts';
 import type { PasteSheetProps } from './PasteSheet.tsx';
 import { readPasted, type Pasted } from './pasted.ts';
@@ -90,7 +91,7 @@ function Cheating({ original, world }: { original: Original; world: WorldValue }
   );
 }
 
-export function ReceiptPage({ name, band, beside, offer }: PageProps) {
+export function ReceiptPage({ name, band, beside, offer, loadProof }: PageProps & { loadProof?: LoadProof }) {
   const world = useWorld();
   const hash = useHash();
   const refused = useMemo(() => {
@@ -98,8 +99,10 @@ export function ReceiptPage({ name, band, beside, offer }: PageProps) {
     const found = readPasted(hash, world);
     return found.at === 'receipt' && (world.ports.simulated || !found.simulated) ? null : { hash, found };
   }, [world, hash]);
-  const held = useSession<ReceiptSnapshot, ReceiptSession>(world && hash && !refused ? () => createReceiptSession({ link: hash, ...world }) : null, hash ?? '');
+  const heard = useRef<Heard>(new Map());
+  const held = useSession<ReceiptSnapshot, ReceiptSession>(world && hash && !refused ? () => createReceiptSession({ link: hash, ...overheard(world, heard.current) }) : null, hash ?? '');
   const receipt = held?.snapshot ?? null;
+  const block = useBlock(receipt, heard.current, loadProof);
   const link = receipt?.link.at === 'ok' ? receipt.link : null;
   const check = (): void => void held?.session.check();
   const settling = useSettling(check);
@@ -119,6 +122,7 @@ export function ReceiptPage({ name, band, beside, offer }: PageProps) {
       last={last}
       now={now}
       settling={settling}
+      block={block}
       cheat={world && link && <Cheating key={link.receiptLink} original={link} world={world} />}
       onCheck={check}
       onPrint={() => print(link)}

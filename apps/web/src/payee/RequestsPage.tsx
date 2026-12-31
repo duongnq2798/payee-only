@@ -9,6 +9,8 @@ import { useSettling } from '../shared/index.ts';
 import { RequestsScreen } from './RequestsScreen.tsx';
 import { fileName, save } from './file.ts';
 import { listOf, wordOf, type Entry } from './requests.ts';
+import { saidBy } from './FindReceipt.tsx';
+import { useFinding, type LoadFinder } from './useFinding.ts';
 
 /** Reads out the word of the open request when it changes, and not when another request is opened. */
 function useNews(open: Entry | null): void {
@@ -18,7 +20,7 @@ function useNews(open: Entry | null): void {
   useAnnounce(first.id === now.id && first.word !== now.word ? now.word : null);
 }
 
-export function RequestsPage(props: PageProps) {
+export function RequestsPage({ finder, ...props }: PageProps & { finder: LoadFinder }) {
   const world = useWorld();
   const now = useNow(15_000);
   const book = useSession<BookSnapshot, Book>(world && (() => createBook(world)), 'book');
@@ -26,6 +28,8 @@ export function RequestsPage(props: PageProps) {
   const [chosen, setChosen] = useState<Hex | null>(null);
   const view = listOf(book?.snapshot ?? null, chosen);
   const open = view.at === 'list' ? view.open : null;
+  const { finding, look } = useFinding(world, finder, open?.invoiceId ?? null);
+  useAnnounce(finding?.find.at === 'found' ? `Receipt found. ${saidBy(finding.find)}` : finding?.find.at === 'none' ? finding.find.note.text : null);
   // What was open once stays open: money that arrives for another request does not take the sheet away.
   useEffect(() => {
     if (open) setChosen(open.invoiceId);
@@ -39,9 +43,11 @@ export function RequestsPage(props: PageProps) {
       now={now}
       chosen={chosen}
       settling={settling}
+      finding={finding}
       actions={{
         choose: setChosen,
         check: async () => book?.session.refresh(),
+        find: look,
         add(text) {
           if (!book || !world) return null;
           const note = book.session.addLink(text);

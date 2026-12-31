@@ -67,12 +67,17 @@ const pressed = (is: (s: PaySnapshot) => boolean, during: SimulatedFault[] = [],
     return p.until(is);
   }, o);
 
-/** The ZEC of the wallet is transparent, and the payer asks it to shield. */
+/** The ZEC of the wallet is transparent: so its address has a history, whatever an index says, and the payer accepts that first. */
+async function unshielded(p: Play): Promise<PaySnapshot> {
+  await answer(p);
+  p.session.acceptHistory(true);
+  return p.until((s) => s.wallet.at === 'connected' && s.wallet.enough === 'after-shielding' && s.blockers.length === 0);
+}
+/** The payer asks the wallet to shield. */
 const shielding = (is: (s: PaySnapshot) => boolean, during: SimulatedFault[] = []) =>
   scene(
     async (p) => {
-      await answer(p);
-      await p.until((s) => s.wallet.at === 'connected' && s.wallet.enough === 'after-shielding');
+      await unshielded(p);
       for (const f of during) p.at.control.set(f);
       void p.session.shield();
       return p.until(is);
@@ -163,6 +168,8 @@ const changed = (make: () => Promise<PaySnapshot>, change: (s: PaySnapshot) => P
   const s = await make();
   return { ...s, ...change(s) };
 };
+/** With a note of the session about the amounts. */
+const noted = (make: () => Promise<PaySnapshot>, of: Note) => changed(make, (s) => track(s, { notes: [of] }));
 const track = (s: PaySnapshot, x: Partial<Extract<PaySnapshot['pay'], { at: 'sent' }>['track']>): Partial<PaySnapshot> => (s.pay.at === 'sent' ? { pay: { ...s.pay, track: { ...s.pay.track, ...x } } } : {});
 /** As a page over the real services has it: with links to the explorers, and without the mark of the simulation. */
 export const real = (make: () => Promise<PaySnapshot>) =>
@@ -241,7 +248,7 @@ export const SCENES = {
     return p.until((x) => x.refund.problem !== null);
   }),
   'not-enough': changed(ready, (s) => (s.wallet.at === 'connected' ? { wallet: { ...s.wallet, enough: 'no' } } : {})),
-  'not-shielded': answered({ faults: ['wallet-transparent-only'] }),
+  'not-shielded': scene(unshielded, { faults: ['wallet-transparent-only'] }),
   'shield-asked': shielding((s) => s.shield.at === 'wallet', ['wallet-no-answer']),
   'shield-declined': shielding((s) => s.shield.at === 'idle' && s.shield.notice !== null, ['wallet-declined']),
   shielding: shielding((s) => s.shield.at === 'moving'),
@@ -249,10 +256,13 @@ export const SCENES = {
   'too-small': answered({ before: (at) => at.control.setSmallestAmount(60n * 10n ** 18n) }),
   paused: answered({ faults: ['route-paused'] }),
   'route-unreachable': answered({ faults: ['route-unreachable'] }),
+  'quote-unsigned': answered({ before: (at) => void Object.assign(at.ports, { quoteSignature: async () => 'invalid' }) }),
   'bridge-still': answered({ faults: ['bridge-still'] }),
   'bridge-unread': answered({ faults: ['bridge-unreadable'] }),
   'own-window': answered({ faults: ['wallet-own-window-only'] }),
   declined: pressed((s) => s.pay.at === 'idle' && s.pay.notice !== null && s.blockers.length === 0, ['wallet-declined']),
+  signature: pressed((s) => s.pay.at === 'idle' && s.pay.notice?.code === 'QUOTE_SIGNATURE', ['quote-swapped']),
+  'signature-old-browser': answered({ before: (at) => void Object.assign(at.ports, { quoteSignature: async () => 'unsupported' }) }),
   preparing: scene(async (p) => {
     await answer(p);
     const seen: PaySnapshot[] = [];
@@ -270,6 +280,7 @@ export const SCENES = {
     await p.session.pay();
     return p.until((s) => s.pay.at === 'ask-price');
   }),
+  'ask-market': pressed((s) => s.pay.at === 'ask-price', ['market-apart']),
   'ask-price-still': scene(
     async (p) => {
       await answer(p);
@@ -330,6 +341,12 @@ export const SCENES = {
   'storage-copy': changed(stage(payment, 'seen'), () => ({ storage: note('STORAGE_COPY') })),
   delivered: stage(payment, 'delivered'),
   settled: stage(payment, 'settled'),
+  'sent-less': noted(stage(payment, 'seen'), { code: 'PAID_LESS', text: TEXTS.PAID_LESS('0.0650 ZEC', '0.0692 ZEC') }),
+  'arrived-more': noted(stage(payment, 'delivered'), { code: 'PAID_MORE', text: TEXTS.PAID_MORE('60.50 USDT', '48.50 USDT', false) }),
+  'settled-more': noted(
+    changed(stage(payment, 'settled'), (s) => (s.pay.at === 'sent' && s.pay.track.invoice ? track(s, { invoice: { ...s.pay.track.invoice, totalPaid: 60_500_000_000_000_000_000n } }) : {})),
+    { code: 'PAID_MORE', text: TEXTS.PAID_MORE('60.50 USDT', '48.50 USDT', true) },
+  ),
   'sign-asked': signing((s) => s.proof.at === 'wallet' && s.walletBusy, ['wallet-no-answer']),
   'sign-other-account': signing((s) => s.proof.at === 'ready' && s.proof.notice !== null, ['wallet-other-account']),
   signed: signing((s) => s.proof.at === 'signed'),

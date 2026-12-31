@@ -8,6 +8,10 @@ import { paid } from '../../src/shared/stages.ts';
 afterEach(() => void vi.useRealTimers());
 const p = await paid();
 const table = () => createReceipts({ links: [p.receiptLink, p.receiptLink, p.receiptLink], ...p.at });
+/** In small steps: the simulated services answer at once, but take a few turns of the event loop for it. */
+const passes = async (ms: number): Promise<void> => {
+  for (let i = 0; i < 40; i++) await vi.advanceTimersByTimeAsync(ms / 40);
+};
 type Seen = ReadonlyArray<ReceiptSnapshot | null>;
 const now = (seen: Seen): string => seen.map((r) => (r === null ? '.' : isUnread(r) ? '?' : isOver(r) ? 'x' : 'o')).join('');
 
@@ -50,7 +54,7 @@ test('a question that hangs holds nobody up', async () => {
   receipts.start();
   await vi.advanceTimersByTimeAsync(1900);
   expect(now(receipts.getSnapshot())).toBe('o..');
-  await vi.advanceTimersByTimeAsync(2000);
+  await passes(2000);
   expect(now(receipts.getSnapshot())).toBe('oxx');
   receipts.stop();
   expect(vi.getTimerCount()).toBe(0);
@@ -65,7 +69,7 @@ test('without an answer the next one has its turn all the same, and the first is
   expect(now(receipts.getSnapshot())).toBe('???');
   expect(rowOf(receipts.getSnapshot()[0] ?? null).word).toBe('No answer yet');
   p.at.control.clear('zcash-down');
-  for (let i = 0; i < 3; i++) await vi.advanceTimersByTimeAsync(LIMITS.receiptRepeatUnavailableMs);
+  await passes(3 * LIMITS.receiptRepeatUnavailableMs);
   expect(now(receipts.getSnapshot())).toBe('xxx');
   receipts.stop();
 });

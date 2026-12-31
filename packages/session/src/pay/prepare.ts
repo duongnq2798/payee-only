@@ -4,12 +4,12 @@
 import { isMainnetTransparentAddress } from '@zecpay/core';
 import { LIMITS, TERMS_VERSION, keyPrefix } from '../config.js';
 import { checkPayee, readInvoice } from '../invoices.js';
-import { isRecent, paysInOwnWindowOnly, readBalance, requestTime, walletWords } from '../rules.js';
+import { hasTransparentFunds, isRecent, paysInOwnWindowOnly, readBalance, requestTime, walletWords } from '../rules.js';
 import { chainUnread, note } from '../texts.js';
 import type { ChainView, HistoryAnswer, InvoiceState, PaySnapshot, RefundView } from '../types.js';
 import { refundInUse } from './blockers.js';
 import type { Bridge } from './bridge.js';
-import { orElse, sameRun, type PayContext } from './context.js';
+import { orElse, sameRun, within, type PayContext } from './context.js';
 import { indicativeQuote, readRouteHealth, refusalOf } from './quote.js';
 import { isRefusal, readAccount, type AccountRead } from './wallet-answers.js';
 
@@ -29,6 +29,8 @@ export interface Prepare {
   pageVisible(): void;
   /** What was being asked when the session stopped is asked again. */
   resume(): void;
+  /** Asks for the history of the refund address again when the answer that none was seen is old (P6). */
+  freshHistory(): Promise<void>;
   /** The wallet may hold another balance now. */
   balanceChanged(): void;
   acceptTerms(accepted: boolean): void;
@@ -65,6 +67,7 @@ function historyAnswers(answers: unknown): HistoryAnswer[] {
   });
 }
 
+const NOT_CHECKED: HistoryKnown = { at: 'known', outcome: 'COULD_NOT_CHECK', txCount: null, source: null, answers: [] };
 /** The answer of the history lookup, whatever its shape: what is no known outcome is "could not check" (T2). `upTo` as in the port. */
 export async function askHistory(c: PayContext, address: string, upTo?: number): Promise<HistoryKnown> {
   try {
@@ -73,7 +76,7 @@ export async function askHistory(c: PayContext, address: string, upTo?: number):
     const known = outcome !== 'COULD_NOT_CHECK';
     return { at: 'known', outcome, txCount: known ? countOf(a.txCount) : null, source: known && typeof a.source === 'string' ? a.source : null, answers: historyAnswers(a.answers) };
   } catch {
-    return { at: 'known', outcome: 'COULD_NOT_CHECK', txCount: null, source: null, answers: [] };
+    return NOT_CHECKED;
   }
 }
 
@@ -224,24 +227,61 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
   async function askBalance(transparent: string, zat: bigint): Promise<void> {
     const mine = `${transparent} ${zat}`;
     balanceFor = mine;
-    const enough = await orElse(async () => readBalance(await ports.wallet.balance(), zat), 'unknown');
+    const { enough, isFunded } = await orElse(
+      async () => {
+        const balance = await ports.wallet.balance();
+        return { enough: readBalance(balance, zat), isFunded: hasTransparentFunds(balance) };
+      },
+      { enough: 'unknown' as const, isFunded: false },
+    );
     const w = live.get().wallet;
-    if (balanceFor === mine && w.at === 'connected' && w.transparent === transparent) live.set({ wallet: { ...w, enough } });
+    if (balanceFor !== mine || w.at !== 'connected' || w.transparent !== transparent) return;
+    live.set({ wallet: { ...w, enough } });
+    if (!isFunded || funded.has(transparent)) return;
+    funded.add(transparent);
+    const { address, history } = live.get().refund;
+    if (address === transparent && history.at === 'known') takeHistory(address, history);
   }
 
   // ---- The refund address and its history ----
 
-  /** One lookup per address in this page load. */
-  const histories = new Map<string, Promise<HistoryKnown>>();
+  /** The last lookup of each address in this page load. */
+  const histories = new Map<string, { at: number; answer: Promise<HistoryKnown> }>();
+  /** Addresses of the wallet that held transparent funds while this page was open. So they have a history, and an index can lag behind that. */
+  const funded = new Set<string>();
+  /** The last lookup, while it still counts. */
+  const recentLookup = (address: string): Promise<HistoryKnown> | null => {
+    const last = histories.get(address);
+    return last && isRecent(last.at, now(), LIMITS.historyMaxAgeMs) ? last.answer : null;
+  };
+  function lookUp(address: string): Promise<HistoryKnown> {
+    const last = recentLookup(address);
+    if (last) return last;
+    const answer = askHistory(c, address);
+    histories.set(address, { at: now(), answer });
+    return answer;
+  }
+  function takeHistory(address: string, found: HistoryKnown): void {
+    const { refund } = live.get();
+    if (refund.address !== address || refund.history.at === 'none') return;
+    const history: HistoryKnown = found.outcome === 'NO_HISTORY_SEEN' && funded.has(address) ? { ...found, outcome: 'HAS_HISTORY', txCount: null, source: null } : found;
+    // Nobody accepts what was not there yet.
+    const accepted = refund.accepted && !(refund.history.at === 'known' && refund.history.outcome === 'NO_HISTORY_SEEN');
+    change({ refund: { ...refund, history, accepted } });
+  }
   function lookUpHistory(address: string): void {
     live.set({ refund: { ...live.get().refund, history: { at: 'asking' } } });
     const here = sameRun(c);
-    const answer = histories.get(address) ?? askHistory(c, address);
-    histories.set(address, answer);
-    void answer.then((history) => {
-      const refund = live.get().refund;
-      if (here() && refund.address === address && refund.history.at === 'asking') change({ refund: { ...refund, history } });
+    void lookUp(address).then((history) => {
+      if (here() && live.get().refund.history.at === 'asking') takeHistory(address, history);
     });
+  }
+  async function freshHistory(): Promise<void> {
+    const { address, history } = live.get().refund;
+    if (address === null || history.at !== 'known' || history.outcome !== 'NO_HISTORY_SEEN') return;
+    const here = sameRun(c);
+    const next = await within(ports.clock, LIMITS.answerWithinMs, () => lookUp(address), NOT_CHECKED);
+    if (here()) takeHistory(address, next);
   }
 
   /** Another address is another question: its history, its acceptance and the quote do not carry over. */
@@ -313,6 +353,7 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
     if (!refundTo || !ports.page.visible()) return;
     const old = (s.quote.at === 'shown' || s.quote.at === 'refused') && !isRecent(quoteAskedAt, now(), LIMITS.quoteRefreshMs - 1);
     if (old && there) asking = askQuote(refundTo, true);
+    if (there && !recentLookup(refundTo)) void freshHistory();
     if (there) bridge.renew(s.bridge.at === 'moving' ? LIMITS.bridgeMaxAgeMs : LIMITS.bridgeAgainMs);
     // The payer was told to wait until the bridge moves, and waits.
     else if (s.bridge.at === 'still') bridge.renew(LIMITS.bridgeWaitMs);
@@ -384,6 +425,6 @@ export function createPrepare(c: PayContext, bridge: Bridge): Prepare {
       look();
       renew(true);
     },
-    readTerms, readChain, advance, look, acceptTerms, connect, useRefundAddress, acceptHistory, refreshQuote, holdQuote, takeInvoice, takeAccount,
+    freshHistory, readTerms, readChain, advance, look, acceptTerms, connect, useRefundAddress, acceptHistory, refreshQuote, holdQuote, takeInvoice, takeAccount,
   };
 }

@@ -12,7 +12,8 @@ import { BLOCKCHAIR_ZCASH_ADDRESS_URL, ZECBLOCK_API_URL } from '../src/constants
 import { REMOTE_TEXT_MAX, RouteError, remoteText } from '../src/errors.js';
 import { assessRefundAddress, blockchairAddressSource, zecblockAddressSource, ZCASH_INDEX_HEIGHT_FLOOR } from '../src/linkability.js';
 import { buildQuoteRequest, parseStatusResponse, QuoteValidationError, readRouteHashes, RouteClient, validateQuoteResponse, type QuoteContext, type StatusResponse } from '../src/route.js';
-import type { VerifyResult, VerifySources } from '../src/verify.js';
+import type { VerifyResult, VerifySources } from './two-nodes.js';
+import { NO_SIGNATURE } from './two-nodes.js';
 import { blockchairSource, SourceError, type ZcashSource } from '../src/zcash/sources.js';
 import { fakeChain, type FakeChainOptions } from './fake-chain.js';
 import { DEPOSIT, FACTORY, PAYEE, PIN, REFUND, sampleTerms, SYN_AMOUNT_IN, SYN_NOW, TXID } from './helpers.js';
@@ -241,7 +242,7 @@ describe('R5-F2 and A4 (a) to (c): the hash lists through verifyReceipt (SIMULAT
     for (const bad of [5, null, { hash: 'pending' }, { hash: 7 }, [DEST], DEST]) {
       const r = await run(sources({ route: withLists('SUCCESS', { dest: [{ hash: DEST }, bad] }) }));
       const what = `${JSON.stringify(bad)} -> ${line(r)}`;
-      expect([st(r, 'route'), actual(r, 'route')], what).toEqual(['pass', 'status SUCCESS']);
+      expect([st(r, 'route'), actual(r, 'route')], what).toEqual(['pass', `status SUCCESS${NO_SIGNATURE}`]);
       expect(st(r, 'bnb-transfer'), what).toBe('unavailable');
       expect(actual(r, 'bnb-transfer'), what).toMatch(/^the route record lists 1 destination entry that cannot be read as a transaction hash \(entry 2: /);
       expect(r.verdict.code, what).toBe('NOT_VERIFIABLE');
@@ -251,14 +252,14 @@ describe('R5-F2 and A4 (a) to (c): the hash lists through verifyReceipt (SIMULAT
     for (const dest of [[5], [{ hash: 'pending' }], 'text', [null, { hash: '' }]]) {
       const r = await run(sources({ route: withLists('SUCCESS', { dest }) }));
       const what = `${JSON.stringify(dest)} -> ${line(r)}`;
-      expect([st(r, 'route'), actual(r, 'route')], what).toEqual(['pending', 'status SUCCESS; no destination transaction hash was read']);
+      expect([st(r, 'route'), actual(r, 'route')], what).toEqual(['pending', `status SUCCESS; no destination transaction hash was read${NO_SIGNATURE}`]);
       expect(st(r, 'bnb-transfer'), what).toBe('unavailable');
       expect(r.verdict.code, what).toBe('NOT_VERIFIABLE');
       expect(r.verdict.reason, what).toMatch(/^the destination hash list of the route record cannot be read in full: /);
     }
     // an empty list is "no hash yet", as before
     const none = await run(sources({ route: withLists('SUCCESS', { dest: [] }) }));
-    expect([st(none, 'route'), actual(none, 'route'), none.verdict.code]).toEqual(['pending', 'status SUCCESS; no destination transaction hash yet', 'IN_PROGRESS']);
+    expect([st(none, 'route'), actual(none, 'route'), none.verdict.code]).toEqual(['pending', `status SUCCESS; no destination transaction hash yet${NO_SIGNATURE}`, 'IN_PROGRESS']);
   });
   it('A4 (b): a broken destination list AND a reader of another chain: the list problem first, the chain problem second, as two statements', async () => {
     const list = 'the route record lists 1 destination entry that cannot be read as a transaction hash (entry 2: a number in the destination hash list); nothing is stated from a record that was only partly read';
@@ -278,7 +279,7 @@ describe('R5-F2 and A4 (a) to (c): the hash lists through verifyReceipt (SIMULAT
     for (const dest of [[{ hash: DEST }], [{ hash: h }], [{ hash: ` ${DEST}\n` }, { hash: `0x${h.toUpperCase()}` }, { hash: DEST }]]) {
       const r = await run(sources({ route: withLists('SUCCESS', { dest }) }));
       expect(r.verdict.code, line(r)).toBe('PAID_ON_TIME_SHIELDED');
-      expect([st(r, 'route'), actual(r, 'route')]).toEqual(['pass', 'status SUCCESS']);
+      expect([st(r, 'route'), actual(r, 'route')]).toEqual(['pass', `status SUCCESS${NO_SIGNATURE}`]);
     }
   });
 });

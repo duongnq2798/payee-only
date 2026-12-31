@@ -256,6 +256,12 @@ export const setFinal =
     return { ...swap(now, mine, { ...mine, ended: null }), final };
   };
 
+/** The route said that this payment had ended without reaching the payee, and says it no longer. */
+export const clearFinal =
+  (depositAddress: string): Change =>
+  (now) =>
+    now?.final && now.final !== 'settled' && current(now)?.depositAddress === depositAddress ? { ...now, final: null } : null;
+
 /** Removes the finished attempt and the declined ones. What the payer gave up stays (M7). */
 export const forgetPayment =
   (depositAddress: string): Change =>

@@ -3,9 +3,9 @@
 // The answers are SIMULATED; R5-F1 uses the shape that the live Blockchair service returned on 2026-12-22 for a real
 // coinbase transaction (seen through ./r5-live.test.ts, one request). No network here.
 import { describe, expect, it } from 'vitest';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { blockchairSource } from '../../src/zcash/sources.js';
-import { DEPOSIT, DEST, TERMS, TXID, actualOf, blockchairBody, honestFacts, honestWorld, jsonFetch, line, routeBody, sourcesOf, verifyWorld, zecblockBody } from '../review4/sim.js';
+import { DEPOSIT, DEST, TERMS, TXID, actualOf, blockchairBody, honestFacts, honestWorld, jsonFetch, line, routeBody, setZcash, sourcesOf, verifyWorld } from '../review4/sim.js';
 
 describe('R5-F1 (P2, R4-F5): a real Blockchair coinbase answer is refused instead of counted as one transparent input', () => {
   // SPEC section 7: "a coinbase transaction counts as one transparent input, as in the byte parser".
@@ -13,8 +13,8 @@ describe('R5-F1 (P2, R4-F5): a real Blockchair coinbase answer is refused instea
   // coinbase with `is_coinbase: true`, `input_count: 1` and an EMPTY `inputs` list (the coinbase input is no spent
   // output). The cross-check "input_count equals the inputs listed" then refuses every real coinbase answer.
   // The outcome stays on the safe side (the source "could not answer"; nothing reads as shielded), so this is P2.
-  const realShape = (b: any): void => {
-    const e = b.data[TXID];
+  const realShape = (b: any, txid = TXID): void => {
+    const e = b.data[txid];
     e.transaction.is_coinbase = true;
     e.transaction.input_count = 1;
     e.inputs = [];
@@ -27,8 +27,8 @@ describe('R5-F1 (P2, R4-F5): a real Blockchair coinbase answer is refused instea
   });
   it('with ZecBlock reading the same coinbase from its bytes, the two sources agree (no SINGLE_ZCASH_SOURCE)', async () => {
     const w = honestWorld();
-    w.zecblock.body = zecblockBody(TXID, { ...honestFacts(), transparentInputs: 1 });
-    realShape(w.blockchair.body);
+    setZcash(w, { ...honestFacts(), transparentInputs: 1 });
+    realShape(w.blockchair.body, w.txid);
     const r = await verifyWorld(w);
     expect(line(r)).toBe('PAID_FROM_TRANSPARENT [terms:pass route:pass zcash-a:fail zcash-b:fail bnb-transfer:pass settlement:pass] {FUNDED_FROM_TRANSPARENT}');
   });

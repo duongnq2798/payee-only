@@ -1,13 +1,18 @@
 // Everything here is SIMULATED: the fake sources and the fake chain of @zecpay/core's own tests, no network.
 import { existsSync, readFileSync } from 'node:fs';
-import { ROUTE_LISTS_NO_ZCASH_TX, RouteError, TermsError, VERDICT_CODES, encodePayLink, encodeProofLink, encodeReceiptLink, invoiceAddress, payerProofMessage, zcashMessageHash } from '@zecpay/core';
+import { ROUTE_LISTS_NO_ZCASH_TX, RouteError, TermsError, VERDICT_CODES, encodePayLink, encodeProofLink, encodeReceiptLink, invoiceAddress, payerProofMessage, zcashMessageHash, type BnbNode } from '@zecpay/core';
 import { sign } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import { DEPOSIT, REFUND, TXID } from '../../core/test/helpers.js';
-import { DEST, EXPIRY, OTHER, QUOTED, routeRec, sources, terms, zinfo, type Over, type RouteOver } from '../../core/test/review/harness.js';
+import { DEST, EXPIRY, OTHER, QUOTED, routeRec, sources as oneNode, terms, zinfo, type Over, type RouteOver } from '../../core/test/review/harness.js';
 import { DEPLOYMENT } from '../src/deployment.js';
 import { CRASHED, EXIT_CODES, SERVICES, run, type Sources } from '../src/run.js';
 
+/** As the command is wired: two nodes of BNB Chain that agree. */
+const sources = (over?: Over): Sources => {
+  const s = oneNode(over);
+  return { ...s, bnb: ['node-a', 'node-b'].map((operator) => ({ operator, read: { ...s.bnb } })) };
+};
 const LINK = encodeReceiptLink('https://example.test', { terms, depositAddress: DEPOSIT, zcashTxid: TXID }, DEPLOYMENT);
 
 async function cli(args: string[], s: Sources = sources()) {
@@ -17,10 +22,10 @@ async function cli(args: string[], s: Sources = sources()) {
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
-/** A finished record that lists no Zcash transaction, and what each source says about which one paid the address first. */
+/** A finished record that lists no Zcash transaction, and what each source says about the payment with which the amount was reached. */
 const unlisted = (deposited: bigint, first: string | Error, second: string | Error = first, route: RouteOver = {}): Over => ({
   route: routeRec({ origin: [], depositedAmount: deposited.toString(), ...route }),
-  zcash: [first, second].map((says, i) => ({ name: `source-${'ab'[i]}`, getTx: async () => zinfo(), firstPaymentTo: async () => { if (says instanceof Error) throw says; return says; } })),
+  zcash: [first, second].map((says, i) => ({ name: `source-${'ab'[i]}`, getTx: async () => zinfo(), coveringPaymentTo: async () => { if (says instanceof Error) throw says; return says; } })),
 });
 /** The Zcash transaction that paid a surplus back, listed by the route beside the delivery. */
 const BACK = 'ab'.repeat(32);
@@ -71,10 +76,11 @@ describe('exit codes', () => {
     ['NOT_VERIFIABLE', 3, { b: zinfo({ height: 1 }) }],
     // No source knows the transaction yet.
     ['NOT_VERIFIABLE', 2, { a: null, b: null }],
-    // The route lists no Zcash transaction for good: tied by the address and the amount, contradicted by them, or not known.
+    // The route lists no Zcash transaction for good: tied by the payments to the deposit address, contradicted by them, or not known.
     ['PAID_ON_TIME_SHIELDED', 0, unlisted(QUOTED, TXID)],
     ['PAID_ON_TIME_SHIELDED_ONE_SOURCE', 1, unlisted(QUOTED, TXID, new Error('rate limited'))],
-    ['NOT_VERIFIABLE', 3, unlisted(QUOTED + 1n, TXID)],
+    // What the record names as deposited decides nothing: the payments to the address do.
+    ['PAID_ON_TIME_SHIELDED', 0, unlisted(QUOTED + 1n, TXID)],
     ['NOT_VERIFIABLE', 3, unlisted(QUOTED, 'cd'.repeat(32))],
     ['NOT_VERIFIABLE', 2, unlisted(QUOTED, new Error('rate limited'))],
     // A surplus was paid back, and its Zcash id stands among the destination hashes.
@@ -120,9 +126,9 @@ describe('output for people', () => {
   });
 
   it('says plainly how a payment was tied that the route does not list, and which entry is a refund', async () => {
-    expect((await cli([LINK], sources(unlisted(QUOTED, TXID)))).out).toContain(`${ROUTE_LISTS_NO_ZCASH_TX}; this one is tied to the record by the one-time deposit address and the exact amount`);
+    expect((await cli([LINK], sources(unlisted(QUOTED, TXID)))).out).toContain(`${ROUTE_LISTS_NO_ZCASH_TX}; this one is tied to the record by the one-time deposit address: with it the payments to that address first reached the quoted ${QUOTED} zatoshi (source-a and source-b)`);
     expect((await cli([LINK], sources(surplus(true)))).out).toContain(`Zcash transaction ${BACK} (source-a and source-b): the refund of the surplus that the record names`);
-    expect((await cli([LINK], sources(unlisted(QUOTED, TXID, new Error('rate limited'))))).out).toContain('That this transaction was the first payment to the deposit address is said by source-a alone.');
+    expect((await cli([LINK], sources(unlisted(QUOTED, TXID, new Error('rate limited'))))).out).toContain('That this transaction completed the quoted amount at the deposit address is said by source-a alone.');
     // Not accounted for yet: the money that came is named, and nobody is told that it is not visible.
     const { out } = await cli([LINK], sources(surplus(false)));
     expect(out).toMatch(/\[PENDING\s*\] bnb-transfer received \d+ in 1 transaction\(s\); .*not accounted for yet: 1 more entry of the list/);
@@ -148,6 +154,13 @@ describe('output for people', () => {
   it('prints the reason and the flags when there are some', async () => {
     expect((await cli([LINK], sources({ route: routeRec({ status: 'PROCESSING', dest: [] }) }))).out).toContain('Reason: the route is in state PROCESSING');
     expect((await cli([LINK], sources({ b: new Error('down') }))).out).toContain('Flags: SINGLE_ZCASH_SOURCE');
+  });
+
+  it('names the nodes of BNB Chain, and says when one alone answered', async () => {
+    expect((await cli([LINK])).out).toContain('The BNB Chain details come from nodes of node-a and node-b; the page compared their answers.');
+    const s = sources();
+    const one = await cli([LINK], { ...s, bnb: (s.bnb as readonly BnbNode[]).slice(0, 1) });
+    expect([one.code, one.out]).toEqual([0, expect.stringMatching(/Flags: SINGLE_BNB_NODE\n.*The BNB Chain details come from one node only \(node-a\)\./)]);
   });
 
   it('writes out control characters that a service sends', async () => {

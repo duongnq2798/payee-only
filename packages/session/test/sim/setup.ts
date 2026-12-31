@@ -4,7 +4,7 @@ import {
   type QuoteRequest, type Terms, type ValidatedQuote, type VerifyResult,
 } from '@zecpay/core';
 import { encodeFunctionData, getAddress, parseUnits, type Hex } from 'viem';
-import type { Deployment } from '../../src/config.js';
+import { SIMULATED_ROUTE_KEY, type Deployment } from '../../src/config.js';
 import type { Ports, Store } from '../../src/ports.js';
 import { createSimulation, type Simulation } from '../../src/sim/index.js';
 import { testClock, type TestClock } from '../clock.js';
@@ -69,5 +69,5 @@ export async function sendEvm({ ports }: Pick<Simulation, 'ports'>, tx: { to: He
   return ports.evm.send({ id, account: await ports.evm.prepare(id), tx, asked });
 }
 export const verify = ({ ports }: Pick<Simulation, 'ports'>, r: Omit<Paid, 'zat'>): Promise<VerifyResult> =>
-  verifyReceipt(r, { route: ports.route, zcash: ports.zcash, bnb: ports.bnb, ...DEPLOYMENT });
+  verifyReceipt(r, { route: ports.route, zcash: ports.zcash, bnb: ['node A', 'node B'].map((operator) => ({ operator, read: { ...ports.bnb } })), ...DEPLOYMENT, routeKeys: [SIMULATED_ROUTE_KEY] });
 export const vaultOf = (terms: Terms): Hex => invoiceAddress(terms, DEPLOYMENT);

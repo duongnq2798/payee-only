@@ -18,10 +18,10 @@ const MAY_ASK: Record<PageName, string[]> = {
   'demo/requests': [],
   'demo/pay': [],
   'demo/r': [],
-  live: [...SERVICES.zecblock, ...SERVICES.bnb, ...SERVICES.near, ...SERVICES.route, ...SERVICES.blockchair, ...SERVICES.chainsafe],
+  live: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe, ...SERVICES.near],
   new: SERVICES.bnb.slice(),
-  requests: SERVICES.bnb.slice(),
-  r: [...SERVICES.bnb, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],
+  requests: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],
+  r: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],
   pay: [...SERVICES.bnb, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe, ...SERVICES.near],
 };
 
@@ -80,7 +80,7 @@ test('the file stays within the limits of Cloudflare Pages: 100 rules, 2000 char
 test('the terms name every service that a page may ask', () => {
   const terms = readFileSync(fileURLToPath(new URL('../../../../docs/TERMS.md', import.meta.url)), 'utf8').split(/^## /m).find((s) => s.startsWith('8.')) ?? '';
   const site = (origin: string): string => new URL(origin).hostname.split('.').slice(-2).join('.');
-  for (const origin of [...SERVICES.bnb, ...SERVICES.near]) expect(terms).toContain(site(origin));
+  for (const origin of [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.near]) expect(terms).toContain(site(origin));
   for (const name of ['1Click Swap API', 'ZecBlock', 'Blockchair', 'ChainSafe']) expect(terms).toContain(name);
-  expect(Object.keys(SERVICES)).toHaveLength(6);
+  expect(Object.keys(SERVICES)).toHaveLength(7);
 });

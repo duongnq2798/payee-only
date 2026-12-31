@@ -1,12 +1,11 @@
-import { payerPorts } from '@payeeonly/session/browser/payer';
-import { sourcePorts } from '@payeeonly/session/browser/sources';
-import { realWorld } from '../ground/real.ts';
+import { payPorts } from '@payeeonly/session/browser/pay';
+import { worldWith } from '../ground/real.ts';
 import { start } from '../ground/start.tsx';
 import { World } from '../ground/world.tsx';
 import { PayPage } from '../pay/PayPage.tsx';
 
 export const tree = (
-  <World make={() => realWorld({ ...sourcePorts(), ...payerPorts() })}>
+  <World make={() => worldWith(payPorts())}>
     <PayPage name="pay" />
   </World>
 );

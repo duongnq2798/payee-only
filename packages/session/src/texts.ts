@@ -33,6 +33,9 @@ export const TEXTS = {
   NO_FACTORY: () => 'The contract of this app was not found on BNB Chain, so this request cannot be paid. Send nothing to its address, and tell the payee.',
   PAYEE_FLAGGED: () => 'The address of the payee is on a sanctions list, so this app does not pay it. Send nothing to this request.',
   ALREADY_PAID: () => 'The full amount of this request has already arrived. There is nothing left to pay.',
+  /** The node that this page shows says "not paid", and a node of another operator says "paid". */
+  NODES_DIFFER: () =>
+    'Two nodes of BNB Chain say different things about this request: one says that the full amount has arrived, the other one that it has not. Nothing was sent. Try again in a minute, or ask the payee.',
   ABOVE_LIMIT: () => `This request asks for more than ${most}, the most that can be paid here. Ask the payee for smaller requests.`,
   SIMULATED_REQUEST: () => 'This request was made in a simulation, so there is nothing to pay. Ask the payee for a real one.',
   EXPIRED: () => 'This request has expired. Ask the payee for a new one.',
@@ -70,6 +73,9 @@ export const TEXTS = {
   DEPOSIT_USED: () => 'The route offered a deposit address that this browser already used for a payment. Nothing was sent. Try again in a minute.',
   QUOTE_UNUSABLE: () => 'The offer of the route no longer fits this request. Nothing was sent. Press Pay again for a new one.',
   QUOTE_TIME: () => `The offer of the route ends in less than ${min(LIMITS.minSendMarginMs)}. Nothing was sent. Press Pay again for a new one.`,
+  /** `tooOld`: the browser has no Ed25519 (Chrome has it from version 137 on). */
+  QUOTE_SIGNATURE: (tooOld: boolean) =>
+    `The signature of the route could not be checked, so nothing was sent. ${tooOld ? 'This browser is too old for this check. Update it, then press Pay again.' : 'Something between this page and the route may have changed its answer. Try again in a minute, or use another internet connection.'}`,
   PRICE_MOVED: () => 'The price moved by more than 10 percent. Nothing was sent. Look at the new amount, then press Pay again.',
   NOT_ENOUGH: () => 'The wallet cannot send this amount from shielded funds now. Nothing was sent. Add or shield ZEC, or wait until the wallet has finished syncing.',
   ROUTE_UNREAD: () =>
@@ -126,6 +132,10 @@ export const TEXTS = {
   PROOF_UNUSABLE: () => 'The signature does not fit the refund address of this payment, so it is not used. Try again.',
 
   // ---- After the payment was sent ----
+  PAID_LESS: (sent: string, asked: string) => `This transaction pays ${sent}, the route asked for ${asked}. The route may send it back. If it does, ask the payee for a new request.`,
+  /** Before it is settled the money waits at the address of the request. */
+  PAID_MORE: (got: string, asked: string, isSettled: boolean) =>
+    `${isSettled ? `The payee got ${got}, the request asked for ${asked}.` : `This request received ${got}, and it asked for ${asked}.`} Ask the payee about the difference.`,
   TRACK_LIMIT: () => `The payment was followed for at least ${min(LIMITS.trackLimitMs)}. Press Check again for what is known now.`,
   TRACK_DONE: () => 'This payment has reached its end. Nothing more is read for it.',
 } as const;
@@ -141,6 +151,15 @@ export const OWN_WINDOW = {
 export function note<C extends NoteCode>(code: C, ...args: Parameters<(typeof TEXTS)[C]>): Note {
   return { code, text: (TEXTS[code] as (...a: unknown[]) => string)(...args) };
 }
+
+/** Beside the refund address and the button to shield (docs/SESSION.md sections 5.2 and 5.9). What is true of every address, whatever its history says. */
+export const LINKED = {
+  /** For the outcome NO_HISTORY_SEEN: the index looks at Zcash, and the address of an earlier payment can stand elsewhere. */
+  noHistory: 'No history seen on Zcash',
+  sameAddress: 'Payments that name the same address can be linked to each other.',
+  shielding:
+    'If you pay with this same address as refund address, the two are linked anyway. With another one, shield more than you need and wait some hours, else time and amount can link them.',
+} as const;
 
 const CUT_LINK = 'This link is not complete. Copy the whole link again, or ask for a new one.';
 const WRONG_ADDRESS = 'An address in this link is not written correctly, so a character may be missing or changed. Copy the whole link again, or ask for a new one.';
@@ -189,6 +208,15 @@ export const REFUSALS: Record<RefusalKind, (detail: string | null) => string> = 
   unsafe: (codes) => `The answer of the route does not fit this request (${codes}), so it is not used. Try again later.`,
   other: (detail) => `The route gave no amount (${detail}). Try again later.`,
 };
+
+/** The signature on an amount for the screen is wrong. One that is missing stops only a payment. */
+export const UNSIGNED = 'The signature of the route does not fit its answer, so the amount is not used. Something between this page and the route may have changed it. Try again later, or use another internet connection.';
+/** This browser has no Ed25519 (Chrome has it from version 137 on), so no payment can start here. Said before the payer connects or shields anything for it. */
+export const TOO_OLD = 'This browser is too old to check the signature of the route, so nothing can be paid from here. Update the browser, then open this page again.';
+
+/** `percent`: above what the amount costs elsewhere. */
+export const aboveMarket = (now: string, market: string, percent: number): string =>
+  `The route asks for ${now}. By the average price of the last half hour on BNB Chain this request costs about ${market}, so you would pay ${percent} percent more. Usually it is about 2 percent.`;
 
 export const chainUnread = (detail: string): string => `It is not known yet whether this request can be paid: ${withoutStop(detail)}. Try again.`;
 

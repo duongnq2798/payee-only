@@ -61,6 +61,21 @@ test('that the contracts are not there is said once, and the button that is off 
   }
 });
 
+test('the receipt of a request that has got money can be looked for, and what comes of it stands on its sheet', async () => {
+  const page = async (name: string): Promise<Html> => htmlOf(requestsScreen(await (REQUESTS[name] ?? Promise.reject)()));
+  for (const name of ['requests-paid', 'requests-part', 'requests-one-waits']) expect((await page(name)).words, name).toContain('Find the receipt');
+  for (const name of ['requests-open', 'requests-expired', 'requests-static', 'requests-not-read']) expect((await page(name)).words, name).not.toContain('Find the receipt');
+  expect((await page('requests-finding')).words).toContain('Looking for the receipt');
+  const found = await page('requests-found');
+  expect(found.words).toContain('Receipt found. Paid on time from shielded funds.');
+  expect(found.all('href').some((h) => h.includes('/demo/r#'))).toBe(true);
+  expect((await page('requests-found-waits')).words).toContain('Receipt found. Open the receipt');
+  // The sheet says that the money waits, and what is so after the settle. The result of the search would go on saying it.
+  expect((await page('requests-found-waits')).words).not.toContain('not settled');
+  expect((await page('requests-found-nothing')).words).toContain('Not foundNo receipt was found. The index of ZecBlock names no payment');
+  expect((await page('requests-found-unread')).words).toContain('Could not checkNo receipt was found, because the public index');
+});
+
 test('that settling needs BNB is said before the link is sent, and on a request that waits for its money', async () => {
   const words = async (name: string): Promise<string> => htmlOf(newScreen(await (NEW[name] ?? Promise.reject)())).words;
   expect(await words('new-empty')).toContain('You settle it, for a little BNB');

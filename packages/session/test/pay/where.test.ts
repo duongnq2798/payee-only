@@ -328,7 +328,8 @@ test('a lookup for a payment that was declined says nothing about the one after 
   const [wallet, history] = [later<unknown>(), later<unknown>()];
   w.send = () => wallet.promise;
   await w.ready();
-  w.history = (a) => (a === deposit(1) ? history.promise : new Promise(() => {}));
+  // The refund address is looked up again, because its answer has become old as well.
+  w.history = (a) => (a === deposit(1) ? history.promise : a === MINE ? Promise.resolve(NOTHING) : new Promise(() => {}));
   const press = w.session.pay();
   await w.clock.advance(LIMITS.walletOverdueMs);
   await press;

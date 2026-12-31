@@ -185,7 +185,7 @@ async function step(w: Arena, r: Random, kind: Kind): Promise<string> {
   }
   if (n < 82) return living.length < 3 ? (w.openTab(), 'another tab') : (w.restart(t), 'stop and start');
   if (n < 88) {
-    w.quote = { dry: r.pick([5_000_000n, 5_000_000n, 4_700_000n, 5_200_000n]), real: r.pick([5_000_000n, 5_060_000n, 5_150_000n, 5_400_000n]), lie: r.pick([null, null, null, 'recipient', 'amount', 'memo', 'refund', 'high', 'old-address', 'short', 'fails']) };
+    w.quote = { dry: r.pick([5_000_000n, 5_000_000n, 4_700_000n, 5_200_000n]), real: r.pick([5_000_000n, 5_060_000n, 5_150_000n, 5_400_000n]), lie: r.pick([null, null, null, 'recipient', 'amount', 'memo', 'refund', 'high', 'old-address', 'short', 'fails', 'swapped']) };
     return `quotes ${w.quote.lie ?? ''}`;
   }
   if (n < 93) return (w.route = r.pick(['pending', 'pending', 'seen', 'unread', 'garbage', 'partly', 'refunded', 'success'])), `route ${w.route}`;

@@ -2,14 +2,14 @@
 import { describe, expect, test } from 'vitest';
 import { publicFactsOf } from '../../src/public.js';
 import { settled } from '../clock.js';
-import { MINE, MINUTE, TXID, deposit, later, world, type World } from './world.js';
+import { MINE, MINUTE, TXID, deposit, later, recordOf, world, type World } from './world.js';
 
 const facts = (w: World) => publicFactsOf(w.snap());
 const states = (w: World) => {
   const f = facts(w);
   return f && { sent: f.sent.at, refund: f.refund.at, arrived: f.arrived.at, settled: f.settled.at };
 };
-const record = (status: string, refundTo: unknown = MINE) => async (): Promise<unknown> => ({ status, swapDetails: {}, quoteResponse: { quoteRequest: { refundTo } } });
+const record = (w: World, status: string, refundTo: unknown = MINE) => async (a: string): Promise<unknown> => recordOf(w, a, { status }, { refundTo });
 const tx = (over: object = {}) => async (txid: string): Promise<unknown> => ({ txid, version: 5, height: null, blockTime: null, transparentInputs: 0, outputs: [{ address: deposit(1), valueZat: 5_000_123n }], ...over });
 const ALL_NO = { sent: 'no', refund: 'no', arrived: 'no', settled: 'no' };
 
@@ -69,7 +69,7 @@ describe('nobody knows whether it was sent', () => {
     expect(states(w)).toEqual({ ...ALL_NO, sent: 'maybe', refund: 'maybe' });
   });
   test('once the route has seen something it is public, and was not read here', async () => {
-    const w = await unclear((x) => (x.status = record('KNOWN_DEPOSIT_TX')));
+    const w = await unclear((x) => (x.status = record(x, 'KNOWN_DEPOSIT_TX')));
     expect(w.pay('unclear').seen.at).toBe('something');
     expect(facts(w)).toMatchObject({ sent: { at: 'yes', zat: null, time: null }, refund: { at: 'yes', address: null } });
   });
@@ -81,29 +81,29 @@ describe('after it was sent', () => {
   });
   test('a Zcash source shows it: amount, time of the block, refund address', async () => {
     const w = await sent((x) => {
-      x.status = record('PENDING_DEPOSIT');
+      x.status = record(x, 'PENDING_DEPOSIT');
       x.zcashTx = tx({ height: 3_800_000, blockTime: 1_800_000_000 });
     });
     expect(facts(w)).toEqual({ sent: { at: 'yes', zat: 5_000_123n, time: 1_800_000_000_000 }, refund: { at: 'yes', address: MINE }, arrived: { at: 'no' }, settled: { at: 'no' } });
   });
   test('only the route shows it: then the amount is the one that the wallet was asked for', async () => {
-    expect(facts(await sent((x) => (x.status = record('KNOWN_DEPOSIT_TX'))))).toMatchObject({ sent: { at: 'yes', zat: 5_000_000n, time: null }, refund: { at: 'yes', address: MINE } });
+    expect(facts(await sent((x) => (x.status = record(x, 'KNOWN_DEPOSIT_TX'))))).toMatchObject({ sent: { at: 'yes', zat: 5_000_000n, time: null }, refund: { at: 'yes', address: MINE } });
   });
   test('a refund address that is none is not shown, and public all the same', async () => {
-    expect(facts(await sent((x) => (x.status = record('KNOWN_DEPOSIT_TX', 'somewhere'))))?.refund).toEqual({ at: 'yes', address: null });
+    expect(facts(await sent((x) => (x.status = record(x, 'KNOWN_DEPOSIT_TX', 'somewhere'))))?.refund).toEqual({ at: 'yes', address: null });
   });
   test('while the route converts, a chain that cannot be read leaves open whether the USDT is there', async () => {
-    const reading = await sent((x) => (x.status = record('PROCESSING')));
+    const reading = await sent((x) => (x.status = record(x, 'PROCESSING')));
     expect(states(reading)).toMatchObject({ arrived: 'no', settled: 'no' });
     const silent = await sent((x) => {
-      x.status = record('PROCESSING');
+      x.status = record(x, 'PROCESSING');
       x.chain.fails = true;
     });
     expect(states(silent)).toMatchObject({ arrived: 'maybe', settled: 'maybe' });
   });
   test('it arrived, and then it was settled', async () => {
     const w = await sent((x) => {
-      x.status = record('SUCCESS');
+      x.status = record(x, 'SUCCESS');
       x.chain.pending = x.terms.amount;
     });
     expect(facts(w)).toMatchObject({ arrived: { at: 'yes', amount: w.terms.amount }, settled: { at: 'no' } });

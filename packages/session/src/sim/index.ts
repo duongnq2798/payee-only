@@ -1,12 +1,13 @@
 // The labelled simulation: the same ports, with nothing real behind them. No value here comes from a real service.
+import { checkQuoteSignature } from '@zecpay/core';
 import { bytesToHex, type Address } from 'viem';
-import type { Deployment } from '../config.js';
+import { SIMULATED_ROUTE_KEY, type Deployment } from '../config.js';
 import type { Clock, Page, Ports, Store, TabLocks } from '../ports.js';
 import { simulatedBridge, turnBridge } from './bridge.js';
 import { simulatedChain } from './chain.js';
 import { noCalls, walletWindows, type SimulatedCalls, type SimulatedFault } from './control.js';
-import { fundingOf, simulatedRoute, type RouteSettings } from './route.js';
-import { simulatedHistory, simulatedZcash } from './sources.js';
+import { fundingOf, simulatedRoute, usdPerZec, type RouteSettings } from './route.js';
+import { simulatedHints, simulatedHistory, simulatedZcash } from './sources.js';
 import { simulatedEvm, simulatedNoir } from './wallets.js';
 import { WORLD_KEY, bnbHash, emptyWorld, readWorld, type Sim, type World } from './world.js';
 
@@ -100,9 +101,11 @@ export function createSimulation(o: SimulationOptions): Simulation {
     change,
     has,
     count: (call) => void calls[call]++,
+    usdPerZec: () => usdPerZec(settings),
   };
   const noir = simulatedNoir(sim, windows, speed);
   const { evm, listChanged } = simulatedEvm(sim, windows);
+  const bnb = simulatedChain(sim);
 
   /** What a change of a switch means beyond the switch itself. */
   const switched = (fault: SimulatedFault): void => {
@@ -142,10 +145,13 @@ export function createSimulation(o: SimulationOptions): Simulation {
       simulated: true,
       wallet: noir.wallet,
       route: simulatedRoute(sim, settings),
-      bnb: simulatedChain(sim),
+      quoteSignature: (answer) => checkQuoteSignature(answer, [SIMULATED_ROUTE_KEY]),
+      bnb,
+      secondNode: bnb,
       evm,
       zcash: simulatedZcash(sim),
       history: simulatedHistory(sim),
+      hints: simulatedHints(sim),
       bridge: simulatedBridge(sim),
       store,
       tabs: o.tabs ?? sharedTabs(store),

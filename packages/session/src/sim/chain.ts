@@ -6,6 +6,7 @@ import {
   multicall3Abi, numberToHex, parseAbi, type Address, type Hex,
 } from 'viem';
 import { bsc } from 'viem/chains';
+import { MARKET } from '../config.js';
 import type { Bnb } from '../ports.js';
 import { readerOf } from '../reader.js';
 import { fundingOf } from './route.js';
@@ -103,6 +104,12 @@ function callFactory(sim: Sim, w: World, tx: SettleTx, data: Hex): Result {
 
 // ---- Calls ----
 
+/** What a pool answers to `observe` for now and MARKET.seconds ago, when ZEC has cost this many USDT in all that time. */
+function observed(price: number): Hex {
+  const tick = BigInt(Math.round(Math.log(price) / Math.log(1.0001)));
+  return encodeAbiParameters([{ type: 'int56[]' }, { type: 'uint160[]' }], [[0n, tick * BigInt(MARKET.seconds)], [0n, 0n]]);
+}
+
 function call(sim: Sim, w: World, tx: SettleTx, to: Address, data: Hex): Result {
   const ok = (returnData: Hex): Result => ({ success: true, returnData });
   if (isAddressEqual(to, sim.deployment.factory) && !sim.has('no-factory')) return callFactory(sim, w, tx, data);
@@ -118,6 +125,7 @@ function call(sim: Sim, w: World, tx: SettleTx, to: Address, data: Hex): Result 
     if (results.some((r) => !r.success && !r.allowFailure)) return { success: false, returnData: '0x' };
     return ok(encodeFunctionResult({ abi: multicall3Abi, functionName: 'aggregate3', result: results.map(({ success, returnData }) => ({ success, returnData })) }));
   }
+  if (MARKET.pools.some((p) => isAddressEqual(p, to))) return ok(observed(sim.usdPerZec() * (sim.has('market-apart') ? 1.1 : 1)));
   return ok('0x'); // an address without code answers every call with nothing
 }
 
@@ -205,7 +213,7 @@ function answerRpc(sim: Sim, method: string, params: readonly unknown[]): unknow
       return r.returnData;
     }
     case 'eth_getBlockByNumber': {
-      const n = params[0] === 'latest' ? numberToHex(blockOf(sim.now())) : (params[0] as Hex);
+      const n = params[0] === 'latest' || params[0] === 'finalized' ? numberToHex(blockOf(sim.now())) : (params[0] as Hex);
       return BigInt(n) > blockOf(sim.now()) ? null : { number: n, timestamp: n, hash: numberToHex(BigInt(n), { size: 32 }), transactions: [] };
     }
     case 'eth_getBlockReceipts':

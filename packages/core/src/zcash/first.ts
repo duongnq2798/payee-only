@@ -1,6 +1,6 @@
-// Which transaction paid an address first, read from the bytes that lightwalletd lists for the address. Browser-safe.
-// Not part of the package: only the two lightwalletd sources use it.
-import { parseTransparentPrefix } from './tx.js';
+// Which transaction completed an amount at an address. Browser-safe.
+// Not part of the package: only the Zcash sources use it.
+import { parseTx } from './tx.js';
 
 /** The most transactions of an address that are read. A deposit address has two or three. */
 export const LISTED_MAX = 100;
@@ -11,31 +11,52 @@ export interface MinedTx {
   height: number;
 }
 
+/** What a transaction in a block paid to the address. */
+export interface PaymentTo {
+  txid: string;
+  height: number;
+  valueZat: bigint;
+}
+
 /**
- * Whether `asked` is the first transaction in a block that paid `address`. `listed`: every transaction of the address up
- * to the block of `asked`, in any order. The list carries no ids, and the id of a version 5 or 6 transaction cannot be
- * computed here, so the transactions are compared by their bytes. When the list does not decide it, what `fail` makes of the
- * reason is thrown; the reason holds this library's own words only.
+ * The payment with which the running total first reached `amountZat`, or null when that cannot be said. The order inside
+ * a block is not known here. One payment is the answer in every order when it reaches the amount without the others of
+ * its block, and the others do not reach it without this one.
  */
-export function isFirstToPay(address: string, asked: MinedTx, listed: readonly MinedTx[], fail: (reason: string) => Error): boolean {
-  if (listed.length > LISTED_MAX) throw fail(`the address has more than ${LISTED_MAX} transactions up to that block`);
-  const isAsked = (t: MinedTx): boolean => t.height === asked.height && t.rawHex === asked.rawHex;
-  const pays = (t: MinedTx): boolean => {
+export function coveringPayment(payments: readonly PaymentTo[], amountZat: bigint): string | null {
+  if (amountZat <= 0n) return null;
+  const paying = payments.filter((p) => p.valueZat > 0n);
+  let before = 0n;
+  for (const height of [...new Set(paying.map((p) => p.height))].sort((a, b) => a - b)) {
+    const block = paying.filter((p) => p.height === height);
+    const after = block.reduce((sum, p) => sum + p.valueZat, before);
+    if (after >= amountZat) return block.find((p) => before + p.valueZat >= amountZat && after - p.valueZat < amountZat)?.txid ?? null;
+    before = after;
+  }
+  return null;
+}
+
+/**
+ * The same from the transactions that lightwalletd lists for the address, in any order; the ids are computed from the
+ * bytes. Nothing above the block in which the amount is reached is read, so later payments cannot get in the way.
+ */
+export function coveringPaymentIn(address: string, amountZat: bigint, listed: readonly MinedTx[], fail: (reason: string) => Error): string | null {
+  const payments: PaymentTo[] = [];
+  let sum = 0n;
+  let reachedAt = Infinity;
+  for (const { rawHex, height } of [...listed].sort((a, b) => a.height - b.height)) {
+    if (height > reachedAt) break;
+    if (payments.length === LISTED_MAX) throw fail(`the address has more than ${LISTED_MAX} transactions up to that block`);
+    let tx;
     try {
-      return parseTransparentPrefix(t.rawHex).outputs.some((o) => o.address === address && o.valueZat > 0n);
+      tx = parseTx(rawHex);
     } catch (e) {
       throw fail(`a transaction of the address is not readable: ${(e as Error).message}`);
     }
-  };
-  const paying = listed.filter((t) => {
-    if (!Number.isSafeInteger(t.height) || t.height < 1 || t.height > asked.height) throw fail('the list of the address names a block that was not asked for');
-    return pays(t);
-  });
-  // An index that is behind, or a list that is cut, lacks it: then nothing is known about what came before either.
-  if (!paying.some(isAsked)) throw fail('the list of the address does not hold this transaction as a payment to it');
-  const lowest = paying.reduce((m, t) => Math.min(m, t.height), Infinity);
-  const first = paying.filter((t) => t.height === lowest);
-  if (!first.some(isAsked)) return false;
-  if (first.length > 1) throw fail('several payments in the first block, and their order is not known');
-  return true;
+    const valueZat = tx.outputs.reduce((n, o) => (o.address === address ? n + o.valueZat : n), 0n);
+    payments.push({ txid: tx.txid, height, valueZat });
+    sum += valueZat;
+    if (sum >= amountZat) reachedAt = height;
+  }
+  return coveringPayment(payments, amountZat);
 }

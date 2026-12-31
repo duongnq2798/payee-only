@@ -1,9 +1,7 @@
 // Zcash mainnet transparent addresses (Base58Check). Browser-safe.
-import { sha256 } from '@noble/hashes/sha2.js';
 import { base58 } from '@scure/base';
 import { T_ADDR_P2PKH_PREFIX, T_ADDR_P2SH_PREFIX } from '../constants.js';
-
-const dsha = (b: Uint8Array): Uint8Array => sha256(sha256(b));
+import { dsha } from './hash.js';
 
 function b58check(payload: Uint8Array): string {
   const sum = dsha(payload).subarray(0, 4);

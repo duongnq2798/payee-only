@@ -80,8 +80,8 @@ interface Kept {
 
 /** The payer has time to see the question that is declined. */
 const DECLINES_AFTER_MS = 1_500;
-/** Well above LIMITS.priceMovePercent, and small enough to be believed. */
-const PRICE_MOVES = 4;
+/** Above LIMITS.priceMovePercent, and with the cost of the route still below MARKET.askPercent, which asks another question. */
+const PRICE_MOVES = 3;
 /** Shielded funds can be spent after three blocks, by the clock of the simulation; here the payer waits this long for them. */
 const SHIELDED_AFTER_MS = 2_000;
 const THREE_BLOCKS_MS = 75_000;

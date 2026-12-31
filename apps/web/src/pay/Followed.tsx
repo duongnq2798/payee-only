@@ -49,6 +49,7 @@ function besidesOf({ track }: Sent, slip: Slip): string[] {
   return [
     slip.sentAgain ? 'The wallet sent this payment again as another transaction. Copy the receipt link again.' : null,
     track.stage === 'delivered' ? 'The USDT is at the address of this request. The payee settles it from the list of requests, and anyone can settle it from the receipt.' : null,
+    ...track.notes.map((n) => n.text),
     track.route.problem,
     n > 0 ? `The route lists ${n} more deposit${n === 1 ? '' : 's'} to the same address. Look at the Activity of your wallet.` : null,
     (track.zcash?.transparentInputs ?? 0) > 0 ? 'This payment was sent from a transparent address, which is public with it.' : null,

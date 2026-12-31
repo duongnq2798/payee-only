@@ -5,7 +5,7 @@ import { RequestsPage } from '../payee/RequestsPage.tsx';
 
 export const tree = (
   <World make={realWorld}>
-    <RequestsPage name="requests" />
+    <RequestsPage name="requests" finder={() => import('../payee/finder.real.ts')} />
   </World>
 );
 start(tree);

@@ -1,21 +1,24 @@
 #!/usr/bin/env node
 // Wiring only: the real public sources and the real terminal. Everything that decides is in run.ts.
-import { BNB_RPC_ALTERNATES, BNB_RPC_URL, RouteClient, blockchairSource, remoteText, zecblockSource } from '@zecpay/core';
+import { BNB_NODES, RouteClient, blockchairSource, bnbTransport, remoteText, zecblockSource } from '@zecpay/core';
 import { lightwalletdSource } from '@zecpay/core/node';
-import { createPublicClient, fallback, http } from 'viem';
+import { createPublicClient } from 'viem';
 import { bsc } from 'viem/chains';
 import { CRASHED, run } from './run.js';
+
+/** A question without an answer ends after 20 seconds, like the ones to lightwalletd: a connection that stands still must not hold the command for ever. */
+const ask: typeof fetch = (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(20_000) });
 
 let close = (): void => {};
 try {
   const lwd = lightwalletdSource();
   close = () => lwd.close();
-  // A read that fails on one endpoint is retried on the next, in the order given.
-  const bnb = createPublicClient({ chain: bsc, transport: fallback([BNB_RPC_URL, ...BNB_RPC_ALTERNATES].map((u) => http(u)), { rank: false }) });
+  // One reader for each operator: the library compares two, and takes the next one for a node that gives no answer.
+  const bnb = BNB_NODES.map(({ operator, urls }) => ({ operator, read: createPublicClient({ chain: bsc, transport: bnbTransport(urls) }) }));
   process.exitCode = await run(
     process.argv.slice(2),
     // The ChainSafe proxy is left out: it forwards to zec.rocks, so it never counts next to lightwalletd.
-    { route: new RouteClient(), zcash: [zecblockSource(), blockchairSource(), lwd], bnb },
+    { route: new RouteClient({ fetch: ask }), zcash: [zecblockSource(ask), blockchairSource(ask), lwd], bnb },
     (text) => process.stdout.write(`${text}\n`),
     (text) => process.stderr.write(`${text}\n`),
   );

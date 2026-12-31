@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { invoiceAddress } from '../../src/invoice.js';
 import { RouteClient, buildQuoteRequest, formatZatoshi, parseStatusResponse, readRouteHashes, validateQuoteResponse, type QuoteRequest } from '../../src/route.js';
 import type { Terms } from '../../src/terms.js';
-import { VERDICT_CODES, VERDICT_FLAGS } from '../../src/verify.js';
+import { FLAGS_WITH_TWO_NODES, VERDICT_CODES } from '../two-nodes.js';
 import { isMainnetTransparentAddress } from '../../src/zcash/address.js';
 import { B_SETTLE, DEST, EXPIRY, TERMS, honestFacts, honestWorld, line, setZcash, verifyWorld, type World } from '../review4/sim.js';
 
@@ -167,7 +167,7 @@ describe('review 6, regression: the honest SIMULATED payment, and every verdict 
     const noHistory = honestWorld();
     noHistory.chain.serveHistory = false;
     expect((await verifyWorld(noHistory)).verdict).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', flags: ['HISTORY_INCOMPLETE'] });
-    expect([...ONE_FACT.flatMap((x) => x[3]), 'OVERPAID', 'HISTORY_INCOMPLETE'].sort()).toEqual([...VERDICT_FLAGS].sort());
+    expect([...ONE_FACT.flatMap((x) => x[3]), 'OVERPAID', 'HISTORY_INCOMPLETE'].sort()).toEqual([...FLAGS_WITH_TWO_NODES].sort());
   });
 });
 

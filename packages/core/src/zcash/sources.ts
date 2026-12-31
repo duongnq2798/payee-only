@@ -1,5 +1,6 @@
 // Zcash data sources. getTx resolves null when the source does not know the transaction and throws SourceError when it
 // cannot answer or answers with something unexpected. Every answer is range-checked before it is returned. Browser-safe.
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import {
   BLOCKCHAIR_ZCASH_ADDRESS_URL,
   BLOCKCHAIR_ZCASH_TX_URL,
@@ -10,8 +11,8 @@ import {
 } from '../constants.js';
 import { errorText, own, remoteText } from '../errors.js';
 import { isMainnetTransparentAddress } from './address.js';
-import { isFirstToPay, type MinedTx } from './first.js';
-import { computeV4Txid, parseTransparentPrefix, shieldedTailProblem } from './tx.js';
+import { coveringPayment, coveringPaymentIn, type MinedTx } from './first.js';
+import { glanceTx, parseTx, type TxOutput } from './tx.js';
 
 export interface ZcashTxOutput {
   /** Mainnet t1/t3 address, or null for non-standard scripts. */
@@ -28,7 +29,9 @@ export interface ZcashTxInfo {
   blockTime: number | null;
   transparentInputs: number;
   outputs: ZcashTxOutput[];
-  /** True when the source had the bytes of a version 4 transaction and they hash to the requested id. */
+  /** The hash of its block, when the source names one. For the block proof (zcash/block.ts); no verdict rests on it. */
+  blockHash?: string;
+  /** True when the source had the bytes and the id recomputed from them is the requested one. */
   idCheckedFromBytes?: boolean;
 }
 
@@ -45,17 +48,13 @@ export interface ZcashSource {
   /** Public page for a transaction, when the source has one. */
   url?(txid: string): string;
   /**
-   * The id of the first transaction in a block that paid a transparent address; null when the source knows of none.
-   * Throws when it cannot say. verifyReceipt asks it only for a finished route record that lists no Zcash transaction
-   * (SPEC section 7, row route).
+   * The id of the transaction in a block with which the running total of the payments to a transparent address first
+   * reached `amountZat`. Payments that are too small, dust from a stranger for example, do not change the answer, and
+   * neither does what comes later. Null is no answer: the total is not reached, or the source cannot tell which one it
+   * was, as with two payments in one block whose order it does not say. Throws when the source cannot be read.
+   * verifyReceipt asks it only for a finished route record that lists no Zcash transaction, or several (SPEC section 7).
    */
-  firstPaymentTo?(address: string): Promise<string | null>;
-  /**
-   * The same question for a source that lists the transactions of an address without their ids: whether this one was the
-   * first in a block that paid the address; null when the source does not know the transaction in a block. Throws when it
-   * cannot say. verifyReceipt asks it only of a source without `firstPaymentTo`.
-   */
-  isFirstPaymentTo?(address: string, txid: string): Promise<boolean | null>;
+  coveringPaymentTo?(address: string, amountZat: bigint): Promise<string | null>;
 }
 
 export class SourceError extends Error {
@@ -81,6 +80,9 @@ const errText = (e: unknown): string => errorText(e);
 /** The text of an error of this library's own byte parser (zcash/tx.ts): the library's words and numbers read from the bytes. */
 const parserText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+/** NU7 (ZIP 259): from this block on a transaction of version 4 or lower is invalid, so no block can hold one. */
+const NU7_HEIGHT = 3_543_405;
+
 /**
  * Range check of a source's answer (SPEC section 7). Returns null when the answer is usable, otherwise what is wrong.
  * verifyReceipt runs it on every answer, so a source written elsewhere gets the same checks.
@@ -90,7 +92,9 @@ export function txInfoProblem(info: unknown, txid: string): string | null {
   if (info.txid !== txid) return 'the answer is for another transaction id';
   if (!isCount(info.version)) return 'version is not a non-negative integer';
   if (info.height !== null && !(isCount(info.height) && info.height > 0)) return 'height is not a positive integer';
+  if (info.height !== null && info.height >= NU7_HEIGHT && info.version < 5) return `a transaction of version ${info.version} cannot be in a block at or above height ${NU7_HEIGHT}`;
   if (info.blockTime !== null && !(isCount(info.blockTime) && info.blockTime > 0)) return 'block time is not a positive integer';
+  if (info.blockHash !== undefined && !(typeof info.blockHash === 'string' && TXID_RE.test(info.blockHash))) return 'block hash is not 64 hexadecimal digits';
   if (!isCount(info.transparentInputs)) return 'transparent input count is not a non-negative integer';
   if (!Array.isArray(info.outputs)) return 'outputs are not a list';
   for (const o of info.outputs as unknown[]) {
@@ -122,40 +126,48 @@ export function sameTxFacts(a: ZcashTxInfo, b: ZcashTxInfo): boolean {
   return as.every((o, i) => o.address === (bs[i] as ZcashTxOutput).address && o.valueZat === (bs[i] as ZcashTxOutput).valueZat);
 }
 
+/** What a source makes of raw bytes. `txid` is null when the reader does not recompute it. */
+interface BytesReader {
+  read(rawHex: string): { txid: string | null; version: number; transparentInputs: number; outputs: TxOutput[] };
+  /** For a list of raw transactions, whose ids only the whole reader knows. */
+  covering?: typeof coveringPaymentIn;
+}
 /**
- * Builds a ZcashTxInfo from raw transaction bytes. For a version 4 transaction the id is recomputed from the bytes and
- * must equal the requested id; for v5 and v6 the caller trusts the source for the id-to-bytes mapping. The bytes must be
- * a whole transaction as far as that can be told without decoding the shielded parts: a version 5 transaction must end
- * exactly where its own counts say, and no version 5 or 6 transaction may end right behind its transparent part.
+ * The whole reader is 5 kB of a page, and only a receipt rests on what a transaction pays. So a source is handed its reader,
+ * and a page that takes payerZcashSources does not bring the whole one along.
  */
-export function txInfoFromRaw(args: { source: string; txid: string; rawHex: string; height: number | null; blockTime: number | null }): ZcashTxInfo {
-  const { source, txid, rawHex, height, blockTime } = args;
-  let prefix;
+const WHOLE: BytesReader = { read: parseTx, covering: coveringPaymentIn };
+const GLANCE: BytesReader = { read: glanceTx };
+
+interface RawAnswer { source: string; txid: string; rawHex: string; height: number | null; blockTime: number | null }
+
+function infoFrom({ read }: BytesReader, { source, txid, rawHex, height, blockTime }: RawAnswer): ZcashTxInfo {
+  let tx;
   try {
-    prefix = parseTransparentPrefix(rawHex);
+    tx = read(rawHex);
   } catch (e) {
-    throw sourceError(source, `transaction bytes not readable: ${parserText(e)}`);
+    throw sourceError(source, `transaction bytes not usable: ${parserText(e)}`);
   }
-  const tail = shieldedTailProblem(rawHex);
-  if (tail) throw sourceError(source, `transaction bytes not usable: ${tail}`);
-  let idCheckedFromBytes = false;
-  if (prefix.version === 4) {
-    if (computeV4Txid(rawHex) !== txid) throw sourceError(source, 'the bytes do not hash to the requested transaction id');
-    idCheckedFromBytes = true;
-  }
+  if (tx.txid !== null && tx.txid !== txid) throw sourceError(source, 'the bytes do not hash to the requested transaction id');
   const info: ZcashTxInfo = {
     txid,
-    version: prefix.version,
+    version: tx.version,
     height,
     blockTime,
-    transparentInputs: prefix.transparentInputs,
-    outputs: prefix.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })),
-    idCheckedFromBytes,
+    transparentInputs: tx.transparentInputs,
+    outputs: tx.outputs.map((o) => ({ address: o.address, valueZat: o.valueZat })),
+    idCheckedFromBytes: tx.txid !== null,
   };
   const problem = txInfoProblem(info, txid);
   if (problem) throw sourceError(source, problem);
   return info;
 }
+
+/**
+ * Builds a ZcashTxInfo from raw transaction bytes. The bytes prove themselves: they must be one whole transaction whose
+ * id, recomputed from them, is the requested one. Only the block and its time rest on the word of the source.
+ */
+export const txInfoFromRaw = (answer: RawAnswer): ZcashTxInfo => infoFrom(WHOLE, answer);
 
 /** The pause before a question is put once more, and how soon the first try must have failed for that. */
 const AGAIN_AFTER_MS = 1_000;
@@ -219,36 +231,35 @@ const BLOCKCHAIR_LISTED = 100;
  */
 export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
   const name = 'blockchair';
+  /** The transactions of an address that are in a block, with what each one added to its balance. */
+  const minedOf = async (address: string): Promise<Array<{ block: number; hash: string; change: number }>> => {
+    if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
+    const { status, json } = await getJson(name, fetchFn, `${BLOCKCHAIR_ZCASH_ADDRESS_URL}${address}?transaction_details=true&limit=${BLOCKCHAIR_LISTED},0`);
+    if (status === 404) return [];
+    const data = blockchairData(name, json);
+    if (data === undefined || data === null) return [];
+    const entry = isRecord(data) ? data[address] : undefined;
+    if (!isRecord(entry) || !isRecord(entry.address) || !Array.isArray(entry.transactions)) throw sourceError(name, 'unexpected response shape');
+    const count = entry.address.transaction_count;
+    if (!isCount(count)) throw sourceError(name, 'transaction_count is not a non-negative integer');
+    // The newest come first, so a list that is cut lacks the one asked for.
+    if (count > entry.transactions.length) throw sourceError(name, `the answer lists ${entry.transactions.length} of the ${count} transactions of the address`);
+    const mined: Array<{ block: number; hash: string; change: number }> = [];
+    for (const t of entry.transactions as unknown[]) {
+      if (!isRecord(t) || typeof t.hash !== 'string' || !TXID_RE.test(t.hash) || !Number.isSafeInteger(t.balance_change)) throw sourceError(name, 'a transaction of the address is not readable');
+      if (t.block_id === -1 || t.block_id === null) continue; // in the mempool
+      if (!isCount(t.block_id) || t.block_id === 0) throw sourceError(name, 'block_id is not a block height');
+      mined.push({ block: t.block_id, hash: t.hash, change: t.balance_change as number });
+    }
+    return mined;
+  };
   return {
     name,
     operator: 'blockchair',
     label: 'Blockchair',
     url: (txid: string) => `https://blockchair.com/zcash/transaction/${txid}`,
-    async firstPaymentTo(address: string): Promise<string | null> {
-      if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
-      const { status, json } = await getJson(name, fetchFn, `${BLOCKCHAIR_ZCASH_ADDRESS_URL}${address}?transaction_details=true&limit=${BLOCKCHAIR_LISTED},0`);
-      if (status === 404) return null;
-      const data = blockchairData(name, json);
-      if (data === undefined || data === null) return null;
-      const entry = isRecord(data) ? data[address] : undefined;
-      if (!isRecord(entry) || !isRecord(entry.address) || !Array.isArray(entry.transactions)) throw sourceError(name, 'unexpected response shape');
-      const count = entry.address.transaction_count;
-      if (!isCount(count)) throw sourceError(name, 'transaction_count is not a non-negative integer');
-      // The newest come first, so a list that is cut lacks the one asked for.
-      if (count > entry.transactions.length) throw sourceError(name, `the answer lists ${entry.transactions.length} of the ${count} transactions of the address`);
-      const mined: Array<{ block: number; hash: string; change: number }> = [];
-      for (const t of entry.transactions as unknown[]) {
-        if (!isRecord(t) || typeof t.hash !== 'string' || !TXID_RE.test(t.hash) || !Number.isSafeInteger(t.balance_change)) throw sourceError(name, 'a transaction of the address is not readable');
-        if (t.block_id === -1 || t.block_id === null) continue; // in the mempool
-        if (!isCount(t.block_id) || t.block_id === 0) throw sourceError(name, 'block_id is not a block height');
-        mined.push({ block: t.block_id, hash: t.hash, change: t.balance_change as number });
-      }
-      if (mined.length === 0) return null;
-      const lowest = mined.reduce((m, t) => Math.min(m, t.block), Infinity);
-      const paying = mined.filter((t) => t.block === lowest && t.change > 0);
-      if (paying.length === 0) throw sourceError(name, 'the first block of the address holds no payment to it');
-      if (paying.length > 1) throw sourceError(name, 'several payments in the first block, and their order is not known');
-      return (paying[0] as { hash: string }).hash;
+    async coveringPaymentTo(address: string, amountZat: bigint): Promise<string | null> {
+      return coveringPayment((await minedOf(address)).map((t) => ({ txid: t.hash, height: t.block, valueZat: BigInt(t.change) })), amountZat);
     },
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
       if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
@@ -310,24 +321,33 @@ export function blockchairSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
  * ZecBlock (formerly CipherScan), the second browser source chosen by spike 05: CORS open, no key, 600 requests per
  * 60 s. It returns the raw bytes, which this source parses itself; the decoded fields are only used as a cross-check.
  */
-export function zecblockSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
+export const zecblockSource = (fetchFn: FetchFn = defaultFetch): ZcashSource => zecblockWith(WHOLE, fetchFn);
+function zecblockWith(bytes: BytesReader, fetchFn: FetchFn): ZcashSource {
   const name = 'zecblock';
-  return {
+  const firstFunding = async (address: string): Promise<string | null> => {
+    if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
+    const { status, json } = await getJson(name, fetchFn, `${ZECBLOCK_API_URL}/addresses/${address}`);
+    if (status === 404) return null;
+    if (!isRecord(json) || !isRecord(json.data)) throw sourceError(name, 'unexpected response shape');
+    if (json.data.address !== address) throw sourceError(name, 'the answer is for another address');
+    if (!isRecord(json.meta) || json.meta.network !== 'mainnet') throw sourceError(name, 'the answer does not say it is for mainnet');
+    const first = json.data.firstFunding;
+    if (first === null) return null;
+    if (!isRecord(first) || typeof first.txid !== 'string' || !TXID_RE.test(first.txid)) throw sourceError(name, 'the answer does not name the first payment');
+    return first.txid;
+  };
+  const source: ZcashSource = {
     name,
     operator: 'zecblock',
     label: 'ZecBlock',
     url: (txid: string) => `https://zecblock.com/tx/${txid}`,
-    async firstPaymentTo(address: string): Promise<string | null> {
-      if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
-      const { status, json } = await getJson(name, fetchFn, `${ZECBLOCK_API_URL}/addresses/${address}`);
-      if (status === 404) return null;
-      if (!isRecord(json) || !isRecord(json.data)) throw sourceError(name, 'unexpected response shape');
-      if (json.data.address !== address) throw sourceError(name, 'the answer is for another address');
-      if (!isRecord(json.meta) || json.meta.network !== 'mainnet') throw sourceError(name, 'the answer does not say it is for mainnet');
-      const first = json.data.firstFunding;
-      if (first === null) return null;
-      if (!isRecord(first) || typeof first.txid !== 'string' || !TXID_RE.test(first.txid)) throw sourceError(name, 'the answer does not name the first payment');
-      return first.txid;
+    // The service names the first payment only: that is the answer when this one alone reaches the amount.
+    async coveringPaymentTo(address: string, amountZat: bigint): Promise<string | null> {
+      const txid = await firstFunding(address);
+      const tx = txid === null ? null : await source.getTx(txid);
+      if (tx === null || tx.height === null) return null;
+      const valueZat = tx.outputs.reduce((n, o) => (o.address === address ? n + o.valueZat : n), 0n);
+      return coveringPayment([{ txid: tx.txid, height: tx.height, valueZat }], amountZat);
     },
     async getTx(txid: string): Promise<ZcashTxInfo | null> {
       if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
@@ -352,14 +372,15 @@ export function zecblockSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
         if (!isCount(d.blocktime) || d.blocktime === 0) throw sourceError(name, 'block time is not a positive integer');
         blockTime = d.blocktime;
       }
-      const info = txInfoFromRaw({ source: name, txid, rawHex: data.hex, height, blockTime });
+      const info = infoFrom(bytes, { source: name, txid, rawHex: data.hex, height, blockTime });
+      if (height !== null && typeof d.blockhash === 'string' && TXID_RE.test(d.blockhash)) info.blockHash = d.blockhash;
       // The service's own decoding must agree with what the bytes say.
       if (d.hex !== undefined && (typeof d.hex !== 'string' || d.hex.toLowerCase() !== data.hex.trim().toLowerCase())) throw sourceError(name, 'the decoded part carries other bytes than the answer');
       if (d.version !== undefined && d.version !== info.version) throw sourceError(name, 'decoded version differs from the bytes');
       if (d.vin !== undefined && (!Array.isArray(d.vin) || d.vin.length !== info.transparentInputs)) throw sourceError(name, 'decoded inputs differ from the bytes');
       if (d.vout !== undefined) {
         // Output by output: the value and the address the service decoded are the ones the bytes hold.
-        const parsed = parseTransparentPrefix(data.hex).outputs;
+        const parsed = bytes.read(data.hex).outputs;
         if (!Array.isArray(d.vout) || d.vout.length !== parsed.length) throw sourceError(name, 'decoded outputs differ from the bytes');
         (d.vout as unknown[]).forEach((v, i) => {
           const want = parsed[i] as (typeof parsed)[number];
@@ -378,12 +399,10 @@ export function zecblockSource(fetchFn: FetchFn = defaultFetch): ZcashSource {
       return info;
     },
   };
+  return source;
 }
 
 // ---- gRPC-web (lightwalletd through a proxy) ----
-
-const fromHex = (h: string): Uint8Array => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
-const toHex = (u: Uint8Array): string => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
 
 interface PbField {
   no: bigint;
@@ -468,11 +487,12 @@ const varintAsInt = (big: bigint): number => Number(big);
  * lightwalletd over gRPC-web, through the proxy that ChainSafe hosts (spike 05): GetTransaction for the bytes and the
  * height, then GetBlock for the time of the block at that height (the `time` field of CompactBlock), so that the
  * two-hour order rule of SPEC section 7 can be applied. When GetBlock fails or answers for another height the answer
- * keeps blockTime null. GetTaddressTxids lists the transactions of an address, without their ids: isFirstPaymentTo
- * compares their bytes with those of the transaction asked about. The proxy documents no limits and no terms, and it probably forwards to zec.rocks: its
+ * keeps blockTime null. GetTaddressTxids lists the transactions of an address without their ids, which
+ * coveringPaymentTo computes. The proxy documents no limits and no terms, and it probably forwards to zec.rocks: its
  * operator label is the one of the Node lightwalletd source, so the two never count as two sources.
  */
-export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, baseUrl: string = CHAINSAFE_LIGHTWALLETD_URL): ZcashSource {
+export const chainsafeLightwalletdSource = (fetchFn: FetchFn = defaultFetch, baseUrl: string = CHAINSAFE_LIGHTWALLETD_URL): ZcashSource => chainsafeWith(WHOLE, fetchFn, baseUrl);
+function chainsafeWith(bytes: BytesReader, fetchFn: FetchFn, baseUrl: string): ZcashSource {
   const name = 'chainsafe-lightwalletd';
   const service = `${baseUrl.replace(/\/+$/, '')}/cash.z.wallet.sdk.rpc.CompactTxStreamer`;
 
@@ -527,30 +547,44 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
     }
     if (!raw || raw.length === 0) throw sourceError(name, 'the answer carries no transaction bytes');
     // Height 0: not mined. Height 2^64-1: mined in a block that is not in the main chain.
-    if (big === 0n || big === MAX_UINT64) return { rawHex: toHex(raw), height: null };
+    if (big === 0n || big === MAX_UINT64) return { rawHex: bytesToHex(raw), height: null };
     if (big > 0x7fffffffn) throw sourceError(name, 'height is out of range');
-    return { rawHex: toHex(raw), height: Number(big) };
+    return { rawHex: bytesToHex(raw), height: Number(big) };
   };
   /** GetTransaction(TxFilter { hash = 3 }): the id in internal byte order (reversed). */
   const txAt = async (txid: string): Promise<{ rawHex: string; height: number | null } | null> => {
-    const fields = await call('GetTransaction', Uint8Array.from([0x1a, 32, ...fromHex(txid).reverse()]));
+    const fields = await call('GetTransaction', Uint8Array.from([0x1a, 32, ...hexToBytes(txid).reverse()]));
     return fields === null ? null : rawTx(fields);
   };
 
-  /** GetBlock(BlockID { height = 1 }) -> CompactBlock { height = 2, time = 5 }. Null whenever the time cannot be had. */
-  const blockTimeAt = async (height: number): Promise<number | null> => {
+  /**
+   * GetTaddressTxids(TransparentAddressBlockFilter { address = 1, range = 2: BlockRange { start = 1: BlockID { height = 1 } } }).
+   * Without an end the list goes up to the tip; an end far above it is refused by the proxy (seen on 2026-12-31).
+   */
+  const listOf = async (address: string): Promise<Array<{ rawHex: string; height: number | null }>> => {
+    const field = (no: number, bytes: ArrayLike<number>): number[] => [no * 8 + 2, ...pbVarint(bytes.length), ...Array.from(bytes)];
+    const all = await callAll('GetTaddressTxids', Uint8Array.from([...field(1, new TextEncoder().encode(address)), ...field(2, field(1, [0x08, 1]))]));
+    if (all === null) throw sourceError(name, 'the address is not known');
+    return all.map(rawTx);
+  };
+
+  /** GetBlock(BlockID { height = 1 }) -> CompactBlock { height = 2, hash = 3, time = 5 }. Null whenever the time cannot be had. */
+  const blockAt = async (height: number): Promise<{ time: number; hash?: string } | null> => {
     try {
       const fields = await call('GetBlock', Uint8Array.from([0x08, ...pbVarint(height)]));
       if (fields === null) return null;
       let got: bigint | null = null;
       let time: bigint | null = null;
+      let hash: Uint8Array | undefined;
       for (const f of fields) {
         if (f.no === 2n && f.varint !== undefined) got = f.varint;
+        if (f.no === 3n) hash = f.bytes;
         if (f.no === 5n && f.varint !== undefined) time = f.varint;
       }
       // The block must be the one asked for, and its time a uint32 above zero.
       if (got !== BigInt(height) || time === null || time <= 0n || time > 0xffffffffn) return null;
-      return varintAsInt(time);
+      // The hash stands in the order of the bytes; explorers show it reversed.
+      return { time: varintAsInt(time), ...(hash?.length === 32 ? { hash: bytesToHex(hash.slice().reverse()) } : {}) };
     } catch {
       return null;
     }
@@ -564,27 +598,22 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
       if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
       const tx = await txAt(txid);
       if (tx === null) return null;
-      // Parse and, for version 4, check the id against the bytes before anything else is asked.
-      const info = txInfoFromRaw({ source: name, txid, ...tx, blockTime: null });
-      if (tx.height !== null) info.blockTime = await blockTimeAt(tx.height);
+      // Parse, and check the id against the bytes, before anything else is asked.
+      const info = infoFrom(bytes, { source: name, txid, ...tx, blockTime: null });
+      const block = tx.height === null ? null : await blockAt(tx.height);
+      if (block !== null) {
+        info.blockTime = block.time;
+        if (block.hash !== undefined) info.blockHash = block.hash;
+      }
       return info;
     },
-    async isFirstPaymentTo(address: string, txid: string): Promise<boolean | null> {
-      if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
-      if (!TXID_RE.test(txid)) throw sourceError(name, 'invalid transaction id');
-      const tx = await txAt(txid);
-      if (tx === null || tx.height === null) return null;
-      const { rawHex, height } = tx;
-      txInfoFromRaw({ source: name, txid, rawHex, height, blockTime: null }); // the bytes are those of this id, as far as that can be told
-      // TransparentAddressBlockFilter { address = 1, range = 2: BlockRange { start = 1, end = 2: BlockID { height = 1 } } }
-      const field = (no: number, bytes: ArrayLike<number>): number[] => [no * 8 + 2, ...pbVarint(bytes.length), ...Array.from(bytes)];
-      const blockId = (h: number): number[] => [0x08, ...pbVarint(h)];
-      const range = [...field(1, blockId(1)), ...field(2, blockId(height))];
-      const all = await callAll('GetTaddressTxids', Uint8Array.from([...field(1, new TextEncoder().encode(address)), ...field(2, range)]));
-      if (all === null) throw sourceError(name, 'the address is not known');
-      const listed = all.map(rawTx).map((t): MinedTx => ({ rawHex: t.rawHex, height: t.height ?? 0 }));
-      return isFirstToPay(address, { rawHex, height }, listed, (detail) => sourceError(name, detail));
-    },
+    ...(bytes.covering && {
+      async coveringPaymentTo(address: string, amountZat: bigint): Promise<string | null> {
+        if (!isMainnetTransparentAddress(address)) throw sourceError(name, 'not a mainnet transparent address');
+        const mined = (await listOf(address)).filter((t): t is MinedTx => t.height !== null);
+        return (bytes.covering as typeof coveringPaymentIn)(address, amountZat, mined, (detail) => sourceError(name, detail));
+      },
+    }),
   };
 }
 
@@ -594,4 +623,13 @@ export function chainsafeLightwalletdSource(fetchFn: FetchFn = defaultFetch, bas
  */
 export function browserZcashSources(fetchFn: FetchFn = defaultFetch): ZcashSource[] {
   return [zecblockSource(fetchFn), blockchairSource(fetchFn), chainsafeLightwalletdSource(fetchFn)];
+}
+
+/**
+ * The same sources for the page of the payer, which asks whether and when its own transaction is seen. They recompute the
+ * id from the bytes only for version 4: for later versions the answer rests on the word of the service, and
+ * idCheckedFromBytes says so. No receipt may rest on them.
+ */
+export function payerZcashSources(fetchFn: FetchFn = defaultFetch): ZcashSource[] {
+  return [zecblockWith(GLANCE, fetchFn), blockchairSource(fetchFn), chainsafeWith(GLANCE, fetchFn, CHAINSAFE_LIGHTWALLETD_URL)];
 }

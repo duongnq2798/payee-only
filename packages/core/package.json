@@ -8,7 +8,8 @@
   "files": ["dist", "proto"],
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./node": { "types": "./dist/node/index.d.ts", "import": "./dist/node/index.js" }
+    "./node": { "types": "./dist/node/index.d.ts", "import": "./dist/node/index.js" },
+    "./zcash-block": { "types": "./dist/zcash/block.d.ts", "import": "./dist/zcash/block.js" }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

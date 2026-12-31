@@ -8,7 +8,7 @@ import { RequestsPage } from '../payee/RequestsPage.tsx';
 
 export const tree = (
   <World make={demoWorld}>
-    <RequestsPage name="demo/requests" band={<SimulationBand page="demo/requests" />} beside={<SimulationSide page="demo/requests" />} offer={<SimulationOffer page="demo/requests" />} />
+    <RequestsPage name="demo/requests" finder={() => import('../payee/finder.ts')} band={<SimulationBand page="demo/requests" />} beside={<SimulationSide page="demo/requests" />} offer={<SimulationOffer page="demo/requests" />} />
   </World>
 );
 start(tree);

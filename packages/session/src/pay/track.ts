@@ -1,27 +1,34 @@
 // What public data says about a payment: the route's record of a deposit address, a Zcash source, and the stage that
 // follows from them together with the invoice on BNB Chain (docs/SESSION.md sections 5.5 and 5.6). Nothing here throws.
-import { RouteError, parseStatusResponse, readRouteHashes, txInfoProblem, type HistoryOutcome, type RouteState, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
+import { RouteError, compareRouteRecord, parseStatusResponse, readRouteHashes, txInfoProblem, type HistoryOutcome, type RouteState, type ZcashSource, type ZcashTxInfo } from '@zecpay/core';
+import { LIMITS } from '../config.js';
+import { inUsdt, inZec } from '../format.js';
 import type { Route } from '../ports.js';
 import { refundAddressOf } from '../public.js';
 import { errorText } from '../rules.js';
-import { ROUTE_SAYS } from '../texts.js';
-import type { InvoiceState, Note, TrackView } from '../types.js';
+import { ROUTE_SAYS, note } from '../texts.js';
+import type { InvoiceState, Note, RequestFacts, TrackView } from '../types.js';
 import type { Looked } from './bridge.js';
 import type { Final, KnownTxid } from './record.js';
 
 export type RouteRead =
   | { at: 'record'; state: RouteState; /** Lowercase, without 0x, in list order. */ hashes: string[]; problems: string[]; refundTo: string | null }
-  /** The route answered for this address with something that cannot be read. */
+  /** The route answered for this address with something that cannot be read, or that is about another payment. */
   | { at: 'bad-record'; text: string }
-  | { at: 'unread'; text: string };
+  /** `isGone`: the route answered that it has no record. */
+  | { at: 'unread'; text: string; isGone: boolean };
 
-export async function readRoute(route: Route, depositAddress: string): Promise<RouteRead> {
+export async function readRoute(route: Route, { invoiceAddress: recipient, terms }: RequestFacts, depositAddress: string): Promise<RouteRead> {
   try {
     const record = parseStatusResponse(await route.status(depositAddress));
+    // The refund address is not compared: the stored attempt does not hold it.
+    const isAbout = compareRouteRecord(record, { depositAddress, recipient, amount: terms.amount });
+    if (isAbout === 'differs') return { at: 'bad-record', text: 'it is about another payment' };
     const origin = readRouteHashes(record.swapDetails.originChainTxHashes, 'origin');
-    return { at: 'record', state: record.status, hashes: origin.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')), problems: origin.problems, refundTo: refundAddressOf(record) };
+    return { at: 'record', state: record.status, hashes: origin.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')), problems: origin.problems, refundTo: isAbout === 'fits' ? refundAddressOf(record) : null };
   } catch (e) {
-    return { at: e instanceof RouteError && e.code === 'BAD_RESPONSE' ? 'bad-record' : 'unread', text: errorText(e) };
+    const text = errorText(e);
+    return e instanceof RouteError && e.code === 'BAD_RESPONSE' ? { at: 'bad-record', text } : { at: 'unread', text, isGone: e instanceof RouteError && e.httpStatus === 404 };
   }
 }
 
@@ -169,16 +176,29 @@ export function stageOf(f: TrackFacts): TrackView['stage'] {
 
 export const finalOf = (stage: TrackView['stage']): Final | null => (stage === 'settled' || stage === 'refunded' || stage === 'failed' ? stage : null);
 
-export function trackView(f: TrackFacts, txid: string, polling: boolean, stopped: Note | null): TrackView {
+/** `asked`: the zatoshi that the route asked for. */
+function notesOf(f: TrackFacts, stage: TrackView['stage'], asked: bigint): Note[] {
+  const out: Note[] = [];
+  const paid = f.zcash?.zat ?? 0n;
+  // Several transactions can make up the amount together, and after the end the route has said what became of it.
+  if ((stage === 'sent' || stage === 'seen' || stage === 'short') && paid > 0n && paid < asked && f.listed.length < 2) out.push(note('PAID_LESS', inZec(paid), inZec(asked)));
+  const { amount, totalPaid, pending, status } = f.invoice ?? { amount: 0n, totalPaid: 0n, pending: 0n, status: 'open' };
+  if (totalPaid + pending >= amount + LIMITS.differenceShown) out.push(note('PAID_MORE', inUsdt(totalPaid + pending), inUsdt(amount), status === 'overpaid'));
+  return out;
+}
+
+export function trackView(f: TrackFacts, txid: string, asked: bigint, polling: boolean, stopped: Note | null): TrackView {
   const problem = f.unread !== null ? ROUTE_SAYS.unreadPart(f.unread) : f.listed.length > 0 && !f.listed.includes(txid) ? ROUTE_SAYS.otherId() : null;
+  const stage = stageOf(f);
   return {
-    stage: stageOf(f),
+    stage,
     route: { ...f.route, problem },
     zcash: f.zcash,
     invoice: f.invoice,
     since: f.since,
     certain: f.final !== null || f.listed.includes(txid) || (f.zcash?.at === 'mined' && (f.zcash.zat ?? 0n) > 0n),
     otherDeposits: Math.max(0, f.listed.length - 1),
+    notes: notesOf(f, stage, asked),
     polling,
     stopped,
     error: f.errors.route ?? f.errors.invoice ?? f.errors.zcash,

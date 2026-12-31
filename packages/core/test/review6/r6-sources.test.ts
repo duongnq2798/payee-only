@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { assessRefundAddress, blockchairAddressSource, zecblockAddressSource, ZCASH_INDEX_HEIGHT_FLOOR } from '../../src/linkability.js';
-import { verifyReceipt } from '../../src/verify.js';
+import { verifyReceipt } from '../two-nodes.js';
 import { blockchairSource, zecblockSource } from '../../src/zcash/sources.js';
-import { DEPOSIT, REFUND_T, TERMS, TXID, blockchairBody, honestFacts, honestWorld, jsonFetch, line, sourcesOf, verifyWorld, zecblockBody } from '../review4/sim.js';
+import { DEPOSIT, REFUND_T, TERMS, TXID, blockchairBody, honestFacts, honestWorld, jsonFetch, line, setZcash, sourcesOf, verifyWorld } from '../review4/sim.js';
 
 const read = (p: string): any => JSON.parse(readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8'));
 const ask = (body: unknown, txid = TXID): Promise<string | Record<string, unknown>> =>
@@ -99,10 +99,10 @@ describe('review 6, A1: the negative Blockchair bodies of the three reviewer fil
 
 // ---------------------------------------------------------------------------------------------------------------
 describe('review 6, A2: a Blockchair coinbase answer (SIMULATED answers in the shape of ../review4/sim.ts)', () => {
-  const body = (tx: Record<string, unknown>, inputs: unknown[]): any => {
-    const b = blockchairBody(TXID, honestFacts());
-    Object.assign(b.data[TXID].transaction, tx);
-    b.data[TXID].inputs = inputs;
+  const body = (tx: Record<string, unknown>, inputs: unknown[], txid = TXID): any => {
+    const b = blockchairBody(txid, honestFacts());
+    Object.assign(b.data[txid].transaction, tx);
+    b.data[txid].inputs = inputs;
     return b;
   };
   const input = { transaction_hash: 'ab'.repeat(32), index: 0, recipient: REFUND_T, value: 1 };
@@ -168,8 +168,8 @@ describe('review 6, A2: a Blockchair coinbase answer (SIMULATED answers in the s
       expect(line(a)).toBe('PAID_FROM_TRANSPARENT [terms:pass route:pass zcash-a:fail zcash-b:unavailable bnb-transfer:pass settlement:pass] {FUNDED_FROM_TRANSPARENT,SINGLE_ZCASH_SOURCE}');
       // ZecBlock reads one transparent input from the bytes (as the byte parser does for a coinbase): the two agree
       const both = honestWorld();
-      both.zecblock.body = zecblockBody(TXID, { ...honestFacts(), transparentInputs: 1 });
-      both.blockchair.body = body({ is_coinbase: true, input_count }, []);
+      setZcash(both, { ...honestFacts(), transparentInputs: 1 });
+      both.blockchair.body = body({ is_coinbase: true, input_count }, [], both.txid);
       expect(line(await verifyWorld(both))).toBe('PAID_FROM_TRANSPARENT [terms:pass route:pass zcash-a:fail zcash-b:fail bnb-transfer:pass settlement:pass] {FUNDED_FROM_TRANSPARENT}');
       // ZecBlock reads NO transparent input and Blockchair says coinbase: the sources differ, nothing is stated
       const differ = honestWorld();

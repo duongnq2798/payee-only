@@ -1,6 +1,6 @@
 // The payer's ZEC is not shielded, or not enough of it: what that means, and how it goes on. The press for it stands in the
 // place of the main action.
-import type { PaySnapshot } from '@payeeonly/session';
+import { LINKED, type PaySnapshot } from '@payeeonly/session';
 import { useAnnounce } from '../ground/announce.tsx';
 import { Mark } from '../kit/index.ts';
 import { Small } from './texts.tsx';
@@ -30,7 +30,7 @@ export function Shielding({ wallet, shield }: Pick<PaySnapshot, 'wallet' | 'shie
   return (
     <div className="grid gap-1">
       {notice || <p>Your wallet holds enough ZEC, but too little of it is shielded. Shield it first, then pay from here.</p>}
-      <Small>Noir Wallet moves all transparent ZEC of this account into its own shielded funds. Everyone can see that this address did so, and how much it was.</Small>
+      <Small>Noir Wallet moves all transparent ZEC of this account into its own shielded funds. Everyone can see that this address did so, and how much it was. {LINKED.shielding}</Small>
     </div>
   );
 }

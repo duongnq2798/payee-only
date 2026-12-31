@@ -19,7 +19,7 @@ import { invoiceFactoryAbi, readDestinationTx, readSettlementRecord, toContractT
 import { CREATE2_DEPLOYER } from '../../src/constants.js';
 import { invoiceAddress } from '../../src/invoice.js';
 import type { Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { finalAtHead, verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { REPO_ROOT } from '../helpers.js';
 import { DEPOSIT, FACTORY, PIN, TERMS, TXID, USDT, VAULT_IMPL, actualOf, honestFacts, honestWorld, line, routeBody, setZcash, sourcesOf, statusOf } from '../review4/sim.js';
 
@@ -61,7 +61,7 @@ describe.skipIf(!RPC)('review 5 (R4-F8): the order inside one block against the 
   const balanceOf = (who: Address): Promise<bigint> => pub.readContract({ address: USDT, abi: erc20, functionName: 'balanceOf', args: [who] });
   const chainTime = async (): Promise<number> => Number((await pub.getBlock()).timestamp);
   const freshTerms = async (): Promise<Terms> => ({ ...TERMS, salt: `0x${(BigInt(Date.now()) * 100_000n + 55_000n + BigInt(n++)).toString(16).padStart(64, '0')}`, expiry: BigInt((await chainTime()) + 86_400) });
-  const reader = (): BnbReader => pub as unknown as BnbReader;
+  const reader = (): BnbReader => finalAtHead(pub);
   const verify = async (t: Terms, dest: Hex[], bnb: BnbReader = reader()): Promise<VerifyResult> => {
     const w = honestWorld();
     w.terms = t;
@@ -214,10 +214,10 @@ describe.skipIf(!RPC)('review 5 (R4-F8): the order inside one block against the 
     const down = async (): Promise<never> => { throw new Error('SIMULATED: the method is not available'); };
     const strip = <T extends { logs: object[] }>(r: T): T => ({ ...r, logs: r.logs.map((l) => ({ ...l, logIndex: undefined })) });
     const readers: Array<[string, BnbReader, RegExp]> = [
-      ['the node serves neither block receipts nor logs', { ...pub, getBlockReceipts: down, getLogs: down } as unknown as BnbReader, /the InvoiceSettled events of block \d+ were not read/],
-      ['the node has neither method', { ...pub, getBlockReceipts: undefined, getLogs: undefined } as unknown as BnbReader, /the InvoiceSettled events of block \d+ were not read/],
-      ['the events carry no log index', { ...pub, getBlockReceipts: async (a: never) => ((await pub.getBlockReceipts(a)) as unknown as Array<{ logs: object[] }>).map(strip), getLogs: undefined } as unknown as BnbReader, /an InvoiceSettled event of block \d+ carries no log index/],
-      ['the receipt of the transfer carries no log index', { ...pub, getTransactionReceipt: async (a: never) => strip((await pub.getTransactionReceipt(a)) as unknown as { logs: object[] }) } as unknown as BnbReader, /the transfer of this receipt carries no log index/],
+      ['the node serves neither block receipts nor logs', { ...finalAtHead(pub), getBlockReceipts: down, getLogs: down } as unknown as BnbReader, /the InvoiceSettled events of block \d+ were not read/],
+      ['the node has neither method', { ...finalAtHead(pub), getBlockReceipts: undefined, getLogs: undefined } as unknown as BnbReader, /the InvoiceSettled events of block \d+ were not read/],
+      ['the events carry no log index', { ...finalAtHead(pub), getBlockReceipts: async (a: never) => ((await pub.getBlockReceipts(a)) as unknown as Array<{ logs: object[] }>).map(strip), getLogs: undefined } as unknown as BnbReader, /an InvoiceSettled event of block \d+ carries no log index/],
+      ['the receipt of the transfer carries no log index', { ...finalAtHead(pub), getTransactionReceipt: async (a: never) => strip((await pub.getTransactionReceipt(a)) as unknown as { logs: object[] }) } as unknown as BnbReader, /the transfer of this receipt carries no log index/],
     ];
     for (const [name, bnb, why] of readers) {
       const r = await verify(t, dest, bnb);
@@ -228,7 +228,7 @@ describe.skipIf(!RPC)('review 5 (R4-F8): the order inside one block against the 
       expect(r.verdict.reason, name).toMatch(why);
     }
     // eth_getLogs for that one block, without eth_getBlockReceipts: the order is read
-    const logsOnly = await verify(t, dest, { ...pub, getBlockReceipts: undefined } as unknown as BnbReader);
+    const logsOnly = await verify(t, dest, { ...finalAtHead(pub), getBlockReceipts: undefined } as unknown as BnbReader);
     expect(logsOnly.verdict, line(logsOnly)).toMatchObject({ code: 'PAID_ON_TIME_SHIELDED', reason: null, flags: [] });
     expect(logsOnly.settlement.history).toMatchObject({ status: 'complete' });
   }, 120_000);

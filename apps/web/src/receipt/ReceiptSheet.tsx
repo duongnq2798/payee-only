@@ -6,6 +6,7 @@ import { zcashTx } from '../ground/links.ts';
 import { Action, Address, Button, Copy, Facts, Holding, Link, Machine, Mark, Plain, Row, Sheet, Terms } from '../kit/index.ts';
 import { PaymentPath } from '../path/index.ts';
 import { Everyone, Settle, SixChecks, gatesOf, type Settling } from '../shared/index.ts';
+import { blockWords, type BlockView } from './block.ts';
 import type { Original } from './cheat.ts';
 import { PayerRow } from './PayerRow.tsx';
 import type { ReceiptView } from './view.ts';
@@ -18,6 +19,8 @@ export interface ReceiptSheetProps {
   /** The last result, while a check that somebody pressed runs: its place is kept. */
   before: ReceiptView | null;
   settling: Settling | null;
+  /** What this browser found out about the block of the Zcash transaction. Null: nothing to say. */
+  block: BlockView | null;
   onCheck: () => void;
   onPrint: () => void;
   /** The hand of the simulation. */
@@ -86,7 +89,7 @@ function Known({ link, simulated }: { link: Original | null; simulated: boolean 
   );
 }
 
-export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint, beside }: ReceiptSheetProps) {
+export function ReceiptSheet({ receipt, view, before, settling, block, onCheck, onPrint, beside }: ReceiptSheetProps) {
   const link = receipt?.link.at === 'ok' ? receipt.link : null;
   const simulated = receipt?.simulated ?? false;
   const { head, action } = view;
@@ -143,7 +146,7 @@ export function ReceiptSheet({ receipt, view, before, settling, onCheck, onPrint
           // The time may take two lines where the letters are large.
           state={head.mark ? <Mark state={head.mark}>{head.word}</Mark> : <span className="max-w-[calc(100cqi-2rem)]">{head.word}</span>}
         >
-          <SixChecks receipt={receipt} />
+          <SixChecks receipt={receipt} block={block && blockWords(block)} />
         </Sheet>
       </div>
       <div className="receipt-ids">

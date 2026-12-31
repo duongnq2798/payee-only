@@ -96,11 +96,10 @@ process.env['NODE_ENV'] = 'production';
 rmSync(SITE, { recursive: true, force: true });
 
 /**
- * Pages of the same world that ask the same services are built together, so that a visitor loads what they have in common
- * once. Any other page is built by itself: what two pages of a build share holds all that one of them needs of it, the
- * address of a service too.
+ * The simulated pages are built together, so that a visitor loads what they have in common once. A real page is built by
+ * itself: what two pages of a build share holds all that one of them needs of it, the address of a service too.
  */
-const groupOf = (page: PageInfo): string => (page.simulated ? 'simulated' : page.services.join(' ') || page.name);
+const groupOf = (page: PageInfo): string => (page.simulated ? 'simulated' : page.name);
 const files = new Map<PageName, Files>();
 for (const pages of Map.groupBy(PAGES, groupOf).values()) for (const [name, its] of await bundle(pages)) files.set(name, its);
 const render = await renderer();

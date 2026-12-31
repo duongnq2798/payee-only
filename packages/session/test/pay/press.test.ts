@@ -356,7 +356,7 @@ describe('M5 the price', () => {
     w.price = { dry: 5_000_000n, real: 5_100_001n };
     await w.ready();
     await w.session.pay();
-    expect(w.pay('ask-price')).toEqual({ at: 'ask-price', shownZec: '0.05', nowZec: '0.05100001', nowZat: 5_100_001n });
+    expect(w.pay('ask-price')).toEqual({ at: 'ask-price', market: null, shownZec: '0.05', nowZec: '0.05100001', nowZat: 5_100_001n });
     expect(w.count('wallet.maximum')).toBe(0);
     await w.session.pay();
     w.pay('ask-price');

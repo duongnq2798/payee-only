@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import * as nowVerify from '../../src/verify.js';
+import * as nowVerify from '../two-nodes.js';
 import * as nowRoute from '../../src/route.js';
 import * as nowSources from '../../src/zcash/sources.js';
 import * as nowLink from '../../src/linkability.js';

@@ -95,11 +95,13 @@ export interface Sim {
   change<T>(f: (w: World) => T): T;
   has(fault: SimulatedFault): boolean;
   count(call: keyof SimulatedCalls): void;
+  /** What ZEC costs now, in the route and in the pools of BNB Chain. */
+  usdPerZec(): number;
 }
 
 // ---- Values that look artificial and are valid for the library ----
 
-const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+export const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
 /**
  * A mainnet t1 address that spells `name`: the text is read as an address, and the library puts the right checksum

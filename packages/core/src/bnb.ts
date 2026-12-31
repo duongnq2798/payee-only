@@ -66,7 +66,7 @@ const statusIndexOf = (totalPaid: bigint, amountDue: bigint): number => (totalPa
  * Null when the reader reports chain id 56 (BNB Chain mainnet); otherwise why its answers cannot be used (SPEC
  * section 7: every BNB Chain check is then "unavailable"). Never throws.
  */
-export async function chainIdProblem(client: BnbReader): Promise<string | null> {
+export async function chainIdProblem(client: Pick<BnbReader, 'getChainId'>): Promise<string | null> {
   try {
     if (typeof client?.getChainId !== 'function') return 'the BNB Chain reader cannot report its chain id';
     const id: unknown = await client.getChainId();
@@ -106,6 +106,8 @@ export interface TransferFound {
 export type DestinationTx =
   /** The RPC does not know the transaction (yet). */
   | { state: 'not-found' }
+  /** It is in a block above the last final one (`finalBlock`), which can still be replaced. Nothing more is read of it. */
+  | { state: 'not-final'; blockNumber: bigint }
   | { state: 'reverted'; blockNumber: bigint }
   /** `amount` is what the transaction moved to the invoice address; it can be zero. */
   | ({ state: 'success' } & TransferFound);
@@ -115,13 +117,12 @@ export type DestinationTx =
  * ERC-20: Transfer logs of `token` with `to == invoiceAddress`. Native (token == address(0)): the transaction's own
  * value when `to == invoiceAddress`; transfers made by contract calls (internal transfers) are not visible without
  * traces, so a zero amount for native does not prove that nothing arrived.
- * The receipt must be the receipt of the hash asked for, and the block must be the block asked for (its number is
- * compared; a block answer without a number is not the block asked for): an RPC that answers with the receipt of
- * another transaction, or with another block, is an RPC that failed. Throws when the RPC fails or answers with an
- * unexpected shape.
+ * The receipt must be the receipt of the hash asked for, and the block must be the block that the receipt names (its number
+ * and its hash are compared): an RPC that answers with the receipt of another transaction, or with another block, is an
+ * RPC that failed. Throws when the RPC fails or answers with an unexpected shape.
  */
-export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; token: Address; invoiceAddress: Address }): Promise<DestinationTx> {
-  const { txHash, token, invoiceAddress } = args;
+export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; token: Address; invoiceAddress: Address; finalBlock?: bigint }): Promise<DestinationTx> {
+  const { txHash, token, invoiceAddress, finalBlock } = args;
   let receipt: unknown;
   try {
     receipt = await client.getTransactionReceipt({ hash: txHash });
@@ -130,9 +131,10 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
     throw e;
   }
   if (receipt === null || receipt === undefined) return { state: 'not-found' };
-  const r = receipt as { status?: unknown; blockNumber?: unknown; logs?: unknown; transactionHash?: unknown; transactionIndex?: unknown };
+  const r = receipt as { status?: unknown; blockNumber?: unknown; blockHash?: unknown; logs?: unknown; transactionHash?: unknown; transactionIndex?: unknown };
   if ((r.status !== 'success' && r.status !== 'reverted') || !isUint(r.blockNumber) || !Array.isArray(r.logs)) throw problem('unexpected receipt shape');
   if (!same(r.transactionHash, txHash)) throw problem('the receipt returned is not the receipt of the transaction asked for');
+  if (finalBlock !== undefined && r.blockNumber > finalBlock) return { state: 'not-final', blockNumber: r.blockNumber };
   if (r.status === 'reverted') return { state: 'reverted', blockNumber: r.blockNumber };
   let amount = 0n;
   let kind: TransferFound['kind'];
@@ -164,11 +166,13 @@ export async function readDestinationTx(client: BnbReader, args: { txHash: Hex; 
       }
     }
   }
-  const block = (await client.getBlock({ blockNumber: r.blockNumber })) as { timestamp?: unknown; number?: unknown } | null;
+  const block = (await client.getBlock({ blockNumber: r.blockNumber })) as { timestamp?: unknown; number?: unknown; hash?: unknown } | null;
   if (!block || !isUint(block.timestamp) || block.timestamp === 0n || block.timestamp > 0xffffffffffn) throw problem('unexpected block shape');
   // The time of this block decides "on time" and the two-hour rule: it must be the block asked for (SPEC section 7).
   const isBlockAskedFor = block.number === r.blockNumber || (positionOf(block.number) !== null && BigInt(block.number as number) === r.blockNumber);
   if (!isBlockAskedFor) throw problem('the block returned is not the block asked for');
+  // Two servers can stand on two forks: the time of a block with the same number and another hash is not the time of this receipt.
+  if (typeof block.hash !== 'string' || !same(r.blockHash, block.hash)) throw problem('the block returned has another hash than the block of the receipt');
   return {
     state: 'success', kind, amount, blockNumber: r.blockNumber, blockTime: Number(block.timestamp),
     logIndex: positionKnown ? lastLog : null, transactionIndex: positionOf(r.transactionIndex),
@@ -472,7 +476,7 @@ export async function readSettlementHistory(client: BnbReader, args: HistoryArgs
 
 // ---- Other reads of the payer flow ----
 
-export async function isSanctioned(client: BnbReader, address: Address): Promise<boolean> {
+export async function isSanctioned(client: Pick<BnbReader, 'readContract'>, address: Address): Promise<boolean> {
   return (await client.readContract({
     address: SANCTIONS_ORACLE,
     abi: [parseAbiItem('function isSanctioned(address addr) view returns (bool)')],

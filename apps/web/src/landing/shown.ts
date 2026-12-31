@@ -15,7 +15,7 @@ export function shownPay(s: PaySnapshot): ShownPay {
   return {
     zat: s.quote.at === 'shown' ? inZec(s.quote.zat).replace(/\sZEC$/, '') : null,
     refund: address,
-    history: history.at !== 'known' ? null : history.outcome === 'NO_HISTORY_SEEN' ? { mark: 'done', word: 'No public history seen' } : { mark: 'unknown', word: 'Could not check' },
+    history: history.at !== 'known' ? null : history.outcome === 'NO_HISTORY_SEEN' ? { mark: 'done', word: 'No history seen on Zcash' } : { mark: 'unknown', word: 'Could not check' },
     sent: s.pay.at === 'sent' ? { head: headOf(s.pay), steps: stepsOf(s.pay), settled: s.pay.track.stage === 'settled' } : null,
     band: ofBand(bandOf({ payment: s }), NOT_PAID),
   };

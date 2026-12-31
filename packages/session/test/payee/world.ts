@@ -30,6 +30,8 @@ export interface Fault {
   down?: string;
   chainId?: number;
   noCode?: boolean;
+  /** The last final block; the newest one without it. */
+  finalBlock?: bigint;
 }
 
 interface Log {
@@ -51,7 +53,7 @@ export function fakeChain(deployment: Deployment = DEPLOYMENT) {
   const flagged = new Set<string>();
   const balances = new Map<string, bigint>();
   const records = new Map<Hex, { total: bigint; first: bigint; last: bigint; n: bigint }>();
-  const receipts = new Map<Hex, ReceiptLike & { logs: Log[] }>();
+  const receipts = new Map<Hex, ReceiptLike & { blockHash?: Hex; logs: Log[] }>();
   /** Every multicall, by its number of calls. */
   const multicalls: number[] = [];
   let block = 1000n;
@@ -78,7 +80,7 @@ export function fakeChain(deployment: Deployment = DEPLOYMENT) {
     block++;
     const blockNumber = block;
     receipts.set(hash, {
-      status, transactionHash: hash, blockNumber,
+      status, transactionHash: hash, blockNumber, blockHash: hashOf(Number(blockNumber)),
       logs: logs.map((l, logIndex) => ({ ...l, blockNumber, transactionHash: hash, logIndex, transactionIndex: 0, removed: false })),
     });
     return hash;
@@ -136,14 +138,20 @@ export function fakeChain(deployment: Deployment = DEPLOYMENT) {
   const bnb = {
     getChainId: () => guard(() => fault.chainId ?? 56),
     getCode: () => guard(() => (fault.noCode ? undefined : '0x6001')),
-    readContract: (a: { functionName: string; args: readonly unknown[] }) =>
+    readContract: (a: { functionName: string; args: readonly unknown[]; blockNumber?: bigint }) =>
       guard(() => {
+        /** The model keeps one state: before the last settle of an invoice nothing was settled. */
+        const isBefore = (id: Hex): boolean => a.blockNumber !== undefined && recordOf(id).last > a.blockNumber;
         if (a.functionName === 'isSanctioned') return flagged.has(a.args[0] as string);
         if (a.functionName === 'invoices') {
           const r = recordOf(a.args[0] as Hex);
+          if (isBefore(a.args[0] as Hex)) return [0n, 0n, 0n, 0n];
           return [r.total, r.first, r.last, r.n];
         }
-        if (a.functionName === 'statusOf') return statusOf(known(a.args[0] as ContractTerms));
+        if (a.functionName === 'statusOf') {
+          const t = known(a.args[0] as ContractTerms);
+          return isBefore(invoiceId(t, factory)) ? [0, 0n, recordOf(invoiceId(t, factory)).total] : statusOf(t);
+        }
         const calls = a.args[0] as Array<{ callData: Hex }>;
         multicalls.push(calls.length);
         return calls.map((c) => {
@@ -157,7 +165,9 @@ export function fakeChain(deployment: Deployment = DEPLOYMENT) {
         if (!r) throw Object.assign(new Error('not found'), { name: 'TransactionReceiptNotFoundError' });
         return { ...r, transactionIndex: 0 };
       }),
-    getBlock: ({ blockNumber }: { blockNumber: bigint }) => guard(() => ({ number: blockNumber, timestamp: time(blockNumber) })),
+    // Every block of the model is final, unless a test says otherwise.
+    getBlock: ({ blockNumber, blockTag }: { blockNumber?: bigint; blockTag?: string }) =>
+      guard(() => (blockTag === 'finalized' ? { number: fault.finalBlock ?? block } : { number: blockNumber, hash: hashOf(Number(blockNumber)), timestamp: time(blockNumber as bigint) })),
     getBlockReceipts: ({ blockNumber }: { blockNumber: bigint }) => guard(() => [...receipts.values()].filter((r) => r.blockNumber === blockNumber)),
     waitForTransactionReceipt: ({ hash }: { hash: Hex; onReplaced?: (r: { reason: string }) => void }) =>
       guard(() => {

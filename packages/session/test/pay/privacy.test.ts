@@ -27,6 +27,8 @@ describe('P1 shielded address, balance, maximum', () => {
     secretWallet(w);
     const all = watch(w);
     await w.ready();
+    // The wallet has transparent funds, so its address has a history (P6).
+    w.session.acceptHistory(true);
     await w.session.pay();
     await w.clock.advance(LIMITS.pollMs);
     w.pay('sent');

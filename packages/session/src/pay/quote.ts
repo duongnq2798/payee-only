@@ -11,15 +11,17 @@ import {
   routeAssetIdOf,
   validateQuoteResponse,
   type QuoteRequest,
+  type QuoteSignature,
   type Terms,
   type ValidatedQuote,
 } from '@zecpay/core';
 import { LIMITS, type Deployment } from '../config.js';
 import { withoutStop } from '../format.js';
-import type { Clock, Route } from '../ports.js';
+import type { Clock, Ports, Route } from '../ports.js';
 import { clockSkewMs, errorText } from '../rules.js';
-import { REFUSALS, note } from '../texts.js';
+import { REFUSALS, TOO_OLD, UNSIGNED, note } from '../texts.js';
 import type { Note, QuoteView, RefusalKind, RouteHealth } from '../types.js';
+import { orElse } from './context.js';
 
 // ---- The estimate, for a payer without a wallet ----
 
@@ -51,10 +53,17 @@ export async function readRouteHealth(ports: { route: Route; clock: Clock }, ter
 // ---- Quotes ----
 
 export interface QuoteInput {
-  ports: { route: Route; clock: Clock };
+  ports: { route: Route; clock: Clock } & Pick<Ports, 'quoteSignature'>;
   deployment: Deployment;
   terms: Terms;
   refundTo: string;
+}
+/** The route did not sign this answer, as far as this page can tell (M14). */
+export class QuoteUnsigned extends Error {
+  constructor(readonly signature: Exclude<QuoteSignature, 'valid'>) {
+    super(signature);
+    this.name = 'QuoteUnsigned';
+  }
 }
 interface Answer {
   req: QuoteRequest;
@@ -75,6 +84,9 @@ async function ask(x: QuoteInput, indicativeZat: bigint | null): Promise<Answer>
   const res = await route.quote(req);
   const now = clock.now();
   const ok = validateQuoteResponse(req, res, { terms: x.terms, ...pinned, now, ...(indicativeZat === null ? {} : { indicativeAmountIn: indicativeZat }) });
+  // M14. Only a signed answer leads to the wallet. For the screen one that is missing changes nothing. A wrong one is refused there too, and so is every one in a browser that cannot check them.
+  const signature = await orElse(() => x.ports.quoteSignature(res), 'malformed');
+  if (indicativeZat === null ? signature === 'invalid' || signature === 'unsupported' : signature !== 'valid') throw new QuoteUnsigned(signature as QuoteUnsigned['signature']);
   return { req, ok, shown: res.quote, askedAt, skewMs: clockSkewMs(res.timestamp, now) };
 }
 
@@ -136,6 +148,7 @@ function refused(why: RefusalKind, detail: string | null = null): Extract<QuoteV
 }
 
 export function refusalOf(e: unknown): Extract<QuoteView, { at: 'refused' }> {
+  if (e instanceof QuoteUnsigned) return { at: 'refused', why: 'unsafe', text: e.signature === 'unsupported' ? TOO_OLD : UNSIGNED, smallest: null };
   // The codes only: an answer to a dry request may carry a deposit address, and the message of the error would show it.
   if (e instanceof QuoteValidationError) return refused('unsafe', [...new Set(e.problems.map((p) => p.code))].join(', '));
   if (e instanceof RouteError) {

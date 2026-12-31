@@ -10,7 +10,7 @@ import { Section } from './Section.tsx';
 const short = (): ReadonlyArray<{ question: string; answer: string; text: string }> => [
   { question: 'What do you charge?', answer: 'No fee', text: 'We take no fee. The route and the two networks take theirs.' },
   { question: 'What does the payer need?', answer: 'Noir Wallet', text: 'In Chrome on a computer, with shielded ZEC in it. No BNB, no wallet for BNB Chain, no account.' },
-  { question: 'How long does it take?', answer: `${MINUTES.from} to ${MINUTES.to} minutes`, text: 'Our estimate, not a promise. In the four payments that we measured the USDT arrived less than 3 minutes after the Zcash block.' },
+  { question: 'How long does it take?', answer: 'A few minutes', text: `Our own four payments took ${MINUTES.from} to ${MINUTES.to} minutes after the Zcash block. Allow ${MINUTES.allow} minutes. That is our estimate, not a promise.` },
 ];
 
 const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [

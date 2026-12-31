@@ -185,7 +185,7 @@ const PARTS: Parts = {
       see('the reason leads to the tick', await terms.evaluate((e) => [e === document.activeElement, e.getBoundingClientRect().top > 100, e.getBoundingClientRect().bottom < window.innerHeight]), [true, true, true]);
       await page.keyboard.press('Space');
       await ready(page);
-      await says(page, 'No public history seen');
+      await says(page, 'No history seen on Zcash');
       const amount = await page.locator('.body-view:not([data-room]):not([data-leaving]) .amount').first().innerText();
       const seen = await watch(page);
       await mainButton(page).click();
@@ -311,6 +311,8 @@ const PARTS: Parts = {
       const { page, problems } = await arrive(open, view);
       await set(page, 'wallet-transparent-only');
       await connect(page);
+      // An address with transparent funds has a history, whatever an index says.
+      await page.getByRole('checkbox', { name: 'I accept that this payment is linked to its history' }).check();
       await stands(page, 'Shield your ZEC first');
       await says(page, 'Everyone can see that this address did so, and how much it was.');
       await page.waitForSelector('.action > .button:not([aria-disabled])');

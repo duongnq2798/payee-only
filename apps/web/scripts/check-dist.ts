@@ -182,7 +182,7 @@ const LIBRARY_ORIGINS: readonly string[] = [
 ];
 
 /** The simulation answers through the readers of @zecpay/core. They bring the addresses along that they ask by default. */
-const WITH_SIMULATION: readonly ServiceName[] = ['bnb', 'route', 'zecblock', 'blockchair'];
+const WITH_SIMULATION: readonly ServiceName[] = ['bnb', 'route'];
 
 /** A host in a text, with everything that belongs to it: a port, or a name of a user in front of it. Without a scheme it has to have a dot. */
 const ORIGIN = /(?:\b(?:https?|wss?):\/\/|(?<![\w:/])\/\/(?=[^\s/]*\.))[^\s/?#\\"'`<>(){}|[\]^$*+,;]*/gi;

@@ -99,6 +99,8 @@ describe('what goes wrong on purpose, and the rule that the session then shows',
     await soon(() => p.pays().pay.at === 'ask-price');
     expect(p.now().on).toEqual([]);
     const { pay } = p.pays();
+    // The question of this switch is the one about the screen, not the one about the price outside the route.
+    expect(pay).toMatchObject({ market: null });
     void p.session.pay(pay.at === 'ask-price' ? { acceptZat: pay.nowZat } : {});
     await p.asks('pay');
     p.stage.desk.answer(true);

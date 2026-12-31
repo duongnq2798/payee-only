@@ -6,7 +6,7 @@ import { ASSET_ID_USDT_BNB, ASSET_ID_ZEC, USDT_BNB } from '../../src/constants.j
 import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import type { StatusResponse } from '../../src/route.js';
 import { refHash, type Terms } from '../../src/terms.js';
-import { verifyReceipt, type CheckId, type CheckStatus, type ReceiptInput, type VerifyResult, type VerifySources } from '../../src/verify.js';
+import { verifyReceipt, type CheckId, type CheckStatus, type ReceiptInput, type VerifyResult, type VerifySources } from '../two-nodes.js';
 import type { ZcashSource, ZcashTxInfo } from '../../src/zcash/sources.js';
 import { fakeChain, type FakeChainCalls, type FakeChainOptions, type FakeLogFields, type FakeTransferTx } from '../fake-chain.js';
 import { DEPOSIT, FACTORY, PAYEE, REFUND, sampleTerms, TXID, VAULT_IMPL } from '../helpers.js';
@@ -142,7 +142,7 @@ export interface Over {
   zcash?: ZcashSource[];
   bnb?: BnbOver;
 }
-export function sources(o: Over = {}): VerifySources {
+export function sources(o: Over = {}): VerifySources & { bnb: BnbReader } {
   const route = o.route ?? routeRec();
   return {
     route: {

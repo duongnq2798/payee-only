@@ -1,6 +1,6 @@
 // The numbers of the landing page are written once more in the files of the repository. Both have to say the same.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { LIMITS } from '@payeeonly/session';
+import { LIMITS, MARKET } from '@payeeonly/session';
 import { expect, test } from 'vitest';
 import * as facts from '../../src/landing/facts.ts';
 
@@ -27,7 +27,13 @@ test('docs/TERMS.md says the same', () => {
   expect(terms).toContain(`a margin of ${facts.MARGIN_PERCENT}%`);
   expect(terms).toContain(`more than ${facts.ASKED_AGAIN_PERCENT}% higher`);
   expect(terms).toContain(`More than ${facts.REFUSED_PERCENT}% higher is refused`);
-  expect(terms).toContain(`${facts.MINUTES.from} to ${facts.MINUTES.to} minutes`);
+  expect(terms).toContain(`took ${facts.MINUTES.from} to ${facts.MINUTES.to} minutes after the Zcash block. Allow ${facts.MINUTES.allow} minutes.`);
+  expect(terms).toContain(`more than ${MARKET.askPercent - 100}% above the average price of ZEC on BNB Chain`);
+});
+
+test('the minutes are those of the payments on the page', () => {
+  const seconds = facts.PAYMENTS.map((p) => p.seconds);
+  expect([Math.floor(Math.min(...seconds) / 60), Math.ceil(Math.max(...seconds) / 60)]).toEqual([1, 3]);
 });
 
 test('the code is the code of the examples and of the command', () => {

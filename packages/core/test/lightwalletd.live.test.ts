@@ -20,7 +20,7 @@ describe.skipIf(process.env.LIVE !== '1')('lightwalletd live (LIVE=1)', () => {
         expect(tx!.blockTime).toBeGreaterThan(1_500_000_000);
         expect(tx!.transparentInputs).toBe(f.compact.transparentInputs);
         expect(tx!.outputs.length).toBe(f.compact.outputCount);
-        expect(tx!.idCheckedFromBytes).toBe(f.version === 4); // the id of the v4 transaction was recomputed from the bytes
+        expect(tx!.idCheckedFromBytes).toBe(true); // the id was recomputed from the bytes
       }
       expect(await src.getTx('00'.repeat(31) + '01')).toBeNull();
     } finally {

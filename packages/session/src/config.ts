@@ -27,10 +27,12 @@ export const LIMITS = {
   defaultExpirySeconds: 24 * 60 * 60,
   maxExpirySeconds: 90 * 24 * 60 * 60,
 
-  /** Nothing is sent when less than this is left before the deadline: the route needs about 8 to 15 minutes. */
+  /** Nothing is sent when less than this is left before the deadline: our own payments took one to three minutes, and a payer should allow 15. */
   minSendMarginMs: 30 * MINUTE,
   /** A payment goes on without a second question when the real quote asks at most this share of the amount on the screen. */
   priceMovePercent: 102n,
+  /** "More has arrived than was asked for" is said from this difference on, in USDT base units: anybody can send dust to the address of a request. */
+  differenceShown: parseUnits('0.01', USDT_DECIMALS),
   /** The indicative quote on the screen is renewed at this age while the page is visible and the payer is active. */
   quoteRefreshMs: MINUTE,
   /** Without any act of the payer for this long, the quote is no longer renewed by itself. */
@@ -66,6 +68,14 @@ export const LIMITS = {
   otherTabMs: 2000,
   /** A service that accepts a question and never answers must not hold a payment for ever: after this time it counts as silent. */
   answerWithinMs: 20_000,
+  /** What only adds to a decision (the price outside the route, the second node of BNB Chain) holds up a press for this long at most. */
+  sideAnswerMs: 5_000,
+  /** An answer that no public history of the refund address was seen counts for this long. After that the address is looked up again before the wallet is asked. */
+  historyMaxAgeMs: 10 * MINUTE,
+  /** The search for the receipt of a paid request: so often, for so long, and so many candidates in each round. The index knew our four payments 4 to 8 minutes after the quote. */
+  findAgainMs: MINUTE,
+  findForMs: 10 * MINUTE,
+  findCandidates: 5,
 
   /**
    * The bridge counts as standing still when it recorded nothing for this long. In 26 hours of public data its longest
@@ -92,12 +102,31 @@ export const LIMITS = {
   bookRefreshMs: 20_000,
   /** A request that expired longer ago than this is no longer read by itself: the route ends every payment well before. */
   bookAfterExpiryMs: 24 * HOUR,
-  /** The most invoices of one settle transaction, so that it stays far below the gas limit of a block. */
+  /** The most invoices of one settle transaction. BNB Chain allows 2^24 = 16,777,216 gas for one transaction (BEP-652, since
+   *  2026-04-28); 50 first settles of USDT need about 6.75 million (contracts/test/ForkBnb.t.sol). */
   settleBatchMax: 50,
   /** A receipt whose verdict can still change is checked again after this time; after the longer one when a service gave no answer. */
   receiptRepeatMs: 30_000,
   receiptRepeatUnavailableMs: 60_000,
+  /** A block of BNB Chain is final about a second after it was made (1 to 3 blocks of 0.45 s on 2026-12-31): a receipt that waits only for that is checked again soon. */
+  receiptRepeatFinalMs: 3_000,
+  /** A node can stay behind for minutes: after three such pauses comes this one, and then receiptRepeatMs each time. */
+  receiptRepeatFinalLaterMs: 10_000,
 } as const;
+
+/**
+ * The price of ZEC outside the route: the average of the last 30 minutes in the three pools of ZEC (the Binance-Peg token)
+ * against USDT on BNB Chain that held enough on 2026-12-31, in USDT: 1,132,000, 178,000 and 99,000 besides their ZEC. In each
+ * of them ZEC is the first token. `least`: so many must answer, and their median counts. The route cost 1.56 to 2.22 percent
+ * more than the market for 1.5 to 5,000 USDT when it was measured, so a payer is asked from `askPercent` on.
+ */
+export const MARKET = {
+  /** Uniswap v3 with a fee of 0.3 percent, PancakeSwap v3 with 0.25 and with 0.05. */
+  pools: ['0x4d1b90273d5B0Ea98101154D73A6C7D7A19884DB', '0x6fAE7301f1B7c0ab83d69A855447491F2B585876', '0x6701B287c8170D6c290C6f4Ef426782bD61Ae310'],
+  seconds: 1800,
+  least: 2,
+  askPercent: 105,
+} as const satisfies { pools: readonly Address[]; seconds: number; least: number; askPercent: number };
 
 /**
  * Where the pulse of the bridge that credits ZEC is read: every deposit and every withdrawal changes the supply of its
@@ -120,11 +149,17 @@ export const ZCASH_CHAIN = { height: 3_702_219, time: 1_797_908_358_000, blockMs
  */
 export const SIMULATION_PREFIX = '[simulation] ';
 
+/**
+ * The key with which the simulated route signs its quotes. Its other half is public (src/sim/route.ts), so it shows nothing:
+ * only the simulated ports take it, and over real ports a quote with such a signature is refused (M14).
+ */
+export const SIMULATED_ROUTE_KEY = 'ed25519:9qZs8vomHGktxi1c7HcjW5nqH1aRrrXWp76aiRysXZmR';
+
 /** What the keys of this browser's storage start with. A simulation keeps its data apart (T3). */
 export const keyPrefix = (simulated: boolean): string => (simulated ? 'payeeonly.sim.v1.' : 'payeeonly.v1.');
 
 /** The version of the terms of use the payer accepts before any quote is asked for (docs/SPEC.md section 8). */
-export const TERMS_VERSION = '2026-12-28';
+export const TERMS_VERSION = '2026-12-31';
 
 /** The route operator's own page for incidents and maintenance. Linked, never read by the page: it sends no CORS header. */
 export const ROUTE_STATUS_PAGE = 'https://partners.near-intents.org/shield/status';

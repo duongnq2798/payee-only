@@ -8,6 +8,7 @@ import type { PageName } from '../pages.ts';
 import type { Settling } from '../shared/index.ts';
 import { once, staged, there, type State } from '../shared/staged.tsx';
 import { checked, paid, settled, twoWallets, type Paid } from '../shared/stages.ts';
+import type { BlockView } from './block.ts';
 import { forge, tenTimes, untouched, type Forged, type Original, type Wanted } from './cheat.ts';
 import { readPasted } from './pasted.ts';
 import { ReceiptScreen, type ReceiptScreenProps } from './ReceiptScreen.tsx';
@@ -53,7 +54,12 @@ const answering = (p: Paid, method: 'getBlock' | 'getTransactionReceipt', change
   const read = bnb[method] as (a: unknown) => Promise<never>;
   return { bnb: { ...bnb, [method]: async (a: unknown) => change(await read(a)) } as unknown as Ports['bnb'] };
 };
+/** The one simulated chain, as nodes of these operators. */
+const nodes = (p: Paid, ...operators: string[]): NonNullable<Ports['bnbNodes']> => operators.map((operator) => ({ operator, read: p.at.ports.bnb }));
 const DAYS = 4 * 24 * 3600;
+
+/** The block of one of our real payments. */
+const BLOCK = 3_715_748;
 
 /** Every receipt that a check can come to, by a short name. */
 export const RECEIPTS = {
@@ -97,7 +103,40 @@ export const RECEIPTS = {
   real: once(async () => {
     const p = await payment();
     const names = ['ZecBlock', 'Blockchair'];
-    return checked(p, { simulated: false, zcash: p.at.ports.zcash.map((z, i) => ({ ...z, label: names[i] ?? z.name, url: zcashTx })) });
+    const getTx = (z: Ports['zcash'][number]) => async (id: string) => {
+      const tx = await z.getTx(id);
+      return tx && { ...tx, height: BLOCK, idCheckedFromBytes: true };
+    };
+    // A real check refuses the key of the simulated route, and a record without a signature it takes.
+    const status = async (depositAddress: string) => {
+      const record = await p.at.ports.route.status(depositAddress);
+      return { ...record, quoteResponse: { ...there(record.quoteResponse), signature: undefined } };
+    };
+    const route = Object.assign(Object.create(p.at.ports.route) as Ports['route'], { status });
+    return checked(p, { simulated: false, route, bnbNodes: nodes(p, 'bnbchain.org', 'publicnode.com'), zcash: p.at.ports.zcash.map((z, i) => ({ ...z, label: names[i] ?? z.name, url: zcashTx, getTx: getTx(z) })) });
+  }),
+  /** One operator of BNB Chain nodes answers, and there is no other. */
+  oneNode: once(async () => {
+    const p = await payment();
+    return checked(p, { bnbNodes: nodes(p, 'node A') });
+  }),
+  /** Two operators name different blocks for the transfer. */
+  nodesDiffer: once(async () => {
+    const p = await payment();
+    const [a, b] = nodes(p, 'node A', 'node B');
+    const { bnb } = answering(p, 'getTransactionReceipt', (r: { logs: object[] }) => ({ ...r, logs: [] }));
+    return checked(p, { bnbNodes: [there(a), { ...there(b), read: there(bnb) }] });
+  }),
+  /** The transfer is in a block that BNB Chain can still replace. */
+  notFinal: once(async () => {
+    const p = await payment();
+    const { bnb } = answering(p, 'getBlock', (b: object) => b);
+    const getBlock = async (a: { blockTag?: string }): Promise<unknown> => {
+      const block = (await (p.at.ports.bnb.getBlock as (x: unknown) => Promise<{ number: bigint }>)(a)) as { number: bigint };
+      return a.blockTag === 'finalized' ? { ...block, number: 1n } : block;
+    };
+    const read = { ...there(bnb), getBlock } as unknown as Ports['bnb'];
+    return checked(p, { bnbNodes: ['node A', 'node B'].map((operator) => ({ operator, read })) });
   }),
 } satisfies Record<string, () => Promise<ReceiptSnapshot[]>>;
 
@@ -177,7 +216,7 @@ const cheat = (receipt: ReceiptSnapshot | null | undefined, fixed: Partial<Param
   return <TryToCheat original={original} wanted={untouched(original)} forged={{ at: 'same' }} problem={null} result={null} onType={nothing} onLeave={nothing} onCheck={nothing} onPress={nothing} {...fixed} />;
 };
 const Screen = ({ name = 'demo/r', receipt = null, ...more }: Shown) => (
-  <ReceiptScreen name={name} receipt={receipt} paste={null} last={null} now={nowOf(receipt)} settling={null} cheat={cheat(receipt)} onCheck={nothing} onPrint={nothing} {...more} />
+  <ReceiptScreen name={name} receipt={receipt} paste={null} last={null} now={nowOf(receipt)} settling={null} block={null} cheat={cheat(receipt)} onCheck={nothing} onPrint={nothing} {...more} />
 );
 
 const state = <T,>(name: string, made: () => Promise<T>, show: (value: T) => Shown): State => staged(name, made, (value) => <Screen {...show(value)} />);
@@ -191,7 +230,7 @@ const pasted = (name: string, change: (p: Paid) => string): State =>
     const found = readPasted(typed, p.at);
     return { beside: BESIDE, offer: OFFER, paste: paste(typed, found.at === 'refused' ? found.text : null, found.at === 'pay' ? { is: 'pay', href: found.href } : null) };
   });
-const asked = (seen: readonly ReceiptSnapshot[], answers: number): ReceiptSnapshot => there(seen.findLast((s) => s.check.at === 'running' && s.check.asked.length === 4 && s.check.asked.filter((a) => a.at === 'answered').length === answers));
+const asked = (seen: readonly ReceiptSnapshot[], answers: number): ReceiptSnapshot => there(seen.findLast((s) => s.check.at === 'running' && s.check.asked.length === 5 && s.check.asked.filter((a) => a.at === 'answered').length === answers));
 const cheating = (name: string, wanted: (o: Original) => Wanted, o: { fault?: Fault; is?: 'typed' | 'running' } = {}): State =>
   state(name, once(() => cheated(wanted, o.fault)), (c) => ({
     receipt: c.original,
@@ -202,6 +241,15 @@ const cheating = (name: string, wanted: (o: Original) => Wanted, o: { fault?: Fa
       result: o.is === 'typed' || c.forged.at !== 'changed' ? null : { receipt: o.is === 'running' ? there(c.seen[0]) : last(c.seen) },
     }),
   }));
+
+/** What stands in the detail of the first Zcash check of a real receipt. */
+export const BLOCKS: Record<string, BlockView> = {
+  'real-block': { at: 'proven', height: BLOCK, sameHash: ['ZecBlock'], otherHash: [] },
+  'real-block-asked': { at: 'asked' },
+  'real-block-other-hash': { at: 'proven', height: BLOCK, sameHash: [], otherHash: ['ZecBlock'] },
+  'real-block-refused': { at: 'refused' },
+  'real-block-unread': { at: 'unread' },
+};
 
 export const STATES: State[] = [
   { name: 'static', element: <Screen name="r" /> },
@@ -217,6 +265,7 @@ export const STATES: State[] = [
   state('answers', slowZcash, (seen) => ({ receipt: asked(seen, 2) })),
   result('paid', RECEIPTS.paid),
   result('real', RECEIPTS.real),
+  ...Object.entries(BLOCKS).map(([name, block]) => state(name, RECEIPTS.real, (seen) => ({ receipt: last(seen), block }))),
   state('again', RECEIPTS.oneSource, (seen) => ({ receipt: asked(seen, 0), last: last(seen) })),
   result('signed', SIGNED.byPayer),
   state('signed-asked', SIGNED.byPayer, (seen) => ({ receipt: asked(seen, 0) })),
@@ -224,6 +273,9 @@ export const STATES: State[] = [
   result('signed-unread', SIGNED.unread, looking),
   result('one-source', RECEIPTS.oneSource),
   result('no-source', RECEIPTS.noSource, looking),
+  result('one-node', RECEIPTS.oneNode),
+  result('nodes-differ', RECEIPTS.nodesDiffer),
+  result('not-final', RECEIPTS.notFinal, looking),
   result('transparent', RECEIPTS.transparent),
   result('late', RECEIPTS.late),
   result('part', RECEIPTS.part),

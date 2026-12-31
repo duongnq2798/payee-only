@@ -9,7 +9,7 @@ import { invoiceFactoryAbi, readSettlementHistory, readSettlementRecord, toContr
 import { ASSET_ID_BNB, CREATE2_DEPLOYER, NATIVE_TOKEN, TOKENS_WITH_NATIVE, USDT_BNB } from '../../src/constants.js';
 import { invoiceAddress, invoiceId } from '../../src/invoice.js';
 import { refHash, type Terms } from '../../src/terms.js';
-import { verifyReceipt, type VerifyResult } from '../../src/verify.js';
+import { finalAtHead, verifyReceipt, type VerifyResult } from '../two-nodes.js';
 import { DEPOSIT, FACTORY, PAYEE, REPO_ROOT, TXID, VAULT_IMPL, sampleTerms } from '../helpers.js';
 import { line, routeRec, zinfo, zsrc } from '../review/harness.js';
 
@@ -39,7 +39,7 @@ describe.skipIf(!RPC)('review 3: verifyReceipt against the real factory on a loc
     const route = routeRec({ recipient: vault, amount: t.amount.toString(), dest, ...(t.token === NATIVE_TOKEN ? { asset: ASSET_ID_BNB } : {}) });
     return verifyReceipt(
       { terms: t, depositAddress: DEPOSIT, zcashTxid: TXID },
-      { route: { status: async () => route }, zcash: [zsrc('source-a', z), zsrc('source-b', z)], bnb: pub as unknown as BnbReader, factory: FACTORY, vaultImplementation: VAULT_IMPL, allowedTokens },
+      { route: { status: async () => route }, zcash: [zsrc('source-a', z), zsrc('source-b', z)], bnb: finalAtHead(pub), factory: FACTORY, vaultImplementation: VAULT_IMPL, allowedTokens },
     );
   };
 
@@ -110,9 +110,9 @@ describe.skipIf(!RPC)('review 3: verifyReceipt against the real factory on a loc
       const rs = await Promise.all([a, b, c, d].map((h) => mined(h)));
       expect(rs.map((x) => x.status)).toEqual(['success', 'success', 'success', 'success']);
       expect(new Set(rs.map((x) => x.blockNumber)).size).toBe(1);
-      const record = await readSettlementRecord(pub as unknown as BnbReader, { factory: FACTORY, terms: t });
+      const record = await readSettlementRecord(finalAtHead(pub), { factory: FACTORY, terms: t });
       expect(record).toMatchObject({ totalPaid: t.amount + 12n, settlements: 3n, firstSettledBlock: s1.blockNumber, lastSettledBlock: rs[0]!.blockNumber });
-      const h = await readSettlementHistory(pub as unknown as BnbReader, { factory: FACTORY, invoiceId: id, record });
+      const h = await readSettlementHistory(finalAtHead(pub), { factory: FACTORY, invoiceId: id, record });
       console.log('R3-ANVIL same-block', h.status, h.events.map((e) => `${e.blockNumber}:${e.amountSwept}:prev${e.previousSettledBlock}:${e.status}`).join(' '), '| blocks read', h.blocksRead);
       expect(h.status).toBe('complete');
       expect(h.events.map((e) => [e.amountSwept, e.previousSettledBlock, e.status])).toEqual([[t.amount, 0n, 'Paid'], [5n, s1.blockNumber, 'Overpaid'], [7n, rs[0]!.blockNumber, 'Overpaid']]);
@@ -160,7 +160,7 @@ describe.skipIf(!RPC)('review 3: verifyReceipt against the real factory on a loc
     const z = zinfo({ blockTime: time - 600 });
     const r = await verifyReceipt(
       { terms: t, depositAddress: DEPOSIT, zcashTxid: TXID },
-      { route: { status: async () => routeRec({ recipient: vault, dest: [tx] }) }, zcash: [zsrc('source-a', z), zsrc('source-b', z)], bnb: pub as unknown as BnbReader, factory: noCode, vaultImplementation: VAULT_IMPL },
+      { route: { status: async () => routeRec({ recipient: vault, dest: [tx] }) }, zcash: [zsrc('source-a', z), zsrc('source-b', z)], bnb: finalAtHead(pub), factory: noCode, vaultImplementation: VAULT_IMPL },
     );
     console.log('R3-ANVIL no factory code', line(r), '|', r.verdict.reason);
     expect(r.verdict.code).toBe('NOT_VERIFIABLE');

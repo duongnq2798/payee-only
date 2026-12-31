@@ -23,7 +23,7 @@ export const Needs = () => (
       facts={[
         { name: 'You need', value: 'Noir Wallet in Chrome on a computer, with shielded ZEC in it' },
         { name: 'You do not need', value: 'BNB, a BNB Chain wallet, an account' },
-        { name: 'It takes', value: 'Roughly 8 to 15 minutes. Our estimate, not a promise.' },
+        { name: 'It takes', value: 'One to three minutes after the Zcash block, by our own payments. Allow 15 minutes.' },
       ]}
     />
   </div>

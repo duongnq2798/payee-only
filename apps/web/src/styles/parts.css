@@ -1107,6 +1107,15 @@
   .notice-word {
     font-weight: var(--font-weight-strong);
   }
+  .notice[data-loud] {
+    > .mark {
+      line-height: var(--text-title--line-height);
+    }
+    .notice-word {
+      font-size: var(--text-title);
+      line-height: var(--text-title--line-height);
+    }
+  }
   .notice-text {
     max-inline-size: var(--container-text);
 
@@ -1414,7 +1423,8 @@
 
   /* ---- The rest ---- */
 
-  .code {
+  /* Not `.code`: that is the block of code on the home page. */
+  .scan {
     flex: none;
     max-inline-size: 100%;
     block-size: auto;
@@ -1422,10 +1432,10 @@
     overflow: hidden;
     forced-color-adjust: none;
   }
-  .code-tile {
+  .scan-tile {
     fill: var(--color-ink);
   }
-  .code-dark {
+  .scan-dark {
     fill: var(--color-ground);
   }
   /* A bar through every line of a text that nobody can read or select. It is drawn as a line through the text, because only
@@ -1832,7 +1842,7 @@
     display: none;
   }
   /* The code is dark on white already, and the tile needs no edge. */
-  .code-dark {
+  .scan-dark {
     fill: black;
   }
   .row,

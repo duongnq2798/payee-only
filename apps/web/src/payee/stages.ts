@@ -7,7 +7,7 @@ import { EXAMPLE, makeRequest, settleRequests } from '../example/example.ts';
 import { paid, stagedWorld, settled, twoWallets, waiting } from '../shared/stages.ts';
 import type { SimulatedWorld } from '../ground/simulated.ts';
 import type { SettleRequest, Settling } from '../shared/index.ts';
-import type { Finding } from './useFinding.ts';
+import type { Finding } from '../shared/useFinding.ts';
 import { FIELDS, draftOf, inDays, look, type FieldName, type NewSnapshot, type NewStep, type Typed } from './new.ts';
 
 const MINUTE = 60_000;

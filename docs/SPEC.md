@@ -1,6 +1,6 @@
 # Product and technical specification
 
-Status: draft 8, 2026-12-31, with the contracts deployed on 2026-12-25 (the change lists are in sections 11 to 15, 17 and 18). Public name of the product: **Payee Only** (section 16). The library keeps its first package name, `@zecpay/core`.
+Status: draft 9, 2027-01-01, with the contracts deployed on 2026-12-25 (the change lists are in sections 11 to 15 and 17 to 19). Public name of the product: **Payee Only** (section 16). The library keeps its first package name, `@zecpay/core`.
 
 This file is the single source of truth for interfaces. If code and this file disagree, stop and report it; do not silently pick one.
 
@@ -33,15 +33,17 @@ Who sees what:
 | Observer | Sees | Does not see |
 |---|---|---|
 | Anyone watching Zcash | A transaction with zero transparent inputs paying X ZEC to a transparent deposit address at time T | Which shielded notes or account funded it |
-| Anyone who knows the deposit address (so: anyone) | Through the route's public status endpoint: the BNB Chain recipient (the invoice address) and the payer's transparent refund address | The payer's shielded balance and history |
+| Anyone who knows the deposit address (so: anyone) | Through the route's public status endpoint: the BNB Chain recipient (the invoice address) and the refund address: the payer's transparent one, or, when another wallet has paid, the one that wallet chose, which can be a shielded address of the payer | The payer's shielded balance and history |
 | The route operator | Both legs, the refund address, the payer's IP address | The payer's shielded history |
 | Anyone watching BNB Chain | Token transfer from the bridge to the invoice address, then to the payee; the salted hash of the reference; through NEAR's public records also the Zcash transaction and the refund address, usually by amount and time alone (28 of 31 payments of one day were unique that way) | The reference text |
 | The payee | Everything above | Who the payer is, unless the refund address is already tied to an identity |
 | This app | Nothing is stored. Static pages; the terms live after `#` in the URL and are not sent to the host | - |
 
-Two payments with the same refund address can be linked to each other, and the route writes the refund address to NEAR's public chain when a deposit registers, not only in the case of a refund (<https://zakura.com/engineering/quantum-unlinkability/>). The fee and the expiry height of the Zcash transaction are public too, and can show which wallet was used.
+The claim is about a payment that this app asks Noir Wallet for. A payment from another wallet (section 6) is that wallet's own: it chooses the refund address, and the public record names it, also when it is a shielded one. No page repeats the claim for such a payment.
 
-A payment that goes well can send ZEC to the refund address too. The quoted `amountIn` holds our slippage margin (`slippageTolerance: 100`, 1%), and by the route's documentation (its page on swap types and the quote schema, read 2026-12-23) what the swap does not need goes to `refundTo` after the swap. So the payer's transparent address can receive a small public transfer. The quotes we saw named a refund fee of about 0.0003 ZEC; if the route takes it from this rest as well, nothing comes back on a payment below about 0.03 ZEC. Not observed by us yet; one user of another wallet on the same route reported a return amount after a payment (<https://forum.zcashcommunity.com/t/private-cross-chain-payments-with-zashi-crosspay/52189>). No text may say that the refund address is used only when a payment fails.
+Two payments with the same refund address can be linked to each other, and the route writes the refund address to NEAR's public chain when a deposit registers, not only in the case of a refund (`research/evidence/route-availability.md`, section 4). The fee and the expiry height of the Zcash transaction are public too, and can show which wallet was used.
+
+A payment that goes well can send ZEC to the refund address too. The quoted `amountIn` holds our slippage margin (`slippageTolerance: 100`, 1%), and by the route's documentation (its page on swap types and the quote schema, read 2026-12-23) what the swap does not need goes to `refundTo` after the swap. So the payer's transparent address can receive a small public transfer. The quotes we saw named a refund fee of about 0.0003 ZEC; if the route takes it from this rest as well, nothing comes back on a payment below about 0.03 ZEC. Not observed by us yet; one user of another wallet on the same route reported a return amount after a payment (`research/evidence/wallet-payments-2026-12-23.md`). No text may say that the refund address is used only when a payment fails.
 
 Product consequence: before the payer pays, the app looks up the public history of the transparent address that will be used as refund address and warns when it has history ("linkability check"). The check has three outcomes: has history, no history seen, could not check. "Could not check" is shown as a warning, never as "no history".
 
@@ -209,7 +211,9 @@ Required tests: address prediction equals the deployed clone; exact, under and o
 7. Submit the transaction id to `/v0/deposit/submit` (the real app: once a public Zcash source has the transaction in a block, so that the route's answer is never an echo of an id that was never mined), and poll `/v0/status` (every 15 s, up to 60 minutes; the app reads Zcash every 30 s). Route states: `PENDING_DEPOSIT`, `KNOWN_DEPOSIT_TX`, `INCOMPLETE_DEPOSIT`, `PROCESSING`, `SUCCESS`, `REFUNDED`, `FAILED`.
 8. Show the receipt link as soon as the Zcash transaction id exists. The page can be closed; the receipt link reconstructs the state from public data.
 
-A payer without Noir Wallet could pay the deposit address from any Zcash wallet (ZIP-321 URI and QR). That path is planned and not built. It would be labelled "not verified by the wallet adapter", and the payer would have to supply a refund address.
+**From another Zcash wallet.** Some wallets can pay an exact amount of USDT to an address on BNB Chain by themselves. Such a payer gives the invoice address and the exact amount to that wallet, which takes its own quote from the route, with its own fee and refund address. This app makes no quote for it and hears nothing from that wallet. It shows the steps, holds the word of the payer that it was sent, and watches the invoice address on BNB Chain. The receipt is found afterwards from public data (`docs/SESSION.md` 5.11 and 9.1), and exists only for a payment of exactly the requested amount. The invoice address is valid on BNB Chain only.
+
+Paying our own quote from any Zcash wallet (a ZIP-321 URI with the deposit address) is another way. It is not built: the payer would have to supply a refund address.
 
 ## 7. Receipt verification (pure function over injected data sources)
 
@@ -298,7 +302,7 @@ A payment from shielded funds names no sender, so a payer who has to show "this 
 - **What is signed.** Up to four lines, as the wallet shows them: `Payee Only: this payment was mine.`, `Request: <invoiceId>`, `Zcash transaction: <txid>`, `Note: <note>` (no such line without a note, so that no two proofs share a text). The invoice id commits to chain, factory, token, payee, amount, expiry and reference, so the signature fits this one payment. The note follows the rules of a reference (section 4) and stands last, so it cannot imitate another line.
 - **How.** `signMessage` of the Zcash Wallet Adapter with `signingMode: 'current'`: the signed message of a transparent address, as zcashd and Noir Wallet make it. Double SHA-256 over `Zcash Signed Message:\n` and the text, each behind its length; 65 bytes, a header (27 to 34) and r and s. Our check recovers the public key and compares its `t1` address. It was held against the verifier of Noir Wallet's own SDK with 180 signatures: both name the same address.
 - **The link.** Both parts are unpadded base64url, and decoding is strict: another length, another alphabet, an empty note or one that breaks its rules is `BAD_PROOF`. The signature stands last, because 65 bytes never end in a dot, a dash or an underscore, which chats and mail programs leave out at the end of a link. A plain receipt link stays as it was, and whoever reads only that format refuses a signed one.
-- **The check** (`checkPayerProof`). `signed`: the refund address in the record of the route signed exactly this text. `other`: it did not. `unknown`: there is no record, the route check of the receipt did not pass, the refund address cannot sign such a message (`t3`), or the signature could not be computed here. It is no seventh check: the verdict, its flags and the exit code of the command line do not depend on it. A note is shown only when the result is `signed`.
+- **The check** (`checkPayerProof`). `signed`: the refund address in the record of the route signed exactly this text. `other`: it did not. `unknown`: there is no record, the route check of the receipt did not pass, the refund address cannot sign such a message (`t3`, or a shielded one, `u1` or `zs1`), or the signature could not be computed here. It is no seventh check: the verdict, its flags and the exit code of the command line do not depend on it. A note is shown only when the result is `signed`.
 - **What it says and what not.** Whoever holds the key of the refund address says that the payment was theirs. The page asks the payer for an address of their own, and the record cannot say more than that. A signature adds nothing to what is public: it exists only in the link that the payer hands on.
 
 ## 8. Compliance requirements (from the 1Click API Terms of Use)
@@ -321,9 +325,10 @@ packages/verify-cli/  Command-line verifier for a receipt link
 apps/gate/            Local-only page that runs one real payment end to end and writes evidence (Gate G1)
 apps/web/             The web app and its simulation
 examples/             Two worked integrations: a contract that hands over an NFT when a request is paid, a shop server
-docs/                 This spec, the app core, the web app, positioning, terms
+design/               Design brief and concept rounds
+docs/                 This spec, the build plan, runbooks
 evidence/             Evidence of real runs (public data only)
-spikes/               Technical spikes
+research/, spikes/    Research and technical spikes
 ```
 
 Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN at runtime; pinned dependency versions with a lockfile; anything simulated is labelled as simulated in the UI and in file names.
@@ -347,8 +352,8 @@ Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN
 - Answered in draft 8: version 7 transactions are read (section 7).
 - The smallest amount the route accepts moves. On 2026-12-22 at 22:11 and 22:36 UTC it refused 1 USDT ("Amount is too low for bridge") and asked for a little more; at 21:02 UTC and on 2026-12-23 at 01:15 UTC it quoted 1 USDT. Gate G1 therefore pays 1.5 USDT. Decided for the real app (section 16): the smallest request it offers is 1.5 USDT; when the route refuses an amount as too small, the app shows the smallest amount the route named, to the payee while the request is created and to the payer at the quote.
 - The route stops at times: about ten minutes on 2026-12-22 and a planned maintenance of two hours on 2026-12-23 ("Quoting for this pair is not available"; the token list answered HTTP 500). The app takes an indicative quote before anything is deployed, funded or paid; what the route does with a deposit already made when it stops is unknown, and there is reason for care: in the public data of two days no deposit was registered later than 7 Zcash confirmations after its block, and in the 25 hours after the maintenance none from the time of the maintenance (`spikes/06-shielded-deposit-survey/`, "When the bridge stands still"). A page can see from public data whether the bridge moves (`spikes/08-bridge-pulse/`). Decided for the real app (section 16): it shows whether the route answers before a payer starts, and links to the official status page <https://partners.near-intents.org/shield/status> (its public JSON sends no CORS header, and there is no server of ours that could read it).
-- Which refund address to pass. Today it is the wallet's own transparent address: its history is public, and all payments of one account share it. A shielded address has no public history, but it would publish a shielded address of the payer, and the claim of section 2 would have to change. Decided (section 16): the wallet's own transparent address, or another transparent address of the payer. The claim and the linkability check stay as they are.
-- Noir Wallet 2.3.0, read from its public source (<https://github.com/NoirWallet/noir-wallet/tree/v2.3.0>); a connection was observed on 2026-12-25 and agreed with it, two payments were observed on 2026-12-26 with version 2.3.1, a decline of a payment was not: it answers pages on `https://` and on `http://localhost` only; a decline arrives as provider code -32603 with exactly the text `User rejected the transaction`, not as 4001; its page interface gives up after 5 minutes while the wallet may still send; the page learns of a locked wallet only by asking for the accounts; "Failed" in the wallet's Activity does not prove that nothing was sent; in its side panel, which is on by default, it cannot confirm a payment that a page asks for, only in a window of its own (corrected in the source of 2.3.1, not observed); its transactions expire about 2 minutes after they were begun, so a busy computer can miss that, and its `Speed Up` then sends another transaction without telling the page. From the press on Pay to the transaction id it took 22 s and 32 s, the approval by hand included. The first payment entered a block 5 blocks before its expiry height, the second one 2 blocks before, on a computer under full load. The gate page follows these facts. The real app takes the same rules, corrected by what the first real runs show.
+- Which refund address to pass. Today it is the wallet's own transparent address: its history is public, and all payments of one account share it. A shielded address has no public history, but it would publish a shielded address of the payer, and the claim of section 2 would have to change. Decided (section 16): the wallet's own transparent address, or another transparent address of the payer. The claim and the linkability check stay as they are. A payment from another wallet is outside of this: that wallet chooses (sections 2 and 6).
+- Noir Wallet 2.3.0, read from its public source (`research/evidence/noir-wallet-2.3.0-source-facts.md`); a connection was observed on 2026-12-25 and agreed with it, two payments were observed on 2026-12-26 with version 2.3.1, a decline of a payment was not: it answers pages on `https://` and on `http://localhost` only; a decline arrives as provider code -32603 with exactly the text `User rejected the transaction`, not as 4001; its page interface gives up after 5 minutes while the wallet may still send; the page learns of a locked wallet only by asking for the accounts; "Failed" in the wallet's Activity does not prove that nothing was sent; in its side panel, which is on by default, it cannot confirm a payment that a page asks for, only in a window of its own (corrected in the source of 2.3.1, not observed); its transactions expire about 2 minutes after they were begun, so a busy computer can miss that, and its `Speed Up` then sends another transaction without telling the page. From the press on Pay to the transaction id it took 22 s and 32 s, the approval by hand included. The first payment entered a block 5 blocks before its expiry height, the second one 2 blocks before, on a computer under full load. The gate page follows these facts (`docs/gate-feedback-6.md`). The real app takes the same rules, corrected by what the first real runs show.
 
 ## 11. Changes from draft 1 (2026-12-22, after the independent reviews)
 
@@ -411,7 +416,7 @@ Findings R4-F1 to R4-F11 of the core review and the second gate review. Decision
 
 ## 14. Changes from draft 4 (2026-12-23, after the fourth independent reviews)
 
-The fourth reviews found no P0 and no P1. Decisions on their P2 findings:
+The fourth reviews found no P0 and no P1. Decisions on their P2 findings (`docs/core-feedback-4.md`, `docs/gate-feedback-4.md`):
 
 - An entry of a route hash list can be read only when it is an object with a text hash of 64 hexadecimal digits. Every other entry, a text that is not a transaction hash included, is a problem named by position and kind, and gives `NOT_VERIFIABLE` in every route state (R5-F2). Draft 4 showed such a text cut to 90 characters and left the verdict in progress or refunded outside `SUCCESS`.
 - Values of a remote answer are cut to 80 characters and written without control or direction characters wherever the library places them into a text (R5-F2).
@@ -425,14 +430,14 @@ The fourth reviews found no P0 and no P1. Decisions on their P2 findings:
 
 ## 15. Changes from draft 5 (2026-12-23, after the fifth independent review of the library)
 
-The review found no P0 and no P1. Decisions on its P2 findings:
+The review found no P0 and no P1. Decisions on its P2 findings (`research/raw/workflow-results/g1-slice-fix3b.json`, key `verify:core-r5`):
 
 - Values of a remote answer in a text: the characters written out are those the reference rule refuses, by Unicode property. Draft 5 listed ranges, which left out U+061C, U+2060 to U+2064, tag characters and others.
 - A text shows at most five entries of a list whose length the remote side chooses, and at most 16 destination transactions of one record are read.
 - The link of `bnb-transfer` is given only when the destination list was read in full.
 - An origin id is compared as the route sent it. White space around it makes the entry readable but not a match; this errs on the refusing side.
 - Gate G1 pays 1.5 USDT instead of 1 USDT, because the smallest amount the route accepts moved above 1 USDT twice on 2026-12-22.
-- Two screenshots of the gate page had shown a whole answer of the route to an indicative request. They are replaced; the screenshot of the real mode is taken before the route is asked.
+- Two screenshots of the gate page had shown a whole answer of the route to an indicative request. They are replaced (their old versions in the history: `PROJECT_STATUS.md`, section "Repository"); the screenshot of the real mode is taken before the route is asked.
 
 ## 16. Product decisions (2026-12-23)
 
@@ -445,9 +450,9 @@ Made by us for the real app. The gate page keeps its own, narrower limits.
 5. **One press.** The app takes the indicative quote by itself, and one press runs the real quote, the wallet's maximum, the last checks and the request to the wallet. It asks a second time only when the real quote is more than 2% above the amount on the screen, or when the wallet's maximum cannot be read.
 6. **No second payment.** Before the wallet is asked, BNB Chain is read: a request whose amount is already covered is not paid again. After an unclear outcome the wallet is never asked again for the same deposit address, and a new attempt needs a wait until the first one can no longer be mined (30 minutes for Noir Wallet 2.3.0, 90 for any other version, 5 when the wallet itself says that the payment did not go through), a fresh look at the route and at the deposit address on Zcash, and three confirmations of the payer. The look at Zcash is there because the route hears of a deposit from the bridge, and the bridge can stand still. The wait falls away when the payer confirms a fourth thing, that they declined the payment in the wallet themselves: the wallet's own word for that can get lost, and nothing was sent then.
 7. **State of the route.** Its public token list is read before the payer starts; the official status page is linked. Before the wallet is asked, the app also looks whether the bridge that credits ZEC has recorded anything in the last 15 minutes (`spikes/08-bridge-pulse/`). If not, it says since when, recommends to wait, and lets the payer go on only after a separate confirmation. If the check cannot be made, it says so and does not block.
-8. **Refund address.** The wallet's own transparent address, or another transparent address that the payer types and calls their own (section 8: no intermediary address). Both get the history check. A shielded refund address is not offered: it would publish a shielded address of the payer.
+8. **Refund address.** The wallet's own transparent address, or another transparent address that the payer types and calls their own (section 8: no intermediary address). Both get the history check. A shielded refund address is not offered: it would publish a shielded address of the payer. Another wallet can choose one by itself (section 6), and the page says so.
 9. **Reference.** The form turns every space character into U+0020, joins runs and cuts both ends; the strict character rule stays, with a help text. The matching rule inside the library waits until after Gate G1, because the gate page uses the library as it is.
-10. **Later, not now.** Paying after the expiry (needs a change of the library; evidence run 6 waits for it), native BNB (evidence run 8), payment from another Zcash wallet by a ZIP-321 link.
+10. **Later, not now.** Paying after the expiry (needs a change of the library; evidence run 6 waits for it), native BNB (evidence run 8), payment of our own quote from another Zcash wallet by a ZIP-321 link. The steps for a wallet that takes its own quote are built (section 6).
 
 ## 17. Changes from draft 6 (2026-12-24, two forms of a finished route record)
 
@@ -472,3 +477,10 @@ Found by reading public records of the route next to the Zcash chain. Only count
 - The statement says that the link between the ZEC and the USDT is the word of the route alone. Sections 1, 2 and 8 no longer call the swap public.
 - An adversarial suite states how many parties must lie for a false verdict (`packages/core/test/adversary/`; `ADVERSARY_CASES` and `ADVERSARY_SEED` for a longer run).
 - Contracts: the code is unchanged. Section 5 names the length of an address as a limit, the gas cap of a transaction, and what `recover` cannot move.
+
+## 19. Changes from draft 8 (2027-01-01, payment from another Zcash wallet)
+
+- Section 6 describes the payment from a wallet that this app does not ask. Draft 8 named only a plan for one, with our own quote.
+- Section 2 says for which payments the claim holds. The claim itself is unchanged.
+- The refund address in a record can be a shielded one. It cannot sign a receipt (section 7.1). `looksLikeShieldedAddress(text)` is a new export: it looks at the form only.
+- No change to a link, a verdict or a contract.

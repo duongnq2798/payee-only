@@ -3,6 +3,13 @@
 import type { PaySnapshot } from '@payeeonly/session';
 import { PaymentPath, PoolPicture } from '../path/index.ts';
 import { SHIELDED, endAt, reachOf, type Sent } from '../shared/index.ts';
+import { isCovered } from './view.ts';
+
+/** Another wallet chooses a refund address of its own, and a shielded one becomes public with the payment. */
+const CHOSEN_THERE = 'Shielded address';
+
+/** From another wallet, or from one that this browser knows nothing of. */
+const paidElsewhere = (s: PaySnapshot | null): boolean => s !== null && (s.other.at !== 'closed' || (s.pay.at === 'idle' && isCovered(s)));
 
 const pathOf = (address: string, sent: Sent | null, className: string) => {
   const end = sent && endAt(sent);
@@ -32,7 +39,7 @@ export const Way = ({ snapshot }: { snapshot: PaySnapshot | null }) => (
       <figcaption>
         <p>Stays shielded</p>
         <ul>
-          {SHIELDED.map((what) => (
+          {SHIELDED.filter((what) => what !== CHOSEN_THERE || !paidElsewhere(snapshot)).map((what) => (
             <li key={what}>{what}</li>
           ))}
         </ul>

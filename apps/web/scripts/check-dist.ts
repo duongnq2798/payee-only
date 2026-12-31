@@ -113,10 +113,13 @@ export const links: Rule = (site) => {
 /**
  * Kilobytes of JavaScript, compressed (docs/WEB.md section 5): what a page loads by itself, and everything it can load.
  * A simulated page also holds the other side of the simulation (wallet, route, both chains), which no real page loads.
- * The example on / is the whole receipt check, and it is loaded only when somebody presses.
+ * The example on / is the whole receipt check, and it is loaded only when somebody presses. /pay loads the same check after the
+ * press on "Find the receipt", with a copy of our packages for itself, so that the first load stays small (scripts/build.ts).
+ * On 2027-01-01, with the payment from another Zcash wallet in the session, / could load 235 kB, /pay 258 and /demo/pay 282:
+ * the last kB of it asks whoever comes back whether the other wallet has sent something, before anything can be paid again.
  */
 export const budgetOf = (page: PageInfo): { first: number; all: number } =>
-  page.name === 'index' ? { first: 120, all: 232 } : page.simulated ? { first: 270, all: 275 } : { first: 220, all: 220 };
+  page.name === 'index' ? { first: 120, all: 236 } : page.simulated ? { first: 270, all: 282 } : { first: 220, all: page.name === 'pay' ? 259 : 220 };
 
 export const budget: Rule = onEveryPage((page, site) => {
   const size = sizesOf(site, page);

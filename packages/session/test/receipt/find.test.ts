@@ -8,7 +8,7 @@ import type { Ports, ReceiptHint } from '../../src/ports.js';
 import { createReceiptFinder } from '../../src/receipt/find.js';
 import { fakeWindow } from '../browser/fakes.js';
 import { later, tAddress } from '../pay/world.js';
-import { DEPLOYMENT, MINUTE, pay, setUp, type Setup } from '../sim/setup.js';
+import { DEPLOYMENT, MINUTE, pay, requestFor, setUp, type Setup } from '../sim/setup.js';
 
 const ORIGIN = 'https://pay.example';
 async function paid(s: Setup = setUp()) {
@@ -85,7 +85,8 @@ describe('the receipt of a paid request', () => {
     await s.clock.advance(LIMITS.findForMs + MINUTE);
     expect(f.getSnapshot().find).toMatchObject({ at: 'none', note: { code: 'FIND_NOTHING' } });
     const asked = s.control.calls().index;
-    expect(asked).toBeLessThanOrEqual(LIMITS.findForMs / LIMITS.findAgainMs + 1);
+    // Two questions in each round: one for each spelling of the address.
+    expect(asked).toBeLessThanOrEqual(2 * (LIMITS.findForMs / LIMITS.findAgainMs + 1));
     await s.clock.advance(60 * MINUTE);
     expect(s.control.calls().index).toBe(asked);
     expect(s.clock.timers()).toBe(0);
@@ -102,6 +103,81 @@ describe('the receipt of a paid request', () => {
       await f.look();
       expect(f.getSnapshot().find.at).toBe('found');
     }
+  });
+  test('the index named the payment and its check came to no end: that is not called "nothing found" either', async () => {
+    const zcashDown = (s: Awaited<ReturnType<typeof paid>>['s']): Partial<Ports> => ({ zcash: s.ports.zcash.map((z) => ({ ...z, getTx: async () => Promise.reject(new Error('503')) })) });
+    for (const fault of ['route-unreachable', 'route-busy', 'zcash'] as const) {
+      const { s, payment } = await paid();
+      if (fault !== 'zcash') s.control.set(fault);
+      const f = finder(s, payment.terms, fault === 'zcash' ? zcashDown(s) : {});
+      f.start();
+      await s.clock.advance(LIMITS.findForMs + 5 * MINUTE);
+      expect(f.getSnapshot().find, fault).toMatchObject({ at: 'none', note: { code: 'FIND_UNREAD' } });
+    }
+  });
+});
+
+describe('both spellings of the address: the index keeps the one that the wallet sent', () => {
+  /** Answers to one spelling only, as the real index does. */
+  const only = (hints: ReceiptHint[], isMine: (a: string) => boolean) => async (a: string) => (isMine(a) ? hints : []);
+  const isLower = (a: string): boolean => a === a.toLowerCase();
+  const strangers = (from: number, n = 5): ReceiptHint[] => Array.from({ length: n }, (_x, i) => ({ depositAddress: tAddress(from + i), zcashTxid: 'ab'.repeat(32) }));
+
+  test('a payment whose wallet sent the address in small letters is found', async () => {
+    const s = setUp();
+    const terms = s.terms();
+    const { transparent } = await s.ports.wallet.connect();
+    const request = requestFor(s.ports, terms, transparent as string, false);
+    const { quote } = await s.ports.route.quote({ ...request, recipient: request.recipient.toLowerCase() });
+    const depositAddress = quote.depositAddress as string;
+    const zcashTxid = (await s.ports.wallet.send({ to: depositAddress, amount: quote.amountInFormatted })) as string;
+    await s.clock.advance(9 * MINUTE);
+    const f = finder(s, terms, { hints: only([{ depositAddress, zcashTxid }], isLower) });
+    await f.look();
+    const { find } = f.getSnapshot();
+    if (find.at !== 'found') throw new Error(JSON.stringify(find));
+    expect(decodeReceiptLink(find.receiptLink, DEPLOYMENT)).toEqual({ terms, depositAddress, zcashTxid });
+  });
+  test('each spelling is asked for once in a round, the one with the checksum too', async () => {
+    const { s, payment } = await paid();
+    const asked: string[] = [];
+    const { invoiceAddress } = factsOf(payment.terms, DEPLOYMENT, ORIGIN);
+    await finder(s, payment.terms, { hints: async (a) => (asked.push(a), []) }).look();
+    expect(asked.sort()).toEqual([invoiceAddress, invoiceAddress.toLowerCase()].sort());
+    expect(isLower(invoiceAddress)).toBe(false);
+  });
+  test('a pair that both name is checked once, and both together get no more than five places', async () => {
+    const { s, payment } = await paid();
+    const checked: string[] = [];
+    const route = { status: async (a: string) => (checked.push(a), s.ports.route.status(a)) } as unknown as Ports['route'];
+    const same = strangers(300, 3);
+    await finder(s, payment.terms, { hints: async () => same, route }).look();
+    expect(checked.sort()).toEqual(same.map((h) => h.depositAddress).sort());
+    checked.length = 0;
+    await finder(s, payment.terms, { hints: async (a) => strangers(isLower(a) ? 400 : 500), route }).look();
+    expect(new Set(checked).size).toBe(LIMITS.findCandidates);
+  });
+  test.each([['checksum', false], ['small letters', true]] as const)('five swaps of strangers under the other spelling do not push out the payment under this one: %s', async (_name, mine) => {
+    const { s, payment } = await paid();
+    const f = finder(s, payment.terms, { hints: async (a) => (isLower(a) === mine ? [payment] : strangers(600)) });
+    await f.look();
+    expect(f.getSnapshot().find.at).toBe('found');
+  });
+  test.each([['checksum', false], ['small letters', true]] as const)('one spelling without an answer: what the other one names is checked, and else it is not "nothing found": %s', async (_name, silent) => {
+    const { s, payment } = await paid();
+    let named: ReceiptHint[] = strangers(700, 1);
+    const f = finder(s, payment.terms, {
+      hints: async (a) => {
+        if (isLower(a) === silent) throw new Error('synthetic: 503');
+        return named;
+      },
+    });
+    f.start();
+    await s.clock.advance(LIMITS.findForMs + MINUTE);
+    expect(f.getSnapshot().find).toMatchObject({ at: 'none', note: { code: 'FIND_UNREAD' } });
+    named = [payment];
+    await f.look();
+    expect(f.getSnapshot().find.at).toBe('found');
   });
 });
 

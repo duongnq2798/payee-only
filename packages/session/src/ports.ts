@@ -149,7 +149,7 @@ export interface Ports {
   /** A node of another operator than the first one of `bnb`, asked once in each press whether the request is paid. It hears its id and its address only. */
   secondNode?: Pick<Bnb, 'getChainId' | 'readContract'>;
   /**
-   * What a public index of the route's swaps names for an invoice address, the most likely first. A hint and no fact: anybody
+   * What a public index of the route's swaps names for an invoice address in this spelling, the most likely first: it tells capital letters apart. A hint and no fact: anybody
    * can send dust to a deposit address, and the index can be wrong. Only the list of the payee and the page of the payer have it, for a press after money has arrived (P5). Throws when it does not answer.
    */
   hints?(invoiceAddress: Address): Promise<ReceiptHint[]>;

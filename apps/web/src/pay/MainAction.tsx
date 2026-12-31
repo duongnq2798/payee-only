@@ -57,7 +57,7 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
   const reason = useId();
   const early = useJustCome(main.is === 'press' && (main.press === 'pay-price' || main.press === 'pay-anyway') ? main.text : null);
   /** Who has not paid yet reads here how it stands with the contracts. */
-  const standing = s.pay.at === 'idle' && !(s.chain.at === 'blocked' && s.chain.why.code === 'NO_FACTORY') && <Standing simulated={s.simulated} />;
+  const standing = s.pay.at === 'idle' && view.row !== 'other-said' && view.row !== 'other-asks' && !(s.chain.at === 'blocked' && s.chain.why.code === 'NO_FACTORY') && <Standing simulated={s.simulated} />;
   if (main.is === 'words') {
     return <Action>{main.text}</Action>;
   }
@@ -107,6 +107,8 @@ export function MainAction({ view, snapshot: s, session, slip, actions }: MainAc
     refresh: () => void session.refreshQuote(),
     forget: actions.forget,
     'give-up': actions.giveUp,
+    said: actions.saidOther,
+    watch: actions.watchOther,
   };
   return (
     <Action>

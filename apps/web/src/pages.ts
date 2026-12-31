@@ -54,7 +54,7 @@ export const PAGES: readonly PageInfo[] = [
   real('index', 'request USDT, get paid from shielded ZEC', 'Send a link for an exact amount in USDT on BNB Chain. The payer approves one payment in Noir Wallet, from shielded ZEC. Anyone can check the receipt.', [], true),
   real('new', 'New request', 'Make a payment request in USDT on BNB Chain that can be paid from shielded ZEC.', ['bnb']),
   real('requests', 'Your requests', 'The payment requests this browser has made, and what came in.', RECEIPT),
-  real('pay', 'Pay a request', 'Pay a request in USDT on BNB Chain from shielded ZEC.', ['bnb', 'route', 'zecblock', 'blockchair', 'chainsafe', 'near']),
+  real('pay', 'Pay a request', 'Pay a request in USDT on BNB Chain from shielded ZEC.', [...RECEIPT, 'near']),
   real('r', 'Receipt', 'Check a payment from public data, without a wallet.', RECEIPT),
   real('live', 'Live from both chains', 'The newest blocks, the ZEC on the bridge, and our real payments, checked by your own browser while you look.', [...RECEIPT, 'near'], true),
   real('terms', 'Terms of use', 'The terms of use, what is public, and which services learn what.', [], true),

@@ -7,7 +7,7 @@ import { PayPage } from '../pay/PayPage.tsx';
 
 export const tree = (
   <World make={demoWorld}>
-    <PayPage name="demo/pay" band={<SimulationBand page="demo/pay" />} beside={<SimulationSide page="demo/pay" />} />
+    <PayPage name="demo/pay" finder={() => import('../shared/finder.ts')} band={<SimulationBand page="demo/pay" />} beside={<SimulationSide page="demo/pay" />} />
   </World>
 );
 start(tree);

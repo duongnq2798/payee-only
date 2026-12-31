@@ -2,7 +2,7 @@
 // which press is at work. It belongs to one payment. Another one starts with an empty slip.
 import type { Note, PaySession, PaySnapshot } from '@payeeonly/session';
 import { useEffect, useRef, useState } from 'react';
-import { NO_ANSWERS, type Answers } from './view.ts';
+import { NO_ANSWERS, type Answers, type Elsewhere } from './view.ts';
 
 export interface Slip {
   answers: Answers;
@@ -17,9 +17,14 @@ export interface Slip {
   kept: boolean;
   /** The transaction on the screen is another one than before. */
   sentAgain: boolean;
-  atWork: 'txid' | 'give-up' | 'forget' | 'check' | null;
+  /** The payer confirms that no other wallet has sent anything. */
+  nothingSent: boolean;
+  /** Address or amount were copied: the other wallet may have them. */
+  copied: boolean;
+  elsewhere: Elsewhere;
+  atWork: 'txid' | 'give-up' | 'forget' | 'check' | 'said' | 'watch' | 'take-back' | null;
 }
-export const EMPTY: Slip = { answers: NO_ANSWERS, note: null, txid: '', txidNote: null, giveUpNote: null, kept: false, sentAgain: false, atWork: null };
+export const EMPTY: Slip = { answers: NO_ANSWERS, note: null, txid: '', txidNote: null, giveUpNote: null, kept: false, sentAgain: false, nothingSent: false, copied: false, elsewhere: 'no', atWork: null };
 
 export interface SlipActions {
   answer(change: Partial<Answers>): void;
@@ -29,12 +34,20 @@ export interface SlipActions {
   giveUp(): void;
   forget(): void;
   checkNow(): void;
+  saidOther(): void;
+  watchOther(): void;
+  confirmNothing(is: boolean): void;
+  takeBackOther(): void;
+  hasCopied(): void;
+  /** The button of the simulation. */
+  sendElsewhere(): void;
 }
 
 /** Which payment is on the screen: a new deposit address is a new payment. */
 const paymentOf = ({ pay }: PaySnapshot): string | null => ('depositAddress' in pay ? pay.depositAddress : null);
 
-export function useSlip(session: PaySession | null, snapshot: PaySnapshot | null): { slip: Slip; slipActions: SlipActions } {
+/** `payElsewhere`: the hand of the simulation. */
+export function useSlip(session: PaySession | null, snapshot: PaySnapshot | null, payElsewhere?: () => Promise<boolean>): { slip: Slip; slipActions: SlipActions } {
   const payment = snapshot && paymentOf(snapshot);
   const [held, setHeld] = useState<{ of: string | null; slip: Slip }>({ of: null, slip: EMPTY });
   const slip = held.of === payment ? held.slip : EMPTY;
@@ -67,6 +80,16 @@ export function useSlip(session: PaySession | null, snapshot: PaySnapshot | null
       giveUp: () => press('give-up', { giveUpNote: null }, async (s) => ({ giveUpNote: await s.giveUp(slip.answers) })),
       forget: () => press('forget', { kept: false }, async (s) => ({ kept: !(await s.forget()) })),
       checkNow: () => press('check', {}, async (s) => (await s.checkNow(), {})),
+      saidOther: () => press('said', {}, async (s) => (await s.saidOther(), {})),
+      watchOther: () => press('watch', {}, async (s) => (await s.watchOther(), {})),
+      confirmNothing: (nothingSent) => change({ nothingSent }),
+      takeBackOther: () => slip.nothingSent && press('take-back', {}, async (s) => (await s.takeBackOther(), { nothingSent: false })),
+      hasCopied: () => change({ copied: true }),
+      sendElsewhere() {
+        if (!payElsewhere || slip.elsewhere === 'sending' || slip.elsewhere === 'sent') return;
+        change({ elsewhere: 'sending' });
+        void payElsewhere().then((sent) => change({ elsewhere: sent ? 'sent' : 'failed' }));
+      },
     },
   };
 }

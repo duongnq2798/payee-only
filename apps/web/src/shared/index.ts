@@ -1,4 +1,5 @@
 // What two or more pages need, and what must be the same on all of them (docs/WEB.md section 8, "Shared").
+// FindReceipt is taken from its own file: /pay loads it later.
 export { Everyone } from './Everyone.tsx';
 export { PageFrame } from './PageFrame.tsx';
 export { REQUEST } from './request.ts';

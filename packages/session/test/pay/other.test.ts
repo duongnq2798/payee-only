@@ -4,6 +4,7 @@ import { decodeReceiptLink, type Terms } from '@zecpay/core';
 import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../../src/config.js';
 import { factsOf } from '../../src/links.js';
+import { otherWay } from '../../src/pay/blockers.js';
 import { createPaySession } from '../../src/pay/session.js';
 import type { FinderPorts, PayPorts } from '../../src/ports.js';
 import { publicFactsOf } from '../../src/public.js';
@@ -51,6 +52,90 @@ async function told(w = world()): Promise<World> {
   at(w, 'said');
   return w;
 }
+
+/** The hint that the steps were shown. It is no lock. */
+const hint = (w: World): string | null => w.browser.data.get(w.key.replace('.pay.', '.steps.')) ?? null;
+
+describe('whoever has seen the steps is asked first, after a new page load too', () => {
+  const asks = (w: World): boolean => at(w, 'open').asks;
+  const anew = async (w: World): Promise<World> => {
+    w.session.stop();
+    const next = world({ clock: w.clock, browser: w.browser });
+    next.session.start();
+    await settled();
+    return next;
+  };
+
+  test('a new page asks, shows no address before an answer, and does not ask Noir Wallet meanwhile', async () => {
+    const w = await opened();
+    expect(asks(w)).toBe(false);
+    const next = await anew(w);
+    expect(asks(next)).toBe(true);
+    expect(next.codes()).toEqual(['OTHER_WALLET']);
+    // The steps again: that is a press.
+    next.session.openOther();
+    expect(asks(next)).toBe(false);
+    expect(asks(await anew(next))).toBe(true);
+  });
+  test('"I have sent it" is stored as ever', async () => {
+    const next = await anew(await opened());
+    await next.session.saidOther();
+    at(next, 'said');
+    expect(mark(next)).not.toBeNull();
+    // Said and taken back: that is an answer.
+    await next.session.takeBackOther();
+    at(next, 'closed');
+    at(await anew(next), 'closed');
+  });
+  test('"I sent nothing" ends the question for every later page', async () => {
+    const next = await anew(await opened());
+    next.session.closeOther();
+    at(next, 'closed');
+    expect(hint(next)).toBeNull();
+    at(await anew(next), 'closed');
+  });
+  test('the way back asks when the address may be in the other wallet already, and only once', async () => {
+    const w = await opened();
+    w.session.closeOther(true);
+    expect(asks(w)).toBe(true);
+    w.session.closeOther(true);
+    at(w, 'closed');
+    expect(hint(w)).toBeNull();
+  });
+  test('it asks no more once the full amount is there', async () => {
+    const w = await opened();
+    w.chain.pending = FULL;
+    await w.session.watchOther();
+    w.session.closeOther(true);
+    at(w, 'closed');
+  });
+  test('too late for the steps: the question stays, and both answers can be given', async () => {
+    const w = await opened(world({ expiresInMs: 45 * MINUTE }));
+    await w.clock.advance(20 * MINUTE);
+    w.session.closeOther(true);
+    w.session.openOther();
+    expect(asks(w)).toBe(true);
+    await w.session.saidOther();
+    at(w, 'said');
+  });
+  test('it is a hint: without a store the way works, and nobody is asked', async () => {
+    const w = world();
+    const { store } = w.ports;
+    const no = (): never => { throw new Error('synthetic: no store'); };
+    const { get, set, remove } = store;
+    const isHint = (k: string): boolean => k.includes('.steps.');
+    Object.assign(store, { get: (k: string) => (isHint(k) ? no() : get(k)), set: (k: string, v: string) => (isHint(k) ? no() : set(k, v)), remove: (k: string) => (isHint(k) ? no() : remove(k)) });
+    await opened(w);
+    w.session.closeOther();
+    at(w, 'closed');
+  });
+  test('a payment of Noir Wallet is on the screen first, and the hint needs no tab lock', async () => {
+    const w = await opened();
+    w.seed([{}]);
+    const next = await anew(w);
+    expect([next.snap().pay.at, asks(next), next.unlockedWrites]).toEqual(['unclear', true, 0]);
+  });
+});
 
 describe('openOther', () => {
   test('needs no wallet and no accepted terms, stores nothing and asks nobody for a quote', async () => {
@@ -147,8 +232,10 @@ describe('openOther', () => {
       return w;
     }],
   ];
-  test.each(refusals)('does nothing %s', async (_name, scene) => {
+  test.each(refusals)('does nothing %s', async (name, scene) => {
     const w = await scene();
+    // The page asks this before it offers the way. Only the look at the stored record is not in the snapshot.
+    if (name !== 'before the stored record was looked at') expect(otherWay(w.snap()).possible).toBe(false);
     w.session.openOther();
     expect(w.snap().other).toEqual({ at: 'closed' });
   });
@@ -232,6 +319,97 @@ describe('openOther', () => {
     w.session.start();
     await settled();
     at(w, 'open');
+  });
+});
+
+describe('otherWay: whether the page may offer the way, or why not', () => {
+  const why = (w: World): string | null => {
+    const way = otherWay(w.snap());
+    return way.possible ? null : way.why.code;
+  };
+  const started = async (o: Parameters<typeof world>[0] = {}, change: (w: World) => void = () => {}): Promise<World> => {
+    const w = world(o);
+    change(w);
+    w.session.start();
+    await settled();
+    return w;
+  };
+
+  test('possible: openOther opens it, and it stays possible while the payer looks', async () => {
+    const w = await started();
+    expect(otherWay(w.snap())).toEqual({ possible: true });
+    w.session.openOther();
+    at(w, 'open');
+    expect(why(w)).toBeNull();
+    await w.clock.advance(5 * MINUTE);
+    expect(why(w)).toBeNull();
+  });
+  const reasons: Array<[string, () => Promise<World>]> = [
+    ['CHAIN_CHECKING', async () => world()],
+    ['CHAIN_UNREAD', () => started({}, (w) => (w.chain.fails = true))],
+    ['ALREADY_PAID', () => started({}, (w) => (w.chain.pending = FULL))],
+    ['PAYEE_FLAGGED', () => started({}, (w) => (w.chain.flagged = true))],
+    ['SIMULATED_REQUEST', () => started({ reference: '[simulation] x' })],
+    ['TIME_SHORT', () => started({ expiresInMs: LIMITS.minSendMarginMs - MINUTE })],
+    ['EXPIRED', () => started({ expiresInMs: -MINUTE })],
+    ['STORAGE', () => started({}, (w) => (w.ports.tabs.available = false))],
+    ['NOT_NOW', () => started({}, (w) => w.seed([{ txid: TXID }]))],
+    ['NOT_NOW', () => started({}, (w) => w.seed([{}]))],
+    ['OTHER_TAB', () => started({}, (w) => (w.seed([{}]), void w.browser.held.add(w.key)))],
+    ['OTHER_PART', () => started({}, (w) => (w.chain.pending = 1n))],
+    ['OTHER_DECIMALS', () => started({ amount: 25_001n * 10n ** 15n })],
+  ];
+  test.each(reasons)('%s', async (code, scene) => {
+    const w = await scene();
+    expect(why(w)).toBe(code);
+    w.session.openOther();
+    at(w, 'closed');
+  });
+  test('a link that is refused', () => {
+    const w = world();
+    expect(otherWay({ ...w.snap(), link: { at: 'refused', code: 'UNREADABLE', text: 'x' } })).toMatchObject({ possible: false, why: { code: 'LINK' } });
+  });
+  test('two decimals are no obstacle, and three are, however small', async () => {
+    for (const [amount, code] of [[2_550n * 10n ** 16n, null], [2_501n * 10n ** 16n, null], [2_501n * 10n ** 16n + 1n, 'OTHER_DECIMALS']] as const) expect(why(await started({ amount }))).toBe(code);
+  });
+  test('while Noir Wallet is being asked, whatever the question is', async () => {
+    const w = world();
+    w.price.real = 5_400_000n;
+    await w.ready();
+    await w.session.pay();
+    w.pay('ask-price');
+    expect(why(w)).toBe('OTHER_PREPARING');
+    w.send = () => new Promise(() => {});
+    void w.session.pay({ acceptZat: 5_400_000n });
+    w.pay('preparing');
+    expect(why(w)).toBe('OTHER_PREPARING');
+    await settled();
+    w.pay('wallet');
+    expect(why(w)).toBe('NOT_NOW');
+  });
+  test('the time runs out, or a part arrives, while the part is open: it stays open, and the way is not possible any more', async () => {
+    const late = await opened(world({ expiresInMs: 35 * MINUTE }));
+    expect(why(late)).toBeNull();
+    await late.clock.advance(6 * MINUTE);
+    at(late, 'open');
+    expect(why(late)).toBe('TIME_SHORT');
+    await late.clock.advance(30 * MINUTE);
+    at(late, 'open');
+    expect(why(late)).toBe('EXPIRED');
+
+    const part = await opened();
+    part.chain.pending = 10n ** 18n;
+    await part.clock.advance(LIMITS.pollMs + 1000);
+    at(part, 'open');
+    expect(why(part)).toBe('OTHER_PART');
+  });
+  test('M16 once the payer has said it, stored or not, nothing leads to a second payment', async () => {
+    expect(why(await told())).toBe('OTHER_WALLET');
+    const w = await opened();
+    w.storeSet = () => {};
+    await w.session.saidOther();
+    expect(at(w, 'open').unsaved).toBe(true);
+    expect(why(w)).toBe('OTHER_WALLET');
   });
 });
 
@@ -944,7 +1122,7 @@ describe('a word that could not be stored is not lost', () => {
   test('before anything was said, taking back does nothing', async () => {
     const w = await opened();
     await w.session.takeBackOther();
-    expect(at(w, 'open')).toEqual({ at: 'open', unsaved: false, watching: true, notice: null, reading: null });
+    expect(at(w, 'open')).toEqual({ at: 'open', asks: false, unsaved: false, watching: true, notice: null, reading: null });
   });
   test('T2 what is public may be public already', async () => {
     const w = await opened();

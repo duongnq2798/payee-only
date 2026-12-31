@@ -6,7 +6,7 @@ import { PayPage } from '../pay/PayPage.tsx';
 
 export const tree = (
   <World make={() => worldWith(payPorts())}>
-    <PayPage name="pay" />
+    <PayPage name="pay" finder={() => import('../shared/finder.real.ts')} />
   </World>
 );
 start(tree);

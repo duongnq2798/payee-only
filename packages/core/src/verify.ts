@@ -10,7 +10,7 @@ import { checkRecordSignature, type QuoteSignature } from './quote-signature.js'
 import { RouteError, parseStatusResponse, readRouteHashes, type StatusResponse } from './route.js';
 import { refHash, validateTerms, type Terms } from './terms.js';
 import { errorText, remoteText, shownEntries } from './errors.js';
-import { isMainnetTransparentAddress } from './zcash/address.js';
+import { isMainnetTransparentAddress, looksLikeShieldedAddress } from './zcash/address.js';
 import { sameTxFacts, txInfoProblem, type ZcashSource, type ZcashTxInfo } from './zcash/sources.js';
 
 export type CheckId = 'terms' | 'route' | 'zcash-a' | 'zcash-b' | 'bnb-transfer' | 'settlement';
@@ -664,7 +664,7 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
     if (
       back !== undefined && infos.length === answered.length && infos.every((i) => sameTxFacts(i, back))
       && back.height !== null && back.height >= (minedA.height as number)
-      && (isOpen ? paidTo(back, refundTo as string) > 0n && paidTo(back, refundTo as string) <= unused : typeof refundTo === 'string' && /^(u1|zs1)[0-9a-z]+$/.test(refundTo))
+      && (isOpen ? paidTo(back, refundTo as string) > 0n && paidTo(back, refundTo as string) <= unused : looksLikeShieldedAddress(refundTo))
     ) {
       const what = isOpen
         ? 'the refund of the surplus that the record names'

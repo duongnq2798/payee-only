@@ -33,9 +33,9 @@ export function Code({ text, name }: { text: string; name: string }) {
   const small = modules * MODULE > WIDEST;
   const width = modules * (small ? SMALL : MODULE);
   return (
-    <svg className="code" role="img" aria-label={name} viewBox={`0 0 ${modules} ${modules}`} width={width} height={width} shapeRendering="crispEdges">
-      <path className="code-tile" d={`M0 0h${modules}v${modules}H0z`} />
-      <path className="code-dark" d={d} />
+    <svg className="scan" role="img" aria-label={name} viewBox={`0 0 ${modules} ${modules}`} width={width} height={width} shapeRendering="crispEdges">
+      <path className="scan-tile" d={`M0 0h${modules}v${modules}H0z`} />
+      <path className="scan-dark" d={d} />
     </svg>
   );
 }

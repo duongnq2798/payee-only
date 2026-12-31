@@ -10,8 +10,9 @@ const page = htmlOf(whole(tree));
 describe('the page /_kit', () => {
   test('shows every part under its name and its import line', () => {
     const names = page.all('data-part');
-    expect(names.flatMap((n) => n.split(', ')).sort()).toEqual(Object.keys(kit).sort());
-    for (const n of names) expect(page.words).toContain(`import { ${n} } from '../kit/index.ts';`);
+    expect(names.flatMap((n) => n.split(', ')).sort()).toEqual([...Object.keys(kit), 'Code'].sort());
+    // The code stands in a file of its own, so that /pay can load it later.
+    for (const n of names) expect(page.words).toContain(`import { ${n} } from '../kit/${n === 'Code' ? 'code.tsx' : 'index.ts'}';`);
   });
   test('holds nothing the policy refuses', () => {
     expect(page.tags.filter((t) => ['style', 'script', 'img'].includes(t.name))).toEqual([]);

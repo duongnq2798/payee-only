@@ -114,6 +114,7 @@ Anyone may send it, and the money can only go to the payee.
 | `askAddressSources(address, sources)` | The same from sources of your own |
 | `browserZcashSources()` | Three Zcash sources for a receipt. They read the whole transaction and recompute its id |
 | `payerZcashSources()` | The same services for a page that only waits for its payment, in less code: from version 5 on it takes the id as the service gives it (`idCheckedFromBytes: false`). Not for a receipt |
+| `looksLikeShieldedAddress(text)` | Whether a text has the form of a mainnet shielded address, as the refund address in a record can have. By its form only: nothing is decoded, and the length is not checked |
 | `parseTx(rawHex)` | A Zcash transaction of version 4 to 7 from its bytes, with the id recomputed from them |
 | `verifyReceipt(input, sources)` | Six checks and one verdict |
 | `proveMined({ txid, height, named?, fetch? })`, from `@zecpay/core/zcash-block` | Reads the block from Blockchair and computes from its bytes that it holds the transaction, and when. `proven`, `refused` or `unread`. `named` takes the block hashes that other sources give |
@@ -216,7 +217,7 @@ console.log(trust.statement);
 
 A Zcash source of your own needs `name` and `getTx`. With `coveringPaymentTo(address, amountZat)`, the transaction with which the payments to an address reached an amount, it also helps when the record of the route lists no Zcash transaction, or several.
 
-**Who paid.** A payer can sign the receipt with the refund address, with a note such as your order number. The command prints a line `Payer: …` for such a link, and `payer` with `--json`. In code, read the link with `decodeProofLink` and pass the refund address from the route's record for this deposit address (`quoteResponse.quoteRequest.refundTo`) to `checkPayerProof`, and only when the check `route` passed. The rules: [SPEC, section 7.1](SPEC.md#71-the-signature-of-the-payer).
+**Who paid.** A payer can sign the receipt with the refund address, with a note such as your order number. The command prints a line `Payer: …` for such a link, and `payer` with `--json`. In code, read the link with `decodeProofLink` and pass the refund address from the route's record for this deposit address (`quoteResponse.quoteRequest.refundTo`) to `checkPayerProof`, and only when the check `route` passed. Some wallets choose a shielded refund address (`u1` or `zs1`). It is as public as another one, but it cannot sign: the answer is `unknown` then. The rules: [SPEC, section 7.1](SPEC.md#71-the-signature-of-the-payer).
 
 ## Services behind it
 
@@ -225,7 +226,7 @@ All are public and used without a key.
 | Service | What we ask | Where |
 |---|---|---|
 | [1Click Swap API](https://docs.near-intents.org) of NEAR Intents | `GET /v0/tokens`, `POST /v0/quote`, `GET /v0/status`, `POST /v0/deposit/submit` | `1click.chaindefuser.com` |
-| ZecBlock, Blockchair | A Zcash transaction or block, the history of a transparent address, and from ZecBlock the finished swaps to the address of a request | `api.zecblock.com`, `api.blockchair.com` |
+| ZecBlock, Blockchair | A Zcash transaction or block, the history of a transparent address, and from ZecBlock the finished swaps to the address of a request, once with its checksum and once in small letters, because it finds only the spelling that the payer's wallet sent | `api.zecblock.com`, `api.blockchair.com` |
 | lightwalletd | The bytes of a Zcash transaction | A proxy of ChainSafe in the browser, `zec.rocks` on the command line |
 | BNB Chain nodes | `eth_call`, `eth_getBlockReceipts` and similar reads | Public addresses of four operators: `BNB_NODES` in [bnb-nodes.ts](../packages/core/src/bnb-nodes.ts) |
 | Three pools of ZEC and USDT on BNB Chain | The average price of the last half hour. Only the pay page asks | `MARKET` in [config.ts](../packages/session/src/config.ts) |

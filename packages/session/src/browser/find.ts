@@ -23,7 +23,7 @@ export function finderPorts(win: BrowserWindow = window): FinderPorts {
   return {
     ...receiptPorts(win),
     async hints(invoiceAddress) {
-      // Only this spelling, with the checksum, is found.
+      // Only this spelling is found: the one that the wallet of the payer sent. The search asks for each (src/receipt/find.ts).
       const found = await read(`crosschain/swaps?limit=${LIMITS.findCandidates}&period=all&status=SUCCESS&search=${invoiceAddress}`);
       if (!Array.isArray(found?.swaps)) throw new Error('the index answered with something else');
       const addresses = new Set(each(found.swaps, 'depositAddress').filter((a): a is string => typeof a === 'string' && isMainnetTransparentAddress(a)));

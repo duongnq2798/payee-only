@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CHECK_TITLES, receiptWords } from '../../src/receipt/words.js';
 import type { PublicFacts, ReceiptWords } from '../../src/types.js';
 import { DEPLOYMENT, PAYEE, terms, usdt } from '../payee/world.js';
-import { DEPOSIT, GOOD, QUOTED, REFUND, TXID, allScenes, play as staged, type Scene, type Staged } from './scenes.js';
+import { DEPOSIT, GOOD, QUOTED, REFUND, SHIELDED_REFUND, TXID, allScenes, play as staged, type Scene, type Staged } from './scenes.js';
 
 const ORDER: CheckId[] = ['terms', 'route', 'zcash-a', 'zcash-b', 'bnb-transfer', 'settlement'];
 /** The words with a common space in place of those at which no line breaks: how a test writes them. */
@@ -275,6 +275,20 @@ describe('what everyone can see', () => {
       settled: { at: 'yes', payee: t.payee },
     });
     for (const f of [done.publicFacts.sent, done.publicFacts.arrived]) if (f.at === 'yes') expect(Math.abs((f.time ?? 0) - at)).toBeLessThan(3_600_000);
+  });
+  it('a shielded refund address that another wallet chose is shown, and called shielded', async () => {
+    for (const refundTo of [SHIELDED_REFUND, `zs1${'q'.repeat(75)}`]) {
+      const { done } = await play(GOOD, { refundTo });
+      expect(done.publicFacts.refund).toEqual({ at: 'yes', address: refundTo, shielded: true });
+      expect(done.result.verdict.code).toBe('PAID_ON_TIME_SHIELDED');
+    }
+  });
+  it.each([
+    ['another network', SHIELDED_REFUND.replace('u1', 'utest1')], ['capital letters', SHIELDED_REFUND.toUpperCase()], ['cut short', SHIELDED_REFUND.slice(0, 60)], ['much too long', `u1${'q'.repeat(600)}`],
+    ['a line break', `${SHIELDED_REFUND}\n`], ['a space', ` ${SHIELDED_REFUND}`], ['a hidden character', `${SHIELDED_REFUND}\u202e`], ['other words', `${SHIELDED_REFUND} pay here`], ['a transparent one with a wrong checksum', `${REFUND.slice(0, -1)}${REFUND.endsWith('1') ? '2' : '1'}`],
+    ['a list', [SHIELDED_REFUND]], ['nothing', null],
+  ])('a remote text that is no address is not shown: %s', async (_name, refundTo) => {
+    expect((await play(GOOD, { refundTo })).done.publicFacts.refund).toEqual({ at: 'yes', address: null });
   });
   it('without the record of the route: the refund address is public, and was not read here', async () => {
     expect((await play({ ...GOOD, route: 'down' })).done.publicFacts.refund).toEqual({ at: 'yes', address: null });

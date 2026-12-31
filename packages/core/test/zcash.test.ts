@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { addressToScript, isMainnetTransparentAddress, scriptToAddress } from '../src/zcash/address.js';
+import { addressToScript, isMainnetTransparentAddress, looksLikeShieldedAddress, scriptToAddress } from '../src/zcash/address.js';
 import { parseTransparentPrefix, TruncatedTx, UnsupportedTxVersion } from '../src/zcash/tx.js';
 
 interface Fixture {
@@ -104,6 +104,10 @@ describe('addresses', () => {
     expect(isMainnetTransparentAddress('0x70997970C51812dc3A010C7d01b50e0d17dc79C8')).toBe(false);
     expect(isMainnetTransparentAddress('')).toBe(false);
     expect(isMainnetTransparentAddress('t1ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ')).toBe(false);
+  });
+  it('knows the form of a shielded mainnet address, and no more than the form', () => {
+    for (const a of ['u1synthetic0', 'zs1synthetic0']) expect(looksLikeShieldedAddress(a)).toBe(true);
+    for (const a of ['u1', 'utest1synthetic', 'tu1synthetic', 'U1SYNTHETIC', 'u1synthetic ', 'u1synthetic\n', 'u1syn-thetic', p2pkh, '', null, 7, ['u1synthetic']]) expect(looksLikeShieldedAddress(a)).toBe(false);
   });
   it('script <-> address round trip for P2PKH and P2SH', () => {
     for (const a of [p2pkh, p2sh]) {

@@ -72,6 +72,12 @@ export const TEXTS = {
     said
       ? 'You said that you paid this request from another wallet, so Noir Wallet is not asked for it. If you sent nothing from there, take that back first.'
       : 'This page shows how to pay from another wallet. Close that part to go back to Noir Wallet.',
+  // ---- Why another wallet is not offered (5.11), besides the reasons above ----
+  OTHER_DECIMALS: () =>
+    'The amount of this request has more than two decimals, and another wallet may round it without showing that. Pay with Noir Wallet, or ask the payee for a request with at most two decimals.',
+  OTHER_PART: () =>
+    'A part of this amount has already arrived. Another wallet would send the full amount on top of it, and what is too much does not come back by itself. Ask the payee what to do.',
+  OTHER_PREPARING: () => 'This page is preparing a payment with Noir Wallet. Finish that first.',
   WALLET_BUSY: () => 'Your wallet still has an earlier request of this page. Answer or decline it there, then try again.',
 
   // ---- How a press ended without a payment ----

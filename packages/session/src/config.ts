@@ -29,6 +29,8 @@ export const LIMITS = {
 
   /** Nothing is sent when less than this is left before the deadline: our own payments took one to three minutes, and a payer should allow 15. */
   minSendMarginMs: 30 * MINUTE,
+  /** Another wallet is offered only for amounts in whole steps of this, in USDT base units: an older public source of one rounds the rest away without showing it. */
+  otherAmountStep: parseUnits('0.01', USDT_DECIMALS),
   /** A payment goes on without a second question when the real quote asks at most this share of the amount on the screen. */
   priceMovePercent: 102n,
   /** "More has arrived than was asked for" is said from this difference on, in USDT base units: anybody can send dust to the address of a request. */
@@ -72,7 +74,7 @@ export const LIMITS = {
   sideAnswerMs: 5_000,
   /** An answer that no public history of the refund address was seen counts for this long. After that the address is looked up again before the wallet is asked. */
   historyMaxAgeMs: 10 * MINUTE,
-  /** The search for the receipt of a paid request: so often, for so long, and so many candidates in each round. The index knew our four payments 4 to 8 minutes after the quote. */
+  /** The search for the receipt of a paid request: so often, for so long, and so many candidates in each round, for both spellings of the address together. The index knew our four payments 4 to 8 minutes after the quote. */
   findAgainMs: MINUTE,
   findForMs: 10 * MINUTE,
   findCandidates: 5,
@@ -159,7 +161,7 @@ export const SIMULATED_ROUTE_KEY = 'ed25519:9qZs8vomHGktxi1c7HcjW5nqH1aRrrXWp76a
 export const keyPrefix = (simulated: boolean): string => (simulated ? 'payeeonly.sim.v1.' : 'payeeonly.v1.');
 
 /** The version of the terms of use the payer accepts before any quote is asked for (docs/SPEC.md section 8). */
-export const TERMS_VERSION = '2026-12-31';
+export const TERMS_VERSION = '2027-01-01';
 
 /** The route operator's own page for incidents and maintenance. Linked, never read by the page: it sends no CORS header. */
 export const ROUTE_STATUS_PAGE = 'https://partners.near-intents.org/shield/status';

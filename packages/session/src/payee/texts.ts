@@ -74,7 +74,7 @@ function ended(reverted: boolean): string {
 /** The search for the receipt of a paid request. */
 export const FIND = {
   nothing: note('FIND_NOTHING', 'No receipt was found. The index of ZecBlock names no payment through the route that fits this request. Ask the payer for the receipt link.'),
-  unread: note('FIND_UNREAD', 'No receipt was found, because the public index or BNB Chain did not answer. Try again later, or ask the payer for the receipt link.'),
+  unread: note('FIND_UNREAD', 'No receipt was found, because a public service gave no complete answer. Try again later, or ask the payer for the receipt link.'),
   unpaid: note('FIND_UNPAID', 'Nothing has arrived for this request yet, so there is no receipt.'),
 };
 

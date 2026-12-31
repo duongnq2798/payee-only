@@ -22,7 +22,7 @@ const MAY_ASK: Record<PageName, string[]> = {
   new: SERVICES.bnb.slice(),
   requests: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],
   r: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],
-  pay: [...SERVICES.bnb, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe, ...SERVICES.near],
+  pay: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe, ...SERVICES.near],
 };
 
 describe.each(PAGES)('$path', (page) => {

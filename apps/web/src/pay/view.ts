@@ -1,6 +1,6 @@
 // What stands on the sheet, from what the session knows. One pure function: the rows of docs/WEB.md section 3 under /pay, the
 // order in which they win over each other, the word at the head, and what stands in the place of the main action.
-import type { GiveUpAnswers, Note, PaySnapshot, PayView } from '@payeeonly/session';
+import { otherWay, type GiveUpAnswers, type InvoiceState, type Note, type PaySnapshot, type PayView } from '@payeeonly/session';
 import { inZec } from '../ground/format.ts';
 import type { MarkState } from '../kit/mark.tsx';
 import { REQUEST } from '../shared/request.ts';
@@ -18,13 +18,17 @@ export interface Browser {
   share: boolean;
 }
 
+/** What the wallet of the simulation, which no page can reach, has done for this request. */
+export type Elsewhere = 'no' | 'sending' | 'sent' | 'failed';
+
 export type Row =
   | 'link-refused' | 'simulated-request' | 'storage'
   | 'checking' | 'unread' | 'blocked' | 'late' | 'wallet-busy'
   | 'looking' | 'absent' | 'found' | 'connecting' | 'wrong-network' | 'connected'
+  | 'other-asks' | 'other-open' | 'other-said'
   | 'preparing' | 'ask-price' | 'ask-maximum' | 'other-tab' | 'wallet' | 'unclear' | 'sent';
 
-export type Press = 'retry' | 'connect' | 'shield' | 'pay' | 'pay-price' | 'pay-anyway' | 'refresh' | 'forget' | 'give-up';
+export type Press = 'retry' | 'connect' | 'shield' | 'pay' | 'pay-price' | 'pay-anyway' | 'refresh' | 'forget' | 'give-up' | 'said' | 'watch';
 
 /** The place of the main action holds one button, or one sentence. */
 export type Main =
@@ -66,6 +70,8 @@ export const mayGiveUp = ({ giveUp }: Unclear, a: Answers): boolean =>
   a.walletSynced && a.noActivity && a.balanceUnchanged && (giveUp.possible || (giveUp.why?.code === 'GIVE_UP_WAIT' && a.declinedMyself));
 
 const NOT_READ = ['ROUTE_UNREAD', 'CHAIN_UNREAD'];
+/** What the payer said about another wallet, and the page could not store. */
+const NOT_KEPT = ['OTHER_UNSAVED', 'OTHER_LOCK', 'OTHER_PAYMENT'];
 /** The word over a notice. A press that ended without a payment never sent anything. */
 export function noticeHead({ code }: Note): { mark: MarkState; word: string } {
   if (code === 'GAVE_UP') return { mark: 'unknown', word: 'Given up' };
@@ -78,11 +84,31 @@ function walletOf({ wallet, simulated }: PaySnapshot, browser: Browser): 'lookin
   return wallet.at === 'looking' && !simulated && !browser.wallet ? 'absent' : wallet.at;
 }
 
+/** What BNB Chain has shown of the request; null as long as it has not been read. */
+export const invoiceOf = ({ chain }: PaySnapshot): InvoiceState | null => (chain.at === 'ok' || chain.at === 'blocked' ? chain.invoice : null);
+/** The whole amount is there, wherever it came from. */
+export const isCovered = ({ chain }: PaySnapshot): boolean => chain.at === 'blocked' && chain.why.code === 'ALREADY_PAID';
+
+/** The word over what the page has to say about the payer's own word. */
+export function otherHead({ code }: Note): { mark: MarkState; word: string } {
+  if (NOT_KEPT.includes(code)) return { mark: 'unknown', word: 'Not stored yet' };
+  if (code === 'OTHER_UNREADABLE') return { mark: 'unknown', word: 'Could not read it' };
+  // Nothing was found out, so nothing is wrong either.
+  return { mark: code === 'OTHER_UNCHECKED' || code === 'OTHER_NODES' ? 'unknown' : 'refused', word: 'Not taken back' };
+}
+
+/** For whoever comes back to a page that has shown the steps. Here, because the page says it also while that part is not loaded. */
+export const ASKS = 'Have you sent it already?';
+export const IF_SENT = 'If the other wallet has sent it, say so below, and do not pay again.';
+
 /** The first row that applies. */
 export function rowOf(s: PaySnapshot, browser: Browser): Row {
   if (s.link.at === 'refused') return 'link-refused';
   if (s.chain.at === 'blocked' && s.chain.why.code === 'SIMULATED_REQUEST') return 'simulated-request';
   if (s.pay.at !== 'idle') return s.pay.at;
+  // Whoever has sent something needs these two, whatever else is wrong. Once all is there, nothing is left to say or to send.
+  if (s.other.at === 'said') return 'other-said';
+  if (s.other.at === 'open' && !isCovered(s)) return s.other.asks && !s.other.unsaved ? 'other-asks' : 'other-open';
   if (s.storage) return 'storage';
   if (s.chain.at !== 'ok') return s.chain.at;
   if (s.time?.state !== 'ok') return 'late';
@@ -101,7 +127,20 @@ const TRY_AGAIN: Main = { is: 'press', press: 'retry', text: 'Try again' };
 const SHIELD = { is: 'press', press: 'shield', text: 'Shield your ZEC first', gold: true, busyWord: 'Answer in the wallet window' } as const satisfies Main;
 const NOT_HERE = ['STORAGE_UNREADABLE', 'TABS_OFF'];
 
-function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): Main {
+/** In the simulation there is something to say only once its wallet has sent. */
+const SEND_FIRST = 'Send it from the simulated wallet first';
+function otherMain(s: PaySnapshot, elsewhere: Elsewhere): Main {
+  const { other } = s;
+  if (other.at === 'open') {
+    if (other.unsaved) return words('Keep this page open');
+    return { is: 'press', press: 'said', text: 'I have sent it', busyWord: 'Storing it', ...(s.simulated && !other.asks && elsewhere !== 'sent' && otherWay(s).possible && { off: SEND_FIRST }) };
+  }
+  if (other.at === 'said' && other.reading?.code === 'OTHER_LIMIT') return { is: 'press', press: 'watch', text: 'Check again', busyWord: 'Checking' };
+  if (isCovered(s)) return words('There is nothing left to pay');
+  return words(invoiceOf(s)?.status === 'part' ? 'Ask the payee before you send more' : 'This page looks for it by itself');
+}
+
+function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers, elsewhere: Elsewhere): Main {
   const { pay } = s;
   switch (row) {
     case 'link-refused':
@@ -109,7 +148,7 @@ function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): M
     case 'simulated-request':
       return words('This request cannot be paid');
     case 'blocked':
-      return words(s.chain.at === 'blocked' && s.chain.why.code === 'ALREADY_PAID' ? 'There is nothing left to pay' : 'This request cannot be paid');
+      return words(isCovered(s) ? 'There is nothing left to pay' : 'This request cannot be paid');
     case 'storage':
       return NOT_HERE.includes(s.storage?.code ?? '') ? words('Nothing can be paid from this browser') : TRY_AGAIN;
     case 'checking':
@@ -134,6 +173,10 @@ function mainOf(row: Row, s: PaySnapshot, browser: Browser, answers: Answers): M
       if (s.blockers.length === 0 && s.shield.at === 'moving') return { is: 'press', press: 'pay', text: PAY, gold: true, off: 'Your ZEC is being shielded' };
       if (s.blockers.length === 0 && s.wallet.at === 'connected' && s.wallet.enough === 'after-shielding') return SHIELD;
       return { is: 'press', press: 'pay', text: PAY, gold: true, busyWord: 'Getting ready', ...offBy(s.blockers) };
+    case 'other-asks':
+    case 'other-open':
+    case 'other-said':
+      return otherMain(s, elsewhere);
     case 'preparing':
       return { is: 'press', press: 'pay', text: PAY, gold: true, busyWord: 'Getting ready', busy: true };
     case 'ask-price':
@@ -166,6 +209,11 @@ function headAt(row: Row, s: PaySnapshot): View['head'] {
     }
     case 'late':
       return { mark: 'refused', word: 'Too late' };
+    case 'other-said': {
+      const status = invoiceOf(s)?.status ?? 'open';
+      if (status !== 'open') return REQUEST[status];
+      return s.other.at === 'said' && !s.other.watching ? { mark: 'partway', word: 'Stopped looking' } : { mark: 'now', word: 'Waiting for the USDT' };
+    }
     case 'wallet':
     case 'other-tab':
       return { mark: 'now', word: 'At the wallet' };
@@ -179,6 +227,9 @@ function headAt(row: Row, s: PaySnapshot): View['head'] {
 }
 
 export const unreadText = ({ blockers }: PaySnapshot): string | null => blockers.find((b) => b.code === 'CHAIN_UNREAD')?.text ?? null;
+
+/** The part about another wallet says itself how its last act ended. A press for Noir Wallet has no meaning beside it. */
+const isOther = (row: Row): boolean => row === 'other-asks' || row === 'other-open' || row === 'other-said';
 
 /** The text that the body of a row shows for a note, so that no note stands on the sheet twice. */
 function bodyText(row: Row, s: PaySnapshot): string | null {
@@ -194,23 +245,26 @@ const SAID: Partial<Record<Row, string>> = {
   'ask-maximum': 'The wallet did not say whether it holds enough',
 };
 
-export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_ANSWERS): View {
+export function viewOf(s: PaySnapshot, browser: Browser, answers: Answers = NO_ANSWERS, elsewhere: Elsewhere = 'no'): View {
   const row = rowOf(s, browser);
   const head = headAt(row, s);
   const last = s.pay.at === 'idle' ? s.pay.notice : null;
-  const notice = last && last.text !== bodyText(row, s) ? last : null;
-  const main = mainOf(row, s, browser, answers);
+  const notice = last && last.text !== bodyText(row, s) && (!isOther(row) || last.code === 'GAVE_UP') ? last : null;
+  const main = mainOf(row, s, browser, answers, elsewhere);
   const open = row === 'connected' && main.is === 'press' && main.off === undefined && main.busy !== true;
   const ready = !open ? null : main.press === 'pay' ? 'Ready to pay' : main.press === 'shield' ? 'Your ZEC is not shielded yet' : null;
   // A connection that failed is later than what the last payment ended with.
   const news = (row === 'found' && s.wallet.at === 'found' && s.wallet.notice) || notice;
+  const other = isOther(row) && s.other.at !== 'closed' ? s.other : null;
+  // What is wrong with the reading is said in its own words, unless the word at the head says it already.
+  const otherNews = other?.notice ? otherHead(other.notice).word : other?.reading && (other.at === 'open' || other.reading.code === 'OTHER_UNREAD') ? other.reading.text : null;
   const settled = s.pay.at === 'sent' && s.pay.track.stage === 'settled';
   return {
     row,
-    body: BEFORE.includes(row) ? 'before' : settled ? 'settled' : row,
+    body: BEFORE.includes(row) ? 'before' : settled ? 'settled' : row === 'other-said' && isCovered(s) ? 'other-arrived' : row,
     head,
     main,
     notice,
-    said: head?.word ?? (news ? noticeHead(news).word : ((s.pay.at === 'ask-price' && s.pay.market ? 'The route asks for more than the market' : SAID[row]) ?? ready)),
+    said: otherNews ?? head?.word ?? (news ? noticeHead(news).word : ((s.pay.at === 'ask-price' && s.pay.market ? 'The route asks for more than the market' : SAID[row]) ?? ready)),
   };
 }

@@ -19,6 +19,8 @@ Keep the link. The whole request is in it, and only in it and in this browser. W
 
 ## Pay a request
 
+This page asks one wallet by itself: Noir Wallet. Another one can pay too, for example on a phone: see [From another Zcash wallet](#from-another-zcash-wallet).
+
 You need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) in desktop Chrome, with shielded ZEC. ZEC is the coin of Zcash. Shielded ZEC does not show its owner, balance or history on the chain; transparent ZEC does, and has to be shielded first. When your ZEC is still transparent, for example after a withdrawal from an exchange, the page offers **Shield your ZEC first**: Noir Wallet moves all transparent ZEC of the account into its own shielded funds, and after a few blocks you can pay. Everyone can see that your transparent address did so, and how much it was.
 
 Your ZEC goes to a service that we do not run, NEAR Intents. We call it the route. It gives every payment its own Zcash address, the deposit address, takes the ZEC through a bridge, and delivers USDT on BNB Chain.
@@ -33,6 +35,18 @@ Your ZEC goes to a service that we do not run, NEAR Intents. We call it the rout
 **Show that you paid.** A shielded payment names no sender. If somebody has to know that it was you, open **Show that you paid** once the payment has arrived, write a note if you like (an order number, for example) and press **Sign the receipt**. Noir Wallet shows the text and signs it with your refund address; nothing is sent and it costs nothing. Give the signed link only to those who should know. Only the account with the refund address of the payment can sign. That is the one you paid from, unless you entered another refund address.
 
 The amount of ZEC you approve holds the route's fees and a margin of 1%. What is not needed goes back to your refund address, unless it is too small to send. The payee gets the exact USDT.
+
+### From another Zcash wallet
+
+Some Zcash wallets can pay an exact amount of USDT on BNB Chain by themselves. Zodl, a wallet for phones, is one of them. Your payment is that wallet's own then: it shows the price, takes its fee, and chooses the address for a refund.
+
+1. On the page of the request press **Pay from another Zcash wallet**. It shows the address and the amount, and until when to pay.
+2. In that wallet choose to pay an exact amount, not to swap. Choose USDT on BNB Chain, which it may call Binance Smart Chain. **On any other network the money is lost.**
+3. Give it the address of this request and the exact amount. Compare the amount, the network and the address before you confirm. Pay once.
+4. Come back to the page and press **I have sent it**. The page then waits for the USDT and keeps you from paying twice in this browser. It cannot see the other wallet: read the status of the payment there.
+5. When the USDT has arrived, press **Find the receipt**. Only a payment of exactly the amount of the request has one.
+
+If that wallet says that the payment was refunded, open **Nothing was sent, or it was refunded** on the page. After that you can pay again, as long as the request has not expired.
 
 ## Settle
 

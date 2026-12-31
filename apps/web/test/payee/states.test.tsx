@@ -73,7 +73,7 @@ test('the receipt of a request that has got money can be looked for, and what co
   // The sheet says that the money waits, and what is so after the settle. The result of the search would go on saying it.
   expect((await page('requests-found-waits')).words).not.toContain('not settled');
   expect((await page('requests-found-nothing')).words).toContain('Not foundNo receipt was found. The index of ZecBlock names no payment');
-  expect((await page('requests-found-unread')).words).toContain('Could not checkNo receipt was found, because the public index');
+  expect((await page('requests-found-unread')).words).toContain('Could not checkNo receipt was found, because a public service gave no complete answer');
 });
 
 test('that settling needs BNB is said before the link is sent, and on a request that waits for its money', async () => {

@@ -136,7 +136,7 @@ The rules are in SPEC section 7.1.
   `RouteHashListName`, `TxDetails`.
 
 ### Zcash (`zcash/address`, `zcash/message`, `zcash/tx`, `zcash/sources`)
-- `isMainnetTransparentAddress`, `scriptToAddress`, `addressToScript` (t1 and t3).
+- `isMainnetTransparentAddress`, `scriptToAddress`, `addressToScript` (t1 and t3). `looksLikeShieldedAddress` (u1 and zs1, by the form only).
 - `zcashMessageSigner(message, signature)`: the t1 address whose key signed a message, or null; `zcashMessageHash(message)`.
 - `parseTx(rawHex)` -> `ZcashTx { version, versionGroupId, txid, transparentInputs, outputs, coinbaseHeight }`: one whole
   transaction of version 4, 5, 6 or 7. `txid` is recomputed from the bytes: double SHA-256 for version 4, ZIP 244 for 5,

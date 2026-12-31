@@ -14,7 +14,7 @@ import { HeldSheet, RequestSheet } from './RequestSheet.tsx';
 import { useInView } from './useInView.ts';
 import { Track, TrackNames } from './Track.tsx';
 import { listOf, rowOf, trackOf, type Entry, type ListView } from './requests.ts';
-import type { Finding } from './useFinding.ts';
+import type { Finding } from '../shared/useFinding.ts';
 
 interface RequestsActions {
   choose(id: Hex): void;

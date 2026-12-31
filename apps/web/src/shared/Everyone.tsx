@@ -1,4 +1,4 @@
-import { publicFactsOf, type PaySnapshot, type PublicFacts, type ReceiptSnapshot } from '@payeeonly/session';
+import { hasSaid, publicFactsOf, type PaySnapshot, type PublicFacts, type ReceiptSnapshot } from '@payeeonly/session';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, inZec, moment, shortHex } from '../ground/format.ts';
 import { Address } from '../kit/address.tsx';
@@ -13,6 +13,7 @@ export interface Cell {
   when: string;
   value?: string;
   address?: string;
+  /** Under the value: its time, or what has to be said about it. */
   time?: string;
 }
 type Four = readonly [string, string, string, string];
@@ -29,7 +30,7 @@ function cellsOf({ sent, refund, arrived, settled }: PublicFacts, no: Four, befo
   const at = (time: number | null): Pick<Cell, 'time'> => (time === null ? {} : { time: moment(time) });
   const is: Array<Partial<Cell> | null> = [
     sent.at === 'yes' ? { value: sent.zat === null ? UNREAD : inZec(sent.zat), ...at(sent.time) } : null,
-    refund.at === 'yes' ? (refund.address === null ? { value: UNREAD } : { address: refund.address }) : null,
+    refund.at === 'yes' ? (refund.address === null ? { value: UNREAD } : { address: refund.address, ...(refund.shielded && { time: 'a shielded address that the wallet chose' }) }) : null,
     arrived.at === 'yes' ? { value: inUsdt(arrived.amount), ...at(arrived.time) } : null,
     settled.at === 'yes' ? { address: settled.payee } : null,
   ];
@@ -42,10 +43,13 @@ function ofPayment(s: PaySnapshot): { title: string; cells: Cell[] } | null {
   // BNB Chain shows the whole amount, and this browser knows of no payment: somebody paid from elsewhere.
   const elsewhere = s.pay.at === 'idle' && s.chain.at === 'blocked' && s.chain.why.code === 'ALREADY_PAID';
   const asked = s.pay.at === 'wallet' || s.pay.at === 'other-tab' || s.pay.at === 'unclear' || s.pay.at === 'sent';
-  const refund = s.refund.address === null ? 'once sent' : `${shortHex(s.refund.address)}, once sent`;
-  const theirs = "In the payer's receipt";
+  // In another wallet it is that wallet that chooses the refund address, and not this page.
+  const refund = s.other.at !== 'closed' ? 'chosen by that wallet' : s.refund.address === null ? 'once sent' : `${shortHex(s.refund.address)}, once sent`;
+  const theirs = hasSaid(s.other) ? 'In the receipt' : "In the payer's receipt";
   const no: Four = elsewhere ? [theirs, theirs, 'once it arrived', 'once settled'] : ['once sent', refund, 'once it arrived', 'once settled'];
-  return { title: asked || elsewhere ? 'Everyone can see' : 'Everyone will see', cells: cellsOf(facts, no, [MAYBE, MAYBE, no[2], no[3]]) };
+  // Once the amount is there, what the payer said is no question any more: the rest stands in the receipt.
+  const known: PublicFacts = elsewhere ? { ...facts, sent: { at: 'no' }, refund: { at: 'no' } } : facts;
+  return { title: asked || elsewhere || hasSaid(s.other) ? 'Everyone can see' : 'Everyone will see', cells: cellsOf(known, no, [MAYBE, MAYBE, no[2], no[3]]) };
 }
 
 /** What the band says. Null: the link was refused, so there is nothing that anyone could see. */

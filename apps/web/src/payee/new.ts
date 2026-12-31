@@ -3,7 +3,8 @@
 import { LIMITS, checkDraft, factsOf, type Deployment, type Draft, type DraftCheck, type Note, type RequestFacts } from '@payeeonly/session';
 import { USDT_DECIMALS } from '@zecpay/core';
 import { getAddress, parseUnits, type Address, type Hex } from 'viem';
-import { clock, day, shownReference, usdt } from '../ground/format.ts';
+import { shownReference, usdt } from '../ground/format.ts';
+import { whereYouAre } from '../ground/local.ts';
 import type { MarkState } from '../kit/index.ts';
 
 /** In the order in which they stand on the sheet. */
@@ -111,13 +112,9 @@ function oneCase(typed: string, problem: boolean): boolean {
   return !problem && text !== '' && getAddress(text.toLowerCase()) !== text;
 }
 
-/** "19:00 where you are", with the day once that is another one. */
 function localOf(expiry: string, ahead: number | null): string | null {
   const at = momentOf(expiry);
-  if (ahead === null || Number.isNaN(at)) return null;
-  const [there, here] = [at + ahead, at].map(day) as [string, string];
-  const hour = clock(at + ahead).slice(0, 5);
-  return there === here ? `${hour} where you are` : `${hour} on ${there.slice(0, -5)} where you are`;
+  return ahead === null || Number.isNaN(at) ? null : whereYouAre(at, ahead);
 }
 
 export function newView(s: NewSnapshot): NewView {

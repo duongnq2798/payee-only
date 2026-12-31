@@ -13,7 +13,7 @@ export interface TermsSection {
   blocks: ReadonlyArray<Block | 'services'>;
 }
 
-export const INTRODUCTION = 'You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.';
+export const INTRODUCTION = 'The site asks you to accept these terms before Noir Wallet pays. Whoever pays from another wallet with the address shown here uses the site under the same terms. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.';
 
 export const SECTIONS: readonly TermsSection[] = [
   {
@@ -53,6 +53,7 @@ export const SECTIONS: readonly TermsSection[] = [
         ['It can come back.', 'If the route cannot deliver, it sends the ZEC to your refund address, less its fees. Fees are not returned, even when a swap fails.'],
         ['It can go wrong on the way between chains.', 'A bridge is software, run by others. It can fail or stand still.'],
         ['It can take longer than we think.', 'Our own four payments took one to three minutes after the Zcash block. Allow 15 minutes. That is an estimate and not a promise.'],
+        ['It can come from another wallet.', 'If you pay from a wallet that this site does not ask, such as Zodl on a phone, you deal with that wallet: its quote, price, fee, refund address and refunds are its own. This site shows you the address and the amount, and reads on BNB Chain what arrives. It cannot undo a wrong network, a wrong amount or a second payment.'],
       ],
     ],
   },
@@ -84,6 +85,7 @@ export const SECTIONS: readonly TermsSection[] = [
     title: '8. What is public, and what we store',
     blocks: [
       "The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.",
+      'That holds for a payment with Noir Wallet. A wallet that this site does not ask chooses the refund address by itself. It can be a shielded address of the payer, and the public record of the payment names it all the same.',
       'This site has no server of its own that stores anything, no cookies and no statistics. Your browser keeps your payments and requests on your computer until you remove them. The terms of a request stand behind the # of its link, and a browser does not send that part to the host.',
       'The site asks these services from your browser. Each of them sees your IP address, and that you come from this site.',
       'services',
@@ -113,10 +115,10 @@ const owners = (origins: readonly string[]): string => origins.map((o) => new UR
 export const TABLE: ReadonlyArray<[service: string, when: string, learns: string]> = [
   ['1Click Swap API', 'You open a request, you look at a price, you pay, somebody checks a receipt', 'When you open a request, only that somebody did. After you accept the terms the amount, the address of the request and your refund address, again and again while the page is open. The id of your transaction'],
   ['ZecBlock and Blockchair', 'Before you pay, while a payment is on its way, somebody checks a receipt', 'The refund address, the deposit address, the id of the transaction and its block'],
-  ['ZecBlock', 'A payee presses Find the receipt', 'The address of a request that was paid, and which payments may belong to it. What is found is then checked like any receipt'],
+  ['ZecBlock', 'Somebody presses Find the receipt', 'The address of a request that was paid, and which payments may belong to it. What is found is then checked like any receipt'],
   ['A Zcash node of ChainSafe', 'A payment is on its way, somebody checks a receipt', 'The deposit address, the id of the transaction and its block'],
-  [`Public nodes of BNB Chain: ${owners(SERVICES.bnb)}`, 'Every page with a request', 'The address, the payee, the amount and the expiry of the request. From the list of a payee, all of its requests together. Just before the wallet is asked, publicnode.com hears the id and the address of the request as well'],
-  [`More nodes of BNB Chain: ${owners(SERVICES.nodes)}`, 'Somebody checks a receipt, a payee looks for one', 'The transactions of the payment on BNB Chain, and the id, the address, the payee, the amount and the expiry of the request'],
+  [`Public nodes of BNB Chain: ${owners(SERVICES.bnb)}`, 'Every page with a request', 'The address, the payee, the amount and the expiry of the request. From the list of a payee, all of its requests together. Just before the wallet is asked, and when you take back that another wallet has paid, publicnode.com hears the id and the address of the request as well'],
+  [`More nodes of BNB Chain: ${owners(SERVICES.nodes)}`, 'Somebody checks a receipt or looks for one', 'The transactions of the payment on BNB Chain, and the id, the address, the payee, the amount and the expiry of the request'],
   [`A public node of NEAR: ${owners(SERVICES.near)}`, 'Before you pay, while a payment is on its way', 'That somebody asked whether the ZEC bridge moves. Nothing about your payment'],
   ['The host of this site', 'Always', 'Which page you open, not which request'],
 ];

@@ -2,7 +2,7 @@
 // one tab at a time, rests while the page is hidden, and the person can stop it.
 import type { Stop } from '@payeeonly/session';
 import type { WorldValue } from '../ground/world.tsx';
-import { paymentsIn, type Payment } from './payments.ts';
+import { paymentsIn, saidIn, type Payment } from './payments.ts';
 
 /** One step of simulated time. The sessions read public data every 15 seconds and see no gap in it. */
 const STEP_MS = 12_000;
@@ -10,6 +10,8 @@ const MINUTE = 60_000;
 /** For how long time runs without a sign of the payment, and with one. After that only a press lets it go on. */
 const UNSEEN_MS = 6 * MINUTE;
 const LONGEST_MS = 20 * MINUTE;
+/** Of a payment from another wallet the page knows nothing before it arrives, and here that takes about eight minutes. */
+const ELSEWHERE_MS = 10 * MINUTE;
 /** Steps after the end, or after a leap, so that the page hears of it. */
 const TAIL = 4;
 /** One tab moves the time, or two of them would double it. */
@@ -92,7 +94,11 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
 
   async function step(): Promise<void> {
     const p = paymentsIn(at).find((x) => x.open && !over.has(x.depositAddress));
-    if (!p || asked()) return show('off');
+    if (asked()) return show('off');
+    if (!p) {
+      const said = saidIn(at);
+      return said !== null && clock.now() - Math.max(said, since) < ELSEWHERE_MS ? go() : show('off');
+    }
     const status = await route.status(p.depositAddress).then((r) => r.status, () => 'UNREAD');
     if (stopped) return;
     if (ENDS.includes(status) && (state !== 'running' || --tail < 0)) {
@@ -110,6 +116,10 @@ export function timelapse({ at, advance, after, every, asked, held, changed }: P
       advance(STEP_MS);
       return next(every);
     }
+    return go();
+  }
+  /** One step, unless the person has stopped the time. */
+  async function go(): Promise<void> {
     if (held()) return show('stopped');
     show('running');
     // A hidden page rests. The stage looks again when it is seen.

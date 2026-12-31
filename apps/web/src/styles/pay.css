@@ -45,6 +45,61 @@
       }
     }
   }
+  /* What to do in a wallet that this page cannot reach, one step under the other. The number stands at the first line, because
+     the steps are not equally high. */
+  .pay-steps {
+    display: grid;
+    counter-reset: steps;
+
+    > li {
+      position: relative;
+      border-block-start: 1px solid var(--color-line-sheet);
+      padding: var(--spacing-4) 0 var(--spacing-4) var(--spacing-12);
+
+      &::before {
+        counter-increment: steps;
+        content: counter(steps);
+        position: absolute;
+        inset: calc(var(--spacing-4) + (var(--text-body--line-height) - var(--spacing-8)) / 2) auto auto 0;
+        display: grid;
+        place-items: center;
+        inline-size: var(--spacing-8);
+        block-size: var(--spacing-8);
+        border: 1px solid var(--edge);
+        border-radius: 50%;
+        font-weight: var(--font-weight-medium);
+      }
+      &:last-child {
+        padding-block-end: 0;
+      }
+    }
+  }
+  /* The address, and beside it its code where there is room for both. */
+  .pay-target {
+    display: grid;
+    gap: var(--spacing-3);
+    margin-block-start: var(--spacing-3);
+
+    @container (min-width: 29rem) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+  }
+  /* As large as the code of an address, so that nothing moves when it comes. */
+  .pay-code {
+    inline-size: 6.9375rem;
+    block-size: 6.9375rem;
+
+    @media (width < 48rem) {
+      display: none;
+    }
+  }
+  /* The quiet way under the main action. Its place is kept while it is empty. */
+  .pay-way-on {
+    margin-inline: var(--inset, 0rem);
+    margin-block: calc(-1 * var(--spacing-3)) var(--spacing-2);
+    min-block-size: var(--spacing-11);
+  }
   /* A link that is no link: what this page is for, why there is nothing to pay, and the pool. The foot of the page stays out
      of the first window, as it was before the link was read. */
   .pay[data-none] {

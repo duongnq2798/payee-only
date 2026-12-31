@@ -4,7 +4,7 @@ export { Amount } from './amount.tsx';
 export { Band, NothingPublic, type PublicFact } from './band.tsx';
 export { Button, type ButtonKind } from './button.tsx';
 export { Checks, type Check, type CheckSource } from './checks.tsx';
-export { Code } from './code.tsx';
+// `Code` is taken from code.tsx itself: /pay loads it later, which it could not if it stood here.
 export { Copy } from './copy.tsx';
 export { Facts, type Fact } from './facts.tsx';
 export { Field } from './field.tsx';

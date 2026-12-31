@@ -61,6 +61,26 @@ const DAYS = 4 * 24 * 3600;
 /** The block of one of our real payments. */
 const BLOCK = 3_715_748;
 
+/** As a real page shows it: the names and links that the session gives when nothing calls itself simulated. `refundTo`: what the
+ *  record names for refunds, when another wallet has chosen it. */
+async function asReal(refundTo?: string): Promise<ReceiptSnapshot[]> {
+  const p = await payment();
+  const names = ['ZecBlock', 'Blockchair'];
+  const getTx = (z: Ports['zcash'][number]) => async (id: string) => {
+    const tx = await z.getTx(id);
+    return tx && { ...tx, height: BLOCK, idCheckedFromBytes: true };
+  };
+  // A real check refuses the key of the simulated route, and a record without a signature it takes.
+  const status = async (depositAddress: string) => {
+    const record = await p.at.ports.route.status(depositAddress);
+    const quoted = there(record.quoteResponse);
+    const quoteRequest = { ...there(quoted.quoteRequest), ...(refundTo && { refundTo }) };
+    return { ...record, quoteResponse: { ...quoted, quoteRequest, signature: undefined } };
+  };
+  const route = Object.assign(Object.create(p.at.ports.route) as Ports['route'], { status });
+  return checked(p, { simulated: false, route, bnbNodes: nodes(p, 'bnbchain.org', 'publicnode.com'), zcash: p.at.ports.zcash.map((z, i) => ({ ...z, label: names[i] ?? z.name, url: zcashTx, getTx: getTx(z) })) });
+}
+
 /** Every receipt that a check can come to, by a short name. */
 export const RECEIPTS = {
   paid: once(async () => checked(await payment())),
@@ -99,22 +119,9 @@ export const RECEIPTS = {
     return checked(p, { route: Object.assign(Object.create(p.at.ports.route) as Ports['route'], { status }) });
   }),
   routeDown: once(() => during('route-unreachable')),
-  /** As a real page shows it: the names and links that the session gives when nothing calls itself simulated. */
-  real: once(async () => {
-    const p = await payment();
-    const names = ['ZecBlock', 'Blockchair'];
-    const getTx = (z: Ports['zcash'][number]) => async (id: string) => {
-      const tx = await z.getTx(id);
-      return tx && { ...tx, height: BLOCK, idCheckedFromBytes: true };
-    };
-    // A real check refuses the key of the simulated route, and a record without a signature it takes.
-    const status = async (depositAddress: string) => {
-      const record = await p.at.ports.route.status(depositAddress);
-      return { ...record, quoteResponse: { ...there(record.quoteResponse), signature: undefined } };
-    };
-    const route = Object.assign(Object.create(p.at.ports.route) as Ports['route'], { status });
-    return checked(p, { simulated: false, route, bnbNodes: nodes(p, 'bnbchain.org', 'publicnode.com'), zcash: p.at.ports.zcash.map((z, i) => ({ ...z, label: names[i] ?? z.name, url: zcashTx, getTx: getTx(z) })) });
-  }),
+  real: once(() => asReal()),
+  /** Zodl and wallets like it take a fresh shielded address of their own. */
+  elsewhere: once(() => asReal(`u1${'q8x5'.repeat(35)}`)),
   /** One operator of BNB Chain nodes answers, and there is no other. */
   oneNode: once(async () => {
     const p = await payment();
@@ -265,6 +272,7 @@ export const STATES: State[] = [
   state('answers', slowZcash, (seen) => ({ receipt: asked(seen, 2) })),
   result('paid', RECEIPTS.paid),
   result('real', RECEIPTS.real),
+  result('real-refund-shielded', RECEIPTS.elsewhere),
   ...Object.entries(BLOCKS).map(([name, block]) => state(name, RECEIPTS.real, (seen) => ({ receipt: last(seen), block }))),
   state('again', RECEIPTS.oneSource, (seen) => ({ receipt: asked(seen, 0), last: last(seen) })),
   result('signed', SIGNED.byPayer),

@@ -1,14 +1,14 @@
 # Text of the page `/terms`
 
-Version of 2026-12-31. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and the route's terms (<https://docs.near-intents.org/security-compliance/terms-of-service.md>). This is an engineer's text, not reviewed by a lawyer.
+Version of 2027-01-01. The page shows the text between the two lines, word for word. The version is `TERMS_VERSION` of `packages/session/src/config.ts`, a date: when the meaning changes, it becomes the date of the change, and every payer is asked again. Source of the duties: `docs/SPEC.md` section 8 and `research/notes/compliance-1click-tos.md`. This is an engineer's text, not reviewed by a lawyer.
 
 ---
 
 # Terms of use
 
-Version 2026-12-31
+Version 2027-01-01
 
-You accept these terms before you pay from this site. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.
+The site asks you to accept these terms before Noir Wallet pays. Whoever pays from another wallet with the address shown here uses the site under the same terms. They are short because the site does little: it shows a request, asks your own wallet to pay it, to shield ZEC for it or to sign its receipt, and reads public data.
 
 ## 1. What this is
 
@@ -38,6 +38,7 @@ Since 27 October 2026 the route settles every swap on a part of the NEAR network
 - **It can come back.** If the route cannot deliver, it sends the ZEC to your refund address, less its fees. Fees are not returned, even when a swap fails.
 - **It can go wrong on the way between chains.** A bridge is software, run by others. It can fail or stand still.
 - **It can take longer than we think.** Our own four payments took one to three minutes after the Zcash block. Allow 15 minutes. That is an estimate and not a promise.
+- **It can come from another wallet.** If you pay from a wallet that this site does not ask, such as Zodl on a phone, you deal with that wallet: its quote, price, fee, refund address and refunds are its own. This site shows you the address and the amount, and reads on BNB Chain what arrives. It cannot undo a wrong network, a wrong amount or a second payment.
 
 ## 5. The price
 
@@ -62,6 +63,8 @@ The money goes through a small contract on BNB Chain that can only send it to th
 
 The payer's funds stay shielded: the payment reveals no balance, history or shielded address of the payer. The payment itself is public (amount, time, payee), and the refund address the payer supplies is publicly linked to it.
 
+That holds for a payment with Noir Wallet. A wallet that this site does not ask chooses the refund address by itself. It can be a shielded address of the payer, and the public record of the payment names it all the same.
+
 This site has no server of its own that stores anything, no cookies and no statistics. Your browser keeps your payments and requests on your computer until you remove them. The terms of a request stand behind the # of its link, and a browser does not send that part to the host.
 
 The site asks these services from your browser. Each of them sees your IP address, and that you come from this site.
@@ -70,10 +73,10 @@ The site asks these services from your browser. Each of them sees your IP addres
 |---|---|---|
 | 1Click Swap API | You open a request, you look at a price, you pay, somebody checks a receipt | When you open a request, only that somebody did. After you accept the terms the amount, the address of the request and your refund address, again and again while the page is open. The id of your transaction |
 | ZecBlock and Blockchair | Before you pay, while a payment is on its way, somebody checks a receipt | The refund address, the deposit address, the id of the transaction and its block |
-| ZecBlock | A payee presses Find the receipt | The address of a request that was paid, and which payments may belong to it. What is found is then checked like any receipt |
+| ZecBlock | Somebody presses Find the receipt | The address of a request that was paid, and which payments may belong to it. What is found is then checked like any receipt |
 | A Zcash node of ChainSafe | A payment is on its way, somebody checks a receipt | The deposit address, the id of the transaction and its block |
-| Public nodes of BNB Chain: bnbchain.org, defibit.io, ninicoin.io, publicnode.com | Every page with a request | The address, the payee, the amount and the expiry of the request. From the list of a payee, all of its requests together. Just before the wallet is asked, publicnode.com hears the id and the address of the request as well |
-| More nodes of BNB Chain: pocket.network, blockmachine.io | Somebody checks a receipt, a payee looks for one | The transactions of the payment on BNB Chain, and the id, the address, the payee, the amount and the expiry of the request |
+| Public nodes of BNB Chain: bnbchain.org, defibit.io, ninicoin.io, publicnode.com | Every page with a request | The address, the payee, the amount and the expiry of the request. From the list of a payee, all of its requests together. Just before the wallet is asked, and when you take back that another wallet has paid, publicnode.com hears the id and the address of the request as well |
+| More nodes of BNB Chain: pocket.network, blockmachine.io | Somebody checks a receipt or looks for one | The transactions of the payment on BNB Chain, and the id, the address, the payee, the amount and the expiry of the request |
 | A public node of NEAR: pocket.network | Before you pay, while a payment is on its way | That somebody asked whether the ZEC bridge moves. Nothing about your payment |
 | The host of this site | Always | Which page you open, not which request |
 

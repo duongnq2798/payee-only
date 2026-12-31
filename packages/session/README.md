@@ -9,7 +9,7 @@ import { createPaySession } from '@payeeonly/session'
 import { payPorts } from '@payeeonly/session/browser/pay'           // all that a payment asks: this browser, BNB Chain, the route, Zcash, Noir Wallet
 import { browserPorts } from '@payeeonly/session/browser'           // this browser and BNB Chain, for every other page
 import { receiptPorts } from '@payeeonly/session/browser/receipt'   // the route, Zcash and several nodes of BNB Chain, for a receipt
-import { finderPorts } from '@payeeonly/session/browser/find'       // the same and a public index, for the list of the payee
+import { finderPorts } from '@payeeonly/session/browser/find'       // the same and a public index, to look for a receipt after a press
 import { createSimulation } from '@payeeonly/session/sim'           // nothing real, and every snapshot says so
 
 const session = createPaySession({ link, deployment, ports: payPorts() })

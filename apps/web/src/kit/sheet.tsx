@@ -101,7 +101,7 @@ interface BodyProps {
   /** The highest view of the page. It stands unseen behind the others and gives the body its height, so that the main action
    *  stays where it is in every state. Not for a page that never comes to that view. */
   room?: ReactNode;
-  /** What stands in this view has to be done now: the focus goes to it when it comes. */
+  /** What stands in this view has to be done now: the focus goes to it when it comes, or to the heading in it that takes it. */
   takesFocus?: boolean;
   children: ReactNode;
 }
@@ -123,7 +123,7 @@ export function Body({ view, room, takesFocus, children }: BodyProps) {
   const place = useRef<HTMLDivElement>(null);
   const kept = useKeptFocus(() => place.current);
   useLayoutEffect(() => {
-    if (takesFocus && changed) place.current?.focus();
+    if (takesFocus && changed) (place.current?.querySelector<HTMLElement>('[data-takes-focus]') ?? place.current)?.focus();
   }, [view]);
   return (
     <div className="row body" {...kept}>

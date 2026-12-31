@@ -1,5 +1,6 @@
 import type { PaySnapshot, PublicFacts, ReceiptSnapshot } from '@payeeonly/session';
 import { describe, expect, test } from 'vitest';
+import { SCENES } from '../../src/pay/stages.ts';
 import { bandOf } from '../../src/shared/Everyone.tsx';
 import { Everyone } from '../../src/shared/index.ts';
 import { START, checked, paid, paidElsewhere, unclear } from '../../src/shared/stages.ts';
@@ -64,6 +65,16 @@ describe('a payment', () => {
     // A payment of this browser is not from elsewhere, also when BNB Chain calls the request paid.
     expect(shown({ payment: { ...waits, pay: payment.stages.get('seen')?.pay as PaySnapshot['pay'] } })?.[0]).toContain('ZEC');
   });
+  test('from another wallet: it chooses the refund address, and what the payer said makes nothing certain', async () => {
+    const open = await SCENES['other-open']();
+    expect(bandOf({ payment: open })?.title).toBe('Everyone will see');
+    expect(shown({ payment: open })).toEqual(['once sent', 'chosen by that wallet', 'once it arrived', 'once settled']);
+    const said = await SCENES['other-said']();
+    expect(bandOf({ payment: said })?.title).toBe('Everyone can see');
+    expect(shown({ payment: said })?.slice(0, 2)).toEqual(['Maybe public already', 'Maybe public already']);
+    expect(shown({ payment: await SCENES['other-arrived']() })).toEqual(['In the receipt', 'In the receipt', '48.50 USDT', 'once settled']);
+    expect(shown({ payment: await SCENES['other-settled']() })).toEqual(['In the receipt', 'In the receipt', '48.50 USDT', PAYEE]);
+  });
   test('the static HTML has all four cells, a refused link has no band', () => {
     expect(shown({ payment: null })).toEqual(['once sent', 'once sent', 'once it arrived', 'once settled']);
     expect(bandOf({ payment: { ...payment.ready, link: { at: 'refused', code: 'UNREADABLE', text: '' } } })).toBeNull();
@@ -71,6 +82,14 @@ describe('a payment', () => {
 });
 
 describe('a receipt', () => {
+  test('a shielded refund address is shown short, and it says who chose it', () => {
+    const address = `u1${'q'.repeat(139)}`;
+    const facts = withFacts({ sent: { at: 'no' }, refund: { at: 'yes', address, shielded: true }, arrived: { at: 'no' }, settled: { at: 'no' } });
+    expect(shown(facts)?.[1]).toBe(`${address}, a shielded address that the wallet chose`);
+    const { words } = htmlOf(<Everyone {...facts} />);
+    expect(words).toContain('u1qqqq…qqqq');
+    expect(words).toContain('a shielded address that the wallet chose');
+  });
   const being = Array(4).fill('Being checked');
   test.each<[string, ReceiptSnapshot | null, string[]]>([
     ['the static HTML', null, Array(4).fill('Waiting')],

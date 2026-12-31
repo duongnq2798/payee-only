@@ -10,6 +10,7 @@ import { PAYERS } from '../../src/sim/world.js';
 import type { Asked, ReceiptSnapshot } from '../../src/types.js';
 import { settled, testClock } from '../clock.js';
 import { DEPLOYMENT, ORIGIN, OTHER_PAYEE, fakeChain, fakePage, syntheticAddress, terms, usdt } from '../payee/world.js';
+import { SHIELDED_REFUND } from './scenes.js';
 
 const DEPOSIT = syntheticAddress('receipt test: deposit');
 const TXID = 'c1'.repeat(32);
@@ -143,6 +144,8 @@ describe('the signature of the payer', () => {
     const without: Array<(w: ReturnType<typeof setup>) => void> = [
       (w) => (w.record.current = new Error('synthetic: silent')),
       (w) => Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { refundTo: undefined }),
+      // A shielded address signs nothing that can be checked here, whoever holds the link.
+      (w) => Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { refundTo: SHIELDED_REFUND }),
       // The record of another payment, with the refund address of the one who signs.
       (w) => Object.assign((w.record.current as StatusResponse).quoteResponse?.quoteRequest as object, { recipient: OTHER_PAYEE }),
     ];

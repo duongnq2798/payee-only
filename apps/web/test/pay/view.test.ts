@@ -5,7 +5,7 @@ import { TEXTS } from '@payeeonly/session';
 import { beforeAll, expect, test } from 'vitest';
 import { pageAdvice } from '../../src/pay/Introduction.tsx';
 import { SCENES } from '../../src/pay/stages.ts';
-import { NO_ANSWERS, mayGiveUp, viewOf, type Browser, type View } from '../../src/pay/view.ts';
+import { NO_ANSWERS, mayGiveUp, viewOf, type Browser, type Elsewhere, type View } from '../../src/pay/view.ts';
 
 type Name = keyof typeof SCENES;
 const CHROME: Browser = { wallet: true, share: false };
@@ -91,6 +91,20 @@ const ROWS: Array<[Name, string, string, string]> = [
   ['storage-off', 'storage', '', 'Try again'],
   ['storage-unreadable', 'storage', '', '"Nothing can be paid from this browser"'],
   ['storage-copy', 'sent', 'Seen on Zcash (now)', 'Copy the receipt link'],
+  ['other-open', 'other-open', '', 'I have sent it, off: Send it from the simulated wallet first'],
+  ['other-open-real', 'other-open', '', 'I have sent it'],
+  ['other-open-late', 'other-open', '', 'I have sent it'],
+  ['other-open-limit', 'other-open', '', 'I have sent it'],
+  ['other-asks', 'other-asks', '', 'I have sent it'],
+  ['other-asks-late', 'other-asks', '', 'I have sent it'],
+  ['other-unsaved', 'other-open', '', '"Keep this page open"'],
+  ['other-said', 'other-said', 'Waiting for the USDT (now)', '"This page looks for it by itself"'],
+  ['other-unread', 'other-said', 'Waiting for the USDT (now)', '"This page looks for it by itself"'],
+  ['other-limit', 'other-said', 'Stopped looking (partway)', 'Check again'],
+  ['other-flagged', 'other-said', 'Waiting for the USDT (now)', '"This page looks for it by itself"'],
+  ['other-part', 'other-said', 'Part of it came (partway)', '"Ask the payee before you send more"'],
+  ['other-arrived', 'other-said', 'Arrived (partway)', '"There is nothing left to pay"'],
+  ['other-settled', 'other-said', 'Paid (done)', '"There is nothing left to pay"'],
 ];
 test.each(ROWS)('%s', (name, ...expected) => expect(row(viewOf(played[name], CHROME))).toEqual(expected));
 
@@ -131,6 +145,14 @@ const PAIRS: Array<[string, () => PaySnapshot, string]> = [
   ['expired, and no wallet', () => ({ ...played.absent, time: played.expired.time }), 'late'],
   ['expired, and the wallet still has a request', () => ({ ...played['wallet-busy'], time: played.expired.time }), 'late'],
   ['the wallet still has a request, and is not connected', () => ({ ...played['wallet-busy'], wallet: { at: 'found', notice: null } }), 'wallet-busy'],
+  ['another wallet has sent, and the payee is on a sanctions list', () => ({ ...played['other-said'], chain: played.flagged.chain }), 'other-said'],
+  ['another wallet has sent, and BNB Chain cannot be read', () => ({ ...played['other-said'], chain: played.unread.chain }), 'other-said'],
+  ['another wallet has sent, and the request has expired', () => ({ ...played['other-said'], time: played.expired.time }), 'other-said'],
+  ['another wallet has sent, and nothing can be stored', () => ({ ...played['other-said'], storage: played['storage-off'].storage }), 'other-said'],
+  ['another wallet has sent, and Noir Wallet as well', () => ({ ...played.converting, other: played['other-said'].other }), 'sent'],
+  ['the way to another wallet is open, and the time has passed', () => ({ ...played['other-open'], time: played.expired.time }), 'other-open'],
+  ['the way to another wallet is open, and all has arrived', () => ({ ...played['other-open'], chain: played['paid-waits'].chain }), 'blocked'],
+  ['the way to another wallet is open, and the request is simulated', () => ({ ...played['simulated-request'], other: played['other-open'].other }), 'simulated-request'],
   ['no wallet, and a refused quote', () => ({ ...played.paused, wallet: { at: 'absent' } }), 'absent'],
 ];
 test.each(PAIRS)('%s', (_, make, expected) => expect(viewOf(make(), CHROME).row).toBe(expected));
@@ -181,6 +203,45 @@ test('the body fades only where another thing stands in it', () => {
   expect(new Set((['checking', 'looking', 'found', 'connecting', 'wrong-network'] as const).map(body)).size).toBe(1);
   expect(new Set((['sent', 'seen', 'converting', 'delivered'] as const).map(body)).size).toBe(1);
   expect(body('settled')).not.toBe(body('delivered'));
+});
+
+// ---- From another wallet ----
+
+test('the simulated wallet has to send before the payer can say so', () => {
+  const main = (elsewhere: Elsewhere): string => shown(viewOf(played['other-open'], CHROME, NO_ANSWERS, elsewhere));
+  for (const e of ['no', 'sending', 'failed'] as const) expect(main(e), e).toBe('I have sent it, off: Send it from the simulated wallet first');
+  expect(main('sent')).toBe('I have sent it');
+  // Too late to show the way, and somebody may have sent it all the same.
+  expect(shown(viewOf({ ...played['other-open-late'], simulated: true }, CHROME))).toBe('I have sent it');
+});
+
+test('how the last act about another wallet ended is read out before the word at the head', () => {
+  const said = (n: Name): string | null => viewOf(played[n], CHROME).said;
+  expect([said('other-open'), said('other-unsaved'), said('other-said'), said('other-not-taken-back'), said('other-arrived')]).toEqual([null, 'Not stored yet', 'Waiting for the USDT', 'Not taken back', 'Arrived']);
+  // Whoever listens hears that the page has stopped looking, and that a look had no answer.
+  expect(said('other-limit')).toBe('Stopped looking');
+  expect(said('other-open-limit')).toBe(TEXTS.OTHER_LIMIT(false));
+  expect(said('other-unread')).toBe(TEXTS.OTHER_UNREAD());
+});
+
+test('the notice of a press for Noir Wallet does not stand beside another wallet, but a payment that was given up does', () => {
+  const { other } = played['other-said'];
+  expect(viewOf({ ...played.declined, other }, CHROME)).toMatchObject({ row: 'other-said', notice: null });
+  expect(viewOf({ ...played['given-up'], other }, CHROME)).toMatchObject({ row: 'other-said', notice: { code: 'GAVE_UP' } });
+});
+
+test('what the page advises beside another wallet', () => {
+  expect(pageAdvice(played['other-open'])).toBe('You can leave this page open while you pay in the other wallet.');
+  expect(pageAdvice(played['other-unsaved'])).toBe('Keep this page open. What you said is not stored yet.');
+  expect(pageAdvice(played['other-said'])).toBe('You can close this page. This browser remembers that you sent it from another wallet.');
+  // Nothing should be paid there any more, and the page does not speak of paying now.
+  expect(pageAdvice(played['other-open-late'])).toBe('Do not pay in the other wallet now. If you have sent it already, say so here.');
+  expect(pageAdvice(played['other-asks'])).toBe('Say first whether the other wallet has sent it. This page cannot see that.');
+  // What cannot be read is nothing that the browser remembers.
+  expect(pageAdvice(played['other-unreadable'])).toBe('You can close this page.');
+  expect(pageAdvice(played.found)).toContain('from another browser or another wallet, wait.');
+  // A payment that is under way comes first.
+  expect(pageAdvice({ ...played.wallet, other: played['other-said'].other })).toBe('Keep this page open until the wallet has answered.');
 });
 
 // ---- Giving a payment up ----

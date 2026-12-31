@@ -1,5 +1,5 @@
 // What a screen gets to see. A session hands out one immutable snapshot at a time; a screen renders it and calls actions.
-// Nothing here holds a balance, a wallet's maximum or a shielded address (docs/SESSION.md, rule P1).
+// Nothing here holds a balance, a wallet's maximum or the shielded address of a wallet (docs/SESSION.md, rule P1).
 import type { CheckId, CheckStatus, HistoryOutcome, RouteState, SettlementHistory, Terms, TermsErrorCode, VerdictCode, VerdictFlag, VerifyResult } from '@zecpay/core';
 import type { Address, Hex } from 'viem';
 import type { EvmWalletInfo } from './ports.js';
@@ -64,8 +64,11 @@ export type PublicFact<T extends object> = { at: 'no' } | { at: 'maybe' } | ({ a
 export interface PublicFacts {
   /** The amount of ZEC that went to the deposit address, and the time of its block. */
   sent: PublicFact<{ zat: bigint | null; time: number | null }>;
-  /** Public together with `sent`: whoever knows the deposit address finds the refund address in the record of the route. */
-  refund: PublicFact<{ address: string | null }>;
+  /**
+   * Public together with `sent`: whoever knows the deposit address finds the refund address in the record of the route.
+   * `shielded`: another wallet chose a shielded one (`u1` or `zs1`), read by its form only. It is longer than a transparent one.
+   */
+  refund: PublicFact<{ address: string | null; shielded?: true }>;
   /** USDT at the address of the request, whether it waits there or was settled. */
   arrived: PublicFact<{ amount: bigint; time: number | null }>;
   /** The contract names the payee with the first settle. */
@@ -286,14 +289,20 @@ export type PayView =
       track: TrackView;
     };
 
+/** Whether this request can be paid from another wallet now, or why not (`otherWay`). */
+export type OtherWay = { possible: true } | { possible: false; why: Note };
+
 /** Paying from a wallet that this page cannot reach (docs/SESSION.md section 5.11). What has arrived stands in `chain`. */
 export type OtherView =
   | { at: 'closed' }
   /**
    * The payer looks at what the other wallet needs. Nothing is stored. `unsaved`: the payer said that it was sent, and that
    * could not be stored. `notice` says why, and it is tried again by itself. Until then only `takeBackOther()` leads back.
+   * Address and amount are shown only while `otherWay` says that it is possible: the time can run out while the payer looks.
+   * `asks`: the steps were shown before in this browser, and nobody has said what came of it. Then the screen asks that
+   * first, and shows neither address nor amount: `saidOther()`, `closeOther()` for "nothing", `openOther()` for the steps.
    */
-  | ({ at: 'open'; unsaved: boolean } & Watched)
+  | ({ at: 'open'; asks: boolean; unsaved: boolean } & Watched)
   /**
    * The payer said that it was sent. Stored: no tab of this browser asks Noir Wallet for this request until it is taken back.
    * It is the word of the payer and evidence of nothing. `since`: when it was said; null when what is stored cannot be read.
@@ -371,10 +380,10 @@ export interface PaySession extends Session<PaySnapshot> {
   refreshQuote(): Promise<void>;
   /** The one press. Resolves when the attempt has ended one way or another; the snapshot says how. Never throws. */
   pay(o?: { acceptZat?: bigint; acceptUnreadMaximum?: boolean }): Promise<void>;
-  /** Shows how to pay from another Zcash wallet. Does nothing unless this request can be paid and nothing is under way. */
+  /** Shows how to pay from another Zcash wallet, also from the question `asks`. Does nothing unless `otherWay` says that it is possible. */
   openOther(): void;
-  /** Leaves that again, as long as nothing was said, or once the full amount is there. */
-  closeOther(): void;
+  /** Leaves that again, as long as nothing was said, or once the full amount is there. `asksFirst`: the other wallet may have the address already, so the payer is asked first whether something was sent. */
+  closeOther(asksFirst?: boolean): void;
   /** The payer says that the other wallet has sent it. `other` says how that ended: it stays `open` with a notice when it could not be stored. */
   saidOther(): Promise<void>;
   /** The payer says that the other wallet has sent nothing after all, also when it could not be stored that it had. BNB Chain is read first: once the amount is there, nothing is taken back. */
@@ -498,7 +507,7 @@ export type FindView =
   | { at: 'looking'; since: number }
   /** This receipt passed the check of the library. `label` is its headline. */
   | { at: 'found'; receiptLink: string; code: VerdictCode; label: string }
-  /** FIND_NOTHING, FIND_UNREAD (the index or BNB Chain gave no answer), FIND_UNPAID (nothing has arrived, so nobody was asked). */
+  /** FIND_NOTHING, FIND_UNREAD (a public service gave no complete answer), FIND_UNPAID (nothing has arrived, so nobody was asked). */
   | { at: 'none'; note: Note };
 export interface FindSnapshot {
   simulated: boolean;

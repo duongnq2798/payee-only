@@ -993,11 +993,12 @@ export function createFollow(c: PayContext, bridge: Bridge, prepare: Prepare): F
   }
 
   function look(): void {
-    const p = pay();
     // A record that could not be read may name a payment that the screen does not show yet.
     const isUnread = live.get().storage?.code === 'STORAGE_UNREADABLE';
-    const due = p.at === 'other-tab' || isUnread || unsaved.length > 0 || undone.length > 0 || lost || comesBack;
+    const due = pay().at === 'other-tab' || isUnread || unsaved.length > 0 || undone.length > 0 || lost || comesBack;
     if (due && !isRecent(syncedAt, now(), LIMITS.otherTabMs - 1)) void sync();
+    // After `sync`, which can show another payment or none: what stood there before must not come back.
+    const p = pay();
     if (p.at === 'wallet' && !p.overdue && now() - p.askedAt >= LIMITS.walletWindowMs) live.set({ pay: { ...p, overdue: true } });
     if (p.at === 'unclear') live.set({ pay: withSeen(p, p.seen) });
     const waited = shown !== null && now() - shown.askedAt >= LIMITS.bridgeTrackAfterMs;

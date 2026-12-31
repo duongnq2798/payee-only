@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { useAnnounce } from '../../ground/announce.tsx';
 import { copyText } from '../../ground/copy.ts';
-import { Action, Address, Amount, Band, Body, Button, Checks, Code, Copy, Face, Facts, Field, Fields, Machine, Mark, NothingPublic, Row, Sheet, Steps, Terms, Tick } from '../index.ts';
+import { Action, Address, Amount, Band, Body, Button, Checks, Copy, Face, Facts, Field, Fields, Machine, Mark, NothingPublic, Row, Sheet, Steps, Terms, Tick } from '../index.ts';
+import { Code } from '../code.tsx';
 import type { Crossed, MarkState, PublicFact, Step } from '../index.ts';
 import { AMOUNT, EXPIRES, PAYEE, PAY_LINK, RECEIPT_LINK, REFERENCE, REFUND, REQUEST } from './data.ts';
 

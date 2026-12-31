@@ -9,8 +9,8 @@ import { useSettling } from '../shared/index.ts';
 import { RequestsScreen } from './RequestsScreen.tsx';
 import { fileName, save } from './file.ts';
 import { listOf, wordOf, type Entry } from './requests.ts';
-import { saidBy } from './FindReceipt.tsx';
-import { useFinding, type LoadFinder } from './useFinding.ts';
+import { saidByFinder } from '../shared/FindReceipt.tsx';
+import { useFinding, type LoadFinder } from '../shared/useFinding.ts';
 
 /** Reads out the word of the open request when it changes, and not when another request is opened. */
 function useNews(open: Entry | null): void {
@@ -29,7 +29,7 @@ export function RequestsPage({ finder, ...props }: PageProps & { finder: LoadFin
   const view = listOf(book?.snapshot ?? null, chosen);
   const open = view.at === 'list' ? view.open : null;
   const { finding, look } = useFinding(world, finder, open?.invoiceId ?? null);
-  useAnnounce(finding?.find.at === 'found' ? `Receipt found. ${saidBy(finding.find)}` : finding?.find.at === 'none' ? finding.find.note.text : null);
+  useAnnounce(saidByFinder(finding?.find ?? null, 'payee'));
   // What was open once stays open: money that arrives for another request does not take the sheet away.
   useEffect(() => {
     if (open) setChosen(open.invoiceId);

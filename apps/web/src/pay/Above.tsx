@@ -8,7 +8,7 @@ import { zcashTx } from '../ground/links.ts';
 import { Copy, Facts, Link, Notice, Row } from '../kit/index.ts';
 import { REQUEST } from '../shared/index.ts';
 import { TransactionId } from './TransactionId.tsx';
-import { noticeHead, type View } from './view.ts';
+import { noticeHead, otherHead, type View } from './view.ts';
 
 export const NoticeOf = ({ note }: { note: Note }) => (
   <Notice {...noticeHead(note)}>{note.text}</Notice>
@@ -54,8 +54,9 @@ const Earlier = ({ earlier, simulated }: { earlier: EarlierSent; simulated: bool
 );
 
 /** Something has arrived already, and less than the request asks for. */
-function Part({ snapshot: { chain, link, pay } }: { snapshot: PaySnapshot }) {
-  if (pay.at !== 'idle' || chain.at !== 'ok' || chain.invoice.status !== 'part' || link.at !== 'ok') return null;
+function Part({ snapshot: { chain, link, pay, other } }: { snapshot: PaySnapshot }) {
+  // The part about another wallet says it in its own words.
+  if (pay.at !== 'idle' || other.at !== 'closed' || chain.at !== 'ok' || chain.invoice.status !== 'part' || link.at !== 'ok') return null;
   const { totalPaid, pending } = chain.invoice;
   return (
     <Row>
@@ -80,6 +81,12 @@ export const Above = ({ snapshot: s, view }: { snapshot: PaySnapshot; view: View
     {view.notice && (
       <Row>
         {view.notice.code === 'GAVE_UP' ? <GivenUp note={view.notice} /> : <NoticeOf note={view.notice} />}
+      </Row>
+    )}
+    {/* A payment of Noir Wallet is on the screen, and the payer says that another wallet has sent as well. */}
+    {s.pay.at !== 'idle' && s.other.at !== 'closed' && s.other.notice && (
+      <Row>
+        <Notice {...otherHead(s.other.notice)}>{s.other.notice.text}</Notice>
       </Row>
     )}
     <Part snapshot={s} />

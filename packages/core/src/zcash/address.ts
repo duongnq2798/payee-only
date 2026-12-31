@@ -39,6 +39,12 @@ export function isMainnetTransparentAddress(address: string): boolean {
   );
 }
 
+/**
+ * Whether a text has the form of a mainnet shielded address (unified or Sapling). By its form only: nothing is decoded and no
+ * checksum is computed, so it says that such an address was meant and not that it exists. No length is checked either.
+ */
+export const looksLikeShieldedAddress = (address: unknown): address is string => typeof address === 'string' && /^(u1|zs1)[0-9a-z]+$/.test(address);
+
 const hex = (u: Uint8Array): string => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
 const fromHex = (h: string): Uint8Array => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
 

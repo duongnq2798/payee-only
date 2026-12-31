@@ -117,7 +117,12 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
       },
     } satisfies Ports,
   });
-  const at: WorldValue = { ...world, ports };
+  const at: WorldValue = {
+    ...world,
+    ports,
+    // A stop was meant for the payment before, here as well.
+    control: { ...control, payElsewhere: (request) => (keep({ held: false }), control.payElsewhere(request)) },
+  };
 
   // ---- What the stage itself keeps, for every page of the simulation ----
 

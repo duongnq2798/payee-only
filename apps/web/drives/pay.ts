@@ -1,6 +1,6 @@
 // Drives the page of the payer in Chrome. `tsx drives/pay.ts <part> [name or width …]` runs one part.
 // Over every state on /_states:
-//   list      every state comes to its sheet, and nothing goes wrong on the way
+//   list      every state comes to its sheet, and nothing goes wrong on the way; the code of an address comes with the room for it
 //   axe       no finding of axe-core at 390 and at 1440, with everything unfolded
 //   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
 //   still     the main action stands at one place in all states that follow each other without a press on this page
@@ -10,6 +10,7 @@
 //   keyboard  the same without a pointer and with reduced motion, and what a reader hears
 //   shield    ZEC that is still transparent: declined, shielded, paid, and the receipt signed and checked
 //   declined, price, lost, unsynced, expires, bridge, refund    the ways that end or turn elsewhere
+//   other     from another wallet: there and back, asked after a reload, sent, arrived, and the receipt found and opened
 //   reload    in every state after the press
 //   tabs      two of them, the back button, and another link in the same tab
 // Over a build:
@@ -29,6 +30,9 @@ const RUNS: readonly string[][] = [
   ['static', 'absent-phone', 'absent-other-browser'],
   ['checking', 'looking', 'found', 'connecting', 'wrong-network'],
   ['quote-asking', 'ready', 'ready-eight-digits', 'history-found', 'history-unreadable'],
+  // The rows in which nobody has pressed anything for another wallet: a part of the money can come at any time. When the
+  // page stops looking, a sentence more moves the place, but until then there was no button in it.
+  ['other-said', 'other-part'],
   ['ready', 'preparing', 'wallet', 'wallet-overdue', 'sent', 'seen', 'converting', 'delivered', 'settled'],
 ];
 
@@ -146,6 +150,18 @@ const followed = (page: Page): Promise<void> => stands(page, 'Copy the receipt l
 
 const PARTS: Parts = {
   ...parts,
+
+  async list(open) {
+    await parts['list']?.(open);
+    if (namesAsked().length > 0) return;
+    // A tablet that is turned, or a window that is made wide: the code of the address comes then.
+    const { page } = await open('/_states', PHONE);
+    await show(page, 'other-open-real');
+    see('a code on a phone', await page.locator('.pay-code svg').count(), 0);
+    await page.setViewportSize({ width: DESKTOP.width, height: DESKTOP.height });
+    await page.locator('.pay-code svg').waitFor();
+    await page.context().close();
+  },
 
   async still(open) {
     for (const view of [PHONE, TABLET, DESKTOP]) {
@@ -477,6 +493,100 @@ const PARTS: Parts = {
     await pay(page);
     await followed(page);
     see('the console', problems, []);
+    await page.context().close();
+  },
+
+  async other(open) {
+    const THERE = 'Pay from another Zcash wallet';
+    const focus = (page: Page): Promise<string> => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : (document.activeElement as HTMLElement).innerText.trim()));
+    for (const view of viewsOf([{ ...PHONE, reducedMotion: true }, DESKTOP])) {
+      const { page, problems } = await arrive(open, view);
+      const place = await actionAt(page);
+      // There and back by the keyboard.
+      await button(page, THERE).focus();
+      await page.keyboard.press('Enter');
+      await stands(page, 'I have sent it');
+      await atRest(page);
+      see(`the focus is at the heading at ${view.width}`, await focus(page), THERE);
+      see('the heading is in sight', await page.evaluate(() => { const r = (document.activeElement as HTMLElement).getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), true);
+      see('nothing gold beside another wallet', await page.locator('[data-kind="gold"]').count(), 0);
+      // On the whole page, also what is folded or in a popover: the address beside the steps is the same one.
+      const whole = (): Promise<number> => page.evaluate(() => (document.querySelector('main')!.textContent!.match(/0x[0-9a-fA-F]{40}/g) ?? []).length + [...document.querySelectorAll('main .groups, main svg.scan')].filter((e) => !e.closest('[inert]')).length);
+      see('no whole address of the simulation', await whole(), 0);
+      see('nothing of the simulation to copy', await page.locator('main button', { hasText: /^Copy the/ }).evaluateAll((all) => all.filter((e) => !e.closest('[inert]')).length), 0);
+      see('the word waits for the simulated wallet', await mainButton(page).getAttribute('aria-disabled'), 'true');
+      await button(page, 'Back to Noir Wallet').focus();
+      await page.keyboard.press('Enter');
+      await stands(page, 'Connect Noir Wallet');
+      await atRest(page);
+      see(`the focus is back where the way began at ${view.width}`, await focus(page), THERE);
+      see('the main action is back at its place', await actionAt(page), place);
+      await page.keyboard.press('Enter');
+      await button(page, 'Send it from the simulated wallet').focus();
+      await page.keyboard.press('Enter');
+      await says(page, 'Sent from the simulated wallet');
+      see('the focus is at what came of the press', await focus(page), 'Sent from the simulated wallet');
+      await page.locator('[aria-live] p', { hasText: 'Sent from the simulated wallet' }).waitFor({ state: 'attached' });
+      // Something may be under way: whoever goes back, or gets a page that the browser had dropped, is asked first.
+      await button(page, 'Back to Noir Wallet').click();
+      await says(page, 'Have you sent it already?');
+      await atRest(page);
+      see('the focus is at the question', await focus(page), 'Have you sent it already?');
+      await page.reload();
+      await says(page, 'Have you sent it already?');
+      await atRest(page);
+      see('a page load takes no focus', await focus(page), 'nothing');
+      see('no wallet is offered before the answer', await page.locator('[data-kind="gold"]').count(), 0);
+      if (namesAsked().includes('shot')) await shot(page, resolve(out, `other-asked-${view.width}.png`));
+      await mainButton(page).click();
+      await word(page, 'Waiting for the USDT').catch(() => word(page, 'Arrived'));
+      await atRest(page);
+      see('the focus is at what matters now', await focus(page), 'Do not pay again');
+      see('Noir Wallet is not offered as well', await page.locator('[data-kind="gold"]').count(), 0);
+      // This browser remembers it.
+      await page.reload();
+      await word(page, 'Waiting for the USDT').catch(() => word(page, 'Arrived'));
+      // Whoever reads at the foot of the page stays there when the USDT comes.
+      await page.locator('footer a').first().focus();
+      const at = await focus(page);
+      await word(page, 'Arrived');
+      await stands(page, 'There is nothing left to pay');
+      await says(page, 'The full 48.50 USDT are there.');
+      await atRest(page);
+      see('the arrival takes no focus', await focus(page), at);
+      see('the index was not asked before the press', await page.evaluate(() => window.simulation?.calls().index ?? 0), 0);
+      await button(page, 'Find the receipt').click();
+      await says(page, 'Receipt found.');
+      await atRest(page);
+      if (namesAsked().includes('shot')) await shot(page, resolve(out, `other-found-${view.width}.png`));
+      const receipt = await page.getByRole('link', { name: 'Open the receipt' }).getAttribute('href');
+      await page.goto(receipt ?? '');
+      await says(page, 'The USDT reached the address of the request, in full and before the expiry');
+      see('the marks of the receipt', await page.locator('.receipt-checks .sheet').evaluate((e) => ((e as HTMLElement).innerText.match(/\b(Pass|Waiting|Fail|Could not check)\b/g) ?? []).join(' ')), 'Pass Pass Pass Pass Pass Waiting');
+      see(`the console at ${view.width}`, problems, []);
+      await page.context().close();
+    }
+    // Nothing was sent: the word is taken back, and Noir Wallet can be asked again.
+    const { page, problems } = await arrive(open);
+    await button(page, THERE).click();
+    await button(page, 'Send it from the simulated wallet').click();
+    await says(page, 'Sent from the simulated wallet');
+    await mainButton(page).click();
+    await word(page, 'Waiting for the USDT');
+    await page.locator('summary', { hasText: 'Nothing was sent, or it was refunded' }).click();
+    await page.getByRole('checkbox', { name: /or it says that the payment was refunded/ }).check();
+    await button(page, 'Take it back').click();
+    await stands(page, 'Connect Noir Wallet');
+    // The question has a way out as well.
+    await button(page, THERE).click();
+    await stands(page, 'I have sent it');
+    await page.reload();
+    await says(page, 'Have you sent it already?');
+    await button(page, 'I sent nothing from there').click();
+    await stands(page, 'Connect Noir Wallet');
+    await page.reload();
+    await stands(page, 'Connect Noir Wallet');
+    see('the console after the word was taken back', problems, []);
     await page.context().close();
   },
 

@@ -24,7 +24,8 @@ type AddressProps = { address: string } & (
       whole?: false;
       /** Whose it is: "the payee's wallet". */
       name: string;
-      copy: (text: string) => Promise<boolean>;
+      /** Without it the whole address is there only to compare. */
+      copy?: (text: string) => Promise<boolean>;
     }
 );
 
@@ -40,9 +41,11 @@ export function Address(props: AddressProps) {
       </button>
       <span id={id} popover="auto" className="slip" role="dialog" aria-label={name}>
         <Groups address={address} />
-        <Copy text={address} copy={copy}>
-          Copy the address
-        </Copy>
+        {copy && (
+          <Copy text={address} copy={copy}>
+            Copy the address
+          </Copy>
+        )}
       </span>
     </>
   );

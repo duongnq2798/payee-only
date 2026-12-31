@@ -1,4 +1,4 @@
-import { LIMITS, type FindView } from '@payeeonly/session';
+import { LIMITS, type FindView, type Note } from '@payeeonly/session';
 import { useEffect, useRef } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { span } from '../ground/format.ts';
@@ -9,8 +9,25 @@ const Small = ({ children }: { children: string }) => <p className="max-w-text t
 /** What the receipt says. Nothing about money that waits: the sheet around it says that, and goes on saying what is so after the settle. */
 export const saidBy = ({ code, label }: Extract<FindView, { at: 'found' }>): string => (code === 'AWAITING_SETTLEMENT' ? '' : `${label}.`);
 
-/** For a request that has got money: whoever is paid need not wait for the payer to send the receipt. */
-export function FindReceipt(props: { find: FindView; simulated: boolean; look: () => void }) {
+/** Who looks for it. The words of the session speak to the payee, who can ask the payer for the link. */
+type Seeker = 'payee' | 'payer';
+const TO_PAYER: Readonly<Record<string, string>> = {
+  FIND_NOTHING: 'No receipt was found. The public index names no payment through the route of exactly this amount. The USDT has arrived all the same. The index can be behind, so look again later. A payment of another amount, or in parts, has no receipt.',
+  FIND_UNREAD: 'No receipt was found, because a public service gave no complete answer. The USDT has arrived all the same. Look again later.',
+};
+/** Nothing is known then, not even that there is no receipt. */
+const NOT_CHECKED = ['FIND_UNREAD', 'FIND_NOT_LOADED'];
+const textOf = ({ code, text }: Note, seeker: Seeker): string => (seeker === 'payer' ? (TO_PAYER[code] ?? text) : text);
+
+/** What is read out once the search has come to an end. */
+export function saidByFinder(find: FindView | null, seeker: Seeker): string | null {
+  if (find?.at === 'found') return `Receipt found. ${saidBy(find)}`;
+  return find?.at === 'none' ? textOf(find.note, seeker) : null;
+}
+
+/** For a request that has got money: the payee need not wait for the payer to send the receipt, and who paid from a wallet
+ *  that this page does not reach has no other way to it. */
+export function FindReceipt(props: { find: FindView; simulated: boolean; look: () => void; seeker?: Seeker }) {
   const { at } = props.find;
   const place = useRef<HTMLDivElement>(null);
   /** The focus is in here, or was when what had it was taken away: no event tells of that. */
@@ -25,7 +42,7 @@ export function FindReceipt(props: { find: FindView; simulated: boolean; look: (
   );
 }
 
-function Found({ find, simulated, look }: Parameters<typeof FindReceipt>[0]) {
+function Found({ find, simulated, look, seeker = 'payee' }: Parameters<typeof FindReceipt>[0]) {
   if (find.at === 'found') {
     return (
       <div className="grid justify-items-start gap-2">
@@ -47,14 +64,14 @@ function Found({ find, simulated, look }: Parameters<typeof FindReceipt>[0]) {
     return (
       <Notice
         mark="unknown"
-        word={find.note.code === 'FIND_UNREAD' ? 'Could not check' : 'Not found'}
+        word={NOT_CHECKED.includes(find.note.code) ? 'Could not check' : 'Not found'}
         action={
           <Button kind="outline" onPress={look}>
             Look again
           </Button>
         }
       >
-        {find.note.text}
+        {textOf(find.note, seeker)}
       </Notice>
     );
   }

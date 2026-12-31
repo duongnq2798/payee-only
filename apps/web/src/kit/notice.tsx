@@ -9,11 +9,13 @@ interface NoticeProps {
   children: ReactNode;
   /** At most one: a Button or a Copy. */
   action?: ReactNode;
+  /** The word is what must not be missed: larger than the titles around it. */
+  loud?: boolean;
 }
 
 /** What a session has to say, at the place where it matters. */
-export const Notice = ({ mark, word, children, action }: NoticeProps) => (
-  <div className="notice">
+export const Notice = ({ mark, word, children, action, loud }: NoticeProps) => (
+  <div className="notice" data-loud={loud || undefined}>
     <Drawing state={mark} />
     <div>
       <p className="notice-word">{word}</p>

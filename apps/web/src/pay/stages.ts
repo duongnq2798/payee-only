@@ -1,6 +1,6 @@
 // What the payer's page is shown and tested with: snapshots that its session made itself over a simulated world in memory. For
 // /_states, the drive and the tests; no page loads this file.
-import { TEXTS, createPaySession, type Draft, type Note, type PaySession, type PaySnapshot, type RequestFacts } from '@payeeonly/session';
+import { TEXTS, createPaySession, otherWay, type Draft, type Note, type PaySession, type PaySnapshot, type RequestFacts } from '@payeeonly/session';
 import type { SimulatedFault } from '@payeeonly/session/sim';
 import { makeRequest, settleRequests } from '../example/example.ts';
 import type { SimulatedWorld } from '../ground/simulated.ts';
@@ -152,6 +152,45 @@ const twice = scene(async (p) => {
   return p.until((s) => s.earlier !== null);
 });
 
+// ---- From another wallet ----
+
+/** The payer opens the part about it, and `then` goes on from there. */
+const other = (then?: (p: Play) => Promise<void>, o?: Scene) =>
+  scene(async (p) => {
+    await p.until(still);
+    p.session.openOther();
+    await then?.(p);
+    return p.now();
+  }, o);
+/** Says it, and `then` is what comes after. */
+const said = (then?: (p: Play) => Promise<void>, o?: Scene) =>
+  other(async (p) => {
+    await p.session.saidOther();
+    await then?.(p);
+  }, o);
+/** The time of the request runs down to `minutes` before its expiry. The browser remembers what was said. */
+const leaves = (minutes: number) => async ({ at, facts, until }: Play): Promise<void> => {
+  at.control.advance(Number(facts.terms.expiry) * 1000 - at.ports.clock.now() - minutes * MINUTE);
+  await until((s) => s.time?.state === (minutes > 0 ? 'short' : 'passed'));
+};
+/** The looks at BNB Chain have come to their end. */
+const limit = (make: () => Promise<PaySnapshot>) =>
+  changed(make, ({ other: o }) => (o.at === 'closed' ? {} : { other: { ...o, watching: false, reading: { code: 'OTHER_LIMIT', text: TEXTS.OTHER_LIMIT(false) } } }));
+/** `usdt`: how much of it the other wallet sends. */
+const arrives = (usdt?: bigint, settle = false) => async ({ at, facts, session, until }: Play): Promise<void> => {
+  if (!(await at.control.payElsewhere(usdt === undefined ? {} : { usdt }))) throw new Error('the other wallet did not send');
+  at.control.advance(20 * MINUTE);
+  await session.watchOther();
+  if (settle) {
+    await settleRequests(at, [facts]);
+    at.control.advance(MINUTE);
+    await session.watchOther();
+  }
+  await until((s) => s.chain.at === (usdt !== undefined && usdt < facts.terms.amount ? 'ok' : 'blocked'));
+};
+/** This browser stores nothing more. */
+const full = (at: SimulatedWorld): void => void Object.assign(at.ports.store, { set() { throw new Error('full'); } });
+
 /** One payment for all of its stages. */
 const payment = once(() => paid());
 const ended = { refunded: once(() => paid({ fault: 'route-refund' })), failed: once(() => paid({ fault: 'route-failure' })), short: once(() => paid({ fault: 'route-short' })) };
@@ -196,6 +235,7 @@ export const SCENES = {
   }),
   part: opened({ before: (at, f) => at.control.transfer(f.invoiceAddress, 12n * 10n ** 18n) }),
   short: opened({ before: (at, f) => at.control.advance(Number(f.terms.expiry) * 1000 - at.ports.clock.now() - 20 * MINUTE) }),
+  'part-real': real(opened({ faults: ['wallet-absent'], before: (at, f) => at.control.transfer(f.invoiceAddress, 12n * 10n ** 18n) })),
   expired: opened({ before: (at, f) => at.control.advance(Number(f.terms.expiry) * 1000 - at.ports.clock.now() + 20 * MINUTE) }),
   looking: changed(found, () => ({ wallet: { at: 'looking' } })),
   absent: real(opened({ faults: ['wallet-absent'] })),
@@ -357,5 +397,62 @@ export const SCENES = {
   'storage-unreadable': changed(found, () => ({ storage: note('STORAGE_UNREADABLE') })),
   'wallet-busy': changed(ready, () => ({ walletBusy: true, blockers: [note('WALLET_BUSY')] })),
   earlier,
+  'other-open': other(),
+  'other-open-real': real(other()),
+  'other-open-late': real(other(async ({ at, facts, session, until }) => {
+    at.control.advance(Number(facts.terms.expiry) * 1000 - at.ports.clock.now() - 20 * MINUTE);
+    session.retry();
+    await until((s) => s.chain.at === 'ok' && !otherWay(s).possible);
+  })),
+  'other-open-limit': real(limit(other())),
+  'other-open-unread': real(other(async ({ at, session, until }) => {
+    at.control.set('chain-unreadable');
+    session.retry();
+    await until((s) => s.chain.at === 'unread' && s.other.at === 'open' && s.other.reading !== null);
+  })),
+  // What was shown once is asked about, whether the page is loaded anew or the payer goes back after a copy.
+  'other-asks': other(async ({ session }) => session.closeOther(true)),
+  'other-asks-real': real(other(async ({ session }) => session.closeOther(true))),
+  'other-asks-late': real(other(async (p) => {
+    p.session.closeOther(true);
+    await leaves(-20)(p);
+  })),
+  'other-unsaved-limit': real(limit(other(async ({ at, session }) => {
+    full(at);
+    await session.saidOther();
+  }))),
+  'other-unsaved': real(other(async ({ at, session }) => {
+    full(at);
+    await session.saidOther();
+  })),
+  'other-said': said(),
+  'other-unread': said(async ({ at, session }) => {
+    at.control.set('chain-unreadable');
+    await session.watchOther();
+  }),
+  'other-limit': limit(said()),
+  'other-said-short': said(leaves(20)),
+  'other-said-late': said(leaves(-20)),
+  'other-unreadable': said(async ({ at, facts, session, until }) => {
+    const { store } = at.ports;
+    const key = store.keys().find((k) => k.endsWith(`other.${facts.invoiceId}`)) ?? '';
+    session.stop();
+    store.set(key, 'half of it');
+    session.start();
+    await until((s) => s.other.at === 'said' && s.other.since === null);
+  }),
+  'other-flagged': said(async ({ at, session, until }) => {
+    at.control.set('payee-flagged');
+    session.retry();
+    await until((s) => s.chain.at === 'blocked');
+  }),
+  'other-not-taken-back': said(async ({ at, session }) => {
+    at.control.set('chain-unreadable');
+    await session.takeBackOther();
+  }),
+  'other-part': said(arrives(12n * 10n ** 18n)),
+  'other-arrived': said(arrives()),
+  'other-more': said(arrives(60n * 10n ** 18n)),
+  'other-settled': said(arrives(undefined, true)),
   'earlier-refunded': async () => ({ ...(await stage(ended.refunded, 'refunded')()), earlier: (await earlier()).earlier }),
 } satisfies Record<string, () => Promise<PaySnapshot>>;

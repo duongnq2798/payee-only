@@ -9,7 +9,6 @@ import {
   Body,
   Button,
   Checks,
-  Code,
   Copy,
   Face,
   Facts,
@@ -34,15 +33,16 @@ import {
   Tick,
   Token,
 } from '../index.ts';
+import { Code } from '../code.tsx';
 import type { Check, MarkState, Step } from '../index.ts';
 import { AMOUNT, DEPOSIT, EIGHT, EMOJI, EXPIRES, LONG_LINK, MIXED, PAYEE, PAY_LINK, RECEIPT_LINK, REFERENCE, REFUND, REQUEST, RIGHT_TO_LEFT, STACKED, TXID, VIETNAMESE, WALL } from './data.ts';
 
 /** A part, or a family of them, under its names and its import line. */
-export const Shown = ({ name, children }: { name: string; children: ReactNode }) => (
+export const Shown = ({ name, from = '../kit/index.ts', children }: { name: string; from?: string; children: ReactNode }) => (
   <section aria-label={name} data-part={name} className="grid gap-6 border-t border-line py-8">
     <div className="flex flex-wrap items-baseline justify-between gap-x-6">
       <h2 className="text-title">{name}</h2>
-      <code className="font-mono text-small text-ink-2">{`import { ${name} } from '../kit/index.ts';`}</code>
+      <code className="font-mono text-small text-ink-2">{`import { ${name} } from '${from}';`}</code>
     </div>
     {children}
   </section>
@@ -645,7 +645,7 @@ export const Parts = () => (
     <Shown name="Machine">
       <Machines />
     </Shown>
-    <Shown name="Code">
+    <Shown name="Code" from="../kit/code.tsx">
       <Codes />
     </Shown>
     <Shown name="Holding">

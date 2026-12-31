@@ -7,6 +7,7 @@ import type { Store } from '../ports.js';
 import { isRecent } from '../rules.js';
 import { note } from '../texts.js';
 import type { InvoiceState, Note, OtherView } from '../types.js';
+import { otherWay } from './blockers.js';
 import { orElse, sameRun, within, type PayContext } from './context.js';
 import type { Follow } from './follow.js';
 import type { Prepare } from './prepare.js';
@@ -30,6 +31,9 @@ export interface MarkBox {
   put(text: string): boolean;
   /** Ends the word with this text, and no other one. `another`: another tab has stored one since. Null: there was none to be stored. */
   takeBack(text: string | null): 'done' | 'another' | 'failed';
+  /** Whether the steps were shown and nobody has said what came of it. A hint and no lock: it needs no tab lock, and a store without it is no trouble. */
+  wasShown(): boolean;
+  setShown(is: boolean): void;
   holds(key: string): boolean;
 }
 
@@ -38,6 +42,7 @@ const BACK = wordAt(null);
 
 export function markBox(store: Store, simulated: boolean, invoiceId: Hex): MarkBox {
   const key = `${keyPrefix(simulated)}other.${invoiceId}`;
+  const shown = `${keyPrefix(simulated)}steps.${invoiceId}`;
   /** Of what `wordAt` writes, and of nothing else. */
   function timeIn(text: string): number | null {
     try {
@@ -79,6 +84,21 @@ export function markBox(store: Store, simulated: boolean, invoiceId: Hex): MarkB
       if (there.at === 'back' || (there.at === 'none' && text === null)) return 'done';
       return there.at !== 'refused' && holdsNow(BACK) ? 'done' : 'failed';
     },
+    wasShown() {
+      try {
+        return store.get(shown) !== null;
+      } catch {
+        return false;
+      }
+    },
+    setShown(is) {
+      try {
+        if (is) store.set(shown, '1');
+        else store.remove(shown);
+      } catch {
+        // The payer is not asked then.
+      }
+    },
     holds: (k) => k === key,
   };
 }
@@ -95,7 +115,7 @@ export interface Other {
   /** M16: why Noir Wallet may not be asked, by the store as it is now. The caller holds the tab lock. */
   whyNotNoir(): Note | null;
   open(): void;
-  close(): void;
+  close(asksFirst?: boolean): void;
   said(): Promise<void>;
   takeBack(): Promise<void>;
   watch(): Promise<void>;
@@ -111,6 +131,8 @@ export function createOther(c: PayContext, prepare: Prepare, follow: Follow): Ot
   const now = (): number => ports.clock.now();
 
   let at: OtherView['at'] = 'closed';
+  /** While the part is open: the payer is asked what came of the steps, before they are shown again. */
+  let asks = false;
   /** The word that this page shows, as it stands in the store. */
   let word: Word | null = null;
   /** The payer said it at this time, and it could not be stored yet. Only while the part is open; `look` tries again. */
@@ -154,7 +176,7 @@ export function createOther(c: PayContext, prepare: Prepare, follow: Follow): Ot
       notice: ended ?? (word?.at === 'unreadable' ? note('OTHER_UNREADABLE') : null),
       reading: isSettled() ? null : isAtLimit() ? note('OTHER_LIMIT', unread) : unread ? note('OTHER_UNREAD') : null,
     };
-    live.set({ other: at === 'open' ? { at, unsaved: owed !== null, ...watched } : { at, since: word?.at === 'said' ? word.since : null, ...watched } });
+    live.set({ other: at === 'open' ? { at, asks, unsaved: owed !== null, ...watched } : { at, since: word?.at === 'said' ? word.since : null, ...watched } });
   }
   /** Something of the payer begins or ends: the watching starts anew. */
   function go(to: OtherView['at'], notice: Note | null = null): void {
@@ -207,6 +229,8 @@ export function createOther(c: PayContext, prepare: Prepare, follow: Follow): Ot
     acting = null;
     word = null;
     owed = null;
+    asks = false;
+    mark.setShown(false);
     go('closed');
     // A press that was stopped by the word says so, and it is gone.
     const { pay } = live.get();
@@ -215,19 +239,21 @@ export function createOther(c: PayContext, prepare: Prepare, follow: Follow): Ot
   }
 
   function open(): void {
-    const s = live.get();
-    // `recordShown`: only while the session runs. A press that goes on shows 'preparing'.
-    const isFree = c.recordShown && !s.walletBusy && at === 'closed' && s.pay.at === 'idle';
-    if (!isFree || s.chain.at !== 'ok' || s.time?.state !== 'ok' || s.storage) return;
+    // `recordShown`: only while the session runs, and once it is known whether Noir Wallet was asked. A press that goes on shows 'preparing'.
+    if (!c.recordShown || (at !== 'closed' && !(at === 'open' && asks)) || !otherWay(live.get()).possible) return;
     act();
+    asks = false;
+    mark.setShown(true);
     go('open');
   }
-  function close(): void {
+  function close(asksFirst = false): void {
     if (!c.started || at !== 'open' || acting) return;
     // Pay is not free again just because the browser could not store the word.
     if (owed !== null && !isCovered()) return;
     act();
-    leave();
+    if (!asksFirst || asks || isCovered()) return leave();
+    asks = true;
+    go('open');
   }
 
   /** One act at a time. The view may have changed while it was under way: by another tab, or because the session has stopped. */
@@ -360,6 +386,11 @@ export function createOther(c: PayContext, prepare: Prepare, follow: Follow): Ot
       went = 0;
       lookedAt = now();
       sync(true);
+      // The browser may have dropped this page while the payer was in the other wallet.
+      if (at === 'closed' && mark.wasShown()) {
+        asks = true;
+        go('open');
+      }
       show();
     },
     sync,

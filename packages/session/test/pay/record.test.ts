@@ -76,6 +76,25 @@ describe('M11 stored data that cannot be read means locked', () => {
     expect(x.snap().storage?.code).toBe('STORAGE_UNREADABLE');
   });
 
+  test('M2 the record can be read again and says that the payment was given up meanwhile: the screen follows it and stays there', async () => {
+    const w = world();
+    w.seed([{}]);
+    w.session.start();
+    await settled();
+    w.pay('unclear');
+    w.storeGet = () => '{"v":1,"attempts":[';
+    w.browser.tabs.forEach((l) => l(w.key));
+    await settled();
+    expect(w.snap()).toMatchObject({ pay: { at: 'unclear' }, storage: { code: 'STORAGE_UNREADABLE' } });
+    // Another tab gave it up, and this one could not read that.
+    w.seed([{ ended: { at: w.clock.now(), why: 'gave-up' } }]);
+    w.storeGet = null;
+    await w.clock.advance(3000);
+    expect(w.snap()).toMatchObject({ pay: { at: 'idle' }, storage: null });
+    await w.clock.advance(MINUTE);
+    w.pay('idle');
+  });
+
   test('M11 a record that turns unreadable during the press stops it and stays as it is', async () => {
     const w = world();
     await w.ready();

@@ -4,7 +4,8 @@ import { copyText } from '../ground/copy.ts';
 import { DEPLOYMENT } from '../ground/deployment.ts';
 import { usdt } from '../ground/format.ts';
 import type { PageProps } from '../ground/page.ts';
-import { Action, Address, Button, Code, Copy, Face, Field, Fields, InPlace, Mark, NothingPublic, Notice, Plain, Row, Sheet, Strokes } from '../kit/index.ts';
+import { Action, Address, Button, Copy, Face, Field, Fields, InPlace, Mark, NothingPublic, Notice, Plain, Row, Sheet, Strokes } from '../kit/index.ts';
+import { Code } from '../kit/code.tsx';
 import { pathOf } from '../pages.ts';
 import { PaymentPath } from '../path/index.ts';
 import { PageFrame, Standing } from '../shared/index.ts';
@@ -23,7 +24,7 @@ interface NewActions {
 
 const NEXT: ReadonlyArray<[what: string, more: string]> = [
   ['You send the link', 'Whoever has it can read the request.'],
-  ['The payer approves one payment', 'In Noir Wallet, from shielded ZEC.'],
+  ['The payer approves one payment', 'In their Zcash wallet, from shielded ZEC.'],
   ['The USDT arrives', 'At the address of this request. From there it can only go to you.'],
   ['You settle it, for a little BNB', 'One press moves it to your wallet. Anybody else can press it for you and pay the network fee.'],
 ];

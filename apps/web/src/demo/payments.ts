@@ -23,6 +23,18 @@ interface Stored {
   attempts: Array<{ depositAddress: string; askedAt: number; openUntil: number; ended: object | null; ids: Array<{ zcash: string | null }>; txid: string | null }>;
 }
 
+const SAID = `${keyPrefix(true)}other.`;
+
+/** When the payer said last that another wallet has sent. Null: never, or it was taken back. */
+export function saidIn({ ports: { store } }: WorldValue): number | null {
+  try {
+    const times = store.keys().filter((key) => key.startsWith(SAID)).map((key) => (JSON.parse(store.get(key) ?? '') as { at: number | null }).at ?? 0);
+    return Math.max(0, ...times) || null;
+  } catch {
+    return null;
+  }
+}
+
 const PAYMENTS = `${keyPrefix(true)}pay.`;
 
 /** The newest first. A record that cannot be read is left to the page that shows it. */

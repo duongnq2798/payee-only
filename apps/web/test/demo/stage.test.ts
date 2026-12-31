@@ -1,4 +1,4 @@
-import { createPaySession, type PaySnapshot } from '@payeeonly/session';
+import { createPaySession, createReceiptFinder, createReceiptSession, type PaySnapshot } from '@payeeonly/session';
 import { afterEach, describe, expect, test } from 'vitest';
 import { payer, staged } from '../../src/demo/stages.ts';
 import type { TroubleId } from '../../src/demo/troubles.ts';
@@ -226,4 +226,49 @@ test('the examples: a list that ends with a new load, and a receipt that is open
   await receipt.stage.example();
   expect(receipt.went).toEqual([new URL(receipt.now().receipt ?? '').hash]);
   expect(receipt.now()).toMatchObject({ making: false, failed: false, requests: 1 });
+});
+
+// ---- From another wallet ----
+
+test('a visitor walks the whole way: the other wallet sends, the money arrives, and the receipt is found', async () => {
+  const p = await payer(world(), []);
+  ends.push(p.end);
+  await soon(() => p.pays().wallet.at === 'found');
+  p.session.openOther();
+  expect(p.pays().other.at).toBe('open');
+  expect(await p.world.control?.payElsewhere()).toBe(true);
+  // Before the word of the payer nothing hurries: the money would arrive while the steps are being read.
+  await new Promise((done) => setTimeout(done, 100));
+  expect(p.now().time).toBe('off');
+  await p.session.saidOther();
+  expect(p.pays().other.at).toBe('said');
+  await soon(() => p.now().time === 'running');
+  await soon(() => p.pays().chain.at === 'blocked');
+  expect(p.at.control.calls().index ?? 0).toBe(0);
+  await soon(() => p.now().time === 'off');
+  const finder = createReceiptFinder({ request: p.facts, deployment: p.at.deployment, arrived: true, ports: { ...p.at.ports, hints: p.at.ports.hints! } });
+  finder.start();
+  void finder.look();
+  await soon(() => finder.getSnapshot().find.at === 'found');
+  const { find } = finder.getSnapshot();
+  finder.stop();
+  const receipt = createReceiptSession({ link: find.at === 'found' ? find.receiptLink : '', deployment: p.at.deployment, ports: p.at.ports });
+  receipt.start();
+  await soon(() => receipt.getSnapshot().check.at === 'done');
+  receipt.stop();
+  expect(receipt.getSnapshot().link).toMatchObject({ at: 'ok', invoiceId: p.facts.invoiceId });
+});
+
+test('taken back, time stops at once, and the next payment from there clears an old stop', async () => {
+  const p = await payer(world(), []);
+  ends.push(p.end);
+  await soon(() => p.pays().wallet.at === 'found');
+  p.stage.holdTime(true);
+  p.session.openOther();
+  await p.world.control?.payElsewhere();
+  await p.session.saidOther();
+  await soon(() => p.now().time === 'running');
+  await p.session.takeBackOther();
+  expect(p.pays().other.at).toBe('closed');
+  await soon(() => p.now().time === 'off');
 });

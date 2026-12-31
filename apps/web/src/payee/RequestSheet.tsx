@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { Action, Address, Band, Button, Copy, Facts, Holding, Mark, Notice, Row, Sheet, Terms } from '../kit/index.ts';
+import { FindReceipt } from '../shared/FindReceipt.tsx';
 import { Settle, settlesHere, type Settling } from '../shared/index.ts';
+import type { Finding } from '../shared/useFinding.ts';
 import { CheckAgain } from './CheckAgain.tsx';
-import { FindReceipt } from './FindReceipt.tsx';
 import { LinkText } from './LinkText.tsx';
 import { sheetOf, type Entry, type SheetView } from './requests.ts';
-import type { Finding } from './useFinding.ts';
 
 const READ = 'Being read';
 

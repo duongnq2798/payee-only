@@ -1,6 +1,6 @@
 // What everyone can see of a payment by now (docs/WEB.md section 3). Which facts are public follows from what happened,
 // never from what this page has read: a fact that is public and was not read here is `yes` with a value of null.
-import { isMainnetTransparentAddress, type StatusResponse } from '@zecpay/core';
+import { isMainnetTransparentAddress, looksLikeShieldedAddress, type StatusResponse } from '@zecpay/core';
 import { arrivalOf, recordOf, type Checked } from './receipt/words.js';
 import { hasSaid, zatoshiFromString } from './rules.js';
 import type { PaySnapshot, PublicFact, PublicFacts } from './types.js';
@@ -10,10 +10,21 @@ const MAYBE = { at: 'maybe' } as const;
 type OnBnbChain = Pick<PublicFacts, 'arrived' | 'settled'>;
 type OnZcash = Pick<PublicFacts, 'sent' | 'refund'>;
 
-/** The refund address that the public record of the route names; null when there is none that can be shown. */
+const refundToOf = (record: StatusResponse | null): unknown => record?.quoteResponse?.quoteRequest?.refundTo;
+
+/** The transparent refund address that the public record of the route names; null when there is none. No other one can sign (docs/SPEC.md section 7.1). */
 export function refundAddressOf(record: StatusResponse | null): string | null {
-  const to: unknown = record?.quoteResponse?.quoteRequest?.refundTo;
+  const to = refundToOf(record);
   return typeof to === 'string' && isMainnetTransparentAddress(to) ? to : null;
+}
+
+/** A Sapling address has 78 characters, and a unified one with the receivers of today at most 213. There is room for receivers to come. */
+const SHIELDED_LENGTH = { min: 78, max: 512 };
+/** The same for the screen. Another wallet can choose a shielded address: the record names it to everyone all the same. */
+function namedRefund(record: StatusResponse | null): { address: string | null; shielded?: true } {
+  const to = refundToOf(record);
+  const isShielded = looksLikeShieldedAddress(to) && to.length >= SHIELDED_LENGTH.min && to.length <= SHIELDED_LENGTH.max;
+  return isShielded ? { address: to, shielded: true } : { address: refundAddressOf(record) };
 }
 
 /** The money at the address of the request, and the payee, whom the contract names with the first settle. `unread`: what holds without the state. */
@@ -76,7 +87,7 @@ export function publicFactsOfReceipt({ terms, depositAddress, result, answers }:
   const other = answers.zcash.size === 0 && record === null ? MAYBE : NO;
   return {
     sent: wasSent ? { at: 'yes', zat: tx?.zat ?? null, time: tx?.time ?? null } : other,
-    refund: wasSent ? { at: 'yes', address: refundAddressOf(record) } : other,
+    refund: wasSent ? { at: 'yes', ...namedRefund(record) } : other,
     arrived: came ? { at: 'yes', amount: came.amount, time: came.reachedAt === null ? null : came.reachedAt * 1000 } : bnb.arrived,
     settled: bnb.settled,
   };

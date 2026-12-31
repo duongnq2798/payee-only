@@ -217,7 +217,7 @@ function elsewhere(w: Arena, t: Tab, r: Random): string {
     if (r.chance(0.7)) void s.saidOther();
     return `another wallet ${t.id}`;
   }
-  if (n < 5) return s.closeOther(), `no other wallet ${t.id}`;
+  if (n < 5) return s.closeOther(r.chance(0.5)), `no other wallet ${t.id}`;
   if (n < 6) return void s.watchOther(), `watch ${t.id}`;
   t.takesBack++;
   void s.takeBackOther().then(() => t.takesBack--);

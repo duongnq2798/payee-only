@@ -16,10 +16,11 @@ export interface Finding {
   find: FindView;
 }
 
-const NOT_LOADED: FindView = { at: 'none', note: { code: 'FIND_UNREAD', text: 'The search could not be loaded. Look at your connection, then try again.' } };
+/** Nobody was asked, so it has a code of its own. */
+export const NOT_LOADED: FindView = { at: 'none', note: { code: 'FIND_NOT_LOADED', text: 'The search could not be loaded. Look at your connection, then try again.' } };
 
-/** `open`: the request whose sheet is on the screen. */
-export function useFinding(world: WorldValue | null, load: LoadFinder, open: Hex | null): { finding: Finding | null; look: (request: RequestFacts) => void } {
+/** `open`: the request whose sheet is on the screen. `arrived`: the page has seen money at its address. */
+export function useFinding(world: WorldValue | null, load: LoadFinder, open: Hex | null, arrived = false): { finding: Finding | null; look: (request: RequestFacts) => void } {
   /** `made` counts the presses: each search is a new one. */
   const [wanted, setWanted] = useState<{ id: Hex; made: number; create: (() => ReceiptFinder) | null; failed: boolean } | null>(null);
   const held = useSession<FindSnapshot, ReceiptFinder>(wanted?.create ?? null, `${wanted?.made}`);
@@ -33,7 +34,7 @@ export function useFinding(world: WorldValue | null, load: LoadFinder, open: Hex
     /** Whoever has pressed for another request meanwhile wants that one. */
     const next = (then: Partial<NonNullable<typeof wanted>>): void => setWanted((now) => (now?.made === made ? { ...mine, ...then } : now));
     load().then(
-      ({ createReceiptFinder, finderPorts }) => next({ create: () => createReceiptFinder({ request, deployment, ports: { ...ports, ...finderPorts?.() } }) }),
+      ({ createReceiptFinder, finderPorts }) => next({ create: () => createReceiptFinder({ request, deployment, arrived, ports: { ...ports, ...finderPorts?.() } }) }),
       () => next({ failed: true }),
     );
   }

@@ -1,6 +1,6 @@
 // Builds the site into apps/web/dist: the bundles, one document per page, the headers for the host. Ends with the
 // rules of check-dist.ts and fails when one is broken. `--out <folder>`: into another folder, for whoever works next to others.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, type InlineConfig, type Plugin, type Rolldown } from 'vite';
@@ -10,6 +10,7 @@ import { budgetOf, check } from './check-dist.ts';
 import { documentOf, firstFonts } from './document.ts';
 import { NOTICES, noticesOf, packageOf, packagesOfStyles } from './notices.ts';
 import { headersFile, policyOf } from './policy.ts';
+import { REACT_FILES } from './react-files.ts';
 import { DIST } from './serve.ts';
 
 const APP = fileURLToPath(new URL('..', import.meta.url));
@@ -35,6 +36,33 @@ const withoutCurve: Plugin = {
   load: (id) => (id === `\0${CURVE}` ? "export const secp256k1 = null; throw new Error('This page has no code for signatures.');" : null),
 };
 
+/**
+ * A module that two chunks need stands whole in the first of them. On /pay that would put 12 kB of the search for a receipt into
+ * the first load, for a press that most payers never make. So the search gets our two packages once more, for itself, and with them
+ * the hash of a Zcash transaction, which nothing else here needs: no answer of it is compared by identity on the page. `withoutCurve` and this one are the only two that change what is bundled.
+ */
+const APART = '?apart';
+const OWN_COPY = /[\\/]packages[\\/](core|session)[\\/]dist[\\/].*\.js$|[\\/]@noble[\\/]hashes[\\/](_?blake2?|utils)\.js$/;
+const finderApart: Plugin = {
+  name: 'finder-apart',
+  enforce: 'pre',
+  async resolveId(id, importer) {
+    if (!importer || !(importer.endsWith(APART) || /[\\/]shared[\\/]finder\.real\.ts$/.test(importer))) return null;
+    const found = await this.resolve(id, importer.replace(APART, ''), { skipSelf: true });
+    // Without this mark of the packages the copy would hold all of their texts.
+    return found && OWN_COPY.test(found.id) ? { id: found.id + APART, moduleSideEffects: found.moduleSideEffects ?? null } : found;
+  },
+  load: (id) => (id.endsWith(APART) ? readFileSync(id.slice(0, -APART.length), 'utf8') : null),
+};
+/** What the build of a page changes in what is bundled. */
+const pluginsOf = (name: PageName | undefined): Plugin[] => (name === 'index' ? [withoutCurve] : name === 'pay' ? [finderApart] : []);
+
+/**
+ * /pay loads four parts later. What the first load has in common with them would stand in three more files, which are 3 kB
+ * larger than one. So all that it needs from the start stays together.
+ */
+const splitOf = (name: PageName | undefined) => (name === 'pay' ? { output: { codeSplitting: { groups: [...REACT_FILES, { name: 'first', tags: ['$initial' as const] }] } } } : {});
+
 interface Files {
   script: string;
   modules: string[];
@@ -47,7 +75,8 @@ const taken = new Set<string>(packagesOfStyles());
 /** Writes the bundles of these pages. The answer: what the document of each page has to ask for. */
 async function bundle(pages: readonly PageInfo[]): Promise<Map<PageName, Files>> {
   const input = Object.fromEntries(pages.map(({ name }) => [entryOf(name), `src/entries/${entryOf(name)}.tsx`]));
-  const chunks = new Map((await run({ plugins: pages.every((page) => page.name === 'index') ? [withoutCurve] : [], build: { outDir: SITE, emptyOutDir: false, rolldownOptions: { input } } })).map((c) => [`/${c.fileName}`, c]));
+  const alone = pages.length === 1 ? pages[0]?.name : undefined;
+  const chunks = new Map((await run({ plugins: pluginsOf(alone), build: { outDir: SITE, emptyOutDir: false, rolldownOptions: { input, ...splitOf(alone) } } })).map((c) => [`/${c.fileName}`, c]));
   for (const id of [...chunks.values()].flatMap((c) => c.moduleIds)) {
     const its = packageOf(id);
     if (its) taken.add(its);

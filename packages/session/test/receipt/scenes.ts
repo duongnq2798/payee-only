@@ -13,6 +13,8 @@ import { DEPLOYMENT, ORIGIN, OTHER_PAYEE, fakeChain, fakePage, hashOf, synthetic
 
 export const DEPOSIT = syntheticAddress('scenes: deposit');
 export const REFUND = syntheticAddress('scenes: refund');
+/** In the form of a unified address with one receiver, as some wallets choose for each payment. Nobody holds a key for it. */
+export const SHIELDED_REFUND = `u1${'synthetic'.repeat(11)}synth`;
 export const TXID = 'c1'.repeat(32);
 /** 0.0692 ZEC for 48.50 USDT. */
 export const QUOTED = 6_920_000n;
@@ -54,7 +56,7 @@ export interface Staged {
   done: Extract<ReceiptSnapshot['check'], { at: 'done' }>;
 }
 
-export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<Staged> {
+export async function play(s: Scene, o: { simulated?: boolean; /** What the record names as refund address. */ refundTo?: unknown } = {}): Promise<Staged> {
   const chain = fakeChain();
   const clock = testClock(Date.UTC(2027, 0, 5, 10));
   // The chain of the tests has a block each second from 09:00 on. The terms are due at 12:00, or before the money came.
@@ -128,7 +130,7 @@ export async function play(s: Scene, o: { simulated?: boolean } = {}): Promise<S
         destinationAsset: s.route === 'other-asset' ? 'nep141:bnb.omdep.near' : ASSET_ID_USDT_BNB,
         amount: s.route === 'other-amount' || s.route === 'other-both' ? usdt('2.5').toString() : t.amount.toString(),
         recipient: s.route === 'other-address' || s.route === 'other-both' || s.route === 'unlisted-other-address' ? OTHER_PAYEE : address,
-        refundTo: REFUND,
+        refundTo: 'refundTo' in o ? o.refundTo : REFUND,
       },
     },
   };

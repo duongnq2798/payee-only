@@ -88,3 +88,21 @@ export async function checkQuoteSignature(answer: unknown, keys: readonly string
     return 'unsupported';
   }
 }
+
+/** What a wallet can have asked with as `quoteWaitingTimeMs`: 3000 by Zodl and Vizor, 1000 seen from others, then the other whole seconds up to ten. */
+const WAITING_TIMES = [3000, 1000, 2000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
+
+/**
+ * The same for the answer inside a status record (`quoteResponse`). The route signs the `quoteWaitingTimeMs` of a request and
+ * leaves it out of its record (seen in every record of a wallet that sends one, on 2026-12-31), so the signature of an honest
+ * record does not fit. When that field is absent, its usual values are put in its place. That accepts nothing that the route
+ * did not sign: a value is right only when the signature fits, and it covers all the other signed fields as before.
+ */
+export async function checkRecordSignature(answer: unknown, keys: readonly string[] = ROUTE_QUOTE_KEYS): Promise<QuoteSignature> {
+  const asItIs = await checkQuoteSignature(answer, keys);
+  if (asItIs !== 'invalid' || !isRecord(answer) || !isRecord(answer.quoteRequest) || Object.hasOwn(answer.quoteRequest, 'quoteWaitingTimeMs')) return asItIs;
+  for (const quoteWaitingTimeMs of WAITING_TIMES) {
+    if ((await checkQuoteSignature({ ...answer, quoteRequest: { ...answer.quoteRequest, quoteWaitingTimeMs } }, keys)) === 'valid') return 'valid';
+  }
+  return 'invalid';
+}

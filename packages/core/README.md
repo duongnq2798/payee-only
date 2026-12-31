@@ -339,7 +339,8 @@ const { verdict, notFinal, trust } = await verifyReceipt(receipt, {
   is named in the check by list, position and kind, never by the value, and the verdict is `NOT_VERIFIABLE` in EVERY
   route state: never `IN_PROGRESS`, `REFUNDED`, `PARTIALLY_PAID` or a paid verdict. Nothing is read from BNB Chain for
   a record that was only partly read.
-  - The signature of the route on the quote in the record is checked with `checkQuoteSignature`. `invalid` makes `route` fail
+  - The signature of the route on the quote in the record is checked with `checkRecordSignature`: as `checkQuoteSignature`, and
+    when the record has no `quoteWaitingTimeMs`, with the usual values of that field, which the route signs and leaves out. `invalid` makes `route` fail
     and the verdict `NOT_VERIFIABLE`; so does a new key of the route that this version does not know. Every other result is
     stated in the text of `route` and changes no verdict.
   - While the `route` check passes, its text says nothing about destination entries (`status SUCCESS`). "A destination
@@ -697,7 +698,7 @@ No verdict code was added, removed or renamed. New flag: `SINGLE_BNB_NODE`. New 
 | `DestinationTx`: `not-found`, `reverted`, `success` | plus `not-final`, only when `finalBlock` is given |
 | `QuoteProblem['code']` | plus `'TIMESTAMP'` |
 | `ZcashTxInfo` | plus optional `blockHash` |
-| (none) | `checkQuoteSignature`, `quoteMessage`, `ROUTE_QUOTE_KEYS`, `compareRouteRecord`, `BNB_NODES`, `bnbTransport`, `payerZcashSources`, `askAddressSources` |
+| (none) | `checkQuoteSignature`, `checkRecordSignature`, `quoteMessage`, `ROUTE_QUOTE_KEYS`, `compareRouteRecord`, `BNB_NODES`, `bnbTransport`, `payerZcashSources`, `askAddressSources` |
 
 What to change in a caller:
 

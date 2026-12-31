@@ -6,7 +6,7 @@ import { invoiceFactoryAbi, readDestinationTx, readSettlementHistory, readSettle
 import { openBnb, type BnbNode } from './bnb-nodes.js';
 import { ASSET_ID_ZEC, MAX_DESTINATION_TRANSACTIONS, MAX_ZATOSHI, NATIVE_TOKEN, ROUTE_BASE_URL, ZCASH_AFTER_BNB_MAX_SECONDS, routeAssetIdOf } from './constants.js';
 import { invoiceAddress as deriveInvoiceAddress, invoiceId as deriveInvoiceId } from './invoice.js';
-import { checkQuoteSignature, type QuoteSignature } from './quote-signature.js';
+import { checkRecordSignature, type QuoteSignature } from './quote-signature.js';
 import { RouteError, parseStatusResponse, readRouteHashes, type StatusResponse } from './route.js';
 import { refHash, validateTerms, type Terms } from './terms.js';
 import { errorText, remoteText, shownEntries } from './errors.js';
@@ -407,8 +407,8 @@ async function verifyWithSources(c: Ctx, s: VerifySources): Promise<VerifyResult
       if (qr.amount !== terms.amount.toString()) problems.push(`amount ${remoteText(qr.amount)} differs from the terms`);
       if (typeof q.amountIn === 'string' && /^[0-9]{1,16}$/.test(q.amountIn) && BigInt(q.amountIn) > 0n && BigInt(q.amountIn) <= MAX_ZATOSHI) quotedZat = BigInt(q.amountIn);
       else problems.push(`quoted amountIn ${remoteText(q.amountIn)} is not a positive integer`);
-      signature = await checkQuoteSignature(route.quoteResponse, s.routeKeys);
-      if (signature === 'invalid') problems.push('the signature on the quote in the record is not one of the route: the quote was changed after it was signed, somebody else signed it, or the route has a new key that this version does not know');
+      signature = await checkRecordSignature(route.quoteResponse, s.routeKeys);
+      if (signature === 'invalid') problems.push('the signature on the quote in the record is not one of the route: the quote was changed after it was signed, somebody else signed it, or the route has a new key that this version does not know, or left out of the record what it had signed');
       // SUCCESS and REFUNDED are statements about a transaction: the record must list the one of this receipt.
       const listedIds = new Set(originRead.hashes.map((h) => h.toLowerCase().replace(/^0x/, '')));
       if (st === 'SUCCESS' && originListed && listedIds.size > 1) unclearOrigin = ROUTE_LISTS_SEVERAL_ZCASH_TX;

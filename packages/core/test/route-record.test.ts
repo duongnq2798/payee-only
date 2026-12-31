@@ -46,6 +46,22 @@ describe('the signature on the quote inside the record', () => {
     // A key that the route has changed looks the same from here, so the text names it as a possible reason.
     expect(r.verdict.reason).toMatch(/or the route has a new key that this version does not know/);
   });
+  it('a record without the waiting time that its wallet had asked for: the receipt passes, and a changed amount does not', async () => {
+    // The route signs quoteWaitingTimeMs and leaves it out of the record (Zodl and Vizor send 3000).
+    const left = (change: (a: any) => void = () => {}) => {
+      const rec = signed() as any;
+      const a = rec.quoteResponse;
+      const text: Record<string, unknown> = { ...a.quoteRequest, ...a.quote, timestamp: a.timestamp, quoteWaitingTimeMs: 3000 };
+      const hash = base58.encode(new Uint8Array(createHash('sha256').update(JSON.stringify(text, Object.keys(text).sort())).digest()));
+      a.signature = `ed25519:${base58.encode(new Uint8Array(sign(null, Buffer.from(hash), privateKey)))}`;
+      change(a);
+      return rec as StatusResponse;
+    };
+    const r = await check(left());
+    expect(r.verdict.code, line(r)).toBe('PAID_ON_TIME_SHIELDED');
+    expect(actual(r, 'route')).toMatch(/carries a valid signature of the route$/);
+    expect((await check(left((a) => { a.quote.amountInUsd = '2'; }))).verdict.code).toBe('NOT_VERIFIABLE');
+  });
   it('the key of the route is the default: a quote signed with another key is refused', async () => {
     expect((await run(sources({ route: signed() }))).verdict.code).toBe('NOT_VERIFIABLE');
   });

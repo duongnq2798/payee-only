@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { base58 } from '@scure/base';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ROUTE_QUOTE_KEYS, checkQuoteSignature, compareRouteRecord, QuoteValidationError, RouteError, validateQuoteResponse, type QuoteRequest } from '../src/index.js';
+import { ROUTE_QUOTE_KEYS, checkQuoteSignature, checkRecordSignature, compareRouteRecord, QuoteValidationError, RouteError, validateQuoteResponse, type QuoteRequest } from '../src/index.js';
 import { DEPOSIT, PIN, SYN_AMOUNT_IN, SYN_NOW, SYN_TERMS, syntheticAddress } from './helpers.js';
 
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/route-quote-synthetic.json', import.meta.url)), 'utf8')) as { request: QuoteRequest; response: any };
@@ -248,5 +248,51 @@ describe('payer-F5: compareRouteRecord', () => {
     for (const q of [undefined, null, 'x', {}, { quoteRequest: {} }, { quote: {} }, { quote: [], quoteRequest: {} }]) {
       expect(compareRouteRecord({ status: 'PROCESSING', swapDetails: {}, quoteResponse: q as never }, attempt), JSON.stringify(q)).toBe('silent');
     }
+  });
+});
+
+describe('checkRecordSignature: a record without the waiting time that the route has signed', () => {
+  const withTime = (ms: number): string => REAL_TEXT.replace('"recipient":', `"quoteWaitingTimeMs":${ms},"recipient":`);
+  const record = (ms: number, change: (r: any) => void = () => {}): any => {
+    const r = { ...structuredClone(fixture.response), signature: signText(withTime(ms)) };
+    delete r.quoteRequest.quoteWaitingTimeMs; // the fixture has a 0 there, a real record nothing
+    change(r);
+    return r;
+  };
+  const inRecord = (r: unknown) => checkRecordSignature(r, KEYS);
+
+  it('is valid for the times that wallets send, and an answer to a request of our own is not read that way', async () => {
+    for (const ms of [3000, 1000, 10000]) {
+      expect(await inRecord(record(ms)), String(ms)).toBe('valid');
+      expect(await check(record(ms)), String(ms)).toBe('invalid');
+    }
+    expect(await inRecord(real())).toBe('valid');
+  });
+
+  it('a change of any other signed field stays invalid', async () => {
+    const changes: Array<(r: any) => void> = [
+      (r) => { r.quote.depositAddress = syntheticAddress('synthetic: the address of somebody else'); },
+      (r) => { r.quoteRequest.recipient = '0x000000000000000000000000000000000000dEaD'; },
+      (r) => { r.quoteRequest.refundTo = syntheticAddress('synthetic: another refund address'); },
+      (r) => { r.quoteRequest.amount = '1'; },
+      (r) => { r.quote.amountOut = '1'; },
+      (r) => { r.quote.amountIn = '1'; },
+      (r) => { r.timestamp = '2026-12-01T12:00:01.000Z'; },
+    ];
+    for (const c of changes) expect(await inRecord(record(3000, c)), c.toString()).toBe('invalid');
+  });
+
+  it('a time that the record names is taken at its word, and one that nobody sends stays unknown', async () => {
+    expect(await inRecord(record(3000, (r) => { r.quoteRequest.quoteWaitingTimeMs = 3000; }))).toBe('valid');
+    expect(await inRecord(record(3000, (r) => { r.quoteRequest.quoteWaitingTimeMs = 2000; }))).toBe('invalid');
+    expect(await inRecord(record(3000, (r) => { r.quoteRequest.quoteWaitingTimeMs = 0; }))).toBe('invalid');
+    expect(await inRecord(record(3210))).toBe('invalid');
+  });
+
+  it('without a signature, or with one of somebody else, nothing is put in its place', async () => {
+    expect(await inRecord(record(3000, (r) => { delete r.signature; }))).toBe('missing');
+    expect(await inRecord(record(3000, (r) => { r.signature = 'simulated'; }))).toBe('malformed');
+    expect(await inRecord({ ...record(3000), signature: signText(withTime(3000), newKey().key) })).toBe('invalid');
+    expect(await inRecord(null)).toBe('malformed');
   });
 });

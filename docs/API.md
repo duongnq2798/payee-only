@@ -107,6 +107,7 @@ Anyone may send it, and the money can only go to the payee.
 | `toContractTerms(terms)`, `invoiceFactoryAbi` | What a call of the contract needs |
 | `RouteClient`, `buildQuoteRequest`, `validateQuoteResponse` | The client of the route. Never show a quote to a wallet that has not been validated |
 | `checkQuoteSignature(answer, keys?)` | Whether the route signed this answer: `valid`, `invalid`, `missing`, `malformed`, or `unsupported` on a platform without Ed25519. `keys` are `ROUTE_QUOTE_KEYS` when left out. It says that nobody changed the answer on its way, not that the answer fits: ask it and `validateQuoteResponse`, and send nothing unless both agree |
+| `checkRecordSignature(answer, keys?)` | The same for the `quoteResponse` of a status record. A record leaves out the `quoteWaitingTimeMs` that the route has signed; when it is absent, its usual values are tried, and `valid` still means that every other signed field is as the route signed it |
 | `quoteMessage(answer)` | The bytes that the route signs for an answer, for a test route with a key of its own |
 | `compareRouteRecord(record, { depositAddress, recipient, amount, refundTo? })` | Whether a record of the route is about this payment: `fits`, `differs` or `silent` |
 | `assessRefundAddress(address, opts?)` | Whether a transparent Zcash address has a public history |

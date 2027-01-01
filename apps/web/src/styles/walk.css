@@ -1,0 +1,159 @@
+/* One request, three people (src/landing/Example.tsx): who it is about at the left, the one sheet that all three hold at the
+   right. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .walk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-6);
+
+    @media (width >= 60rem) {
+      grid-template-columns: minmax(0, 1fr) clamp(28rem, 45vw, 40rem);
+      gap: var(--spacing-16);
+    }
+  }
+  /* Narrow: what stands in it goes around the sheet, and the last of it under that. */
+  .walk-text {
+    display: contents;
+
+    @media (width >= 60rem) {
+      display: grid;
+      grid-template: auto auto auto 1fr / minmax(0, 1fr);
+    }
+  }
+  .walk-lead {
+    max-inline-size: var(--container-text);
+    color: var(--color-ink-2);
+    font-size: var(--text-lead);
+    line-height: var(--text-lead--line-height);
+
+    @media (width < 60rem) {
+      margin-block-start: calc(-1 * var(--spacing-2));
+    }
+    @media (width >= 60rem) {
+      margin-block: var(--spacing-4) var(--spacing-8);
+    }
+  }
+  /* On the lower edge of the sheet. */
+  .walk-refused {
+    align-self: end;
+    border-block-start: 1px solid var(--color-ink);
+    padding-block-start: var(--spacing-4);
+
+    > p {
+      max-inline-size: var(--container-text);
+      margin-block-start: var(--spacing-2);
+      color: var(--color-ink-2);
+    }
+    @media (width < 60rem) {
+      order: 1;
+    }
+  }
+
+  /* Beside the sheet the three are a list at every width: they ask the page for its width, and not their place. */
+  @media (width >= 60rem) {
+    .walk {
+      container-type: inline-size;
+    }
+    .walk .tabs-place {
+      container-type: normal;
+    }
+  }
+
+  .walk-sheet {
+    min-inline-size: 0;
+
+    @media (width < 24rem) {
+      .sheet-head {
+        min-block-size: 4.5rem;
+      }
+    }
+  }
+  /* The three views lie in one place, and one of them is there. */
+  .walk-view {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+    transition: opacity var(--time-in) var(--ease-move) var(--time-out), visibility var(--time-in) var(--ease-move) var(--time-out);
+
+    &[inert] {
+      visibility: hidden;
+      opacity: 0;
+      transition-delay: 0s;
+      transition-duration: var(--time-out);
+    }
+  }
+  /* The sheet is as high as its highest view: what this one leaves stands between its parts, not over the button. */
+  .walk-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  /* An address is a block. Its placeholder has to be one too, or its bars stand some pixels lower than the characters. */
+  .walk-address {
+    display: grid;
+    align-content: start;
+    min-block-size: 3.25rem;
+
+    .holding > :first-child {
+      display: grid;
+    }
+  }
+  /* The words of a result differ in length, and the text beside them must not wrap in another way. */
+  .walk-checks {
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    text-wrap: pretty;
+
+    .step-at {
+      justify-content: end;
+      min-inline-size: 3.5rem;
+      line-height: 1.25rem;
+      text-align: end;
+    }
+    li {
+      padding-block: var(--spacing-1);
+
+      @container (width >= 29rem) {
+        padding-block: 0.5rem;
+      }
+    }
+  }
+  /* They share the room that the highest view needs. */
+  .walk-view > .row:last-child:has(> .walk-checks) {
+    display: grid;
+    flex: 1;
+
+    .steps {
+      display: grid;
+      block-size: 100%;
+    }
+  }
+
+  /* The two ways on stand where the button was, and take no more room than it. */
+  .walk-on {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-2);
+    margin-inline: calc(-1 * var(--reach));
+
+    > .button {
+      min-block-size: 3.25rem;
+      padding-inline: var(--spacing-1);
+    }
+    @media (width < 30rem) {
+      font-size: var(--text-small);
+    }
+    @media (width < 24rem) {
+      grid-template-columns: auto auto;
+      font-size: var(--text-mark);
+    }
+  }
+  .walk-sheet .action-note > .link {
+    margin-inline-start: var(--spacing-4);
+    color: var(--color-ink);
+  }
+}

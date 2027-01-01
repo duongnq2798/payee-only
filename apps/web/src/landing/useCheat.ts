@@ -6,7 +6,7 @@ import { TYPED, sameTerms, type Typed } from './run.ts';
 import { useLook } from './useLook.ts';
 
 export interface CheatActions {
-  /** Somebody goes to the instrument: what it needs begins to load. */
+  /** Somebody goes to its terms: what it needs begins to load. */
   touch(): void;
   type(amount: string): void;
   amount(by: 1 | -1): void;

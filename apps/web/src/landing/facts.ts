@@ -27,16 +27,6 @@ export const REFUSED_PERCENT = 10;
 /** docs/TERMS.md section 4. Measured on the payments below, from the Zcash block to the USDT; and how long a payer should allow. */
 export const MINUTES = { from: 'one', to: 'three', allow: 15 } as const;
 
-/** packages/verify-cli/README.md: how the command is built and called, and what it answers with. */
-export const BUILD = ['pnpm install', 'pnpm --filter @zecpay/core build && pnpm --filter @payeeonly/verify build'] as const;
-export const VERIFY = 'node packages/verify-cli/dist/main.js "<receipt link>"';
-export const EXIT_CODES: ReadonlyArray<[code: number, meaning: string]> = [
-  [0, 'Paid on time from shielded funds'],
-  [1, 'Another final verdict, for example late, in part or refunded'],
-  [2, 'Not final yet, or a service did not answer'],
-  [3, 'A check contradicts the receipt'],
-];
-
 /** examples/README.md, "A contract", character for character. */
 export const SOLIDITY = `function isPaid(uint64 expiry, bytes32 refHash) public view returns (bool) {
     bytes32 id = factory.invoiceId(Terms(token, seller, PRICE, expiry, refHash));
@@ -59,6 +49,8 @@ export interface MainnetPayment {
 }
 /** evidence/sale: the sale in which the contract of examples/locked-sale gave an NFT to its buyer on BNB Chain mainnet. */
 export const HANDED_OVER = '0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67';
+/** By itself, because the example leads to it and the browser then needs no other payment. */
+export const NEWEST_RECEIPT = 'v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90';
 /** Real payments, newest first. All of them are between wallets of our own, and the page says so. */
 export const PAYMENTS: readonly MainnetPayment[] = [
   {
@@ -67,7 +59,7 @@ export const PAYMENTS: readonly MainnetPayment[] = [
     zcashTxid: '31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90',
     settledIn: '0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46',
     seconds: 125,
-    receipt: 'v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90',
+    receipt: NEWEST_RECEIPT,
   },
   {
     checkedIn: 'sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json',

@@ -1,4 +1,4 @@
-// Every state of the running sheet and of the instrument, for /_states and the tests: what the sessions made themselves over a simulated world, and what a
+// Every state of the running sheet and of the changeable receipt, for /_states and the tests: what the sessions made themselves over a simulated world, and what a
 // visitor did with the sheet. No page loads this file.
 import { checkDraft, whatIf, type PaySnapshot } from '@payeeonly/session';
 import type { Address } from 'viem';
@@ -11,6 +11,9 @@ import { START, draftOf, look } from './look.ts';
 import { shownPay, shownReceipt, shownVerdict } from './shown.ts';
 import { UNCHANGED } from './useCheat.ts';
 import { FIRST_VIEW } from './useRun.ts';
+
+/** The payee's address with its last character changed. */
+export const WRONG_CHARACTER = '0xb0Ea289C81Dd4037Fb63Fd89324d11491297829e';
 
 const example = once(() => paid({ startsAt: START, draft: draftOf(TYPED) }));
 const receipts = once(async () => checked(await example()));
@@ -28,7 +31,7 @@ export const RUNS: ReadonlyArray<{ name: string; make: () => Promise<RunSnapshot
   { name: 'request', make: now() },
   { name: 'request-typed', make: now({ typed: { ...TYPED, reference: 'Logo files, second half', amount: '120' } }) },
   { name: 'request-loading', make: now({ typed: { ...TYPED, amount: '120' }, looked: null }) },
-  { name: 'request-wrong', make: now({ said: true, typed: { ...TYPED, amount: '0', payee: '0xb0Ea289C81Dd4037Fb63Fd89324d11491297829e' } }) },
+  { name: 'request-wrong', make: now({ said: true, typed: { ...TYPED, amount: '0', payee: WRONG_CHARACTER } }) },
   { name: 'request-fixed', make: now({ crossed: 'drawing' }) },
   { name: 'payment-loading', make: now({ view: 'payer', crossed: 'drawn' }) },
   { name: 'payment-ready', make: payment('ready') },

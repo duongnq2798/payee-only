@@ -2,8 +2,10 @@
 //   path      the whole example with the mouse, and what stands on the sheet after each press
 //   keyboard  the same without a mouse, with the focus where it belongs
 //   twice     every press twice, presses in the middle of a movement, and the tabs in every order
-//   wrong     terms that are not right, and the refusal to try
-//   changed   the instrument of the hero: each term changed and put back, by mouse and by keyboard, in a place that never moves
+//   wrong     terms that are not right, and one wrong character
+//   first     headline, sentence, both ways in and the picture are in the first window
+//   cent      one cent more: each term changed and put back, by mouse and by keyboard, all in one window and in a place that never moves
+//   once      the points are counted and the strokes drawn when somebody comes to them, by wheel, by a key and by a jump
 //   motion    with reduced motion the path ends the same, and nothing moves for longer than a moment
 //   alive     the picture of the hero goes on by itself, and stands when it is stopped, not seen, covered, or not wanted
 //   steady    the sheet and its button stand still through the example, and nothing on the page shifts
@@ -28,14 +30,14 @@ const comesTo = (page: Page, head: string): Promise<unknown> =>
   page.waitForFunction((text) => (document.querySelector('.sheet-head') as HTMLElement | null)?.innerText.replace(/\s*\n\s*/g, ', ') === text, head, { timeout: 15_000 });
 /** The words of the button that a person sees: the word of being busy lies over the other one. */
 const buttonOf = (page: Page): Promise<[string, boolean]> => actionOf(page).evaluate((e) => [(e as HTMLElement).innerText.trim(), e.getAttribute('aria-busy') === 'true']);
-/** What stands in the band, of the four facts. */
-const publicOf = (page: Page): Promise<string> => page.locator('.band').first().innerText();
 /** The address under the fields, once the rules of the app have come to the page. */
 async function addressOf(page: Page): Promise<string> {
   await page.waitForFunction(() => !document.querySelector('#example form .holding'));
   return page.evaluate(() => [...document.querySelectorAll('#example form .groups')].at(-1)?.textContent ?? '');
 }
 const field = (page: Page, name: string): Locator => page.locator('#example').getByLabel(name);
+
+const again = (page: Page): Locator => page.locator('#example').getByRole('button', { name: 'Start again' });
 
 const SETTLED = 'Request, Settled';
 const CHECKED = 'Receipt, 6 of 6 pass';
@@ -45,7 +47,6 @@ async function path(page: Page, press: () => Promise<void>): Promise<void> {
   await press();
   await comesTo(page, 'Request, Terms fixed');
   see('after the first press', await buttonOf(page), ['Pay from shielded ZEC', false]);
-  see('nothing is public yet', (await publicOf(page)).startsWith('Everyone will see'), true);
   const began = Date.now();
   await press();
   await comesTo(page, 'Request, At the wallet');
@@ -54,11 +55,12 @@ async function path(page: Page, press: () => Promise<void>): Promise<void> {
   const took = Date.now() - began;
   console.log(`the payment runs for ${(took / 1000).toFixed(1)} seconds`);
   see('it runs for about six seconds', took > 4500 && took < 8000, true);
-  see('all is public', (await publicOf(page)).includes('4 of 4'), true);
   see('after the payment', await buttonOf(page), ['Check the receipt', false]);
   await press();
   await comesTo(page, CHECKED);
-  see('the last button', await buttonOf(page), ['Start again', false]);
+  const on = page.locator('.walk-on > a');
+  see('the ways on', await on.allInnerTexts(), ['Check a real payment', 'Request a payment']);
+  see('the first one is a real receipt', /^\/r#v1\./.test((await on.first().getAttribute('href')) ?? ''), true);
 }
 
 /** Every place that something had in some frame, from now on. */
@@ -66,7 +68,7 @@ async function watch(page: Page): Promise<void> {
   await page.evaluate(() => {
     const seen = new Set<string>();
     const look = (): void => {
-      const places = ['.sheet', '.action > .button', '#example', 'section h2'].map((s) => {
+      const places = ['.sheet', '.action > :first-child', '#example', 'section h2'].map((s) => {
         const e = document.querySelector(s) as HTMLElement | null;
         const box = e?.getBoundingClientRect();
         // The size without the press, which draws the button a little smaller.
@@ -85,15 +87,13 @@ const shiftsOf = (page: Page): Promise<number> => page.evaluate(() => (window as
 const countShifts = (past: boolean): string => `window.shifted = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.shifted += e.value; }).observe({ type: 'layout-shift', buffered: ${past} });`;
 const focused = (page: Page): Promise<string> => page.evaluate(() => (document.activeElement === document.body ? 'nothing' : ((document.activeElement as HTMLElement).innerText ?? '').trim()));
 
-const instrumentOf = (page: Page): Locator => page.getByRole('region', { name: 'A receipt to change' });
+const centOf = (page: Page): Locator => page.getByRole('region', { name: 'One cent more is another address' });
 /** What stands there once the checks have answered for the terms as they are. */
 async function verdictOf(page: Page): Promise<string> {
-  await page.waitForFunction(() => document.querySelector('.instrument-verdict:not([data-busy])'), undefined, { timeout: 15_000 });
-  return page.locator('.instrument-verdict').innerText();
+  await page.waitForFunction(() => document.querySelector('.cent-verdict:not([data-busy])'), undefined, { timeout: 15_000 });
+  return page.locator('.cent-verdict').innerText();
 }
 const PAID = 'Paid on time from shielded funds';
-/** What the picture says to a reader. */
-const pictureOf = (page: Page): Promise<string> => page.locator('.hero .path > .sr-only').innerText();
 
 const PARTS: Parts = {
   ...parts,
@@ -101,17 +101,6 @@ const PARTS: Parts = {
   async path(open) {
     for (const view of [DESKTOP, PHONE]) {
       const { page, problems } = await open('/', view);
-      if (view === DESKTOP) {
-        // On a window of half the height the example is far away. Its picture is made when it comes near, with its labels.
-        await page.setViewportSize({ width: 1440, height: 450 });
-        await page.reload();
-        await page.waitForSelector('.hero .path[data-drawn]');
-        const beside = page.locator('.example .path');
-        see('the picture of the example waits', await beside.getAttribute('data-drawn'), null);
-        await beside.scrollIntoViewIfNeeded();
-        await page.waitForSelector('.example .path[data-drawn] .path-label[data-shown]');
-        await page.setViewportSize({ width: view.width, height: view.height });
-      }
       const first = await addressOf(page);
       await field(page, 'Amount').fill('120');
       see('another amount is another address', (await addressOf(page)) !== first && /^0x[\da-f]{40}$/i.test(await addressOf(page)), true);
@@ -119,7 +108,7 @@ const PARTS: Parts = {
       see('the old amount is the old address', await addressOf(page), first);
       await path(page, () => actionOf(page).click());
       see('the request that was paid is the one of the first view', await addressOf(page), first);
-      await actionOf(page).click();
+      await again(page).click();
       await comesTo(page, 'New request');
       see('the console', problems, []);
       await page.context().close();
@@ -143,11 +132,16 @@ const PARTS: Parts = {
     see('the fields are on the way', ['Reference', 'Amount', "The payee's wallet", 'Expires', 'Create the request'].every((s) => stops.some((x) => x.startsWith(s))), true);
     // Nobody presses before the sentence of a state is read out, a tenth of a second after it came.
     await path(page, () => page.waitForTimeout(200).then(() => page.keyboard.press('Enter')));
-    see('the focus stays on the button', await focused(page), 'Start again');
+    see('the focus goes on to the first way', await focused(page), 'Check a real payment');
     await page.waitForTimeout(400);
     const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
     // The checks of the example can be over before their word is worth a sentence.
     see('a reader hears', heard.filter((x) => x !== 'Checking'), ['Terms fixed', 'Paying', 'At the wallet', 'Seen on Zcash', 'Converting', 'Arrived', 'Settled', '6 of 6 pass. Paid on time from shielded funds']);
+    await again(page).focus();
+    await page.keyboard.press('Enter');
+    await comesTo(page, 'New request');
+    see('and back to the button', await focused(page), 'Create the request');
+    await path(page, () => page.waitForTimeout(200).then(() => page.keyboard.press('Enter')));
     // The tabs go by arrows.
     await page.getByRole('tab', { selected: true }).focus();
     await page.keyboard.press('ArrowUp');
@@ -182,7 +176,7 @@ const PARTS: Parts = {
     await comesTo(page, CHECKED);
     await page.waitForTimeout(400);
     see('a double click does not start again', await headOf(page), CHECKED);
-    await button.click();
+    await again(page).click();
     await comesTo(page, 'New request');
     // Straight to the receipt, and through the tabs in the middle of every movement: the last press counts.
     const tab = (name: string): Locator => page.getByRole('tab', { name });
@@ -195,7 +189,7 @@ const PARTS: Parts = {
     const shown = await page.evaluate(() => [...document.querySelectorAll('#example .sheet > .grid > div')].map((e) => getComputedStyle(e).opacity));
     see('one view is there and the others are gone', shown, ['0', '0', '1']);
     // A new start in the middle of a payment leaves nothing of the old one.
-    await button.click();
+    await again(page).click();
     await comesTo(page, 'New request');
     await button.click();
     await page.waitForTimeout(400);
@@ -221,66 +215,115 @@ const PARTS: Parts = {
       await actionOf(page).click();
       await comesTo(page, 'Request, Terms fixed');
 
-      const refused = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What is wrong is refused' }) });
-      const high = (e: Locator): Promise<number> => e.evaluate((x) => x.getBoundingClientRect().height);
-      const before = await high(refused);
-      await refused.getByRole('button', { name: 'Change one character' }).click();
-      await refused.getByText('do not fit together').last().waitFor();
-      see('the refusal needs no more room', await high(refused), before);
-      await refused.getByRole('button', { name: 'Put it back' }).click();
-      await refused.getByText('Capital and small letters fit together.').waitFor();
+      await page.reload();
+      const payee = page.locator('#example').getByRole('textbox', { name: "The payee's wallet" });
+      const right = await payee.inputValue();
+      await payee.fill(right.slice(0, -1) + (right.endsWith('e') ? 'd' : 'e'));
+      await actionOf(page).click();
+      await page.locator('#example').getByText('do not fit together').last().waitFor();
+      see('one wrong character is refused', await headOf(page), 'New request');
+      await payee.fill(right);
+      await actionOf(page).click();
+      await comesTo(page, 'Request, Terms fixed');
       see('the console', problems, []);
       await page.context().close();
     }
   },
 
-  async changed(open) {
-    for (const view of viewsOf([NARROW, PHONE, TABLET, { width: 1024, height: 768 }, DESKTOP])) {
+  async first(open) {
+    for (const view of viewsOf([PHONE, { width: 1280, height: 720 }, DESKTOP])) {
+      const { page } = await open('/', view);
+      const bottoms = await page.evaluate(() => ['h1', '.hero-lead', '.hero-ways', '.hero .path'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? Infinity));
+      // The last rows of the picture are empty.
+      see(`all of it is in the first window of ${view.width}: ${bottoms.map(Math.round).join(', ')}`, bottoms.slice(0, 3).every((b) => b <= view.height) && (bottoms[3] as number) <= view.height + 80, true);
+      await page.context().close();
+    }
+  },
+
+  async cent(open) {
+    for (const view of viewsOf([NARROW, { width: 390, height: 664 }, PHONE, TABLET, { width: 1024, height: 768 }, { width: 1280, height: 720 }, DESKTOP])) {
       const { page, problems } = await open('/', view);
-      const instrument = instrumentOf(page);
-      const press = (name: string): Promise<void> => instrument.getByRole('button', { name }).click();
-      const box = (): Promise<number[]> => instrument.evaluate((e) => [e, ...e.querySelectorAll('.dial-box')].flatMap((x) => { const b = x.getBoundingClientRect(); return [b.top + window.scrollY, b.height].map(Math.round); }));
-      await instrument.scrollIntoViewIfNeeded();
-      see('the first view', await verdictOf(page), PAID);
-      see('all six pass in the picture', (await pictureOf(page)).includes('All six pass'), true);
+      const scene = centOf(page);
+      const amount = scene.getByRole('textbox');
+      const press = (name: string): Promise<void> => scene.getByRole('button', { name }).click();
+      const answer = async (): Promise<[string, string | null, string]> => {
+        const verdict = await verdictOf(page);
+        await page.waitForTimeout(600);
+        return [verdict, await scene.getAttribute('data-gate'), await scene.locator('.cent-name').innerText()];
+      };
+      const address = (): Promise<string> => scene.locator('.cent-address .sr-only').innerText();
+      const box = (): Promise<number[]> => scene.evaluate((e) => [e, ...e.querySelectorAll('.cent-row, .cent-address, .cent-verdict, .cent-press, .cent-box')].flatMap((x) => { const b = x.getBoundingClientRect(); return [b.top + window.scrollY, b.left, b.height].map(Math.round); }));
+      const OPEN = [PAID, 'open', 'Six checks'];
+      await scene.scrollIntoViewIfNeeded();
+      see('the first view', await answer(), OPEN);
       const room = await box();
-      for (const [name, other] of [['One cent more', /another amount, 48\.50/], ['Payee 0x', /another address/], ['One day later', /another address/]] as const) {
+      const first = await address();
+      const high = await page.evaluate(() => {
+        const [top, bottom, head] = ['.cent-head', '.cent-others', '.frame-head'].map((s) => (document.querySelector(s) as Element).getBoundingClientRect());
+        return (bottom as DOMRect).bottom - (top as DOMRect).top + (innerHeight >= 480 ? (head as DOMRect).height : 0);
+      });
+      see(`all of it is in one window of ${view.width} by ${view.height}: ${Math.round(high)}`, high <= view.height || view === NARROW, true);
+      for (const [name, other] of [['One cent more', /another amount, 48\.50/], ['One cent less', /another amount, 48\.50/], ['Payee 0x', /another address/], ['One day later', /another address/], ['One day earlier', /another address/]] as const) {
         await press(name);
-        see(`${name} at ${view.width}`, await verdictOf(page), 'Not verifiable');
-        const why = await instrument.locator('#why').innerText();
+        see(`${name} at ${view.width}`, await answer(), ['Not verifiable', 'shut', "The route's record"]);
+        const why = await scene.locator('#cent-why').innerText();
         see(`why: ${why}`, other.test(why), true);
-        see('the picture says it too', (await pictureOf(page)).includes('The changed terms give another address'), true);
+        see('another address', (await address()) !== first && /^0x[\da-f]{40}$/i.test(await address()), true);
+        see('hollow is what nothing was paid for', await scene.locator('[data-hollow]').count(), 1);
         see('it needs no more room', await box(), room);
         await press('Put it back');
-        see('put back', [await verdictOf(page), (await pictureOf(page)).includes('All six pass')], [PAID, true]);
+        see('put back', [...(await answer()), await address()], [...OPEN, first]);
         see('nor then', await box(), room);
       }
-      // Many presses one after the other: the answer is about the last terms.
       for (let i = 0; i < 5; i++) await press('One cent more');
-      await press('One cent less');
-      see('after many presses', [await verdictOf(page), await instrument.getByRole('textbox').inputValue()], ['Not verifiable', '48.54']);
-      await instrument.getByRole('textbox').fill('much');
-      see('no amount', await verdictOf(page), 'Nothing to check');
-      see('its field says so', await instrument.getByRole('textbox').getAttribute('aria-invalid'), 'true');
+      see('after many presses', [(await answer())[1], await amount.inputValue()], ['shut', '48.55']);
+      await amount.fill('much');
+      see('no amount', await answer(), ['Nothing to check', 'waits', 'Six checks']);
+      see('its field says so', await amount.getAttribute('aria-invalid'), 'true');
       see('nor does that need more room', await box(), room);
-      await instrument.getByRole('textbox').fill('48.5');
-      see('the same amount in another writing', await verdictOf(page), PAID);
-      await instrument.getByRole('textbox').fill('48.50');
-      // Without a mouse.
-      await instrument.getByRole('button', { name: 'One cent more' }).focus();
+      await amount.fill('1234567.123456');
+      await answer();
+      see('nor the longest amount', await box(), room);
+      await amount.fill('48.5');
+      see('the same amount in another writing', await answer(), OPEN);
+      await amount.fill('48.50');
+      await scene.getByRole('button', { name: 'One cent more' }).focus();
       await page.keyboard.press('Enter');
-      see('by keyboard', await verdictOf(page), 'Not verifiable');
-      see('the focus stays', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'One cent more');
-      await instrument.getByRole('button', { name: 'Put it back' }).focus();
+      see('by keyboard', (await answer())[1], 'shut');
+      await scene.getByRole('button', { name: 'Put it back' }).focus();
       await page.keyboard.press('Space');
-      see('put back by keyboard', [await verdictOf(page), await focused(page)], [PAID, 'Put it back']);
+      see('put back by keyboard', [await answer(), await focused(page)], [OPEN, 'Put it back']);
+      const small = await scene.evaluate((e) => [...e.querySelectorAll('button, input')].filter((b) => { const r = b.getBoundingClientRect(); const more = b.matches('.cent-back') ? 24 : 0; return r.width < 44 || r.height + more < 44; }).map((b) => b.getAttribute('aria-label') ?? b.textContent));
+      see('each target is 44 pixels at least', small, []);
       see('the console', problems, []);
       await page.context().close();
     }
-    // What a phone shows before anybody scrolls.
-    const { page } = await open('/', PHONE);
-    const bottoms = await page.evaluate(() => ['h1', '.hero .path', '.instrument-verdict', '[data-dial=dial-amount] .dial-box'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? Infinity));
-    see(`headline, picture, verdict and amount are in the first screen: ${bottoms.map(Math.round).join(', ')}`, bottoms.every((b) => b <= PHONE.height), true);
+  },
+
+  async once(open) {
+    const POINTS = '.points:visible';
+    const topOf = (page: Page): Promise<number> => page.locator(POINTS).evaluate((e) => e.getBoundingClientRect().top / innerHeight);
+    const WAYS: ReadonlyArray<[name: string, go: (page: Page) => Promise<unknown>]> = [
+      ['a jump', (page) => page.locator(POINTS).evaluate((e) => e.scrollIntoView({ block: 'center' }))],
+      ['the wheel', async (page) => { while ((await topOf(page)) > 0.6) { await page.mouse.wheel(0, 200); await page.waitForTimeout(50); } }],
+    ];
+    const seen = (page: Page): Promise<Array<string | null>> => page.evaluate(() => [[...document.querySelectorAll('.points')].find((e) => e.getClientRects().length > 0), document.querySelector('.close-strokes')].map((e) => e?.getAttribute('data-seen') ?? null));
+    for (const view of viewsOf([PHONE, { width: 740, height: 360 }, DESKTOP])) {
+      for (const [name, go] of WAYS) {
+        const { page, problems } = await open('/', view);
+        await page.waitForSelector('.points[data-seen]', { state: 'attached' });
+        see('both wait', await seen(page), ['no', 'no']);
+        await go(page);
+        await page.waitForTimeout(300);
+        see(`the points come by ${name} at ${view.width}`, (await seen(page))[0], 'yes');
+        await page.keyboard.press('End');
+        await page.waitForFunction(() => document.querySelector('.close-strokes')?.getAttribute('data-seen') === 'yes', undefined, { timeout: 5000 }).catch(() => see(`the strokes come by ${name} at ${view.width}`, false, true));
+        see('the console', problems, []);
+        await page.context().close();
+      }
+    }
+    const { page } = await open('/', { ...DESKTOP, script: false });
+    see('without the script nothing waits', await page.locator('[data-seen]').count(), 0);
     await page.context().close();
   },
 
@@ -356,18 +399,12 @@ const PARTS: Parts = {
       await comes(page, 'it is stopped', STANDS);
       see('its sign keeps its place', await sign(), place);
       see('the focus stays on the button', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Play the picture');
-      const before = await page.evaluate(() => [...(window as unknown as { drawn: number[] }).drawn]);
-      await instrumentOf(page).getByRole('button', { name: /^Payee .*Change its last/ }).click();
-      await page.waitForTimeout(1500);
-      const answered = await page.evaluate((was) => (window as unknown as { drawn: number[] }).drawn.map((n, i) => n - (was[i] as number)), before);
-      see(`a changed term still moves its block: ${answered.join(', ')}`, answered.slice(1).every((n) => n > 3), true);
-      await comes(page, 'and then it stands again', STANDS);
       await page.setViewportSize({ width: view.width - 20, height: view.height });
       await page.waitForTimeout(200);
       see('it is drawn anew for another size, and stands', [await page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('.hero-path > canvas')].every((c) => c.width === Math.round((c.parentElement as HTMLElement).clientWidth * Math.min(2, devicePixelRatio)))), await moves(page)], [true, STANDS]);
       await button('Play the picture').press('Enter');
       await comes(page, 'it goes on by keyboard', GOES);
-      await page.locator('.watch').click();
+      await page.locator('a.watch').click();
       await page.waitForSelector('dialog[open]');
       await comes(page, 'it stands under the film', STANDS);
       await page.keyboard.press('Escape');
@@ -432,7 +469,7 @@ const PARTS: Parts = {
     const text = await page.locator('main').innerText();
     for (const said of [
       'get paid from shielded ZEC', 'Paid on time from shielded funds', 'Address of this request', 'Example. Nothing is sent.', 'the payment reveals no balance, history or shielded address of the payer',
-      'NEAR Intents', 'We take no fee', 'function isPaid', 'What is proven today', 'Tested, not audited', 'Sent on Zcash', 'Settled on BNB Chain',
+      'NEAR Intents', 'We take no fee', 'function isPaid', 'Payments on mainnet', 'Tested, not audited', 'Check the receipt', '472 of 473',
     ])
       see(`without the script it says: ${said}`, text.includes(said), true);
     see('the example is filled in', [await field(page, 'Reference').inputValue(), await field(page, 'Amount').inputValue()], ['Server rent, January', '48.50']);
@@ -491,7 +528,7 @@ const PARTS: Parts = {
       await comesTo(page, head);
       await page.waitForTimeout(wait);
     }
-    await instrumentOf(page).getByRole('button', { name: 'One cent more' }).click();
+    await centOf(page).getByRole('button', { name: 'One cent more' }).click();
     see('a changed term is refused', await verdictOf(page), 'Not verifiable');
     see('nothing shifts after that', await shiftsOf(page), coming);
     console.log(`JavaScript over the wire: ${first} kB before the first press, ${loaded()} kB after all of them`);

@@ -1,5 +1,7 @@
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
+import { tagsOf } from '../../scripts/built.ts';
+import { FILM } from '../../src/film/film.ts';
 import { DEPLOYED } from '../../src/ground/deployment.ts';
 import { REPOSITORY } from '../../src/ground/links.ts';
 import { LandingPage } from '../../src/landing/LandingPage.tsx';
@@ -56,18 +58,20 @@ describe('the page before anything is pressed', () => {
   test('names the amount of the wallet as the most a payment takes, and what the page showed before as less', () => {
     expect(words).toContain('The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to 2% higher than the amount that the page showed before.');
   });
-  test('says what is missing before it says what is counted', () => {
-    const order = ['Contract on BNB Chain', 'Payments on mainnet', 'Shielded ZEC on this route', 'Tests of the code'].map((name) => words.indexOf(name));
+  test('says under the payments what the contract is not, and then what was counted for others', () => {
+    const order = ['Payments on mainnet', 'Between our own wallets, as a test with real money.', 'Tested, not audited', 'Contract on BNB Chain', 'tests pass.', '472 of 473'].map((name) => words.indexOf(name));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
   test('says that the reviews were made by AI agents', () => expect(words).toContain('Eight hostile reviews by AI agents'));
-  test('names no folder of a repository that nobody can open', () => expect(words.includes('packages/')).toBe(REPOSITORY !== null));
+  test('leads to the command line only where somebody can open it', () => expect(html.includes('/packages/verify-cli"')).toBe(REPOSITORY !== null));
   test('the gold button of the hero leads to what works today, and the last button of the page too', () => {
-    const ways = tags.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? ''));
+    // The copies of the head are pictures of it.
+    const own = tagsOf(html.replace(/<div class="head-over"[\s\S]*?<span class="frame-menu">/g, ''));
+    const ways = own.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? ''));
     const [now, other] = DEPLOYED === null ? ['/demo/new', '/new'] : ['/new', '/demo/new'];
     // The first is in the head of the page, and always the one that needs no wallet.
-    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([['/demo/new', 'outline'], [now, 'gold'], [other, 'outline'], [now, 'gold']]);
+    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([['/demo/new', 'outline'], [now, 'gold'], [other, 'outline'], [now, 'gold'], [other, 'outline']]);
   });
   test('shows the verdict on the example before a script runs', () => {
     expect(words).toContain('Paid on time from shielded funds');
@@ -86,6 +90,15 @@ describe('the page before anything is pressed', () => {
   test('draws one point for each payment that was counted, in both of its fields', () => {
     const fields = html.match(/<svg class="points [\s\S]*?<\/svg>/g) ?? [];
     expect(fields.map((f) => [(f.match(/h0/g) ?? []).length, (f.match(/<circle/g) ?? []).length])).toEqual([[472, 1], [472, 1]]);
+  });
+  test('the head over a clear ground is the head itself, in words, looks and ways', () => {
+    /** The elements with their classes, addresses and words. The film opens from the head itself: there the pointer goes through. */
+    const parts = (part: string): string[] => [...part.matchAll(/<\w+([^>]*)>([^<]*)/g)].map((m) => ['class', 'href', 'data-kind', 'd'].map((name) => new RegExp(`\\b${name}="([^"]*)"`).exec(m[1]!)?.[1] ?? '').join('|') + m[2]);
+    const head = /<header[\s\S]*?<\/header>/.exec(html)![0].replace(/<dialog[\s\S]*?<\/dialog>/, '');
+    const copies = html.split(/<div class="head-over"[^>]*>/).slice(1);
+    expect(copies).toHaveLength(2);
+    for (const copy of copies) expect(parts(copy).slice(0, parts(head).length)).toEqual(parts(head).map((p) => p.replace(FILM.file, '')));
+    expect(html.match(/<div class="head-over"[^>]*>/g)).toEqual(Array(2).fill('<div class="head-over" aria-hidden="true" inert="">'));
   });
   test('says once what the name means', () => expect(words.match(/Two strokes across a cheque/g)).toHaveLength(1));
   test('its headings go down by one level at a time', () => {

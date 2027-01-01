@@ -3,10 +3,13 @@ import { REPOSITORY, bnbTx } from '../ground/links.ts';
 import { Button, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
 import { CodeBlock } from '../shared/CodeBlock.tsx';
-import { BUILD, EXIT_CODES, HANDED_OVER, SALE_TESTS, SHOP_TESTS, SOLIDITY, VERIFY } from './facts.ts';
-import { Gate } from './Gate.tsx';
+import { HANDED_OVER, SALE_TESTS, SHOP_TESTS, SOLIDITY } from './facts.ts';
 
-const examples = (): ReadonlyArray<[name: string, text: ReactNode]> => [
+/** Where it is described: how it is built and called, and what it answers. */
+const Command = () => (REPOSITORY === null ? 'A tool for the command line' : <Link away href={`${REPOSITORY}/tree/main/packages/verify-cli`}>A tool for the command line</Link>);
+
+/** A function: a value of the module would stay in the bundle of the browser (Kept.tsx). */
+const ways = (): ReadonlyArray<[name: string, text: ReactNode]> => [
   [
     'Locked sale',
     <>
@@ -14,79 +17,62 @@ const examples = (): ReadonlyArray<[name: string, text: ReactNode]> => [
     </>,
   ],
   ['Shop server', `A shop ships when the record says paid. No key, no webhook, no account. ${SHOP_TESTS} tests.`],
+  [
+    'Check a receipt',
+    <>
+      The six checks run in the browser: <Link href={pathOf('demo/r')}>check the receipt of the example</Link>. <Command /> reads the same public data.
+    </>,
+  ],
 ];
 
-/** From nothing to a verdict. A clone stands in a folder with the last name of its address. */
-const linesFor = (repository: string): string => [`git clone ${repository}`, `cd ${repository.split('/').at(-1)}`, ...BUILD, VERIFY].join('\n');
-
-const Command = ({ repository }: { repository: string }) => (
-  <div className="command">
-    <h3 className="mb-3 text-title">Check a receipt from the command line</h3>
-    <div className="rounded-plane bg-sheet shadow-light">
-      <CodeBlock code={linesFor(repository)} />
-      <dl className="border-t border-line-sheet px-4 py-3 text-small min-[29rem]:px-6">
-        {EXIT_CODES.map(([code, meaning]) => (
-          <div key={code} className="flex gap-4 py-1">
-            <dt className="font-mono">{code}</dt>
-            <dd>{meaning}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-    <p className="mt-4">
-      <Button kind="outline" href={repository} away>
-        Source code
-      </Button>
-    </p>
-  </div>
-);
-
-export const Developers = ({ repository = REPOSITORY }: { repository?: string | null }) => (
-  <section aria-labelledby="developers" className="part px-frame">
-    <div className="wait">
-      <div>
-        <h2 id="developers" className="text-section">
-          For developers
-        </h2>
-        <p className="part-lead mt-4">Any contract on BNB Chain can wait for a payment that comes from shielded ZEC.</p>
-        <p className="mt-6 max-w-text">The contract fills in token, seller and price itself. The caller only says which request.</p>
-      </div>
-      <figure className="min-w-0">
-        <figcaption className="mb-3 font-medium">Release something when a request is paid</figcaption>
+export const Developers = () => (
+  <section aria-labelledby="developers" className="scene">
+    <div className="wait px-frame">
+      <h2 id="developers" className="text-section">
+        Any contract on BNB Chain can wait for a payment that comes from shielded ZEC
+      </h2>
+      <figure>
+        <figcaption className="font-medium">Release something when a request is paid</figcaption>
         <CodeBlock code={SOLIDITY} solidity />
       </figure>
+      <div>
+        <p>BNB Chain keeps what was paid for which request.</p>
+        <p>The contract fills in token, seller and price itself. The caller only says which request.</p>
+      </div>
     </div>
-    <ul className="answers">
-      <li>
-        <Gate open />
-        <div>
-          <p className="answer text-gold">true</p>
+    <div className="answers px-frame">
+      <svg className="gold-area" aria-hidden="true">
+        <rect width="100%" height="100%" />
+      </svg>
+      <ul>
+        <li>
+          <p className="answer">true</p>
           <p>The price is with the payee. The gate opens.</p>
-        </div>
-      </li>
-      <li>
-        <Gate />
-        <div>
+        </li>
+        <li>
           <p className="answer">false</p>
           <p>Nothing yet, or less than the price. It stays shut.</p>
-        </div>
-      </li>
-    </ul>
-    <ul className="worked">
-      {examples().map(([name, text]) => (
-        <li key={name}>
-          <h3>{name}</h3>
-          <p>{text}</p>
         </li>
-      ))}
-      <li>
-        <h3>Check a receipt</h3>
+      </ul>
+    </div>
+    <div className="ways px-frame">
+      <div>
+        <h3 className="text-section">A payment button for your shop</h3>
+        <p>Your buyer pays from shielded ZEC. You get USDT on BNB Chain, and your own server reads the contract to know that the order is paid.</p>
         <p>
-          The six checks run in the browser: <Link href={pathOf('demo/r')}>check the receipt of the example</Link>. A tool for the command line reads the same public data.
-          {repository === null && ' It comes with the source code, and the repository opens with the submission.'}
+          <Button kind="outline" href={pathOf('shops')}>
+            For shops
+          </Button>
         </p>
-      </li>
-    </ul>
-    {repository !== null && <Command repository={repository} />}
+      </div>
+      <ul>
+        {ways().map(([name, text]) => (
+          <li key={name}>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
   </section>
 );

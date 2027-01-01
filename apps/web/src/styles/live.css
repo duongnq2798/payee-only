@@ -235,7 +235,7 @@
   }
   .plot-said {
     position: absolute;
-    z-index: 1;
+    z-index: var(--layer-over);
     inline-size: max-content;
     max-inline-size: 15rem;
     margin: var(--spacing-3);

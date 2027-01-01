@@ -13,6 +13,7 @@
 //   fonts     no line moves when the fonts arrive, unless a text breaks at another word
 //   steady    nothing moves when a value arrives, terms are fixed, a button is busy or a fact becomes public
 //   classes   every class on the page has a rule
+//   grounds   the whole page in the clear: what axe and the eye ask for, the focus, a hover, the code, and a ground in a ground
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
@@ -27,6 +28,7 @@ function see(what: string, found: unknown, expected: unknown): void {
   console.log(right ? `right  ${what}` : `WRONG  ${what}\n       found    ${JSON.stringify(found)}\n       expected ${JSON.stringify(expected)}`);
 }
 const KIT = '/_kit';
+const TABS = '[data-part^="Tabs"]';
 const viewOf = (width: number): View => [TABLET, DESKTOP].find((v) => v.width === width) ?? { ...PHONE, width };
 const press = (page: Page, name: string, at = 0): Promise<void> => page.getByRole('button', { name, exact: true }).nth(at).click();
 /** Waits for it, and not for ever: the check after it says what did not come. */
@@ -55,7 +57,10 @@ const faint = (page: Page): Promise<string[]> =>
     };
     return [...document.querySelectorAll<HTMLElement>('.button[data-kind=ink], .button[data-kind=gold]')].flatMap((button) => {
       const label = button.querySelector('.labels > :not([aria-hidden])') ?? button;
-      const [dark = 0, bright = 0] = [light(getComputedStyle(label.querySelector('.mark-word') ?? label).color), light(getComputedStyle(button).backgroundColor)].sort((a, b) => a - b);
+      // A button that is off has no plane: its label stands on what is behind it.
+      let plane: Element = button;
+      while (getComputedStyle(plane).backgroundColor === 'rgba(0, 0, 0, 0)' && plane.parentElement) plane = plane.parentElement;
+      const [dark = 0, bright = 0] = [light(getComputedStyle(label.querySelector('.mark-word') ?? label).color), light(getComputedStyle(plane).backgroundColor)].sort((a, b) => a - b);
       const contrast = (bright + 0.05) / (dark + 0.05);
       return contrast < 4.5 ? [`${label.textContent} ${contrast.toFixed(2)}`] : [];
     });
@@ -140,14 +145,16 @@ async function keyboard(open: Open): Promise<void> {
   see('Escape closes it', await slip.count(), 0);
   see('and leads back', await address.evaluate((el) => el === document.activeElement), true);
 
-  await page.getByRole('tab', { selected: true }).focus();
-  see('tabs that stand under each other say so', await page.getByRole('tablist').getAttribute('aria-orientation'), 'vertical');
+  // The tabs stand once more on each of the two grounds.
+  const tabs = page.locator(TABS);
+  await tabs.getByRole('tab', { selected: true }).focus();
+  see('tabs that stand under each other say so', await tabs.getByRole('tablist').getAttribute('aria-orientation'), 'vertical');
   await page.evaluate(() => addEventListener('keydown', (e) => Object.assign(window, { taken: e.defaultPrevented })));
   await page.keyboard.press('Alt+ArrowRight');
   see('Alt with an arrow belongs to the browser', [await page.evaluate(() => (window as unknown as { taken: boolean }).taken), await focused()], [false, 'The payee asks\nan exact amount, an address that can pay only the payee']);
   const chosen = async (key: string): Promise<string[]> => {
     await page.keyboard.press(key);
-    return [await focused(), await page.getByRole('tab', { selected: true }).innerText(), await page.getByRole('tabpanel').innerText()].map((t) => t.split('\n')[0]?.replace(/(asks|pays|checks).*/, '$1') ?? '');
+    return [await focused(), await tabs.getByRole('tab', { selected: true }).innerText(), await tabs.getByRole('tabpanel').innerText()].map((t) => t.split('\n')[0]?.replace(/(asks|pays|checks).*/, '$1') ?? '');
   };
   for (const [key, title] of [['ArrowDown', 'The payer pays'], ['End', 'Anyone checks'], ['ArrowRight', 'The payee asks'], ['ArrowUp', 'Anyone checks'], ['Home', 'The payee asks']] as const) {
     see(`${key}: focus, choice and panel go to "${title}"`, await chosen(key), [title, title, title]);
@@ -165,7 +172,7 @@ async function keyboard(open: Open): Promise<void> {
   await page.context().close();
 
   const { page: phone } = await open(KIT, PHONE);
-  see('on a phone the tabs stand in a row', await phone.getByRole('tablist').getAttribute('aria-orientation'), null);
+  see('on a phone the tabs stand in a row', await phone.locator(TABS).getByRole('tablist').getAttribute('aria-orientation'), null);
   const menu = phone.locator('.menu:popover-open');
   await phone.getByRole('button', { name: 'Menu' }).focus();
   await phone.keyboard.press('Enter');
@@ -362,7 +369,7 @@ const movedBy = (page: Page, scope: string, name: string): Promise<string[]> =>
         a.currentTime = 0;
         a.play();
         const jumps = quarter?.some((value, i) => value === before?.[i] || value === after?.[i]);
-        return `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty} ${delay}+${duration}${jumps ? ' jumps' : ''}`;
+        return `${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty} ${Math.round(delay)}+${duration}${jumps ? ' jumps' : ''}`;
       });
       return [...new Set(said)].sort();
     },
@@ -776,6 +783,75 @@ async function classes(open: Open): Promise<void> {
   await page.context().close();
 }
 
+// ---- Both grounds ----
+
+/** The lightest against the darkest pixel of a picture. */
+const contrastIn = (page: Page, png: Buffer): Promise<number> =>
+  page.evaluate(async (data) => {
+    const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
+    canvas.drawImage(picture, 0, 0);
+    const { data: bytes } = canvas.getImageData(0, 0, picture.width, picture.height);
+    const part = (v = 0): number => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    let [dark, bright] = [1, 0];
+    for (let i = 0; i < bytes.length; i += 4) {
+      const light = 0.2126 * part(bytes[i]) + 0.7152 * part(bytes[i + 1]) + 0.0722 * part(bytes[i + 2]);
+      [dark, bright] = [Math.min(dark, light), Math.max(bright, light)];
+    }
+    return (bright + 0.05) / (dark + 0.05);
+  }, png.toString('base64'));
+
+async function grounds(open: Open, width: number): Promise<void> {
+  const { page, problems } = await open(KIT, { ...viewOf(width), reducedMotion: true });
+  const PANELS = ['dark', 'clear'] as const;
+  const style = (selector: string, name: string, pseudo?: string): Promise<string> => page.locator(selector).first().evaluate((el, [key, of]) => getComputedStyle(el, of || null).getPropertyValue(key as string), [name, pseudo ?? '']);
+  const VALUES = { dark: ['rgb(11, 11, 9)', 'rgb(244, 242, 234)', 'rgb(170, 167, 156)'], clear: ['rgb(244, 242, 234)', 'rgb(11, 11, 9)', 'rgb(91, 88, 77)'] } as const;
+  const other = { dark: 'clear', clear: 'dark' } as const;
+  for (const whole of PANELS) {
+    if (whole === 'clear') await press(page, 'The whole page in the clear');
+    see(`${width}: ${whole}: the page has its plane and its text`, [await style('html', 'background-color'), await style('body', 'color')], VALUES[whole].slice(0, 2));
+    for (const ground of PANELS) {
+      const own = `#grounds > div > [data-ground=${ground}]`;
+      see(`${width}: in it a ${ground} part, and in that one the other, keep theirs: as a plane, as text and as a class`, [await style(own, 'background-color'), await style(own, 'color'), await style(`${own} h3`, 'color')], [...VALUES[ground]]);
+      const inner = `${own} [data-ground=${other[ground]}]`;
+      see(`${width}: the inner one too`, [await style(inner, 'background-color'), await style(inner, 'color'), await style(`${inner} p`, 'color')], [...VALUES[other[ground]]]);
+      see(`${width}: and what is made of colours`, await style(`${inner} .button[data-kind=gold]`, 'border-top-color'), ground === 'dark' ? 'rgb(11, 11, 9)' : 'rgba(0, 0, 0, 0)');
+      see(`${width}: a camera reads dark on ivory`, [await style(`${own} .scan-tile`, 'fill'), await style(`${own} .scan-dark`, 'fill')], ['rgb(244, 242, 234)', 'rgb(11, 11, 9)']);
+      see(`${width}: a chosen text is the other way round`, [await style(`${own} h3`, 'background-color', '::selection'), await style(`${own} h3`, 'color', '::selection')], [VALUES[ground][1], VALUES[ground][0]]);
+      await page.locator(`${own} .button[data-kind=outline]`).first().focus();
+      see(`${width}: the ring of the focus is the ink of its ground`, await style(`${own} .button[data-kind=outline]`, 'outline-color'), VALUES[ground][1]);
+    }
+  }
+  await page.mouse.move(0, 0);
+  see(`${width}: axe finds nothing in the clear`, await findings(page), []);
+  see(`${width}: and every button can be read there`, await faint(page), []);
+  see(`${width}: nothing scrolls sideways`, await sideways(page), []);
+  // The words of this button are a difference to what is behind them, which axe cannot know. Read from the picture itself.
+  const time = page.locator('#grounds .watch-time');
+  for (const under of width >= 1248 ? ['the button', 'the slab'] : []) {
+    const drawn = await time.evaluateAll((all) => all.length);
+    for (let at = 0; at < drawn; at++) {
+      if (under === 'the slab') await time.nth(at).hover();
+      const seen = await contrastIn(page, await time.nth(at).screenshot());
+      see(`${width}: ${PANELS[at]}: the length of the film can be read on ${under} (${seen.toFixed(1)})`, seen >= 4.5, true);
+    }
+  }
+  await page.mouse.move(0, 0);
+  await page.emulateMedia({ media: 'print' });
+  see(`${width}: on paper both grounds are white with black text`, await page.locator('#grounds > div > [data-ground]').evaluateAll((all) => all.map((el) => [getComputedStyle(el).getPropertyValue('--color-ground'), getComputedStyle(el).color])), [['white', 'rgb(0, 0, 0)'], ['white', 'rgb(0, 0, 0)']]);
+  see(`${width}: no problem on the page`, problems, []);
+  await page.context().close();
+  if (width < 960) return;
+
+  const { page: moving } = await open(KIT);
+  const line = (): Promise<string> => moving.locator('.frame-links a:not([aria-current])').first().evaluate((el) => getComputedStyle(el, '::after').transform);
+  see('the line under a link of the head is not there', await line(), 'matrix(0, 0, 0, 1, 0, 0)');
+  await moving.locator('.frame-links a:not([aria-current])').first().hover();
+  await rest(moving);
+  see('and is drawn under a pointer', await line(), 'none');
+  await moving.context().close();
+}
+
 // ---- The run ----
 
 const ALL = [390, 768, 1440];
@@ -794,6 +870,7 @@ const PARTS: Record<string, { widths?: number[]; run: (open: Open, width: number
   fonts: { widths: ALL, run: fonts },
   steady: { widths: ALL, run: steady },
   classes: { run: classes },
+  grounds: { widths: ALL, run: grounds },
 };
 const [only, ...asked] = process.argv.slice(2);
 if (only && !PARTS[only]) throw new Error(`no part ${only}. There are ${Object.keys(PARTS).join(', ')}.`);

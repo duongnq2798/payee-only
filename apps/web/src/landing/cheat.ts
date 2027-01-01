@@ -1,9 +1,9 @@
-// The instrument of the hero as rules: a term of a receipt that was paid is changed, and the six checks run again. From the
-// terms and what the checks said to the words, the picture and what can be pressed. Nothing here knows the checks: play.ts does.
+// "One cent more is another address" as rules: a term of a receipt that was paid is changed, and the six checks run again. From the
+// terms and what the checks said to the words and what can be pressed. Nothing here knows the checks: play.ts does.
 import type { CheckWords } from '@payeeonly/session';
 import type { MarkState } from '../kit/index.ts';
-import { GATE_NAMES, type PaymentPathProps } from '../path/index.ts';
-import { FIRST, OTHER_PAYEE, PAID } from './first.ts';
+import { GATE_NAMES } from '../path/index.ts';
+import { FIRST, OTHER_PAYEE } from './first.ts';
 import { TYPED, type Looked, type Typed } from './run.ts';
 
 /** What the checks said of a receipt. */
@@ -36,7 +36,6 @@ export interface CheatView {
   /** The field of the amount holds something that is no amount for a request. */
   wrong: boolean;
   changed: { amount: boolean; payee: boolean; expiry: boolean; any: boolean };
-  path: Pick<PaymentPathProps, 'checks' | 'address' | 'paidTo' | 'words'>;
 }
 
 const CENT = 100;
@@ -50,9 +49,6 @@ export const cents = (typed: string, by: 1 | -1): string => {
 export const days = (typed: string, by: 1 | -1): string => new Date(Date.parse(`${typed}Z`) + by * DAY).toISOString().slice(0, 16);
 export const otherPayee = (typed: string): string => (typed === TYPED.payee ? OTHER_PAYEE : TYPED.payee);
 
-/** Under every gate, while they run. */
-const CHECKING = Object.fromEntries(Object.keys(PAID.checks).map((id) => [id, 'Checking'])) as Record<CheckWords['id'], string>;
-
 export function cheatView({ typed, looked, verdict, failed }: CheatSnapshot): CheatView {
   const address = looked?.address ?? null;
   const changed = {
@@ -62,21 +58,19 @@ export function cheatView({ typed, looked, verdict, failed }: CheatSnapshot): Ch
     expiry: typed.expiry !== TYPED.expiry,
     any: typed.amount !== TYPED.amount || typed.payee !== TYPED.payee || typed.expiry !== TYPED.expiry,
   };
-  const paidTo = FIRST.address;
   const base = { busy: false, wrong: false, changed };
   const problem = looked && (looked.problems.amount ?? looked.problems.expiry ?? looked.problems.payee);
   if (failed) {
-    return { ...base, state: 'failed', mark: 'unknown', headline: 'Could not load', why: 'The checks did not load. Check your internet connection, then change a term again.', path: { checks: {}, address, paidTo } };
+    return { ...base, state: 'failed', mark: 'unknown', headline: 'Could not load', why: 'The checks did not load. Check your internet connection, then change a term again.' };
   }
   if (problem) {
-    return { ...base, wrong: looked.problems.amount !== undefined, state: 'problem', mark: 'waiting', headline: 'Nothing to check', why: problem, path: { checks: {}, address: null, paidTo } };
+    return { ...base, wrong: looked.problems.amount !== undefined, state: 'problem', mark: 'waiting', headline: 'Nothing to check', why: problem };
   }
-  const { headline, by, checks } = verdict;
-  // The block is at its new place as soon as the address is known. What the checks said before stays until they answer.
+  const { headline, by } = verdict;
+  // What the checks said before stays until they answer.
   const busy = address !== verdict.address;
-  const path = { checks, address: address ?? verdict.address, paidTo };
   // One refusal follows the other: between them other words would only flicker.
-  if (by) return { ...base, busy, state: 'refused', mark: 'refused', headline, why: `Refused by this check: ${GATE_NAMES[by.id]}. ${by.found}`, path };
-  if (busy) return { ...base, busy, state: 'checking', mark: 'now', headline: 'Checking the changed receipt', why: 'It goes through the same six checks as the real one.', path: { ...path, words: CHECKING } };
-  return { ...base, state: 'paid', mark: 'done', headline, why: 'All six checks pass. Change a term, and see where it breaks.', path };
+  if (by) return { ...base, busy, state: 'refused', mark: 'refused', headline, why: `Refused by this check: ${GATE_NAMES[by.id]}. ${by.found}` };
+  if (busy) return { ...base, busy, state: 'checking', mark: 'now', headline: 'Checking the changed receipt', why: 'It goes through the same six checks as the real one.' };
+  return { ...base, state: 'paid', mark: 'done', headline, why: 'All six checks pass. Change a term, and see where it breaks.' };
 }

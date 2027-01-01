@@ -27,11 +27,6 @@
 }
 
 @layer components {
-  /* The edge of what can be typed in or pressed: at least 3:1 on every plane, and quieter than the second text. */
-  :root {
-    --edge: color-mix(in srgb, var(--color-ink-2) 63%, var(--color-ground));
-  }
-
   /* ---- Marks ---- */
 
   /* As high as one line of the text beside it, so it stands in the middle of the first line however many follow. */
@@ -43,10 +38,18 @@
     /* In the size of a headline its height is no whole number of pixels, and the edge would be cut flat. */
     overflow: visible;
   }
-  /* The disc with the tick is gold where it says something of this payment. */
+  /* The disc with the tick is gold where it says something of this payment. In the clear it lies on a dark one, which is its edge
+     and shows through its tick. */
   :is(.steps, .checks) .mark[data-state='done'],
   .mark[data-gold] {
+    border-radius: 50%;
+    background: var(--gold-edge);
     color: var(--color-gold);
+
+    > path {
+      scale: var(--gold-inset);
+      transform-origin: center;
+    }
   }
   .mark-word {
     display: inline-flex;
@@ -120,13 +123,13 @@
     }
     /* Held before it begins and gone when it ends: a layer that stays would draw its words in another way than the rest. */
     &[data-drawing] > svg {
-      animation: draw 240ms var(--ease-move) backwards;
+      animation: draw var(--time-draw) var(--ease-move) backwards;
     }
     &[data-drawing] > :nth-child(2) {
-      animation-delay: 320ms;
+      animation-delay: calc(var(--time-draw) + var(--time-out));
     }
     &[data-drawing] > :nth-child(3) {
-      animation: appear 160ms var(--ease-move) 400ms backwards;
+      animation: appear var(--time-in) var(--ease-move) calc(var(--time-draw) + var(--time-in)) backwards;
     }
   }
 
@@ -145,20 +148,21 @@
     text-align: center;
     text-decoration: none;
     cursor: pointer;
-    transition: transform 100ms var(--ease-move);
+    transition: transform var(--time-press) var(--ease-move);
 
     &[data-wide] {
       display: grid;
       inline-size: 100%;
     }
     &[data-kind='gold'] {
+      border-color: var(--gold-edge);
       background: var(--color-gold);
       color: var(--color-on-gold);
     }
     &[data-kind='ink'] {
       border-color: var(--edge);
       background: var(--color-field);
-      box-shadow: var(--shadow-light);
+      box-shadow: var(--shadow-press);
     }
     &[data-kind='outline'] {
       border-color: var(--edge);
@@ -171,7 +175,7 @@
     }
     @media (hover: hover) {
       &[data-kind='gold']:hover {
-        background: color-mix(in srgb, var(--color-gold), var(--color-ink) 45%);
+        background: var(--gold-hover);
       }
       &[data-kind='ink']:hover,
       &[data-kind='outline']:hover {
@@ -586,7 +590,7 @@
     > .chip:not(:first-child) {
       border-radius: var(--radius-field);
       padding-inline: 0.625rem;
-      background: var(--color-field);
+      background: var(--tag);
       color: var(--color-ink);
       font-size: var(--text-mark);
       font-weight: var(--font-weight-medium);
@@ -694,10 +698,10 @@
       visibility: hidden;
     }
     &[data-leaving] {
-      animation: vanish 80ms linear forwards;
+      animation: vanish var(--time-out) linear forwards;
     }
     &[data-entering] {
-      animation: appear 160ms var(--ease-move) 80ms backwards;
+      animation: appear var(--time-in) var(--ease-move) var(--time-out) backwards;
     }
   }
   /* No line over it: it is what the rows above it lead to. */
@@ -793,7 +797,7 @@
       border-block-start: 1px solid;
       transform: scaleX(0);
       transform-origin: left;
-      transition: transform 240ms var(--ease-move);
+      transition: transform var(--time-draw) var(--ease-move);
     }
     &[data-public]::before {
       transform: none;
@@ -818,8 +822,8 @@
   .fact-when {
     color: var(--color-ink-2);
     transition:
-      opacity 80ms linear,
-      visibility 80ms;
+      opacity var(--time-out) linear,
+      visibility var(--time-out);
 
     [data-public] & {
       visibility: hidden;
@@ -835,7 +839,7 @@
     letter-spacing: -0.01em;
     opacity: 0;
     /* It comes under the points that have gathered in its letters (gather.ts). */
-    transition: opacity 160ms var(--ease-move) 320ms;
+    transition: opacity var(--time-in) var(--ease-move) calc(var(--time-gather) - var(--time-in));
 
     /* A time with its year is up to 9.8rem wide. A narrower cell writes the day and the hour under each other. */
     @container (max-width: 23rem) {
@@ -888,12 +892,12 @@
       content: '';
       position: absolute;
       inset: 0;
-      z-index: -1;
+      z-index: var(--layer-under);
       border: 1px solid var(--edge);
       border-radius: var(--radius-field);
       background: var(--color-field);
       pointer-events: none;
-      transition: opacity 160ms var(--ease-move);
+      transition: opacity var(--time-in) var(--ease-move);
     }
     @media (hover: hover) {
       &:hover::before {
@@ -933,8 +937,8 @@
     font-weight: var(--font-weight-normal);
     text-align: end;
     transition:
-      opacity 160ms var(--ease-move),
-      visibility 160ms;
+      opacity var(--time-in) var(--ease-move),
+      visibility var(--time-in);
 
     [data-fixed] & {
       visibility: hidden;
@@ -1057,7 +1061,7 @@
       }
     }
     &[data-mark='done']:not(:last-child)::before {
-      border-color: var(--color-gold-deep);
+      border-color: var(--gold-rest);
     }
     > .mark {
       position: absolute;
@@ -1183,7 +1187,7 @@
       > svg {
         flex: none;
         color: var(--color-ink-2);
-        transition: transform 160ms var(--ease-move);
+        transition: transform var(--time-in) var(--ease-move);
       }
     }
     &[open] > summary > svg {
@@ -1230,12 +1234,12 @@
         content: '';
         position: absolute;
         inset: 0;
-        z-index: -1;
+        z-index: var(--layer-under);
         border-radius: inherit;
         background: var(--color-field);
         box-shadow: var(--shadow-light);
         opacity: 0;
-        transition: opacity 160ms var(--ease-move);
+        transition: opacity var(--time-in) var(--ease-move);
       }
       &[aria-selected='true'] {
         color: var(--color-ink);
@@ -1359,7 +1363,7 @@
     align-self: start;
     margin-block: 0.1875rem;
     color: var(--color-ink-2);
-    transition: transform 160ms var(--ease-move);
+    transition: transform var(--time-in) var(--ease-move);
 
     details[open] > summary > & {
       transform: rotate(180deg);
@@ -1410,8 +1414,10 @@
       text-decoration: underline 1px var(--edge);
       text-underline-offset: 0.25em;
 
-      &:hover {
-        text-decoration-color: currentColor;
+      @media (hover: hover) {
+        &:hover {
+          text-decoration-color: currentColor;
+        }
       }
       &::after {
         content: '';
@@ -1429,14 +1435,15 @@
     max-inline-size: 100%;
     block-size: auto;
     border-radius: var(--radius-plane);
+    box-shadow: var(--shadow-scan);
     overflow: hidden;
     forced-color-adjust: none;
   }
   .scan-tile {
-    fill: var(--color-ink);
+    fill: var(--color-clear);
   }
   .scan-dark {
-    fill: var(--color-ground);
+    fill: var(--color-dark);
   }
   /* A bar through every line of a text that nobody can read or select. It is drawn as a line through the text, because only
      that follows the text wherever it breaks. */
@@ -1450,13 +1457,12 @@
       color: transparent;
       text-decoration-line: line-through;
       text-decoration-thickness: 0.9em;
-      /* Pressed into a sheet. On the page itself that would not be seen: there it is one plane higher. */
-      text-decoration-color: var(--color-sheet);
+      text-decoration-color: var(--held);
       user-select: none;
       forced-color-adjust: none;
 
       .sheet & {
-        text-decoration-color: var(--color-ground);
+        text-decoration-color: var(--held-sheet);
       }
     }
   }
@@ -1489,7 +1495,7 @@
   .skip {
     position: fixed;
     inset: var(--spacing-2) auto auto var(--spacing-2);
-    z-index: 3;
+    z-index: var(--layer-skip);
     border-radius: var(--radius-field);
     padding: 0.625rem var(--spacing-6);
     background: var(--color-ink);
@@ -1503,7 +1509,7 @@
   .frame-band {
     position: sticky;
     inset-block-start: 0;
-    z-index: 2;
+    z-index: var(--layer-head);
     padding-block: var(--spacing-2);
     background: var(--color-ink);
     color: var(--color-ground);
@@ -1526,7 +1532,7 @@
       @media screen and (height >= 30rem) {
         position: sticky;
         inset-block-start: 0;
-        z-index: 2;
+        z-index: var(--layer-head);
         background: var(--color-ground);
       }
     }
@@ -1575,16 +1581,30 @@
       min-block-size: 4.5rem;
       color: var(--color-ink-2);
 
-      &:hover,
       &[aria-current] {
         color: var(--color-ink);
       }
-      /* On the line of the head. */
-      &[aria-current]::after {
+      /* On the line of the head. Under a pointer it is drawn from the left, and goes on to the right when the pointer leaves. */
+      &::after {
         content: '';
         position: absolute;
         inset: auto 0 -1px;
         border-block-end: 2px solid;
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform var(--time-draw) var(--ease-move);
+      }
+      &[aria-current]::after {
+        transform: none;
+      }
+      @media (hover: hover) {
+        &:hover {
+          color: var(--color-ink);
+        }
+        &:hover::after {
+          transform: none;
+          transform-origin: left;
+        }
       }
     }
   }
@@ -1723,12 +1743,27 @@
     a {
       display: grid;
       align-content: center;
+      position: relative;
+      /* As wide as the words, and so is the line. The place to press is as wide as the list. */
+      grid-template-columns: fit-content(100%);
       min-block-size: var(--spacing-11);
       color: var(--color-ink);
 
-      &:hover {
-        text-decoration: underline 1px;
-        text-underline-offset: 0.25em;
+      &::after {
+        content: '';
+        grid-area: 1 / 1;
+        position: absolute;
+        inset: auto 0 0.625rem;
+        border-block-end: 1px solid;
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform var(--time-draw) var(--ease-move);
+      }
+      @media (hover: hover) {
+        &:hover::after {
+          transform: none;
+          transform-origin: left;
+        }
       }
     }
   }
@@ -1737,7 +1772,8 @@
 /* A system that draws the colours itself takes our grounds away. What was an edge between two of them becomes a line, and
    what was drawn with a ground is drawn with the colour of text. */
 @media (forced-colors: active) {
-  :root {
+  :root,
+  [data-ground] {
     color-scheme: light dark;
   }
   .sheet,
@@ -1766,6 +1802,11 @@
 @media print {
   /* Paper is read from nearer than a screen. In this size a receipt is one page, A4 or Letter, with its checks unfolded. */
   :root {
+    --spacing-page: 0rem;
+    font-size: 72%;
+  }
+  :root,
+  [data-ground] {
     color-scheme: light;
     --color-ground: white;
     --color-ground-2: white;
@@ -1778,10 +1819,13 @@
     --color-gold: black;
     --color-on-gold: white;
     --color-gold-deep: color-mix(in srgb, black 45%, white);
+    --tag: white;
+    --gold-edge: transparent;
+    --gold-inset: none;
+    --gold-rest: var(--color-gold-deep);
     --shadow-light: none;
+    --shadow-press: none;
     --shadow-float: none;
-    --spacing-page: 0rem;
-    font-size: 72%;
   }
   body,
   .frame {
@@ -1841,7 +1885,10 @@
   .gather {
     display: none;
   }
-  /* The code is dark on white already, and the tile needs no edge. */
+  /* Dark on white, and the tile needs no edge. */
+  .scan-tile {
+    fill: white;
+  }
   .scan-dark {
     fill: black;
   }

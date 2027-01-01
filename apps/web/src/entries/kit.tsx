@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { start } from '../ground/start.tsx';
 import { Beside, Button, Frame, Row, Sheet } from '../kit/index.ts';
 import { NewRequest, Payment, Receipt } from '../kit/workshop/compositions.tsx';
+import { Grounds } from '../kit/workshop/grounds.tsx';
 import { Parts, Shown } from '../kit/workshop/parts.tsx';
 
 function Kit() {
@@ -53,6 +54,7 @@ function Kit() {
           </Beside>
         </Shown>
         <Parts />
+        <Grounds />
       </div>
     </Frame>
   );

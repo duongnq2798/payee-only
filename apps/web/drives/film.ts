@@ -13,7 +13,7 @@ import { DESKTOP, PHONE, type View } from './harness.ts';
 import { NARROW, atRest, axe, moving, out, run, see, sideways, viewsOf, type Parts } from './part.ts';
 
 const VIEWS: readonly View[] = [NARROW, PHONE, { width: 768, height: 1024 }, { width: 960, height: 700 }, { width: 1100, height: 700 }, { width: 1280, height: 720 }, DESKTOP];
-const button = (page: Page) => page.locator('.watch');
+const button = (page: Page) => page.locator('a.watch');
 const film = (page: Page): Promise<{ at: number; paused: boolean; muted: boolean; error: string | null }> =>
   page.$eval('.film video', (v) => ({ at: (v as HTMLVideoElement).currentTime, paused: (v as HTMLVideoElement).paused, muted: (v as HTMLVideoElement).muted, error: (v as HTMLVideoElement).error?.message ?? null }));
 const runs = (page: Page, from: number): Promise<unknown> => page.waitForFunction((s) => ((document.querySelector('.film video') as HTMLVideoElement | null)?.currentTime ?? 0) > s, from);
@@ -69,7 +69,7 @@ const PARTS: Parts = {
   async phone(open) {
     for (const view of viewsOf(VIEWS)) {
       const { page } = await open('/', view);
-      const boxes = await page.$$eval('.frame-head > *', (all) => all.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.height)]));
+      const boxes = await page.$$eval('header.frame-head > *', (all) => all.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.height)]));
       see(`one line at ${view.width}`, boxes.every(([, right = 0], i) => i === boxes.length - 1 || right + 8 <= (boxes[i + 1]?.[0] ?? 0)), true);
       see(`the button is as high as a finger at ${view.width}`, await button(page).evaluate((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44), true);
       console.log(view.width, JSON.stringify(boxes));
@@ -96,7 +96,7 @@ const PARTS: Parts = {
     const [beside] = await Promise.all([page.context().waitForEvent('page'), page.click('.film >> text="Try it without a wallet"')]);
     see('the simulation opens beside it', [new URL(beside.url()).pathname, new URL(page.url()).pathname, await amount.inputValue()], ['/demo/new', '/new', '12.50']);
     await page.emulateMedia({ media: 'print' });
-    see('on paper', await page.$$eval('.film, .watch', (all) => all.map((e) => getComputedStyle(e).display)), ['none', 'none']);
+    see('on paper', await page.$$eval('.film, a.watch', (all) => all.map((e) => getComputedStyle(e).display)), ['none', 'none']);
     await page.context().close();
 
     const other = (await open('/terms', DESKTOP)).page;

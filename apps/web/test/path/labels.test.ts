@@ -83,9 +83,3 @@ describe.each(WIDTHS)('at %i', (width) => {
     expect(([0, 1, 2, 3, 4, 5] satisfies Reach[]).flatMap((reach) => faults('strip', width, { address: PAID, paidTo: PAID, reach }))).toEqual([]);
   });
 });
-
-// The hero of the landing page is lower there than the picture is by itself (styles/landing.css).
-test.each([[320, 216], [340, 216], [360, 216], [375, 216], [390, 192], [412, 192], [430, 192], [600, 192]])('the low hero of a phone, %i by %i', (width, height) => {
-  expect(ADDRESSES.slice(0, 60).flatMap((address) => faults('hero', width, { address, paidTo: PAID, checks: broken }, height))).toEqual([]);
-  expect(faults('hero', width, { address: PAID, paidTo: PAID, checks: all('pass') }, height)).toEqual([]);
-});

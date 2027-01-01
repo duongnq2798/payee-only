@@ -1,10 +1,12 @@
 /* Tailwind with our own tokens only: a class for a colour, a size, a space or a radius that is not in this file does not
-   exist. */
+   exist. What each token is for, and its contrast on both grounds: docs/DESIGN_SYSTEM.md. */
 @import 'tailwindcss' source('../');
 @import './fonts.css';
 @import './parts.css';
 @import './path.css';
 @import './landing.css';
+@import './cent.css';
+@import './walk.css';
 @import './pay.css';
 @import './receipt.css';
 @import './payee.css';
@@ -48,6 +50,9 @@
   --color-block-top: #57574b;
   --color-block-front: #38382f;
   --color-block-side: #282822;
+  /* The two grounds by their own names. These do not change: for what shows both at once, and for a code that a camera reads. */
+  --color-dark: #0b0b09;
+  --color-clear: #f4f2ea;
 
   --font-sans: 'Host Grotesk', 'Host Grotesk on Arial', 'Host Grotesk on Roboto', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'JetBrains Mono on Consolas', 'JetBrains Mono on Menlo', 'JetBrains Mono on Courier', monospace;
@@ -98,6 +103,10 @@
   /* The margin of the page: 16 at 390, 80 at 1440. */
   --spacing-page: clamp(1rem, 6.0952vw - 0.4857rem, 5rem);
 
+  /* The two distances of a long page: between two parts of one chapter, and before a new one. */
+  --spacing-inside: clamp(3rem, 2.2571rem + 3.0476vw, 5rem);
+  --spacing-before: clamp(6rem, 4.5143rem + 6.0952vw, 10rem);
+
   /* The page, and a column of text of about 68 characters. */
   --container-page: 80rem;
   --container-text: 32rem;
@@ -109,14 +118,110 @@
   --radius-ground: 1.25rem;
   --radius-full: 624rem;
 
-  /* Light from above: a hairline on the upper edge. What floats also has an edge all around, and keeps the light from what
-     lies under it. */
-  --shadow-light: inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 8%, transparent);
-  --shadow-float: 0 0 0 1px var(--color-line-sheet), inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 8%, transparent), 0 1rem 3rem 0 color-mix(in srgb, var(--color-ground) 85%, transparent);
-
+  /* The answer to a press, what goes, what comes, a line that is drawn, points that gather, and the one moment of a scene. */
+  --time-press: 100ms;
+  --time-out: 80ms;
+  --time-in: 160ms;
+  --time-draw: 240ms;
+  --time-gather: 480ms;
+  --time-scene: 900ms;
   --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
   --default-transition-timing-function: var(--ease-move);
-  --default-transition-duration: 160ms;
+  --default-transition-duration: var(--time-in);
+
+  /* A plane behind its own text, what stands over its neighbours, what stays at the top of the window, and the way past it. */
+  --layer-under: -1;
+  --layer-over: 1;
+  --layer-head: 2;
+  --layer-skip: 3;
+}
+
+/* What is shielded is dark, what is public is clear. `data-ground` on an element gives it, and everything in it, the colours of
+   that ground, also inside the other one. A page that says nothing is dark. */
+@layer base {
+  /* The same values as in the theme: this gives them back inside a clear part. */
+  [data-ground='dark'] {
+    color-scheme: dark;
+    --color-ground: #0b0b09;
+    --color-ground-2: #12120f;
+    --color-sheet: #181815;
+    --color-field: #22221d;
+    --color-ink: #f4f2ea;
+    --color-ink-2: #aaa79c;
+    --color-line: #2b2b25;
+    --color-line-sheet: #34342d;
+    --color-gold: #efdb8a;
+    --color-on-gold: #0b0b09;
+    --color-gold-deep: #54491f;
+    --color-block-top: #57574b;
+    --color-block-front: #38382f;
+    --color-block-side: #282822;
+  }
+  [data-ground='clear'] {
+    color-scheme: light;
+    --color-ground: #f4f2ea;
+    --color-ground-2: #ebe8dd;
+    --color-sheet: #fbfaf5;
+    --color-field: #ffffff;
+    --color-ink: #0b0b09;
+    --color-ink-2: #5b584d;
+    --color-line: #d3cfc0;
+    --color-line-sheet: #d9d5c7;
+    --color-gold: #efdb8a;
+    --color-on-gold: #0b0b09;
+    --color-gold-deep: #c9a83f;
+    --color-block-top: #fdfcf8;
+    --color-block-front: #dcd9cc;
+    --color-block-side: #c8c5b7;
+  }
+
+  /* What is made of these colours. A token is worked out where it is declared, so these stand with the grounds and not in the
+     theme, where they would keep the colours of the page. */
+  :root,
+  [data-ground='dark'] {
+    /* The edge of what can be typed in or pressed: at least 3:1 on every plane, and quieter than the second text. */
+    --edge: color-mix(in srgb, var(--color-ink-2) 63%, var(--color-ground));
+    /* A short word on a plane of its own: "Example". */
+    --tag: var(--color-field);
+    /* The place of a value that is being read, pressed into a sheet. On the page itself that would not be seen: there it is one
+       plane higher. */
+    --held: var(--color-sheet);
+    --held-sheet: var(--color-ground);
+    /* Gold is seen by itself. */
+    --gold-edge: transparent;
+    --gold-inset: none;
+    --gold-hover: color-mix(in srgb, var(--color-gold), var(--color-ink) 45%);
+    --gold-rest: var(--color-gold-deep);
+    /* Light from above: a hairline on the upper edge of a plane, and of what can be pressed. What floats also has an edge all
+       around, and keeps the light from what lies under it. */
+    --shadow-light: inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 8%, transparent);
+    --shadow-press: var(--shadow-light);
+    --shadow-scan: none;
+    --shadow-float: 0 0 0 1px var(--color-line-sheet), inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 8%, transparent), 0 1rem 3rem 0 color-mix(in srgb, var(--color-ground) 85%, transparent);
+  }
+  [data-ground='clear'] {
+    --edge: color-mix(in srgb, var(--color-ink-2) 75%, var(--color-ground));
+    --tag: color-mix(in srgb, var(--color-ink) 9%, var(--color-ground));
+    --held: var(--color-ground-2);
+    --held-sheet: var(--color-ground-2);
+    /* Gold is too pale to stand alone here: an area of it has a dark edge, a mark is a smaller disc on a dark one, and the line
+       that a payment has gone is dark. */
+    --gold-edge: var(--color-ink);
+    --gold-inset: 0.86;
+    --gold-hover: color-mix(in srgb, var(--color-gold), var(--color-ink) 12%);
+    --gold-rest: var(--color-ink);
+    /* No light can fall on a plane that is brighter than its ground: it has an edge. What can be pressed has its own. The code for
+       a camera is ivory on ivory here. */
+    --shadow-light: 0 0 0 1px var(--color-line);
+    --shadow-press: none;
+    --shadow-scan: var(--shadow-light);
+    --shadow-float: 0 0 0 1px var(--color-line), 0 1rem 3rem 0 color-mix(in srgb, var(--color-ink) 16%, transparent);
+  }
+  [data-ground] {
+    accent-color: var(--color-ink);
+    background: var(--color-ground);
+    color: var(--color-ink);
+  }
 }
 
 /* Full width with the page's margins, and never wider inside than the page. */
@@ -188,6 +293,6 @@
 
 /* The fade from one page to the next. That there is one stands in the document (scripts/document.ts). */
 ::view-transition-group(root) {
-  animation-duration: 160ms;
+  animation-duration: var(--time-in);
   animation-timing-function: var(--ease-move);
 }

@@ -2,14 +2,14 @@
 @layer theme, base, components, utilities;
 
 @layer components {
-  /* ---- The hero: the picture, the headline over it, and the instrument ---- */
+  /* ---- The hero: the picture and the headline over it ---- */
 
   .hero {
     position: relative;
   }
   .hero-text {
     position: relative;
-    z-index: 1;
+    z-index: var(--layer-over);
     padding-block-start: var(--spacing-4);
 
     /* As wide as their words: the names in the picture keep away from these boxes. */
@@ -37,6 +37,13 @@
     @media (width < 30rem) {
       font-size: var(--text-small);
     }
+    /* Text of twice the size on a phone: a word more than the window is wide goes on under it. */
+    @media (width < 18rem) {
+      > .button {
+        max-inline-size: 100%;
+        white-space: normal;
+      }
+    }
   }
   .hero-standing {
     margin-block-start: var(--spacing-2);
@@ -44,19 +51,10 @@
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
   }
-  /* Low, so that the amount is inside the first screen of a phone. A narrower one needs more height for the same names. */
-  .hero > .hero-path {
-    height: 12rem;
-  }
-  @media (width < 24.375rem) {
-    .hero > .hero-path {
-      height: 13.5rem;
-    }
-  }
   /* The way to stop the picture stands in its upper corner, over it, and takes no room. */
   .hero-stop {
     position: relative;
-    z-index: 1;
+    z-index: var(--layer-over);
     display: flex;
     block-size: 0;
     justify-content: flex-end;
@@ -75,8 +73,10 @@
       cursor: pointer;
       pointer-events: auto;
     }
-    > button:hover {
-      color: var(--color-ink);
+    @media (hover: hover) {
+      > button:hover {
+        color: var(--color-ink);
+      }
     }
     svg {
       inline-size: 0.875rem;
@@ -103,11 +103,6 @@
       visibility: hidden;
     }
   }
-  .hero-instrument {
-    position: relative;
-    z-index: 1;
-    margin-block-start: var(--spacing-2);
-  }
   @media (width >= 40rem) {
     .hero-text {
       padding-block-start: var(--spacing-12);
@@ -125,47 +120,8 @@
         padding-inline: var(--spacing-6);
       }
     }
-    .hero > .hero-path {
-      height: 26rem;
-    }
   }
-  /* Too narrow for both over the picture: they stand beside each other, and the picture runs under them. */
-  @media (60rem <= width < 75rem) {
-    .hero {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 29.5rem;
-      align-items: end;
-    }
-    .hero-stop {
-      grid-row: 2;
-      grid-column: 1 / -1;
-      align-self: start;
-    }
-    .hero > .hero-path {
-      grid-row: 2;
-      grid-column: 1 / -1;
-      height: 22rem;
-    }
-    .hero-text {
-      padding-block-start: var(--spacing-8);
-      padding-inline-end: 0;
-    }
-    .hero-instrument {
-      padding-inline-start: 0;
-    }
-    /* Every verdict on one line: what stands under it keeps its place. */
-    .hero .instrument-verdict {
-      font-size: 1.375rem;
-    }
-    .hero .dials {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-
-      > :first-child {
-        grid-column: 1 / -1;
-      }
-    }
-  }
-  /* From here there is room for both over the picture (path.css has the same width). */
+  /* From here there is room for them over the picture (path.css has the same width). */
   @media (width >= 75rem) {
     .hero-text {
       position: absolute;
@@ -180,205 +136,26 @@
     .hero-lead {
       max-inline-size: 27rem;
     }
-    /* What can be pressed stands inside the first screen, also of a low window. */
+    /* The whole way stands inside the first screen, also of a low window. */
     .hero > .hero-path {
       height: clamp(45rem, 100svh - 4.5rem, 51rem);
     }
-    .hero-instrument {
-      position: absolute;
-      inset: auto 0 var(--spacing-6);
-      display: grid;
-      margin: 0;
-      justify-content: end;
-      pointer-events: none;
-
-      > * {
-        inline-size: 38rem;
-        pointer-events: auto;
-      }
-    }
   }
 
-  .instrument {
-    container-type: inline-size;
-  }
-  .instrument-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--color-ink-2);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-  }
-  .instrument-chip {
+  /* What is only an example says so beside its title. */
+  .example-tag {
     border-radius: var(--radius-field);
-    margin-inline-start: var(--spacing-2);
     padding: 0.1875rem var(--spacing-2);
-    background: var(--color-field);
-    color: var(--color-ink);
+    background: var(--tag);
     font-size: var(--text-mark);
     line-height: var(--text-mark--line-height);
     font-weight: var(--font-weight-medium);
-  }
-  .instrument-back {
-    position: relative;
-    color: var(--color-ink);
-    font-weight: var(--font-weight-medium);
-    text-decoration: underline 1px var(--edge);
-    text-underline-offset: 0.3em;
-    cursor: pointer;
-    transition: opacity 160ms var(--ease-move);
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: -0.75rem -0.5rem;
-    }
-    &:hover {
-      text-decoration-color: currentColor;
-    }
-    &[aria-disabled] {
-      cursor: default;
-      opacity: 0;
-    }
-    /* Whoever has pressed it by keyboard still has the focus on it. */
-    &[aria-disabled]:focus-visible {
-      opacity: 1;
-      color: var(--color-ink-2);
-      text-decoration: none;
-    }
-  }
-  .instrument-verdict {
-    display: flex;
-    gap: 0.4em;
-    margin-block-start: var(--spacing-1);
-    font-size: clamp(1.375rem, 1.0179rem + 1.4649vw, 2.3125rem);
-    line-height: calc(1em + 0.375rem);
-    letter-spacing: -0.035em;
-    font-weight: var(--font-weight-medium);
-
-    > .mark {
-      inline-size: 0.72em;
-      block-size: 0.72em;
-      margin-block: calc((1lh - 0.72em) / 2);
-    }
-  }
-  /* Every verdict stays on one line. */
-  @media (width < 24rem) {
-    .instrument-verdict {
-      font-size: 1.125rem;
-    }
-  }
-  .instrument-why {
-    margin-block-start: var(--spacing-1);
-    color: var(--color-ink-2);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-  }
-  .dials {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--spacing-2) var(--spacing-3);
-    margin-block-start: var(--spacing-2);
-
-    > :first-child {
-      grid-column: 1 / -1;
-    }
-    @media (width >= 40rem) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      margin-block-start: var(--spacing-4);
-
-      > :first-child {
-        grid-column: auto;
-      }
-    }
-  }
-  /* A phone with text of twice the size. */
-  @container (width < 17rem) {
-    .dials {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .dial-name {
-    color: var(--color-ink-2);
-    font-size: var(--text-mark);
-    line-height: var(--text-mark--line-height);
-    font-weight: var(--font-weight-medium);
-  }
-  .dial-box {
-    display: flex;
-    align-items: stretch;
-    min-block-size: 2.875rem;
-    margin-block-start: var(--spacing-1);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-field);
-    background: var(--color-field);
-    box-shadow: var(--shadow-light);
-
-    > :is(input, output) {
-      flex: 1 1 0;
-      min-inline-size: 0;
-      align-self: center;
-      font-weight: var(--font-weight-medium);
-      font-variant-numeric: tabular-nums;
-      text-align: center;
-      white-space: nowrap;
-    }
-    > input {
-      align-self: stretch;
-      font-size: 1.125rem;
-
-      &:focus-visible {
-        outline-offset: -1px;
-      }
-    }
-    > output {
-      font-size: var(--text-small);
-    }
-    /* Changed: the edge is that of the text. The value beside it says what it is now. */
-    [data-changed] > & {
-      border-color: var(--color-ink);
-    }
-  }
-  .dial-press {
-    display: grid;
-    flex: none;
-    place-items: center;
-    inline-size: var(--spacing-11);
-    border-radius: 0.4375rem;
-    cursor: pointer;
-    transition: transform 100ms var(--ease-move);
-
-    @media (hover: hover) {
-      &:hover {
-        background: color-mix(in srgb, var(--color-ink) 9%, var(--color-field));
-      }
-    }
-    &:active > svg {
-      transform: scale(0.86);
-    }
-  }
-  .dial-whole {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: space-between;
-    padding-inline: var(--spacing-3);
-    font-size: var(--text-small);
-    font-weight: var(--font-weight-medium);
-  }
-  /* Two of them beside each other on a phone: the sign takes no more than it needs. */
-  @media (width < 24.5rem) {
-    [data-dial='dial-expiry'] .dial-press {
-      inline-size: 2.25rem;
-    }
   }
 
   /* ---- The parts under it ---- */
 
   .part {
     padding-block: clamp(2rem, 1.25rem + 2.8vw, 4rem);
-    scroll-margin-top: var(--spacing-4);
   }
   .hero + .part {
     padding-block-start: clamp(4rem, 2.5rem + 6vw, 8rem);
@@ -398,11 +175,8 @@
     font-size: var(--text-lead);
     line-height: var(--text-lead--line-height);
   }
-  .stacked > .part-head > .part-lead {
-    max-inline-size: 46rem;
-  }
   @media (width >= 60rem) {
-    .part:not(.stacked, .ledger) > .part-head {
+    .part > .part-head {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: var(--spacing-12);
 
@@ -410,115 +184,6 @@
       > .part-lead {
         padding-block-start: 0.875rem;
       }
-    }
-  }
-
-  /* One request, three people: what chooses the view and its picture at the left, the sheet at the right, and under both
-     what everyone can see, on a plane of its own. */
-  .example {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-6);
-
-    .path {
-      display: none;
-    }
-    @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 1fr) clamp(28rem, 45vw, 40rem);
-      grid-template-rows: auto auto;
-      gap: var(--spacing-12) var(--spacing-16);
-
-      > .example-text {
-        display: grid;
-        grid-template-rows: auto auto auto minmax(18rem, 1fr);
-      }
-      .path {
-        display: block;
-        block-size: auto;
-        margin-block-start: var(--spacing-6);
-        margin-inline-start: calc(-1 * var(--spacing-page));
-      }
-      > .run-band {
-        grid-column: 1 / -1;
-      }
-    }
-  }
-  .run-band {
-    container-type: inline-size;
-    border-radius: var(--radius-sheet);
-    background: var(--color-ground-2);
-    box-shadow: 0 0 0 1px var(--color-line);
-  }
-
-  .run {
-    min-inline-size: 0;
-
-    @media (width < 24rem) {
-      .sheet-head {
-        min-block-size: 4.5rem;
-      }
-    }
-  }
-  /* The three views lie in one place, and one of them is there. */
-  .run-view {
-    display: flex;
-    flex-direction: column;
-    grid-area: 1 / 1;
-    min-inline-size: 0;
-    transition: opacity 160ms var(--ease-move) 80ms, visibility 160ms var(--ease-move) 80ms;
-
-    &[inert] {
-      visibility: hidden;
-      opacity: 0;
-      transition-delay: 0s;
-      transition-duration: 80ms;
-    }
-  }
-  /* The sheet is as high as its highest view: what this one leaves stands between its parts, not over the button. */
-  .run-form {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  /* An address is a block. Its placeholder has to be one too, or its bars stand some pixels lower than the characters. */
-  .run-address {
-    display: grid;
-    align-content: start;
-    min-block-size: 3.25rem;
-
-    .holding > :first-child {
-      display: grid;
-    }
-  }
-  /* The words of a result differ in length, and the text beside them must not wrap in another way. */
-  .run-checks {
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-    text-wrap: pretty;
-
-    .step-at {
-      justify-content: end;
-      min-inline-size: 3.5rem;
-      line-height: 1.25rem;
-      text-align: end;
-    }
-    li {
-      padding-block: var(--spacing-1);
-
-      @container (width >= 29rem) {
-        padding-block: 0.5rem;
-      }
-    }
-  }
-  /* They share the room that the highest view needs. */
-  .run-view > .row:last-child:has(> .run-checks) {
-    display: grid;
-    flex: 1;
-
-    .steps {
-      display: grid;
-      block-size: 100%;
     }
   }
 
@@ -628,6 +293,17 @@
       font-variant-numeric: tabular-nums;
       white-space: normal;
     }
+    /* Too narrow for an amount and its time beside each other. */
+    @media (width < 22.5rem) {
+      > div {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (width < 18rem) {
+      dd {
+        font-size: 1.375rem;
+      }
+    }
     /* A phone: two beside each other, and the time under the amount. With large text one under the other again. */
     @media (22.5rem <= width < 40rem) {
       display: grid;
@@ -644,202 +320,299 @@
     }
   }
 
-  /* What a request adds, as three things of one payment: the light goes from the terms to the record and to the receipt. */
-  .chain-example {
-    margin-block: calc(-1 * var(--spacing-3)) var(--spacing-4);
+  /* ---- The clear half ---- */
 
-    > .instrument-chip {
-      margin: 0;
+  /* Each part of it is a chapter: one distance before it, one between what stands in it. The ground is the containing block of
+     the head that passes over it. */
+  .clear {
+    position: relative;
+    padding-block-end: var(--spacing-before);
+  }
+  .scene {
+    padding-block-start: var(--spacing-before);
+  }
+
+  /* The head of the page once more, where a clear ground passes under it (HeadOver.tsx). What is fixed in a box that is cut is
+     cut with it, so this is seen where its ground is and nowhere else. */
+  .head-over {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-head);
+    clip-path: inset(0);
+    pointer-events: none;
+    user-select: none;
+
+    > .frame-head {
+      position: fixed;
+      inset: 0 0 auto;
+      anchor-name: none;
+      background: var(--color-ground);
+
+      > .frame-menu {
+        align-content: center;
+      }
+    }
+    /* A low window has no head that stays. */
+    @media (height < 30rem) {
+      display: none;
     }
   }
-  .chain {
-    --way: var(--spacing-6);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--way);
+  /* The ring of the focus is drawn in the head itself. */
+  .frame:has(> .frame-head :focus-visible) .head-over {
+    visibility: hidden;
+  }
+  /* It answers to the pointer that is on the head. */
+  @media (hover: hover) {
+    .frame:has(> .frame-head > .watch:hover) .head-over .watch-slab {
+      transform: translateX(0) skewX(-21.8deg);
+    }
+    .frame:has(> .frame-head > .frame-action:hover) .head-over .button {
+      border-color: var(--color-ink-2);
+      background: color-mix(in srgb, var(--color-ink) 9%, transparent);
+    }
+    .frame:has(> .frame-head li:nth-child(1):hover) .head-over li:nth-child(1),
+    .frame:has(> .frame-head li:nth-child(2):hover) .head-over li:nth-child(2),
+    .frame:has(> .frame-head li:nth-child(3):hover) .head-over li:nth-child(3),
+    .frame:has(> .frame-head li:nth-child(4):hover) .head-over li:nth-child(4) {
+      > a {
+        color: var(--color-ink);
+      }
+      > a::after {
+        transform: none;
+        transform-origin: left;
+      }
+    }
+  }
+
+  /* Gold in the clear: an area from the left edge of the window, dark lines over and under it, its end at the angle of the
+     strokes. It lies under the words of the row it belongs to. */
+  .gold-area {
+    position: absolute;
+    z-index: var(--layer-under);
+    inset-block: 0;
+    inset-inline-start: 0;
+    block-size: 100%;
+
+    > rect {
+      fill: var(--color-gold);
+      transform: skewX(-21.8deg);
+    }
+  }
+
+  /* Payments on mainnet: how many, then each as a bar as long as it took. */
+  .paid-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--spacing-6) var(--spacing-8);
+    margin-block-end: var(--spacing-8);
+
+    > h2 {
+      max-inline-size: 7em;
+    }
+    > :last-child {
+      flex: 0 0 100%;
+      max-inline-size: min(100%, var(--container-text));
+      font-size: var(--text-lead);
+      line-height: var(--text-lead--line-height);
+    }
+    @media (width >= 60rem) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, 26rem);
+      margin-block-end: var(--spacing-12);
+
+      /* A link to it shows the whole figure beside it. */
+      > h2 {
+        scroll-margin-block-start: 10rem;
+      }
+    }
+  }
+  .paid-count {
+    font-size: clamp(8rem, 2.5rem + 22.5vw, 22rem);
+    line-height: 0.74;
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.06em;
+    /* The digit begins at the margin, and not its own room. */
+    text-indent: -0.03em;
+  }
+  .paid {
+    border-block-start: 1px solid var(--color-ink);
 
     > li {
       position: relative;
+      isolation: isolate;
       display: grid;
-      align-content: start;
-      gap: var(--spacing-1);
+      overflow: clip;
+      border-block-end: 1px solid var(--color-ink);
     }
-    /* Not beside each other: a thing and what it says share one plane, and the light goes from plane to plane. */
-    @media (width < 60rem) {
+    /* With less room the words stand under the bar, which then is as long as the window. */
+    .gold-area {
+      inline-size: 100%;
+      block-size: 5rem;
+    }
+    .paid-time {
+      grid-column: 1 / -1;
+      margin-block-end: var(--spacing-3);
+    }
+    @media (width < 64rem) {
       > li {
-        border-radius: var(--radius-sheet);
-        padding: var(--spacing-4);
-        background: var(--color-sheet);
-        box-shadow: var(--shadow-light);
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 var(--spacing-4);
+        padding-block-end: var(--spacing-3);
+        font-size: var(--text-small);
+        line-height: var(--text-small--line-height);
       }
     }
-    @media (40rem <= width < 60rem) {
+    @media (width >= 64rem) {
       > li {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
-        column-gap: var(--spacing-8);
-        padding: var(--spacing-6);
-
-        > .chain-thing {
-          grid-row: 1 / 3;
-        }
-        > h3 {
-          margin: 0;
-        }
+        grid-template-columns: minmax(0, 1fr) 19rem;
+        align-content: center;
+      }
+      .gold-area {
+        inline-size: calc(100% - 19rem - max(var(--spacing-page), (100% - var(--container-page)) / 2) - var(--spacing-8));
+        block-size: 100%;
+      }
+      .paid-time {
+        grid-area: 1 / 1 / 3 / 2;
+        margin: 0;
+      }
+      .paid-what {
+        align-self: end;
       }
     }
-    h3 {
-      margin-block-start: var(--spacing-3);
-      font-size: var(--text-title);
-      line-height: var(--text-title--line-height);
-      font-weight: var(--font-weight-medium);
-    }
-    /* From one to the next. */
-    > li + li::before {
-      content: '';
-      position: absolute;
-      inset: calc(-1 * var(--way)) auto 100% var(--spacing-8);
-      inline-size: 2px;
-      background: var(--color-gold);
-    }
-    @media (width >= 60rem) {
-      --way: var(--spacing-16);
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-
-      > li + li::before {
-        inset: 6.5rem 100% auto calc(-1 * var(--way));
-        inline-size: auto;
-        block-size: 2px;
-      }
-    }
-    @media (60rem <= width < 80rem) {
-      --way: var(--spacing-8);
-    }
   }
-  .chain-thing {
-    display: grid;
-    align-content: space-between;
-    gap: var(--spacing-2);
-
-    @media (width >= 60rem) {
-      block-size: 13rem;
-      border-radius: var(--radius-sheet);
-      padding: var(--spacing-6);
-      background: var(--color-sheet);
-      box-shadow: var(--shadow-light);
-    }
-  }
-  .chain-name {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--color-ink-2);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-
-    > .strokes {
-      color: var(--color-ink);
-    }
-  }
-  .chain-large {
-    font-size: clamp(2.5rem, 1.6rem + 2.4vw, 3.5rem);
-    line-height: 1.1;
+  .paid-time {
+    /* The shortest bar is longer than its number. */
+    font-size: min(15vw, 3.5rem);
+    line-height: 5rem;
     font-weight: var(--font-weight-medium);
-    letter-spacing: -0.045em;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
 
-    > small {
-      color: var(--color-ink-2);
-      font-size: var(--text-lead);
-      font-weight: var(--font-weight-normal);
-      letter-spacing: 0;
+    @media (width >= 64rem) {
+      font-size: clamp(4.5rem, 2.7rem + 2.8vw, 5.25rem);
+      line-height: 7rem;
     }
   }
-  .chain-record {
-    font-family: var(--font-mono);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-
-    > div {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0 var(--spacing-4);
-      border-block-start: 1px solid var(--color-line-sheet);
-      padding-block: var(--spacing-3);
-    }
-    dt {
-      color: var(--color-ink-2);
-    }
-  }
-  .chain-verdict {
-    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-    line-height: 1.15;
+  .paid-what {
     font-weight: var(--font-weight-medium);
-    letter-spacing: -0.035em;
-    text-wrap: balance;
-  }
-  .chain-checks {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-1);
-    font-size: var(--text-small);
 
-    > span {
-      margin-inline-start: var(--spacing-2);
+    @media (width < 30rem) {
+      font-size: var(--text-mark);
     }
   }
-  .refusals {
-    padding-block: var(--spacing-4) clamp(2rem, 1.25rem + 2.8vw, 4rem);
-  }
-  /* The one that can be tried is the only plane. The others are a list beside it, on the ground. */
-  .refusals-sides {
+
+  /* What stands behind them, as large as the praise would be. */
+  .trust {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-4) var(--spacing-12);
-    margin-block-start: var(--spacing-4);
+    gap: var(--spacing-6) var(--spacing-12);
+    padding-block-start: var(--spacing-inside);
+
+    > div {
+      display: grid;
+      align-content: start;
+      justify-items: start;
+      gap: var(--spacing-2);
+    }
+    @media (48rem <= width < 75rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      > h3 {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (width >= 75rem) {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+    }
+  }
+
+  /* 472 of 473: the figure from margin to margin, and the same as points. */
+  .survey {
+    container-type: inline-size;
+
+    > h2 > span {
+      display: block;
+    }
+  }
+  .survey-figure {
+    font-size: 20.7cqi;
+    line-height: 0.86;
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.06em;
+    text-indent: -0.03em;
+    white-space: nowrap;
+
+    + span {
+      margin-block-start: var(--spacing-3);
+    }
+  }
+  .points {
+    inline-size: 100%;
+    block-size: auto;
+    margin-block-start: var(--spacing-8);
 
     > * {
-      min-inline-size: 0;
+      fill: none;
+      stroke: currentColor;
     }
-    ul {
-      display: grid;
-      block-size: 100%;
+    /* The same points before they are counted. */
+    > :first-of-type {
+      color: var(--color-line);
+    }
+  }
+  .points-wide {
+    display: none;
+  }
+  @media (width >= 48rem) {
+    .points-wide {
+      display: block;
+    }
+    .points-narrow {
+      display: none;
+    }
+  }
+  .survey-text {
+    display: grid;
+    gap: var(--spacing-4) var(--spacing-12);
+    margin-block-start: var(--spacing-8);
 
-      > li {
-        align-content: center;
-        display: grid;
-        padding-block: var(--spacing-3);
-      }
-      > li + li {
-        border-block-start: 1px solid var(--color-line);
-      }
+    > p {
+      max-inline-size: 40rem;
     }
     @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
-    }
-  }
-  .refusals-plane {
-    border-radius: var(--radius-sheet);
-    padding: var(--spacing-4);
-    background: var(--color-sheet);
-    box-shadow: var(--shadow-light);
-
-    @media (width >= 40rem) {
-      padding: var(--spacing-8);
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
   }
 
-  /* For developers: the code at its full size beside what it is for, then its two answers as two gates. */
+  /* For developers: the sentence, the five lines, and their two answers over the whole window. */
   .wait {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-8);
+    gap: var(--spacing-8) var(--spacing-12);
 
+    > h2 {
+      max-inline-size: 18em;
+    }
+    > figure {
+      min-inline-size: 0;
+
+      > .code {
+        margin-block-start: var(--spacing-3);
+      }
+    }
+    > div {
+      display: grid;
+      align-content: end;
+      gap: var(--spacing-3);
+      max-inline-size: var(--container-text);
+    }
     @media (width >= 75rem) {
-      grid-template-columns: minmax(0, 1fr) max-content;
-      align-items: end;
-      gap: var(--spacing-12);
+      grid-template-columns: max-content minmax(0, 1fr);
+
+      > h2 {
+        grid-column: 1 / -1;
+      }
     }
   }
   .code {
@@ -865,267 +638,252 @@
     @media (width < 40rem) {
       font-size: var(--text-mark);
     }
+    /* Its longest word in one line, at 320 pixels too. */
+    @media (width < 22.5rem) {
+      padding-inline: var(--spacing-2);
+    }
   }
   .answers {
-    display: grid;
-    /* With text of twice the size there is no room for both beside each other. */
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-    gap: var(--spacing-4);
-    margin-block-start: var(--spacing-8);
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    margin-block-start: var(--spacing-inside);
+    border-block: 1px solid var(--color-ink);
 
-    > li {
+    > .gold-area {
+      inline-size: 100%;
+      block-size: 50%;
+    }
+    > ul {
       display: grid;
-      align-content: start;
-      gap: var(--spacing-3);
-      border-radius: var(--radius-sheet);
-      padding: var(--spacing-4);
-      background: var(--color-ground-2);
-      box-shadow: 0 0 0 1px var(--color-line);
 
-      p:not(.answer) {
-        max-inline-size: 16rem;
-        color: var(--color-ink-2);
-      }
-    }
-    @media (width < 40rem) {
-      gap: var(--spacing-2);
-      font-size: var(--text-small);
-      line-height: var(--text-small--line-height);
+      > li {
+        padding-block: var(--spacing-4) var(--spacing-6);
 
-      .gate {
-        max-inline-size: 7rem;
+        > :last-child {
+          max-inline-size: 16rem;
+        }
       }
     }
-    @media (width >= 40rem) {
-      > li {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        align-items: end;
+    @media (width >= 48rem) {
+      > .gold-area {
+        inline-size: calc(50% + min(3vw, 2.5rem));
+        block-size: 100%;
       }
-    }
-    @media (width >= 60rem) {
-      > li {
-        padding: var(--spacing-8);
+      > ul {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--spacing-12);
+
+        > li {
+          padding-block: var(--spacing-6) var(--spacing-8);
+
+          > :last-child {
+            max-inline-size: none;
+          }
+        }
       }
     }
   }
   .answer {
     font-family: var(--font-mono);
-    font-size: clamp(1.75rem, 0.9rem + 3.4vw, 4rem);
-    line-height: 1.2;
-    letter-spacing: -0.05em;
-  }
-  .gate {
-    inline-size: 100%;
-    max-inline-size: 20rem;
-    block-size: auto;
-  }
-  /* Three lines of text, each under its name. */
-  .worked {
-    margin-block-start: var(--spacing-8);
-    border-block-end: 1px solid var(--color-line);
+    /* Five letters as wide as the page, and where both stand beside each other, as its half. */
+    font-size: min(13rem, 33vw);
+    line-height: 1.1;
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.07em;
+    margin-inline-start: -0.05em;
 
-    > li {
-      display: grid;
-      gap: var(--spacing-1) var(--spacing-8);
-      border-block-start: 1px solid var(--color-line);
-      padding-block: var(--spacing-3);
-
-      @media (width >= 48rem) {
-        grid-template-columns: 12rem minmax(0, 1fr);
-      }
-    }
-    h3 {
-      font-weight: var(--font-weight-medium);
-    }
-    p {
-      color: var(--color-ink-2);
+    @media (width >= 48rem) {
+      font-size: min(13rem, 15vw);
     }
   }
-  .command {
-    max-inline-size: 48rem;
-    margin-block-start: var(--spacing-8);
-  }
 
-  /* Evidence: what is missing first and as large as a number would be, then the payments that were counted, one point each. */
-  .evidence {
+  /* The ways on: the one that is made for a shop first and large, then a line for each of the others. */
+  .ways {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    column-gap: var(--spacing-12);
+    gap: var(--spacing-8) var(--spacing-12);
+    padding-block-start: var(--spacing-inside);
 
     > div {
-      border-block-start: 1px solid var(--color-line);
-      padding-block: var(--spacing-4) var(--spacing-8);
-    }
-    dt {
-      margin-block-end: var(--spacing-3);
-      color: var(--color-ink-2);
-    }
-    > :not([data-wide]) > dd {
       display: grid;
       align-content: start;
       justify-items: start;
-      gap: var(--spacing-2);
-    }
-    @media (width >= 60rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--spacing-4);
 
-      > [data-wide] {
-        grid-column: 1 / -1;
+      > p {
+        max-inline-size: var(--container-text);
       }
     }
-  }
-  .evidence-large {
-    font-size: var(--text-section);
-    line-height: var(--text-section--line-height);
-    letter-spacing: var(--text-section--letter-spacing);
-    font-weight: var(--font-weight-medium);
-  }
-  .survey {
-    container-type: inline-size;
-    position: relative;
-  }
-  .survey-count {
-    margin-block-end: var(--spacing-4);
+    > ul {
+      border-block-end: 1px solid var(--color-line);
 
-    > :first-child {
-      font-size: 3.5rem;
-      line-height: 1.1;
-      font-weight: var(--font-weight-medium);
-      letter-spacing: -0.05em;
-    }
-  }
-  .points {
-    inline-size: 100%;
-    block-size: auto;
-  }
-  .points-field {
-    display: none;
-  }
-  @media (width >= 48rem) {
-    .points-field {
-      display: block;
-    }
-    .points-plain {
-      display: none;
-    }
-    /* In the corner that the points leave free: 22 of 53 columns, 5 of 11 rows. */
-    .survey-count {
-      position: absolute;
-      inset: 0 auto auto 0;
-      margin: 0;
+      > li {
+        display: grid;
+        gap: var(--spacing-1) var(--spacing-8);
+        border-block-start: 1px solid var(--color-line);
+        padding-block: var(--spacing-4);
 
-      > :first-child {
-        font-size: 7cqi;
-        line-height: 6.6cqi;
+        @media (width >= 40rem) {
+          grid-template-columns: 9rem minmax(0, 1fr);
+        }
       }
-      > :last-child {
-        font-size: max(1rem, 1.55cqi);
-        line-height: 1.3;
+      h3 {
+        font-weight: var(--font-weight-medium);
+      }
+      p {
+        color: var(--color-ink-2);
       }
     }
-  }
-  .survey-text {
-    display: grid;
-    gap: var(--spacing-2) var(--spacing-12);
-    margin-block-start: var(--spacing-6);
-
-    @media (width >= 60rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .tested {
-    display: grid;
-    gap: var(--spacing-3) var(--spacing-12);
-
     @media (width >= 60rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  /* Costs and limits as an account: the title at the left, at the right a line for each question with its answer at the end,
-     and the long answers folded under them. */
-  .ledger > :last-child {
-    min-inline-size: 0;
-  }
-  @media (width >= 60rem) {
-    .ledger {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-      column-gap: var(--spacing-12);
-    }
-  }
+  /* Short answers in large type, the long ones folded under them. */
   .short {
+    display: grid;
+    gap: var(--spacing-6) var(--spacing-12);
+    margin-block-start: var(--spacing-8);
+
     > div {
-      display: grid;
-      gap: 0 var(--spacing-6);
-      border-block-start: 1px solid var(--color-line);
-      padding-block: var(--spacing-4);
+      border-block-start: 1px solid var(--color-ink);
+      padding-block-start: var(--spacing-4);
     }
-    > div:first-child {
-      border-block-start-color: var(--color-ink);
+    dt {
+      font-weight: var(--font-weight-medium);
+    }
+    .short-answer {
+      margin-block: var(--spacing-2) var(--spacing-3);
+      font-size: clamp(2.5rem, 1.9rem + 2.1vw, 3.75rem);
+      line-height: calc(1em + 0.25rem);
+      letter-spacing: -0.045em;
+      font-weight: var(--font-weight-medium);
     }
     .short-text {
       max-inline-size: 26rem;
       color: var(--color-ink-2);
     }
-    .short-answer {
-      font-size: clamp(1.75rem, 1.2rem + 1.45vw, 2.5rem);
-      line-height: calc(1em + 0.375rem);
-      letter-spacing: -0.04em;
-      font-weight: var(--font-weight-medium);
-    }
-    @media (width >= 40rem) {
-      > div {
-        grid-template: 'question answer' auto 'text answer' auto / minmax(0, 1fr) auto;
-      }
-      .short-text {
-        grid-area: text;
-      }
+    @media (width >= 60rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: var(--spacing-8);
+
+      /* The longest of the three stays on one line. */
       .short-answer {
-        grid-area: answer;
-        align-self: center;
+        font-size: min(4.3vw, 3.75rem);
       }
     }
   }
-  .long {
-    border-block-end: 1px solid var(--color-line);
+  .longs {
+    display: grid;
+    gap: 0 var(--spacing-12);
+    margin-block-start: var(--spacing-inside);
 
+    @media (width >= 60rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  .long {
     > li {
-      border-block-start: 1px solid var(--color-line);
+      border-block-end: 1px solid var(--color-line);
       padding-block: var(--spacing-1);
     }
   }
 
-  /* The close: the two strokes run from the lower edge to the upper one. */
+  /* The close: the clear ground ends at an edge, and the dark comes in beside it. The two strokes stand in it at the same angle,
+     from the lower end of the part to its upper one. */
   .close {
+    --cut: calc(50% + 15rem);
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     overflow: clip;
-    margin-block-start: clamp(2rem, 1.25rem + 2.8vw, 4rem);
-    border-block-start: 1px solid var(--color-line);
+    /* No row of pixels between the two clear grounds, which end and begin at a part of one. */
+    margin-block-start: -1px;
+  }
+  .close-clear {
+    position: relative;
 
-    > div {
-      padding-block: clamp(3rem, 2rem + 5vw, 7rem);
+    > h2 {
+      position: relative;
+      z-index: var(--layer-over);
+      color: var(--color-dark);
+      font-size: min(15vw, clamp(3rem, 1.9rem + 4.5vw, 6rem));
+      line-height: 1;
+      font-weight: var(--font-weight-medium);
+      letter-spacing: -0.05em;
+      padding-block: var(--spacing-inside);
     }
-    > .close-strokes {
-      block-size: 14rem;
-      inline-size: auto;
-      justify-self: end;
+  }
+  /* The line goes on below its box, so the slope is the same at every height of it. */
+  .close-cut {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 0, var(--cut) 0, calc(var(--cut) - 80rem) 200rem, 0 200rem);
+
+    &[data-head] {
+      z-index: var(--layer-head);
+      background: none;
+      pointer-events: none;
     }
+  }
+  .close-words {
+    position: relative;
+    padding-block: var(--spacing-inside);
+  }
+  .close-strokes {
+    order: 1;
+    justify-self: end;
+    block-size: clamp(14rem, 36vw, 20rem);
+    inline-size: auto;
+    margin-inline-end: var(--spacing-page);
+
     @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--spacing-12);
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: -6rem;
+      block-size: 100%;
+      margin: 0;
 
-      > .close-strokes {
-        block-size: 20rem;
-        align-self: end;
+      + .close-clear + .close-words {
+        padding-block-end: var(--spacing-before);
       }
     }
     @media (width >= 75rem) {
-      > .close-strokes {
-        block-size: 100%;
-        min-block-size: 32rem;
-        max-block-size: 40rem;
+      inset-inline-end: max(var(--spacing-page), (100% - var(--container-page)) / 2);
+    }
+
+    > path {
+      fill: none;
+      stroke: var(--color-ink);
+      stroke-width: 3.4;
+    }
+    > .stroke {
+      stroke-dasharray: 1;
+    }
+    > .stroke-place {
+      stroke: var(--color-line);
+    }
+  }
+
+  /* What is counted opens from its first point, and the strokes are drawn from below, when they are seen for the first time
+     (once.ts). Until then their places show quietly. */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .points[data-seen='no'] > :last-of-type {
+      visibility: hidden;
+    }
+    .points[data-seen='yes'] > :last-of-type {
+      animation: open var(--time-scene) var(--ease-move) backwards;
+    }
+    .close-strokes[data-seen='no'] > .stroke {
+      visibility: hidden;
+    }
+    .close-strokes[data-seen='yes'] > .stroke {
+      animation: stroke var(--time-gather) var(--ease-move) backwards;
+
+      + .stroke {
+        animation-delay: var(--time-in);
       }
     }
   }
@@ -1134,8 +892,36 @@
     .hero-path,
     .hero-stop,
     .points,
-    .gate {
+    .gold-area,
+    .head-over,
+    .close-strokes {
       display: none;
     }
+    .hero-text {
+      position: static;
+    }
+    /* Without the dome the names stand under each other. */
+    .pool-place :is(ul, li:nth-child(n)) {
+      position: static;
+    }
+    .pool-place li {
+      border: 0;
+      padding: 0;
+
+      &::after {
+        display: none;
+      }
+    }
+  }
+}
+
+@keyframes open {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes stroke {
+  from {
+    stroke-dashoffset: 1;
   }
 }

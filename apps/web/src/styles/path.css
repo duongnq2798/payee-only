@@ -133,7 +133,7 @@
     pointer-events: auto;
     visibility: visible;
     opacity: 1;
-    transition: opacity 240ms var(--ease-move);
+    transition: opacity var(--time-draw) var(--ease-move);
   }
   .path-label[data-before] {
     text-align: right;

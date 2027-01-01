@@ -146,7 +146,7 @@ export function Body({ view, room, takesFocus, children }: BodyProps) {
 
 /** The place of the main action: one button, or where nothing can be pressed a sentence that says why. Under it one line that
  *  may be empty. A reason why the button is off stands in that line instead of the note. */
-export function Action({ children, note }: { children: ReactNode; note?: string }) {
+export function Action({ children, note }: { children: ReactNode; note?: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
   const kept = useKeptFocus(() => place.current?.querySelector<HTMLElement>('button, a, .action-text'));
   return (

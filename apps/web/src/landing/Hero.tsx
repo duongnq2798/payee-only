@@ -4,11 +4,9 @@ import { Button } from '../kit/index.ts';
 import { aliveOf } from '../path/alive.ts';
 import { PaymentPath } from '../path/index.ts';
 import { WAYS_IN } from '../shared/simulation.ts';
-import { cheatView, type CheatSnapshot } from './cheat.ts';
-import { Instrument } from './Instrument.tsx';
+import { FIRST, PAID } from './first.ts';
 import { Kept, Written } from '../shared/Kept.tsx';
 import { RealPayment } from './RealPayment.tsx';
-import type { CheatActions } from './useCheat.ts';
 
 /** What the page says first, and the ways in. Nobody can change it. */
 const Words = () => (
@@ -37,9 +35,8 @@ const Words = () => (
   </div>
 );
 
-/** The path of one payment across the window, and what a changed term does to it. */
-export function Hero({ snapshot, actions }: { snapshot: CheatSnapshot; actions: CheatActions }) {
-  const view = cheatView(snapshot);
+/** The path of the example across the window, paid. */
+export function Hero() {
   const [alive] = useState(aliveOf);
   const [plays, setPlays] = useState(true);
   const press = plays ? 'Pause' : 'Play';
@@ -60,17 +57,12 @@ export function Hero({ snapshot, actions }: { snapshot: CheatSnapshot; actions: 
       <div className="hero-stop px-frame">
         <button data-clear type="button" aria-label={`${press} the picture`} onClick={turn}>
           <svg viewBox="0 0 14 14" aria-hidden="true">
-            <path d={plays ? 'M4 1h3l-3 12H1zM10 1h3l-3 12H7z' : 'M2 1l11 6-11 6z'} fill="currentColor" />
+            <path d={plays ? 'M2 1h3v12H2zM9 1h3v12H9z' : 'M2 1l11 6-11 6z'} fill="currentColor" />
           </svg>
           <span>{press}</span>
         </button>
       </div>
-      <PaymentPath view="hero" run {...view.path} along={alive.along} className="hero-path" />
-      <div className="hero-instrument px-frame">
-        <div data-clear>
-          <Instrument typed={snapshot.typed} view={view} actions={actions} />
-        </div>
-      </div>
+      <PaymentPath view="hero" run checks={PAID.checks} address={FIRST.address} paidTo={FIRST.address} along={alive.along} className="hero-path" />
     </div>
   );
 }

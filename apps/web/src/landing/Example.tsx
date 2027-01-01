@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, moment, shownReference, usdt } from '../ground/format.ts';
-import { Action, Address, Amount, Band, Body, Button, Face, Facts, Field, Fields, Holding, InPlace, Machine, Mark, Row, Sheet, Steps, TabPanel, Tabs, Terms, type Tab } from '../kit/index.ts';
-import { CHECK_GATES, PaymentPath, type PathState, type Reach } from '../path/index.ts';
+import { Action, Address, Amount, Body, Button, Face, Facts, Field, Fields, Holding, InPlace, Machine, Mark, Row, Sheet, Steps, TabPanel, Tabs, Terms, type Tab } from '../kit/index.ts';
+import { WAYS_IN } from '../shared/simulation.ts';
+import { pathOf } from '../pages.ts';
 import { Stays } from '../shared/Stays.tsx';
-import { CHECKS, FIRST, NOT_CHECKED, NOT_PAID } from './first.ts';
-import { runView, type RunSnapshot, type ShownBand, type ViewId } from './run.ts';
+import { NEWEST_RECEIPT } from './facts.ts';
+import { CHECKS, FIRST } from './first.ts';
+import { runView, type RunSnapshot, type ViewId } from './run.ts';
 import type { RunActions } from './useRun.ts';
 
 const TABS: readonly Tab[] = [
@@ -21,7 +23,7 @@ const View = ({ shown, children }: { shown: boolean; children: ReactNode }) => (
   <div
     inert={!shown}
     aria-hidden={!shown || undefined}
-    className="run-view"
+    className="walk-view"
   >
     {children}
   </div>
@@ -50,7 +52,7 @@ function RequestView({ snapshot, actions, problems }: RunProps & { problems: Ret
   return (
     <form
       noValidate
-      className="run-form"
+      className="walk-form"
       onSubmit={(e) => {
         e.preventDefault();
         actions.press('fix');
@@ -71,7 +73,7 @@ function RequestView({ snapshot, actions, problems }: RunProps & { problems: Ret
         </Fields>
       </Row>
       <Row name="Address of this request">
-        <div className="run-address">
+        <div className="walk-address">
           {looked === null ? (
             <Holding name="Being computed" like={<Address address={FIRST.address} whole />} />
           ) : looked.address ? (
@@ -139,7 +141,7 @@ const ReceiptView = ({ snapshot: { receipt, looked, typed } }: { snapshot: RunSn
         <p className="text-small text-ink-2">{done?.arrived ? `Arrived ${moment(done.arrived)}` : <Holding name="Being checked" like="Arrived 4 Jan 2027, 09:08 UTC" />}</p>
       </Face>
       <Row>
-        <div className="run-checks">
+        <div className="walk-checks">
           <Steps name="Six checks on public data" steps={receipt?.steps ?? CHECKS.map((text) => ({ mark: 'waiting', word: 'Waiting', text }))} />
         </div>
       </Row>
@@ -147,39 +149,43 @@ const ReceiptView = ({ snapshot: { receipt, looked, typed } }: { snapshot: RunSn
   );
 };
 
-/** What everyone can see. An address in it can be seen whole and copied. */
-const Everyone = ({ band: { title, facts } }: { band: ShownBand }) => (
-  <Band title={title} facts={facts.map(({ address, value, ...cell }) => ({ ...cell, value: address === undefined ? value : <Address address={address} name={cell.name} copy={copyText} /> }))} />
+/** All six checks have passed on the example: now one with real money, or a request of one's own. */
+const On = () => (
+  <div className="walk-on">
+    <Button kind="outline" href={`${pathOf('r')}#${NEWEST_RECEIPT}`}>
+      Check a real payment
+    </Button>
+    <Button kind="gold" href={WAYS_IN[0].href}>
+      {WAYS_IN[0].text}
+    </Button>
+  </div>
 );
-
-/** The block that the terms give, then the steps of the payment, then the checks. */
-function wayOf({ view, looked, pay, receipt }: RunSnapshot): PathState {
-  const address = looked?.address ?? null;
-  if (view === 'payee') return { address };
-  const passed = (view === 'payer' ? pay?.sent : receipt?.done && receipt)?.steps.filter((s) => s.mark === 'done').length ?? 0;
-  return {
-    address,
-    paidTo: address,
-    ...(view === 'payer' ? { reach: passed as Reach } : { checks: Object.fromEntries(CHECK_GATES.slice(0, passed).map((id) => [id, 'pass'])) }),
-  };
-}
 
 /** One request from the first field to the receipt, in one sheet. */
 export function Example({ snapshot, actions }: RunProps) {
-  const { title, state, problems, action } = runView(snapshot);
+  const { title, state, problems, action, passed } = runView(snapshot);
   const { view } = snapshot;
+  const press = (): void => actions.press(action.press);
+  const main = useRef<HTMLDivElement>(null);
+  const held = useRef(false);
+  // What was pressed by keyboard goes when something else comes in its place. The focus goes on to that.
+  useLayoutEffect(() => {
+    if (held.current && document.activeElement === document.body) main.current?.querySelector<HTMLElement>('a, button')?.focus({ preventScroll: true });
+  }, [passed]);
   return (
-    <section aria-labelledby="three" className="part px-frame example">
-      <div className="example-text">
+    <section aria-labelledby="three" className="scene walk px-frame">
+      <div className="walk-text">
         <h2 id="three" className="text-section">
           One request, three people
         </h2>
-        <p className="mt-4 mb-6 max-w-text text-lead text-ink-2">Go through a whole payment here. The address of the request is computed by the code of the app, from what you type.</p>
+        <p className="walk-lead">Go through a whole payment here. The address of the request is computed by the code of the app, from what you type.</p>
         <Tabs name="One request, three people" tabs={TABS} selected={view} onSelect={(id) => actions.select(id as ViewId)} panel={PANEL} />
-        {/* The same sheet as a picture, where there is room for it beside the sheet. */}
-        <PaymentPath view="card" {...wayOf(snapshot)} />
+        <div className="walk-refused">
+          <h3 className="text-title">What is wrong is refused before anything is sent</h3>
+          <p>Try one wrong character in the payee's wallet. Capital and small letters follow from the address itself, so one wrong character almost always breaks them.</p>
+        </div>
       </div>
-      <div translate="no" onFocus={actions.touch} onPointerDown={actions.touch} className="run">
+      <div translate="no" onFocus={actions.touch} onPointerDown={actions.touch} className="walk-sheet">
         <TabPanel id={PANEL} selected={view}>
           <Sheet level={3} title={title} state={<State state={state} />}>
             <div className="grid">
@@ -193,19 +199,40 @@ export function Example({ snapshot, actions }: RunProps) {
                 <ReceiptView snapshot={snapshot} />
               </View>
             </div>
-            {/* The button changes in its place. The second click of a double one was meant for the button before. */}
-            <div onClickCapture={(e) => e.detail > 1 && e.stopPropagation()}>
-              <Action note={snapshot.failed ? 'The example did not load. Check your internet connection, then try again.' : 'Example. Nothing is sent.'}>
-                <Button kind={action.kind} wide busy={action.busy !== null} busyWord={action.busy ?? undefined} onPress={() => actions.press(action.press)}>
-                  {action.text}
-                </Button>
+            {/* The button changes in its place, and so do the two links. The second click of a double one was meant for the button before. */}
+            <div
+              ref={main}
+              onFocus={() => void (held.current = true)}
+              onBlur={() => void (held.current = false)}
+              onClickCapture={(e) => e.detail > 1 && (e.preventDefault(), e.stopPropagation())}
+            >
+              <Action
+                note={
+                  snapshot.failed ? (
+                    'The example did not load. Check your internet connection, then try again.'
+                  ) : (
+                    <>
+                      Example. Nothing is sent.
+                      {passed && (
+                        <button type="button" className="link" onClick={press}>
+                          {action.text}
+                        </button>
+                      )}
+                    </>
+                  )
+                }
+              >
+                {passed ? (
+                  <On />
+                ) : (
+                  <Button kind={action.kind} wide busy={action.busy !== null} busyWord={action.busy ?? undefined} onPress={press}>
+                    {action.text}
+                  </Button>
+                )}
               </Action>
             </div>
           </Sheet>
         </TabPanel>
-      </div>
-      <div translate="no" className="run-band">
-        <Everyone band={view === 'anyone' ? (snapshot.receipt?.band ?? NOT_CHECKED) : (snapshot.pay?.band ?? NOT_PAID)} />
       </div>
     </section>
   );

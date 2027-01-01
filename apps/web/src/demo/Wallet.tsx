@@ -51,7 +51,7 @@ const Title = () => <p className="simulated-name">{TITLE}</p>;
  * narrow one it takes at most the lower half. In a wide one it lies over the column that is not the sheet, and on a receipt
  * over the first column of the sheet, so that the six checks beside it stay in sight.
  */
-const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-1 min-[60rem]:bottom-4 min-[60rem]:px-frame';
+const PLACE = 'pointer-events-none fixed inset-x-0 bottom-0 z-(--layer-over) min-[60rem]:bottom-4 min-[60rem]:px-frame';
 const CARD = 'pointer-events-auto grid max-h-[50dvh] gap-3 overflow-y-auto border-t border-dashed border-ink bg-ground px-frame pt-4 [@media(max-height:30rem)]:max-h-[calc(100dvh-7rem)] min-[60rem]:rounded-plane min-[60rem]:border min-[60rem]:px-6';
 const HALF = 'min-[60rem]:max-h-[80dvh] min-[60rem]:max-w-[calc(50%-1.5rem)]';
 const SLIM = 'min-[60rem]:max-w-[27rem]';

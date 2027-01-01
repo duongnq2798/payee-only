@@ -261,7 +261,8 @@
   /* ---- The simulation, on every page under /demo (src/demo) ----
      The wallet of the simulation is no part of the page, and nobody may take it for one. What belongs to it is ivory with
      dark type, as the band over the page: its name, and all of it while it asks. */
-  :root {
+  :root,
+  [data-ground] {
     --paper: var(--color-ink);
     --paper-ink: var(--color-ground);
   }

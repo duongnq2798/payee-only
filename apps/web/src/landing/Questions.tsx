@@ -4,7 +4,6 @@ import { ROUTE_STATUS_PAGE } from '../ground/links.ts';
 import { Folded, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
 import { ASKED_AGAIN_PERCENT, MARGIN_PERCENT, MINUTES, REFUSED_PERCENT, ROUTE_WITHOUT_KEY_PERCENT } from './facts.ts';
-import { Section } from './Section.tsx';
 
 /** Short enough to stand open. Both lists are functions: a value of the module would stay in the bundle of the browser (Kept.tsx). */
 const short = (): ReadonlyArray<{ question: string; answer: string; text: string }> => [
@@ -71,9 +70,23 @@ const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [
   ],
 ];
 
+const Long = ({ from, to }: { from: number; to?: number }) => (
+  <ul className="long">
+    {long().slice(from, to).map(([question, answer]) => (
+      <li key={question}>
+        <Folded title={<h3>{question}</h3>}>
+          <div className="grid max-w-text gap-3 pt-1 pb-4 text-ink-2">{answer}</div>
+        </Folded>
+      </li>
+    ))}
+  </ul>
+);
+
 export const Questions = () => (
-  <Section id="costs" className="ledger" title="Costs, limits, and who runs this">
-    <div>
+  <section aria-labelledby="costs" className="scene px-frame">
+    <h2 id="costs" className="text-section">
+      Costs, limits, and who runs this
+    </h2>
     <dl className="short">
       {short().map(({ question, answer, text }) => (
         <div key={question}>
@@ -83,15 +96,10 @@ export const Questions = () => (
         </div>
       ))}
     </dl>
-    <ul className="long">
-      {long().map(([question, answer]) => (
-        <li key={question}>
-          <Folded title={<h3>{question}</h3>}>
-            <div className="grid max-w-text gap-3 pt-1 pb-4 text-ink-2">{answer}</div>
-          </Folded>
-        </li>
-      ))}
-    </ul>
+    {/* Two lists: what unfolds in one moves nothing in the other. */}
+    <div className="longs">
+      <Long from={0} to={3} />
+      <Long from={3} />
     </div>
-  </Section>
+  </section>
 );

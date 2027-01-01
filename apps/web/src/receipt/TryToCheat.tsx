@@ -114,7 +114,7 @@ export function TryToCheat({ original, wanted, forged, problem, result, onType, 
           </div>
         </div>
       </div>
-      <div className="@container overflow-clip rounded-sheet bg-sheet shadow-light">
+      <div className="@container overflow-clip rounded-sheet bg-sheet shadow-(--shadow-light)">
         {/* From the press on there is room for the answer, so that nothing moves when it comes. */}
         <div className={`p-4 min-[30rem]:p-6 ${result ? 'min-h-[17rem] min-[30rem]:min-h-[11rem]' : ''}`}>
           <Said size={outcome.mark === 'waiting' ? 'text-title' : 'text-section'} mark={outcome.mark} headline={outcome.word} heading="p">

@@ -2,7 +2,6 @@
 // and what its one button does. Example.tsx draws it, useRun.ts keeps it. Nothing here knows the sessions: look.ts and play.ts
 // do, and both come later.
 import type { Address } from 'viem';
-import type { Cell } from '../shared/Everyone.tsx';
 import type { ButtonKind, Crossed, MarkState } from '../kit/index.ts';
 import type { Step } from '../kit/steps.tsx';
 
@@ -30,10 +29,6 @@ export interface Shown {
   mark: MarkState;
   word: string;
 }
-export interface ShownBand {
-  title: string;
-  facts: Cell[];
-}
 export interface ShownPay {
   zat: string | null;
   refund: string | null;
@@ -41,13 +36,11 @@ export interface ShownPay {
   history: Shown | null;
   /** From the moment the ZEC is sent. */
   sent: { head: Shown; steps: Step[]; settled: boolean } | null;
-  band: ShownBand;
 }
 export interface ShownReceipt {
   steps: Step[];
   /** The verdict, and when the USDT arrived. Null: the checks are running. */
   done: { headline: string; arrived: number | null; passed: number } | null;
-  band: ShownBand;
 }
 /** What the sessions of the example have come to. */
 export interface Played {
@@ -76,6 +69,8 @@ export interface RunView {
   /** Under each field, once it may be said. */
   problems: Looked['problems'];
   action: { press: Press; text: string; kind: ButtonKind; busy: string | null };
+  /** Every check has passed on the receipt: from here the page leads on. */
+  passed: boolean;
 }
 
 const settled = ({ pay }: Played): boolean => pay?.sent?.settled === true;
@@ -111,4 +106,5 @@ export const runView = (s: RunSnapshot): RunView => ({
   ...headOf(s),
   problems: s.said && s.crossed === 'no' && s.looked ? s.looked.problems : {},
   action: actionOf(s),
+  passed: s.view === 'anyone' && !s.failed && !!s.receipt?.done && s.receipt.done.passed === s.receipt.steps.length,
 });

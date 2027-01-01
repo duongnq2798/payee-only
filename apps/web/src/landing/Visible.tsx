@@ -24,9 +24,9 @@ export const Visible = () => (
         </div>
       </div>
       <div>
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h3 className="text-title">Everyone can see</h3>
-          <span className="instrument-chip">Example</span>
+          <span className="example-tag">Example</span>
         </div>
         <dl className="public">
           {SEEN.map((fact) => (

@@ -29,9 +29,8 @@ test.each(TABLE)('%s', (name, state, mark, headline, busy) => {
   expect([view.state, view.mark, view.headline, view.busy]).toEqual([state, mark, headline, busy]);
   expect(view.wrong).toBe(name === 'cheat-wrong');
   // Only what the checks passed is shown as open.
-  if (state === 'paid') expect(view.path.checks).toEqual(PAID.checks);
-  if (state === 'refused') expect(Object.values(view.path.checks ?? {})).toContain('fail');
-  if (state === 'problem' || state === 'failed') expect(view.path.checks).toEqual({});
+  if (state === 'paid') expect(made.get(name)!.verdict.checks).toEqual(PAID.checks);
+  if (state === 'refused') expect(Object.values(made.get(name)!.verdict.checks)).toContain('fail');
 });
 
 test('only the term that was changed is marked', () => {
@@ -57,7 +56,7 @@ describe('one changed term, through the checks of the app', async () => {
     expect(verdict.address).toBe(looked.address);
     expect(verdict.address).not.toBe(FIRST.address);
     const view = cheatView({ typed, looked, verdict, failed: false });
-    expect([view.state, view.busy, view.path.address, view.path.paidTo]).toEqual(['refused', false, looked.address, FIRST.address]);
+    expect([view.state, view.busy]).toEqual(['refused', false]);
     expect(view.why).toMatch(/^Refused by this check: /);
   });
 });

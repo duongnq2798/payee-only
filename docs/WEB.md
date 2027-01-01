@@ -1,6 +1,6 @@
 # The web app
 
-Status: draft 11, 2027-01-01 (in line with `docs/SESSION.md` draft 8; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
+Status: draft 11, 2027-01-01 (in line with `docs/SESSION.md` draft 8; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `docs/DESIGN_SYSTEM.md` (two grounds, dark and clear, with one set of names; the landing page uses both, every other page is dark so far), and what was decided before it in `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
 
 A screen shows a snapshot of a session and calls its actions. It holds no rule of its own, and no number that `LIMITS` already holds.
 
@@ -26,7 +26,8 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 - One request, one page, one session. The page creates it and hands it down; no part of a page creates its own, but "Try to cheat".
 - What stands behind `#` is the data of a request. So no link on `/pay` and `/r` leads to a place on the page: it would throw the request away.
 - Settling is offered on `/requests` and on `/r`. `/pay` holds no code for it: its reader has no wallet for BNB Chain. Where money waits there, it says that the payee settles it from the list of requests and anyone from the receipt, and links to the receipt when there is one.
-- `/` has eight sections: the picture with the receipt that anybody can try to change; one request, three people; what everyone sees and what stays shielded; what a request adds and what is refused; for developers; what is proven; costs and limits; the close. No two sections in a row are composed alike. While no contract is deployed a line under the two ways in says so and leads to the evidence. The text that nobody can change is in the document only and in no script (`Kept`).
+- `/` has nine sections. In the dark: the picture of a whole payment with the two ways in; what everyone sees and what stays shielded. In the clear: one cent more is another address; one request, three people; the payments on mainnet, with the contract and its tests; what was counted on the route; for developers; costs and limits. Then the close, which brings the dark back. No two sections in a row are composed alike. While no contract is deployed a line under the two ways in says so and leads to the evidence. The text that nobody can change is in the document only and in no script (`Kept`).
+- Each payment of ours has one link there, "Check the receipt". Its transactions on the two chains stand on the receipt and on `/live`.
 - Without a deployment on chain the real pages say so (`DEPLOYED` is null, `NO_FACTORY`); nothing is hidden and nothing is simulated in its place.
 - The pinned deployment comes from `contracts/deployments/56.json`, before that from `predicted.json`, at build time. Once both exist the build compares them and stops when they differ.
 
@@ -297,7 +298,7 @@ The shop is invented and says so in its own head. It has colours of its own (`sr
 
 ### What everyone can see
 
-The band under a sheet, on `/pay`, `/r` and the landing page. It takes the facts of `publicFactsOf` or of a receipt (`docs/SESSION.md` 5.8). What is public follows from what happened, never from whether this page could read it.
+The band under a sheet, on `/pay` and `/r`. It takes the facts of `publicFactsOf` or of a receipt (`docs/SESSION.md` 5.8). What is public follows from what happened, never from whether this page could read it.
 
 | Cell | `no` | `yes` | `yes` with null | `maybe` |
 |---|---|---|---|---|
@@ -333,7 +334,7 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 - A press counts once: the second of a double click and a key that is held do nothing.
 - One main action. It keeps its place and its size through every state; the text around it changes.
 - Gold is the main action that moves this payment on: Create the request, Connect Noir Wallet, Pay from shielded ZEC, Pay 0.0701 ZEC, Ask the wallet anyway, Copy the receipt link, Settle to the payee, Check the receipt. So is the way on where a page has nothing to act on yet: Get Noir Wallet, Copy the link, Request a payment, What this is, Take the example receipt, Fill the list with examples. At most one on a screen. A main action that only tries again or leads back is ivory on the plane of a field (`ink`): Try again, Give this payment up, Back to the amount. Every other button is an outline or plain. An error is never gold.
-- In the picture (`src/path`) light is what was verified. It stops at the first gate that has not passed, it leaves the pool only once a Zcash source (on `/pay`: the wallet) has said so, and nothing is lit on BNB Chain before the USDT is there. A gate that passed behind that point is gold by itself, without light between. On the landing page the picture of the example follows the view that is open.
+- In the picture (`src/path`) light is what was verified. It stops at the first gate that has not passed, it leaves the pool only once a Zcash source (on `/pay`: the wallet) has said so, and nothing is lit on BNB Chain before the USDT is there. A gate that passed behind that point is gold by itself, without light between. On the landing page the gate beside the amount (`src/landing/CentGate.tsx`) is a still drawing that styles move: it shuts only when a check has refused the changed receipt, and carries the name of that check. An amount that nothing was paid for stands there hollow.
 - The picture of the payment (`src/path`) shows what the page knows and nothing more: a gate opens when its check has passed or its step has happened. Its gates have the order of the picture, and the table of the six checks has the same order (`CHECK_GATES`). It is hidden from a screen reader, which hears one sentence instead.
 - One thing, one word, on every page: the lists of section 3 and of `design/v2/DIRECTION.md` section 2.
 - No layout shift: a value that is being read has its final width and height from the start. The route sends amounts with eight decimals, so 0.06920417 ZEC has to fit wherever 0.0692 ZEC does, from a window of 340 pixels on.
@@ -507,7 +508,7 @@ The entry of `/demo/pay` gives the same `<PayPage>` a simulated world, the band 
 
 ## 9. The kit
 
-Look and motion: `design/v3/DIRECTION.md`. The list of parts is `src/kit/index.ts` (and `code.tsx`, which `/pay` loads later), and `/_kit` shows each in every state. A part takes its words from the caller. The exceptions are words that belong to a part and would be repeated by every page: "Copied" and the sentence for copying by hand, "Copy the address", "Show the whole address", "Skip to content", "Menu", the name in the logo and "payee only" between the strokes.
+Look and motion: `docs/DESIGN_SYSTEM.md`. A part stands on the dark ground and, inside `data-ground="clear"`, on the clear one, without knowing which. The list of parts is `src/kit/index.ts` (and `code.tsx`, which `/pay` loads later), and `/_kit` shows each in every state, and each on both grounds. A part takes its words from the caller. The exceptions are words that belong to a part and would be repeated by every page: "Copied" and the sentence for copying by hand, "Copy the address", "Show the whole address", "Skip to content", "Menu", the name in the logo and "payee only" between the strokes.
 
 | Part | What it is |
 |---|---|
@@ -522,7 +523,7 @@ Look and motion: `design/v3/DIRECTION.md`. The list of parts is `src/kit/index.t
 | `Action` | The place of the main action: one button, or a sentence. Under it one line; a reason why the button is off stands in its place |
 | `Band`, `NothingPublic` | The four public facts, each public (value) or not yet (when). One that becomes public while the page is open gathers out of points (`gather.ts`); the band of a request that nobody has paid |
 | `Strokes` | The two strokes, for the logo and for a request |
-| `Mark` | In ivory; the tick in gold when it is this payment. waiting, now (turns: this page waits for an answer), partway (stands still: it waits for a person), done, refused, unknown |
+| `Mark` | In the colour of the text; the tick in gold when it is this payment. waiting, now (turns: this page waits for an answer), partway (stands still: it waits for a person), done, refused, unknown |
 | `Steps` | A list of steps with mark, word and time. The current one says its state in its own text, and the word of its mark is only heard |
 | `Checks` | The checks of a receipt, one row each: mark, what, who was asked, the word. It unfolds to expected, found, what was computed here, and sources |
 | `Button` | gold, ink, outline, text (section 4). As a link when it has an address. `busy` keeps the width, `off` says why, `offBy` names the text on the page that says it already |
@@ -536,6 +537,6 @@ Look and motion: `design/v3/DIRECTION.md`. The list of parts is `src/kit/index.t
 | `Code` | The QR code of a link, as one SVG path, with a text alternative |
 | `Holding` | The place of a value that is being read, in its final size: it takes a value of the same length, or the part that will show it |
 | `Facts` | A list of names and values: rows, columns, or one line |
-| `Token` | The marks of ZEC, USDT and BNB Chain: our own simple drawings, in ivory |
+| `Token` | The marks of ZEC, USDT and BNB Chain: our own simple drawings, in the colour of the text |
 
 A reason under a button stays under about 45 characters where it can: a longer one takes a second line on a phone. `/_kit` and `/_states` exist in the dev server only.

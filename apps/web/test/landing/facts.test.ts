@@ -36,12 +36,7 @@ test('the minutes are those of the payments on the page', () => {
   expect([Math.floor(Math.min(...seconds) / 60), Math.ceil(Math.max(...seconds) / 60)]).toEqual([1, 3]);
 });
 
-test('the code is the code of the examples and of the command', () => {
-  expect(file('examples/README.md')).toContain(facts.SOLIDITY);
-  const cli = file('packages/verify-cli/README.md');
-  for (const line of [...facts.BUILD, facts.VERIFY]) expect(cli).toContain(line);
-  for (const [code, meaning] of facts.EXIT_CODES) expect(cli).toMatch(new RegExp(`\\| ${code} \\| ${meaning.split(/[:,]/)[0]}`));
-});
+test('the code is the code of the examples', () => expect(file('examples/README.md')).toContain(facts.SOLIDITY));
 
 test('every payment on the page passed our verifier, and README.md names it', () => {
   const verified = ['app/verify-', 'g1/verify-', 'sale/sale-'].flatMap((start) => {

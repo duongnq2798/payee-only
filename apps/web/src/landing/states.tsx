@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { PageFrame } from '../shared/PageFrame.tsx';
 import { staged, type State } from '../shared/staged.tsx';
 import { TermsPage } from '../terms/TermsPage.tsx';
-import { Developers } from './Developers.tsx';
 import { Evidence } from './Evidence.tsx';
 import type { MainnetPayment } from './facts.ts';
 import { LandingScreen } from './LandingScreen.tsx';
@@ -33,7 +32,6 @@ export const STATES: State[] = [
   ...RUNS.map((h) => staged(h.name, h.make, (snapshot) => <LandingScreen name="index" cheat={NOT_CHEATED} run={{ snapshot, actions: NO_ACTIONS }} />)),
   ...CHEATS.map((c) => staged(c.name, c.make, (snapshot) => <LandingScreen name="index" cheat={{ ...NOT_CHEATED, snapshot }} run={NOT_RUN} />)),
   { name: 'evidence-with-a-payment', element: <Part><Evidence payments={[PAYMENT]} /></Part> },
-  { name: 'developers-with-the-code', element: <Part><Developers repository="https://example.org/payee-only" /></Part> },
   { name: 'terms', element: <TermsPage name="terms" /> },
   { name: 'not-found', element: <NotFoundPage name="404" /> },
 ];

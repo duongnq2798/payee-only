@@ -1,0 +1,484 @@
+/* One cent more is another address (src/landing/Cent.tsx): the amount stands on the gold, and the gate that the checks name
+   shuts beside it. Two lengths make the picture: `--size`, the type of the amount, and `--unit`, one unit of the world of the
+   gate. All of it is in one window from 390 by 664 on. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .cent {
+    --size: min(24vw, 26.1vw - 0.52rem);
+    --unit: min(17.5vw, 19.05vw - 0.38rem);
+    /* Half of the gold, as it is seen, and how far the near post of the gate comes down under its middle. */
+    --gold: calc(var(--unit) * 0.089);
+    --foot: calc(var(--unit) * 0.205);
+    position: relative;
+    isolation: isolate;
+    /* The gold runs over the whole width, and further than the window. */
+    overflow-x: clip;
+
+    @media (width >= 60rem) {
+      --size: min(2rem + 18.6vw, 19rem);
+      --unit: min(16.25vw - 3.1rem, 11.5rem);
+    }
+  }
+  .cent-head {
+    display: flex;
+    align-items: end;
+    gap: var(--spacing-4);
+  }
+  .cent-head > .example-tag {
+    margin-block-end: 0.5rem;
+  }
+
+  /* ---- The amount, and the gate behind it ---- */
+
+  /* A phone: the amount and the gate on the gold, and what can be pressed in one row under it. */
+  .cent-stage {
+    position: relative;
+    display: grid;
+    grid-template: 'value value value' auto 'less unit more' auto / var(--spacing-16) minmax(0, 1fr) var(--spacing-16);
+    align-items: center;
+    row-gap: calc(var(--gold) + var(--foot) + var(--spacing-2));
+    margin-block-start: var(--spacing-3);
+
+    @media (width >= 60rem) {
+      grid-template: 'value unit unit' minmax(0, 1fr) 'value less more' auto / auto var(--spacing-16) var(--spacing-16);
+      justify-content: start;
+      gap: 0 var(--spacing-2);
+      margin-block-start: clamp(1.5rem, 5.5vw - 1.875rem, 3.25rem);
+    }
+  }
+  .cent-amount {
+    display: contents;
+  }
+  .cent-value {
+    grid-area: value;
+    display: flex;
+    align-items: flex-end;
+    inline-size: calc(var(--size) * 2.585);
+    block-size: calc(var(--unit) * 1.66);
+
+    @media (width >= 60rem) {
+      block-size: calc(var(--size) * 0.715);
+      margin-inline-end: var(--spacing-4);
+    }
+    > input {
+      --of: 1;
+      font-size: calc(var(--size) * var(--of));
+      line-height: 1;
+      block-size: 1em;
+      flex: 1;
+      min-inline-size: 0;
+      /* The figures stand on the gold: what the font keeps free over and under them takes no room. */
+      margin-block: -0.14em -0.145em;
+      margin-inline-start: -0.035em;
+      font-weight: var(--font-weight-medium);
+      letter-spacing: -0.05em;
+      font-variant-numeric: tabular-nums;
+      caret-color: var(--color-ink);
+
+      &:focus-visible {
+        outline-offset: -4px;
+      }
+    }
+    &[data-chars='6'] > input {
+      --of: 0.8;
+    }
+    &[data-chars='7'] > input {
+      --of: 0.67;
+    }
+    &[data-chars='8'] > input {
+      --of: 0.58;
+    }
+    &[data-chars='9'] > input {
+      --of: 0.51;
+    }
+    &[data-chars='10'] > input {
+      --of: 0.45;
+    }
+  }
+  [data-hollow] > .cent-value > input {
+    color: var(--color-ground);
+    -webkit-text-stroke: max(3px, 0.03em) var(--color-ink);
+    paint-order: stroke fill;
+  }
+  .cent-unit {
+    grid-area: unit;
+    text-align: center;
+
+    > b {
+      font-weight: var(--font-weight-medium);
+    }
+    @media (width >= 60rem) {
+      align-self: start;
+      text-align: start;
+
+      > * {
+        display: block;
+      }
+      > b {
+        font-size: var(--text-section);
+        line-height: 1;
+        letter-spacing: var(--text-section--letter-spacing);
+      }
+      > span {
+        margin-block-start: var(--spacing-2);
+      }
+    }
+  }
+  .cent-press {
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+
+    > svg {
+      transition: transform var(--time-press) var(--ease-move);
+    }
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-ink) 9%, var(--color-field));
+      }
+    }
+    &:active > svg {
+      transform: scale(0.86);
+    }
+  }
+  .cent-amount > .cent-press {
+    grid-area: less;
+    min-block-size: var(--spacing-12);
+    border: 1px solid var(--color-ink);
+    border-radius: var(--radius-field);
+    background: var(--color-field);
+
+    &:last-child {
+      grid-area: more;
+    }
+    > svg {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+    }
+    @media (width >= 60rem) {
+      block-size: max(2.75rem, var(--size) * 0.21);
+      min-block-size: 0;
+      margin-block-end: var(--spacing-4);
+    }
+  }
+
+  /* A point: the middle of the gate, on the gold. The drawing hangs on it. */
+  .cent-picture {
+    grid-area: value;
+    position: relative;
+    z-index: var(--layer-under);
+    align-self: end;
+    justify-self: end;
+    inline-size: calc(var(--unit) * 0.7);
+    block-size: 0;
+
+    @media (width >= 60rem) {
+      position: absolute;
+      grid-area: auto;
+      inset: auto 0 0 auto;
+    }
+  }
+  .cent-gate {
+    position: absolute;
+    inset: var(--gold) auto auto 0;
+    inline-size: var(--unit);
+    block-size: var(--unit);
+    overflow: visible;
+  }
+  .cent-gold {
+    fill: var(--color-gold);
+  }
+  .cent-edge {
+    stroke: var(--gold-edge);
+    vector-effect: non-scaling-stroke;
+  }
+  .cent-face {
+    fill: var(--color-ink);
+  }
+  .cent-side {
+    fill: color-mix(in srgb, var(--color-ink) 80%, var(--color-ground));
+  }
+  .cent-seam {
+    fill: none;
+    stroke: color-mix(in srgb, var(--color-ink) 72%, var(--color-ground));
+    vector-effect: non-scaling-stroke;
+  }
+  .cent-bar {
+    fill: var(--color-ground);
+  }
+
+  /* Changed terms: the gold goes back before the gate. Refused: the gate falls, and it comes up to it. */
+  .cent-past,
+  .cent-lit,
+  .cent-before,
+  .cent-slab {
+    transition: transform var(--time-draw) var(--ease-move), opacity var(--time-in) var(--ease-move);
+  }
+  .cent-past {
+    transform-box: fill-box;
+    transform-origin: left;
+  }
+  .cent-slab {
+    transform: translateY(-130px);
+  }
+  [data-gate='shut'] .cent-slab {
+    transform: none;
+  }
+  .cent:not([data-gate='open']) :is(.cent-past, .cent-lit) {
+    opacity: 0;
+  }
+  .cent:not([data-gate='open']) .cent-past {
+    transform: scaleX(0);
+  }
+  [data-gate='waits'] .cent-before {
+    transform: translateX(-62px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cent-gate * {
+      transition: none;
+    }
+  }
+
+  /* On a phone the name stands beside its gate. Where there is room it is written on it: the plane of CentGate.tsx. */
+  .cent-name {
+    position: absolute;
+    inset-block-end: calc(var(--unit) * 1.24);
+    inset-inline-end: calc(100% + var(--unit) * 0.7 + var(--spacing-2));
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+
+    @media (width >= 60rem) {
+      inset: calc(var(--gold) - var(--unit) * 1.6843) auto auto calc(var(--unit) * -0.7004);
+      display: grid;
+      place-items: center;
+      inline-size: calc(var(--unit) * 1.56);
+      block-size: calc(var(--unit) * 0.32);
+      background: var(--color-ink);
+      color: var(--color-ground);
+      font-size: calc(var(--unit) * 0.155);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      transform: matrix(0.766, 0.262, 0, 0.9135, 0, 0);
+      transform-origin: 0 0;
+    }
+  }
+
+  /* ---- What follows from it ---- */
+
+  .cent-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-block-start: var(--spacing-4);
+    border-block-start: 1px solid var(--color-ink);
+    padding-block: var(--spacing-2) var(--spacing-1);
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+
+    @media (width >= 60rem) {
+      margin-block-start: calc(var(--gold) + var(--foot) + clamp(1rem, 4vw - 1.5rem, 2rem));
+    }
+  }
+  .cent-back {
+    position: relative;
+    color: var(--color-ink);
+    font-weight: var(--font-weight-medium);
+    text-decoration: underline 1px var(--edge);
+    text-underline-offset: 0.3em;
+    cursor: pointer;
+    transition: opacity var(--time-in) var(--ease-move);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -0.75rem -0.5rem;
+    }
+    @media (hover: hover) {
+      &:hover {
+        text-decoration-color: currentColor;
+      }
+    }
+    &[aria-disabled] {
+      cursor: default;
+      opacity: 0;
+    }
+    /* Whoever has pressed it by keyboard still has the focus on it. */
+    &[aria-disabled]:focus-visible {
+      opacity: 1;
+      color: var(--color-ink-2);
+      text-decoration: none;
+    }
+  }
+  /* Two rows of five groups, and one row where all ten can be read beside each other. */
+  .cent-address {
+    container-type: inline-size;
+    min-block-size: 3.75rem;
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-medium);
+
+    > span {
+      display: block;
+      padding-inline-start: 1.2em;
+      font-size: clamp(0.8125rem, 6.1cqi, 1.5rem);
+      line-height: 1.875rem;
+      text-indent: -1.2em;
+      overflow-wrap: anywhere;
+    }
+    > .cent-none {
+      padding: 0;
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      font-weight: var(--font-weight-normal);
+      text-indent: 0;
+    }
+    &[data-old] {
+      color: var(--color-ink-2);
+    }
+    @media (width >= 40rem) {
+      min-block-size: 3.25rem;
+
+      > span:not(.cent-none) {
+        padding-inline-start: 0;
+        font-size: min(3.24cqi, 2.625rem);
+        line-height: 3.25rem;
+        text-indent: 0;
+      }
+    }
+    i {
+      display: inline-block;
+      font-style: normal;
+      text-indent: 0;
+    }
+  }
+  .cent-piece {
+    display: inline-block;
+    margin-inline-end: 0.6em;
+    text-indent: 0;
+
+    &:last-child {
+      margin: 0;
+    }
+  }
+  .cent-end {
+    display: grid;
+    gap: var(--spacing-3) var(--spacing-12);
+    margin-block-start: var(--spacing-2);
+
+    @media (width >= 60rem) {
+      grid-template-columns: minmax(0, 1fr) clamp(21.5rem, 29vw, 26rem);
+      column-gap: var(--spacing-8);
+      margin-block-start: clamp(1rem, 4vw - 1.5rem, 2rem);
+    }
+  }
+  .cent-verdict {
+    display: flex;
+    gap: 0.4em;
+    font-size: clamp(1.25rem, 0.8929rem + 1.5238vw, 2.25rem);
+    line-height: calc(1em + 0.375rem);
+    letter-spacing: -0.035em;
+    font-weight: var(--font-weight-medium);
+
+    /* The longest of them in one line. */
+    @media (width < 24rem) {
+      font-size: 1.0625rem;
+    }
+    > .mark {
+      inline-size: 0.8em;
+      block-size: 0.8em;
+      margin-block: calc((1lh - 0.8em) / 2);
+    }
+  }
+  .cent-why {
+    max-inline-size: 42rem;
+    margin-block-start: var(--spacing-1);
+    color: var(--color-ink-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+
+    @media (width >= 60rem) {
+      margin-block-start: var(--spacing-2);
+      font-size: var(--text-body);
+      line-height: var(--text-body--line-height);
+    }
+  }
+
+  /* The two other terms: there, and quieter than the amount. */
+  .cent-others {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: var(--spacing-3);
+
+    p {
+      color: var(--color-ink-2);
+      font-size: var(--text-mark);
+      line-height: var(--text-mark--line-height);
+    }
+  }
+  .cent-box {
+    display: flex;
+    min-block-size: 2.875rem;
+    margin-block-start: var(--spacing-1);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-field);
+    font-size: var(--text-small);
+    font-weight: var(--font-weight-medium);
+
+    > output {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      align-self: center;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      white-space: nowrap;
+    }
+    > .cent-press {
+      flex: none;
+      inline-size: var(--spacing-11);
+      border-radius: 0.4375rem;
+    }
+    > .cent-press:only-child {
+      display: flex;
+      flex: 1;
+      justify-content: space-between;
+      padding-inline: var(--spacing-3);
+    }
+    /* Changed: the edge is that of the text. The value beside it says what it is now. */
+    [data-changed] > & {
+      border-color: var(--color-ink);
+    }
+  }
+  /* Text of twice the size on a phone: what stood beside something stands under it. */
+  @media (width < 18rem) {
+    .cent-head {
+      flex-wrap: wrap;
+    }
+    .cent-stage {
+      grid-template: 'value value' auto 'less more' auto 'unit unit' auto / 1fr 1fr;
+      column-gap: var(--spacing-2);
+    }
+    .cent-unit {
+      margin-block-start: calc(-1 * (var(--gold) + var(--foot)));
+    }
+    .cent-row {
+      flex-wrap: wrap;
+    }
+  }
+  /* There is no room for both beside each other. */
+  @media (width < 24.375rem) {
+    .cent-others {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media print {
+    .cent-picture,
+    .cent-press {
+      display: none;
+    }
+  }
+}

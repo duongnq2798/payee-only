@@ -498,7 +498,7 @@ const PARTS: Parts = {
   },
 
   async weight(open) {
-    // What design/v4/DIRECTION.md allows.
+    // What the design allows.
     for (const [view, most] of [[DESKTOP, 11_800], [PHONE, 12_800]] as const) {
       const { page } = await open('/', view);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));

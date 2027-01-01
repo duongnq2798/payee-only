@@ -41,9 +41,9 @@ Who sees what:
 
 The claim is about a payment that this app asks Noir Wallet for. A payment from another wallet (section 6) is that wallet's own: it chooses the refund address, and the public record names it, also when it is a shielded one. No page repeats the claim for such a payment.
 
-Two payments with the same refund address can be linked to each other, and the route writes the refund address to NEAR's public chain when a deposit registers, not only in the case of a refund (`research/evidence/route-availability.md`, section 4). The fee and the expiry height of the Zcash transaction are public too, and can show which wallet was used.
+Two payments with the same refund address can be linked to each other, and the route writes the refund address to NEAR's public chain when a deposit registers, not only in the case of a refund (<https://zakura.com/engineering/quantum-unlinkability/>). The fee and the expiry height of the Zcash transaction are public too, and can show which wallet was used.
 
-A payment that goes well can send ZEC to the refund address too. The quoted `amountIn` holds our slippage margin (`slippageTolerance: 100`, 1%), and by the route's documentation (its page on swap types and the quote schema, read 2026-12-23) what the swap does not need goes to `refundTo` after the swap. So the payer's transparent address can receive a small public transfer. The quotes we saw named a refund fee of about 0.0003 ZEC; if the route takes it from this rest as well, nothing comes back on a payment below about 0.03 ZEC. Not observed by us yet; one user of another wallet on the same route reported a return amount after a payment (`research/evidence/wallet-payments-2026-12-23.md`). No text may say that the refund address is used only when a payment fails.
+A payment that goes well can send ZEC to the refund address too. The quoted `amountIn` holds our slippage margin (`slippageTolerance: 100`, 1%), and by the route's documentation (its page on swap types and the quote schema, read 2026-12-23) what the swap does not need goes to `refundTo` after the swap. So the payer's transparent address can receive a small public transfer. The quotes we saw named a refund fee of about 0.0003 ZEC; if the route takes it from this rest as well, nothing comes back on a payment below about 0.03 ZEC. Not observed by us yet; one user of another wallet on the same route reported a return amount after a payment (<https://forum.zcashcommunity.com/t/private-cross-chain-payments-with-zashi-crosspay/52189>). No text may say that the refund address is used only when a payment fails.
 
 Product consequence: before the payer pays, the app looks up the public history of the transparent address that will be used as refund address and warns when it has history ("linkability check"). The check has three outcomes: has history, no history seen, could not check. "Could not check" is shown as a warning, never as "no history".
 
@@ -325,10 +325,9 @@ packages/verify-cli/  Command-line verifier for a receipt link
 apps/gate/            Local-only page that runs one real payment end to end and writes evidence (Gate G1)
 apps/web/             The web app and its simulation
 examples/             Two worked integrations: a contract that hands over an NFT when a request is paid, a shop server
-design/               Design brief and concept rounds
-docs/                 This spec, the build plan, runbooks
+docs/                 This spec, the app core, the web app, positioning, terms
 evidence/             Evidence of real runs (public data only)
-research/, spikes/    Research and technical spikes
+spikes/               Technical spikes
 ```
 
 Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN at runtime; pinned dependency versions with a lockfile; anything simulated is labelled as simulated in the UI and in file names.
@@ -353,7 +352,7 @@ Rules for every package: no secrets in the repo or in logs; no telemetry; no CDN
 - The smallest amount the route accepts moves. On 2026-12-22 at 22:11 and 22:36 UTC it refused 1 USDT ("Amount is too low for bridge") and asked for a little more; at 21:02 UTC and on 2026-12-23 at 01:15 UTC it quoted 1 USDT. Gate G1 therefore pays 1.5 USDT. Decided for the real app (section 16): the smallest request it offers is 1.5 USDT; when the route refuses an amount as too small, the app shows the smallest amount the route named, to the payee while the request is created and to the payer at the quote.
 - The route stops at times: about ten minutes on 2026-12-22 and a planned maintenance of two hours on 2026-12-23 ("Quoting for this pair is not available"; the token list answered HTTP 500). The app takes an indicative quote before anything is deployed, funded or paid; what the route does with a deposit already made when it stops is unknown, and there is reason for care: in the public data of two days no deposit was registered later than 7 Zcash confirmations after its block, and in the 25 hours after the maintenance none from the time of the maintenance (`spikes/06-shielded-deposit-survey/`, "When the bridge stands still"). A page can see from public data whether the bridge moves (`spikes/08-bridge-pulse/`). Decided for the real app (section 16): it shows whether the route answers before a payer starts, and links to the official status page <https://partners.near-intents.org/shield/status> (its public JSON sends no CORS header, and there is no server of ours that could read it).
 - Which refund address to pass. Today it is the wallet's own transparent address: its history is public, and all payments of one account share it. A shielded address has no public history, but it would publish a shielded address of the payer, and the claim of section 2 would have to change. Decided (section 16): the wallet's own transparent address, or another transparent address of the payer. The claim and the linkability check stay as they are. A payment from another wallet is outside of this: that wallet chooses (sections 2 and 6).
-- Noir Wallet 2.3.0, read from its public source (`research/evidence/noir-wallet-2.3.0-source-facts.md`); a connection was observed on 2026-12-25 and agreed with it, two payments were observed on 2026-12-26 with version 2.3.1, a decline of a payment was not: it answers pages on `https://` and on `http://localhost` only; a decline arrives as provider code -32603 with exactly the text `User rejected the transaction`, not as 4001; its page interface gives up after 5 minutes while the wallet may still send; the page learns of a locked wallet only by asking for the accounts; "Failed" in the wallet's Activity does not prove that nothing was sent; in its side panel, which is on by default, it cannot confirm a payment that a page asks for, only in a window of its own (corrected in the source of 2.3.1, not observed); its transactions expire about 2 minutes after they were begun, so a busy computer can miss that, and its `Speed Up` then sends another transaction without telling the page. From the press on Pay to the transaction id it took 22 s and 32 s, the approval by hand included. The first payment entered a block 5 blocks before its expiry height, the second one 2 blocks before, on a computer under full load. The gate page follows these facts (`docs/gate-feedback-6.md`). The real app takes the same rules, corrected by what the first real runs show.
+- Noir Wallet 2.3.0, read from its public source (<https://github.com/NoirWallet/noir-wallet/tree/v2.3.0>); a connection was observed on 2026-12-25 and agreed with it, two payments were observed on 2026-12-26 with version 2.3.1, a decline of a payment was not: it answers pages on `https://` and on `http://localhost` only; a decline arrives as provider code -32603 with exactly the text `User rejected the transaction`, not as 4001; its page interface gives up after 5 minutes while the wallet may still send; the page learns of a locked wallet only by asking for the accounts; "Failed" in the wallet's Activity does not prove that nothing was sent; in its side panel, which is on by default, it cannot confirm a payment that a page asks for, only in a window of its own (corrected in the source of 2.3.1, not observed); its transactions expire about 2 minutes after they were begun, so a busy computer can miss that, and its `Speed Up` then sends another transaction without telling the page. From the press on Pay to the transaction id it took 22 s and 32 s, the approval by hand included. The first payment entered a block 5 blocks before its expiry height, the second one 2 blocks before, on a computer under full load. The gate page follows these facts. The real app takes the same rules, corrected by what the first real runs show.
 
 ## 11. Changes from draft 1 (2026-12-22, after the independent reviews)
 
@@ -416,7 +415,7 @@ Findings R4-F1 to R4-F11 of the core review and the second gate review. Decision
 
 ## 14. Changes from draft 4 (2026-12-23, after the fourth independent reviews)
 
-The fourth reviews found no P0 and no P1. Decisions on their P2 findings (`docs/core-feedback-4.md`, `docs/gate-feedback-4.md`):
+The fourth reviews found no P0 and no P1. Decisions on their P2 findings:
 
 - An entry of a route hash list can be read only when it is an object with a text hash of 64 hexadecimal digits. Every other entry, a text that is not a transaction hash included, is a problem named by position and kind, and gives `NOT_VERIFIABLE` in every route state (R5-F2). Draft 4 showed such a text cut to 90 characters and left the verdict in progress or refunded outside `SUCCESS`.
 - Values of a remote answer are cut to 80 characters and written without control or direction characters wherever the library places them into a text (R5-F2).
@@ -430,14 +429,14 @@ The fourth reviews found no P0 and no P1. Decisions on their P2 findings (`docs/
 
 ## 15. Changes from draft 5 (2026-12-23, after the fifth independent review of the library)
 
-The review found no P0 and no P1. Decisions on its P2 findings (`research/raw/workflow-results/g1-slice-fix3b.json`, key `verify:core-r5`):
+The review found no P0 and no P1. Decisions on its P2 findings:
 
 - Values of a remote answer in a text: the characters written out are those the reference rule refuses, by Unicode property. Draft 5 listed ranges, which left out U+061C, U+2060 to U+2064, tag characters and others.
 - A text shows at most five entries of a list whose length the remote side chooses, and at most 16 destination transactions of one record are read.
 - The link of `bnb-transfer` is given only when the destination list was read in full.
 - An origin id is compared as the route sent it. White space around it makes the entry readable but not a match; this errs on the refusing side.
 - Gate G1 pays 1.5 USDT instead of 1 USDT, because the smallest amount the route accepts moved above 1 USDT twice on 2026-12-22.
-- Two screenshots of the gate page had shown a whole answer of the route to an indicative request. They are replaced (their old versions in the history: `PROJECT_STATUS.md`, section "Repository"); the screenshot of the real mode is taken before the route is asked.
+- Two screenshots of the gate page had shown a whole answer of the route to an indicative request. They are replaced; the screenshot of the real mode is taken before the route is asked.
 
 ## 16. Product decisions (2026-12-23)
 

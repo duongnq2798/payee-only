@@ -1,6 +1,6 @@
 # Design intelligence
 
-Status: 1 January 2027. What was read and tried for the look and the motion of the site, what came of it, and where that is in the code. It decides nothing: the look is decided in `design/v4/DIRECTION.md`, its values are in `docs/DESIGN_SYSTEM.md`, the rules of every page in `docs/WEB.md`, and what was tested in `docs/QA_REPORT.md`.
+Status: 1 January 2027. What was read and tried for the look and the motion of the site, what came of it, and where that is in the code. It decides nothing: the values of the look are in `docs/DESIGN_SYSTEM.md`, the rules of every page in `docs/WEB.md`, and what was tested in `docs/QA_REPORT.md`.
 
 How to read the numbers. They were measured in Chrome, on one computer with an Intel UHD graphics unit and a screen of 144 Hz that did other work at the same time. Slowing the processor in the browser does not slow the graphics unit, so it does not stand for a weak phone. A "trial" is a small page built only to answer a question. Licences and dates of repositories are those that GitHub showed on 1 January 2027.
 

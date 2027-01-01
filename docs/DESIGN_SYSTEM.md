@@ -1,6 +1,6 @@
 # Design system
 
-Status: 1 January 2027. What the styles hold and what they are for. The values live in `apps/web/src/styles/app.css`; `apps/web/test/kit/tokens.test.ts` holds this file's numbers against them. What the home page shows is decided in `design/v4/DIRECTION.md`, what every page says and does in `docs/WEB.md`. How it was tested: `docs/QA_REPORT.md`. Every part is shown on both grounds at `/_kit` (dev server).
+Status: 1 January 2027. What the styles hold and what they are for. The values live in `apps/web/src/styles/app.css`; `apps/web/test/kit/tokens.test.ts` holds this file's numbers against them. What every page says and does in `docs/WEB.md`. How it was tested: `docs/QA_REPORT.md`. Every part is shown on both grounds at `/_kit` (dev server).
 
 ## 1. Identity
 

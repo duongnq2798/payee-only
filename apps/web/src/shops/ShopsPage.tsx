@@ -116,7 +116,7 @@ const Content = () => (
       <h2 id="part" className="text-section">
         Your part
       </h2>
-      <ul className="worked">
+      <ul className="shops-part">
         {PART().map(([title, text]) => (
           <li key={title}>
             <h3>{title}</h3>

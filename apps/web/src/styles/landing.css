@@ -52,6 +52,14 @@
       display: none;
     }
   }
+  /* Where the head does not stay, the first scene still begins at the edge of the window, and behind it. */
+  .frame:has(.stage) > .frame-head {
+    @media (height < 30rem) {
+      position: relative;
+      z-index: var(--layer-head);
+      background: var(--color-ground);
+    }
+  }
   /* The ring of the focus is drawn in the head itself, and a menu that hangs from it has its colours. */
   .frame:has(> .frame-head :focus-visible, > .menu:popover-open) .head-over {
     visibility: hidden;

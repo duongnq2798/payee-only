@@ -67,10 +67,15 @@ describe('the static HTML', () => {
 describe('the still pictures', () => {
   const folder = new URL('../../src/path/stills/', import.meta.url);
   const css = readFileSync(new URL('../../src/styles/app.css', import.meta.url), 'utf8');
-  const of = (name: string): string => new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`).exec(css)?.[1] ?? '';
-  const values: Values = { plane: of('ground'), ink: of('ink'), gold: of('gold'), deep: of('gold-deep'), top: of('block-top'), front: of('block-front'), side: of('block-side') };
+  const on = (ground: 'dark' | 'clear'): Values => {
+    const block = css.slice(css.indexOf(`[data-ground='${ground}'] {\n    color-scheme`));
+    const of = (name: string): string => new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`).exec(block)?.[1] ?? '';
+    return { clear: ground === 'clear', plane: of('ground'), ink: of('ink'), gold: of('gold'), deep: of('gold-deep'), top: of('block-top'), front: of('block-front'), side: of('block-side') };
+  };
+  test('there is each of them for both grounds', () => expect(readdirSync(folder).sort()).toEqual(['flat', 'low', 'pool', 'tall'].flatMap((name) => [`${name}-clear.svg`, `${name}.svg`])));
   test.each(readdirSync(folder))('%s is what the module draws with the tokens of today (`tsx drives/path.ts stills`)', (file) => {
-    expect(readFileSync(new URL(file, folder), 'utf8') === stillOf(file.replace('.svg', '') as FormName, values)).toBe(true);
+    const name = file.replace(/(-clear)?\.svg$/, '') as FormName;
+    expect(readFileSync(new URL(file, folder), 'utf8') === stillOf(name, on(file.includes('-clear') ? 'clear' : 'dark'))).toBe(true);
   });
   test('hold no style attribute', () => expect(readdirSync(folder).filter((f) => / style=/.test(readFileSync(new URL(f, folder), 'utf8')))).toEqual([]));
 });

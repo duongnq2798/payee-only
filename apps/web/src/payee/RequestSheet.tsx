@@ -6,6 +6,7 @@ import { Settle, settlesHere, type Settling } from '../shared/index.ts';
 import type { Finding } from '../shared/useFinding.ts';
 import { CheckAgain } from './CheckAgain.tsx';
 import { LinkText } from './LinkText.tsx';
+import { isPaid } from '../shared/request.ts';
 import { sheetOf, type Entry, type SheetView } from './requests.ts';
 
 const READ = 'Being read';
@@ -111,6 +112,7 @@ export function RequestSheet({ id, entry, simulated, now, at, besideAll, check, 
           unit="USDT"
           on="on BNB Chain"
           crossed="drawn"
+          paid={isPaid(entry.state)}
           facts={[
             { name: "The payee's wallet", value: <Address address={entry.terms.payee} name="The payee's wallet" copy={copyText} /> },
             { name: v.expired ? 'Expired' : 'Expires', value: v.expires },

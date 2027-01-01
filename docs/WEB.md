@@ -1,6 +1,6 @@
 # The web app
 
-Status: draft 11, 2027-01-01 (in line with `docs/SESSION.md` draft 8; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `docs/DESIGN_SYSTEM.md` (two grounds, dark and clear, with one set of names; the landing page uses both, every other page is dark so far), and what was decided before it in `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
+Status: draft 11, 2027-01-01 (in line with `docs/SESSION.md` draft 8; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `docs/DESIGN_SYSTEM.md` (two grounds, dark and clear, with one set of names; the landing page uses both; `/r`, `/demo/r` and `/live` are clear, every other page is dark), and what was decided before it in `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
 
 A screen shows a snapshot of a session and calls its actions. It holds no rule of its own, and no number that `LIMITS` already holds.
 
@@ -53,7 +53,7 @@ The words come from the notes of the sessions. The place of the main action hold
 
 ### `/pay`
 
-The terms are on the screen from the first moment, because they are in the link: amount, payee, reference, expiry. They, the row "Stays shielded" and the band stand there in every state but a refused link. That one gets a page of its own: what the page is for, why there is nothing to pay, and the picture of the pool without a claim about a payment. Over the reference stands "Reference, written by the payee": it is the one text that a stranger wrote, and it can sound like the app.
+The terms are on the screen from the first moment, because they are in the link: amount, payee, reference, expiry. They, the row "Stays shielded" and the band stand there in every state but a refused link. That one gets a page of its own: what the page is for, why there is nothing to pay, one button to the simulation, and the picture of the pool without a claim about a payment. Over the reference stands "Reference, written by the payee": it is the one text that a stranger wrote, and it can sound like the app.
 
 Several rows of the table can be true at once: after a reload, a request that BNB Chain calls paid can have its payment on the screen. The first of these that applies gives the body and the main action:
 
@@ -70,7 +70,7 @@ Above the body stand, in this order, those that are there: `earlier`, the text o
 
 | State | The payer sees | In the place of the main action |
 |---|---|---|
-| `link: refused` | Why the link is refused, and that a payee can send a new one. No terms, no band | "There is nothing to pay" |
+| `link: refused` | Why the link is refused, and that a payee can send a new one. No terms, no band. "Try it without a wallet" as the one button, but on `/demo/pay` | "There is nothing to pay" |
 | `chain: checking` | | "Checking the request on BNB Chain" |
 | `chain: unread` | That it is not known whether the request is already paid. Folded: what could not be read | **Try again** (`retry`) |
 | `chain: blocked` | The reason. `ALREADY_PAID`: what BNB Chain shows, when money still waits, who can settle it (section 1), and "Find the receipt" as below. `NO_FACTORY`: after its text the way to the simulation | "This request cannot be paid"; `ALREADY_PAID`: "There is nothing left to pay" |
@@ -182,7 +182,7 @@ With `ownWindowOnly` the sentence `OWN_WINDOW.before` has a row of its own above
 | State | The payee sees | In the place of the main action |
 |---|---|---|
 | `DEPLOYED` is null, not simulated | `Standing`, above the fields and nowhere else. The fields work | **Create the request**, off. Its reason is the sentence above the fields (`offBy`), and no second one |
-| empty | Four fields with their limits, the defaults filled in. The address of the request, computed while they type, in `ink-2`, without a copy button and not selectable, under the words "In use once the request is created": money sent to it before that could never be moved | **Create the request** (says what is missing) |
+| empty | Four fields with their limits, the defaults filled in. In a narrow window the main action comes right after them, and the picture follows. The address of the request, computed while they type, in `ink-2`, without a copy button and not selectable, under the words "In use once the request is created": money sent to it before that could never be moved | **Create the request** (says what is missing) |
 | a field is wrong | The sentence next to the field, after it was left or after the press; never while typing the first characters | the same |
 | the reference was tidied | The text as the payer will see it | the same |
 | the payee was typed in capital or in small letters only (`checkDraft` returns it with both) | Under the field: "Written this way, an address hides a wrong character. Compare it with your wallet." | the same |
@@ -241,9 +241,11 @@ On `/requests` and `/r`, by the part `Settle` of section 8. Money waits when `pe
 - The mark of the headline: done for the four verdicts of a request that was paid in full, with "4 of 6 checks pass" under it when not all do; half full for `AWAITING_SETTLEMENT` and `PARTIALLY_PAID`; turning for `IN_PROGRESS` while the page looks again; refused for `REFUNDED`; for `NOT_VERIFIABLE` refused when the check in `why` failed, else "Could not check".
 - As long as `nextCheckAt` is set, the page looks again by itself: when, or "Looking now" once that time has come. The last result and its time stay until the new one is there. `IN_PROGRESS` without `nextCheckAt`: "This page has stopped looking", and the mark is the half full ring.
 - The state of the request on BNB Chain stands next to the verdict, also when the route no longer keeps its record. One exception: when all of the money waits and none was settled, the headline of `AWAITING_SETTLEMENT` says so, and the button is there for it. Then neither `why` nor the state stands beside the headline. The last check says what it found, as always.
-- The tick of the verdict is gold only when all six checks pass and nothing waits. Once the state on BNB Chain names the sum that moved, the part `Settle` does not repeat it and shows only its transaction.
+- The tick of the verdict is gold only when all six checks pass and nothing waits. Once the state on BNB Chain names the sum that moved, the transaction stands behind that sentence and the part `Settle` is gone. Its place is kept, so that nothing under it moves.
 - The place of the main action is right under the terms, there only for settling, when money waits, and for `failed`. "Check again", "Copy the link", "Print or save as PDF" and "Try to cheat" are outline buttons. They stand above the checks on a narrow sheet, so that a phone has all of them before the six rows; the last one leads to the part under the sheet, without a change of the address.
 - A link with the signature of the payer: "Who paid" stands above the state on BNB Chain, with "Signed by the payer", the refund address and the note; "Not signed by the payer", without the note; or "Could not check". The headline and the six checks are those of the plain link. "Copy the link" keeps the signature.
+- The band "Everyone can see" comes before the six checks, for a reader and on a narrow window. On a wide one it stands under both columns.
+- On `/demo/r`, once the payment is settled, the simulated wallet says that nothing is left to approve, and the one gold button leads out of the simulation to `/new`.
 - "Try to cheat": change the amount in this receipt and check it again; the page runs the same checks on the changed receipt and shows which one refuses it. For this one part a page has a second session.
 
 ### `/live`
@@ -263,7 +265,7 @@ What is read now and what was measured before stand side by side, and each says 
 - A receipt that nobody answered for is asked for again by its own session, and the head of the table says how many have no answer. One that a check refuses stays refused.
 - A hidden page asks nobody, also when it was opened in the background. A number older than two minutes is no longer called live.
 - A block that is too old for its chain is no answer: the service hangs behind.
-- Ivory is what everybody does, gold is a payment of ours. Every plot can be walked through with the arrow keys and has its numbers as a table.
+- On the clear ground what everybody does is ink, and gold is a payment of ours, as an area with a dark edge. The end of a bar is cut like the two strokes. Every plot can be walked through with the arrow keys and has its numbers as a table.
 - No numbers of users or of volume: there are four payments, and the page says whose they are.
 
 ### `/shops`
@@ -361,7 +363,7 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 | Static HTML | Every document is rendered at build time, so that the first paint needs no script. A page with a session is rendered in its neutral state: the frame, and places of the final size where values will stand. Classes only, no `style` prop: the policy refuses a `style` attribute in a document, and hydration does not put it back. A `style` prop set after hydration works |
 | Without its script | A page with a session says so in a `<noscript>` line, and when its script has not started after ten seconds, in a line that asks for a reload (`src/ground/late.css`). Before `start()` nothing changes gradually: Chrome would fade out over the first picture what is hidden from the start. When the code of a page fails, a screen without any part of the kit stands in its place; on `/pay` it says to look at the wallet's activity before paying again |
 | Translation | A browser may not translate a page that shows a session (`translate="no"`): a translation puts its own elements in place of the texts, React goes on changing the old ones, and the page would name an old amount. Every other page may be translated; the example on `/` carries the mark itself |
-| Between pages | A cross-document fade where the browser has it; nothing depends on it. Its one rule stands in a style element of the document, allowed by its SHA-256, because Chrome looks for it before it has read a style sheet |
+| Between pages | A cross-document fade where the browser has it; nothing depends on it. A page on the clear ground takes no part in it: between two grounds it would show a mixture, so there the change is a cut. Its one rule stands in a style element of the document, allowed by its SHA-256, because Chrome looks for it before it has read a style sheet |
 | Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts, images and the film from the own origin only, and the one style element above; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `trusted-types 'none'`, `frame-ancestors 'none'` (header only); and `connect-src` for each page only what it asks (below). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
 | The film | "Watch demo" stands in the head of every page but `/pay` and `/demo/pay`: nothing stands beside a payment. A press opens the film of the app over the page, in the browser's own dialog (`src/film`). The film lies on this site (`public/film.mp4`, 17 MB, H.264, 1600 by 900, with its table at the front) and is not embedded from another one, so nobody else learns who watches it, and nothing of it is loaded before the press. Without a script the button is a link to the file. The window says which parts run in the simulation. `drives/film.ts` drives it |
 | The files for shops | `/checkout/payee-only-button.js` and `/checkout/payee-only-server.js` are the bytes that `packages/checkout` has built, so that package is built before the site (`pnpm build` in the root does both, in this order). They keep their names when they change, so a browser may keep them for five minutes only (`Cache-Control: public, max-age=300`) |

@@ -52,5 +52,5 @@ export function navigationOf(page: PageName): NavigationItem[] {
   };
   // The simulation asks nobody, so it has nothing that is live.
   const live: NavigationItem[] = simulated ? [] : [{ href: pathOf('live'), text: 'Live data', current: page === 'live' }];
-  return [at('new', 'New request'), at('requests', 'Your requests'), at('r', 'Check a receipt'), ...live];
+  return [at('new', 'Request a payment'), at('requests', 'Your requests'), at('r', 'Check a receipt'), ...live];
 }

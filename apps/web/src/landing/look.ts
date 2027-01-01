@@ -4,6 +4,7 @@ import { checkDraft, type Draft } from '@payeeonly/session';
 import { invoiceAddress } from '@zecpay/core';
 import type { Hex } from 'viem';
 import { DEPLOYMENT } from '../ground/deployment.ts';
+import { moment } from '../ground/format.ts';
 import type { Looked, Typed } from './run.ts';
 
 /** The clock of the example. The static HTML and the simulation start from the same moment, whenever somebody looks. */
@@ -17,6 +18,7 @@ export const draftOf = ({ expiry, ...rest }: Typed): Draft => ({ ...rest, expiry
 export function look(typed: Typed): Looked {
   const { problems, reference, terms } = checkDraft(draftOf(typed), { now: START, deployment: DEPLOYMENT, simulated: true });
   const said: Looked['problems'] = {};
-  for (const p of problems) said[p.field] ??= p.text;
+  // The rules speak of now, and now is here a moment in the past of whoever reads it.
+  for (const p of problems) said[p.field] ??= p.text.replace(/^(.*) from now\./, `In this example it is ${moment(START)}. $1 after that.`);
   return { problems: said, reference, amount: terms?.amount ?? null, address: terms && invoiceAddress({ ...terms, salt: SALT }, DEPLOYMENT) };
 }

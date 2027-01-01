@@ -212,7 +212,7 @@ export async function cheated(wanted: (o: Original) => Wanted, fault?: Fault): P
 // ---- The screen ----
 
 /** What the entries of /demo hand in stands here. */
-const BESIDE = <p>Here stands the simulated wallet.</p>;
+const BESIDE = (): ReactNode => <p>Here stands the simulated wallet.</p>;
 const OFFER = <p>Here stands the offer of an example.</p>;
 type Shown = Partial<ReceiptScreenProps> & { name?: PageName };
 /** Two seconds after the check. */

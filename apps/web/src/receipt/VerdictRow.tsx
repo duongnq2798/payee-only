@@ -67,9 +67,9 @@ export function VerdictRow({ view, before }: { view: ReceiptView; before: Receip
 }
 
 /** What BNB Chain says about the request, unless the headline says that. It is no part of the verdict. */
-export function ChainRow({ view, before }: { view: ReceiptView; before: ReceiptView | null }) {
+export function ChainRow({ view, before, by }: { view: ReceiptView; before: ReceiptView | null; /** The transaction that has just settled it here. */ by?: ReactNode }) {
   // While the page checks again, nothing comes that the last result did without.
-  const chain = view.head.word === 'Checking' && before?.chain === 'said' ? 'said' : view.chain;
+  const chain = !by && view.head.word === 'Checking' && before?.chain === 'said' ? 'said' : view.chain;
   if (chain === 'said') return null;
   return (
     <div className="receipt-chain">
@@ -79,7 +79,9 @@ export function ChainRow({ view, before }: { view: ReceiptView; before: ReceiptV
           <p>
             <Mark state={chain.mark}>{chain.word}</Mark>
           </p>
-          <p>{chain.text}</p>
+          <p>
+            {chain.text} {by}
+          </p>
           {chain.limit && <p className="text-ink-2">{chain.limit}</p>}
         </>
       ) : (

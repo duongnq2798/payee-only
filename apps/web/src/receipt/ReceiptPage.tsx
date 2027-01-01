@@ -9,7 +9,7 @@ import { overheard, useBlock, type Heard, type LoadProof } from './block.ts';
 import { forge, untouched, type Original, type Wanted } from './cheat.ts';
 import type { PasteSheetProps } from './PasteSheet.tsx';
 import { readPasted, type Pasted } from './pasted.ts';
-import { ReceiptScreen } from './ReceiptScreen.tsx';
+import { ReceiptScreen, type ReceiptScreenProps } from './ReceiptScreen.tsx';
 import { toVerdict } from './ReceiptSheet.tsx';
 import { TryToCheat } from './TryToCheat.tsx';
 
@@ -91,7 +91,7 @@ function Cheating({ original, world }: { original: Original; world: WorldValue }
   );
 }
 
-export function ReceiptPage({ name, band, beside, offer, loadProof }: PageProps & { loadProof?: LoadProof }) {
+export function ReceiptPage({ name, band, beside, offer, loadProof }: Omit<PageProps, 'beside'> & Partial<Pick<ReceiptScreenProps, 'beside'>> & { loadProof?: LoadProof }) {
   const world = useWorld();
   const hash = useHash();
   const refused = useMemo(() => {

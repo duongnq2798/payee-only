@@ -38,6 +38,13 @@ export const Developers = () => (
       <div>
         <p>BNB Chain keeps what was paid for which request.</p>
         <p>The contract fills in token, seller and price itself. The caller only says which request.</p>
+        {REPOSITORY !== null && (
+          <p>
+            <Link away href={REPOSITORY}>
+              Source code
+            </Link>
+          </p>
+        )}
       </div>
     </div>
     <div className="answers px-frame">

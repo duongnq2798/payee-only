@@ -227,7 +227,17 @@
     color: var(--color-ink-2);
     font-size: var(--text-small);
     font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: opacity var(--time-press) var(--ease-move);
 
+    &:active {
+      opacity: 0.6;
+    }
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-ink);
+      }
+    }
     svg {
       inline-size: 0.875rem;
       block-size: 0.875rem;
@@ -766,6 +776,13 @@
   /* In a low one they stand higher, where the edge leaves them less. */
   @media (height < 47rem) {
     @container stage (width < 40rem) {
+      .stage-what {
+        gap: 0.25rem;
+
+        h2 {
+          font-size: var(--text-small);
+        }
+      }
       .stage-came {
         top: calc(var(--band) + var(--thick) + 0.75rem);
         gap: 0.5rem;
@@ -784,6 +801,14 @@
   @container stage (27rem <= width < 40rem) {
     .stage-promise .stage-name {
       display: none;
+    }
+  }
+  /* On a phone the dome keeps its distance from the row over it only in a high window. */
+  @media (height < 55rem) {
+    @container stage (width < 27rem) {
+      .stage-promise .stage-name {
+        display: none;
+      }
     }
   }
 
@@ -1186,11 +1211,15 @@
   }
   /* A wide window with room for all: the six checks are a list that stays, and each is marked when the payment has passed. */
   /* In a low window the name of the pool has no room beside it: it has none in the first scene, and stands over it in the second. */
-  @media (height < 50rem) {
+  @media (height < 55rem) {
     @container stage (width >= 60rem) {
       .stage-promise .stage-name[data-quiet] {
         display: none;
       }
+    }
+  }
+  @media (height < 50rem) {
+    @container stage (width >= 60rem) {
       .stage-shielded .stage-name[data-quiet] {
         /* Over the middle of it, and not further to the right than a text goes. */
         inset: auto auto calc(100% + 0.5rem) min(var(--r), var(--right) - var(--x) + var(--r) - 4.75rem);

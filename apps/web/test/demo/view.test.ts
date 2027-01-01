@@ -56,6 +56,14 @@ describe('the way on after the payment', () => {
 
 test('a payment that has arrived leads to the list, where the payee settles it', () => expect(sideOf('demo/pay', pay.arrived).settle?.href).toBe('/demo/requests'));
 
+test('beside a receipt that is settled nothing is left to come: one gold way, to a real request', () => {
+  const { wallet, settle } = sideOf('demo/r', { ...other.settle, page: 'demo/r', question: null }, true);
+  expect(wallet).toMatchObject({ says: 'This payment is done. Nothing is left to approve.' });
+  expect(settle).toMatchObject({ press: 'Request a payment', href: '/new', gold: true });
+  expect(JSON.stringify({ wallet, settle })).not.toMatch(/once|when the payee settles/i);
+  expect(sideOf('demo/r', { ...other.r }).settle).toBeNull();
+});
+
 describe('the order of the example shop', () => {
   const shop = { ...pageless, page: 'demo/shop' } as const;
   test('on the page of the payer nobody is told to settle it: the shop does, and the way back to it stands there', () => {

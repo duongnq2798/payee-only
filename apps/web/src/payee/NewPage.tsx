@@ -6,7 +6,7 @@ import { DEPLOYED } from '../ground/deployment.ts';
 import type { PageProps } from '../ground/page.ts';
 import { useNow } from '../ground/session.ts';
 import { useWorld, type WorldValue } from '../ground/world.tsx';
-import { pageOf } from '../pages.ts';
+import { isSimulated } from '../pages.ts';
 import { NewScreen } from './NewScreen.tsx';
 import { DEFAULT_DAYS, FIELDS, draftOf, inDays, look, momentOf, tidy, type FieldName, type NewSnapshot, type NewStep, type Typed } from './new.ts';
 
@@ -45,7 +45,7 @@ export function NewPage(props: PageProps) {
     });
   }, [world]);
 
-  const { simulated } = pageOf(props.name);
+  const simulated = isSimulated(props.name);
   const { typed, salt } = form;
   const seen = world && salt !== null ? look(typed, { now: now ?? world.ports.clock.now(), salt, deployment: world.deployment, simulated, origin: world.ports.page.origin }) : { check: null, address: null };
   const expiry = momentOf(typed.expiry);

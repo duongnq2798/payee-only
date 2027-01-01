@@ -46,6 +46,20 @@ test('before the press it stands there that a payment is final, and at the walle
   expect(await openly('wallet')).toContain('nobody can take it back');
 });
 
+test('an amount that is asked for is hollow, and solid once the USDT is there', async () => {
+  const hollow = async (name: string): Promise<boolean> => /class="amount"[^>]*data-hollow/.test(htmlOf(screenOf(await SCENES[SHOWN[name]!.scene](), SHOWN[name]!)).html.split('pay-now')[0] ?? '');
+  expect(await hollow('ready')).toBe(true);
+  expect(await hollow('settled')).toBe(false);
+});
+
+test('a link that is no request leads on: one press, to the simulation', async () => {
+  const played = await SCENES['link-refused']();
+  const pressesOf = (simulated: boolean): string[] => (/class="pay-now">(.*?)class="pay-around"/s.exec(htmlOf(screenOf({ ...played, simulated })).html)?.[1] ?? '').match(/<a [^>]*class="button"[^>]*|<button[^>]*/g) ?? [];
+  expect(pressesOf(false)).toEqual([expect.stringContaining(`href="${SIMULATION.href}"`)]);
+  // There already.
+  expect(pressesOf(true)).toEqual([]);
+});
+
 test('the estimate stays until the terms are accepted', async () => {
   const about = /You send, about([\d.]+ ZEC)/;
   const [, before] = about.exec(await openly('found')) ?? [];

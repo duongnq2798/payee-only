@@ -6,6 +6,8 @@ import { CELL, FORMS, RAISED, abs, between, floor, max, min, round, unit, type B
 export type Ink = 'plane' | 'ink' | 'gold' | 'deep' | 'top' | 'front' | 'side';
 /** Points as x, y, x, y. */
 export interface Pen {
+  /** Dark on a clear ground. Light cannot fall there: the pool is a dark body, and what is gold has an area and a dark edge. */
+  clear: boolean;
   face(ink: Ink, alpha: number, points: readonly number[]): void;
   /** One pixel wide. */
   line(ink: Ink, alpha: number, points: readonly number[], dash?: number): void;
@@ -58,6 +60,23 @@ const sidesOf = (camera: Camera, [x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span)
   joined(camera, [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]),
 ];
 
+/** Around the outermost of these points. */
+function around(points: readonly Spot[]): number[] {
+  const all = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (): number[] => {
+    const edge: Spot[] = [];
+    for (const p of all) {
+      for (let [a, b] = edge.slice(-2); a && b && (b[0] - a[0]) * (p[1] - a[1]) <= (b[1] - a[1]) * (p[0] - a[0]); [a, b] = edge.slice(-2)) edge.pop();
+      edge.push(p);
+    }
+    return edge.slice(1).flat();
+  };
+  const upper = half();
+  all.reverse();
+  return [...upper, ...half()];
+}
+const closed = (points: readonly number[]): number[] => [...points, ...points.slice(0, 2)];
+
 /** A block from `low` up to `high`, with light on the two near edges of its upper side. */
 function block(pen: Pen, camera: Camera, b: Block, low: number, high: number, lit: 'gold' | 'ink' | null, light = 1): void {
   const g = 0.055;
@@ -68,6 +87,14 @@ function block(pen: Pen, camera: Camera, b: Block, low: number, high: number, li
   pen.face('front', 1, front);
   pen.face('side', 1, side);
   pen.face('top', 1, top);
+  if (lit && light > 0 && pen.clear) {
+    const [body, over]: [Ink, Ink] = lit === 'gold' ? ['deep', 'gold'] : ['side', 'top'];
+    for (const seen of [front, side, top]) {
+      pen.face(seen === top ? over : body, light, seen);
+      pen.line('ink', light, closed(seen));
+    }
+    return;
+  }
   if (lit && light > 0) {
     if (lit === 'gold') {
       pen.face('deep', light, front);
@@ -101,9 +128,10 @@ export function drawGround(pen: Pen, camera: Camera): void {
   const s = sizeFor(camera);
   // Alone, the pool has its ground around it and not the way that leads on.
   const [px, pr] = world.plan.pool;
+  if (pen.clear) pen.face('ink', 1, around(world.pool.map(([x, y, z]) => camera.at(x, y, z))));
   dotted(pen, (dot) => {
     for (const [x, y, z, light] of world.plate) dot('ink', (0.08 + light * 0.24) * (only ? unit((px + pr * 1.9 - x) / 1.6) : 1), s * 0.75, camera.at(x, y, z));
-    for (const [x, y, z, light] of world.pool) if (camera.faces(x, y, z)) dot('ink', 0.2 + light * 0.95, s * (0.62 + light * 0.95), camera.at(x, y, z));
+    for (const [x, y, z, light] of world.pool) if (camera.faces(x, y, z)) dot(pen.clear ? 'plane' : 'ink', 0.2 + light * 0.95, s * (0.62 + light * 0.95), camera.at(x, y, z));
     if (!only) for (const [x, y, z] of world.rails) dot('ink', 0.3, s * 0.7, camera.at(x, y, z));
   });
   if (!only) for (const b of world.blocks) block(pen, camera, b, -0.42, b.high, null);
@@ -137,6 +165,12 @@ function gate(pen: Pen, camera: Camera, g: Gate, light: Light): void {
     pen.face(inks[2], alpha, sidesOf(camera, thick, [y0, y1], [-half, pending ? 0 : half])[2]);
   };
   if (shut < 1) cover(['side', 'front', 'top'], 1);
+  if (lit > 0 && pen.clear) {
+    cover(['ink', 'ink', 'gold'], lit);
+    // The side towards the reader is a little lighter than the one towards the pool.
+    for (const [z, y] of frame) pen.face('plane', 0.16 * lit, sidesOf(camera, thick, y, z)[0]);
+    return pen.line('ink', lit, closed(sidesOf(camera, thick, [y0, y1], [-half, half])[2]));
+  }
   if (lit > 0) cover(['front', 'deep', 'gold'], lit);
   if (pending || (shut > 0 && shut < 1)) cover(['top', 'ink', 'ink'], pending ? 0.85 : shut);
   if (pending) return pen.line('ink', 0.5, joined(camera, [a, y1, 0], [a, y1, half], [a, y0, half]));
@@ -150,7 +184,7 @@ function gate(pen: Pen, camera: Camera, g: Gate, light: Light): void {
     const middle = low + high / 2;
     if (middle + 0.13 < y1) pen.face('plane', 1, upright(0.44, middle - 0.12, middle + 0.12));
   }
-  if (g.state === 'fail') return;
+  if (g.state === 'fail' || pen.clear) return;
   const step = camera.scale > 45 ? 0.0667 : 0.1;
   const s = sizeFor(camera) * 0.95;
   const [nz, ny] = [round((2 * half) / step), round(high / step)];
@@ -177,7 +211,7 @@ export function drawLight(pen: Pen, camera: Camera, scene: Scene, light: Light):
   const { world } = camera;
   const { home, payee } = world;
   const s = sizeFor(camera);
-  if (scene.home) dotted(pen, (dot) => world.spill.forEach(([x, , , strength], i) => dot('gold', strength * 0.5 * light.at(x), s * 0.8, camera.spill[i] as Spot)));
+  if (scene.home && !pen.clear) dotted(pen, (dot) => world.spill.forEach(([x, , , strength], i) => dot('gold', strength * 0.5 * light.at(x), s * 0.8, camera.spill[i] as Spot)));
 
   const raised = (b: Block, lit: 'gold' | 'ink', strength: number, up = 1): void => {
     if (up > 0.001) block(pen, camera, b, b.high, b.high + (RAISED - b.high) * up, lit, strength);
@@ -189,13 +223,37 @@ export function drawLight(pen: Pen, camera: Camera, scene: Scene, light: Light):
 
   // Before a closed gate that the light never came to there is nothing.
   const empty = scene.gates.filter((g) => g.state === 'fail');
+  const away = (x: number): boolean => empty.some((g) => x > g.x - 1.1 && x < g.x + 0.1);
+  /** In the clear the stream is a band, as on the landing page. */
+  const band = (from: number, to: number): void => {
+    let run: number[] = [];
+    const draw = (): void => {
+      const [far, near] = [-0.3, 0.3].map((z) => joined(camera, ...run.map((x) => [x, world.way(x) + 0.05, z] as const))) as [number[], number[]];
+      const back: number[] = [];
+      for (let i = near.length - 2; i >= 0; i -= 2) back.push(...near.slice(i, i + 2));
+      if (run.length > 1) {
+        pen.face('gold', 1, [...far, ...back]);
+        pen.line('ink', 1, far);
+        pen.line('ink', 1, near);
+      }
+      run = [];
+    };
+    const [first, last] = [max(from, world.start), min(to, world.end)];
+    for (let i = 0; first + i * 0.06 < last + 0.06; i++) {
+      const x = min(first + i * 0.06, last);
+      if (light.at(x) > 0.5 && !away(x)) run.push(x);
+      else draw();
+    }
+    draw();
+  };
   const stream = (from: number, to: number): void => {
-    if (scene.home) dotted(pen, (dot) => world.grains.forEach(([x, , , length, phase], i) => {
+    if (scene.home && pen.clear) band(from, to);
+    else if (scene.home) dotted(pen, (dot) => world.grains.forEach(([x, , , length, phase], i) => {
       if (x < from || x >= to) return;
       const lit = light.at(x);
       const p = camera.grains[i] as Spot;
       const run = (((x - light.flow) / length + phase) % 1 + 1) % 1;
-      if (lit < 0.98 && !empty.some((g) => x > g.x - 1.1 && x < g.x + 0.1)) dot('top', (0.35 + run * 0.6) * (1 - lit), s * 0.8, p);
+      if (lit < 0.98 && !away(x)) dot('top', (0.35 + run * 0.6) * (1 - lit), s * 0.8, p);
       if (lit <= 0.02) return;
       const hot = abs(light.head - 0.2 - x) < 0.3;
       dot(hot ? 'ink' : 'gold', lit * (0.3 + run * run * 0.9), s * (0.75 + run ** 3 * 1.05) * (hot ? 1.25 : 1), p);
@@ -207,7 +265,7 @@ export function drawLight(pen: Pen, camera: Camera, scene: Scene, light: Light):
     [home.x, () => scene.home && raised(home, 'gold', light.at(home.x + 0.3))],
     ...scene.gates.map((g) => [g.x, () => {
       gate(pen, camera, g, light);
-      if (g === scene.shut) dotted(pen, (dot) => {
+      if (g === scene.shut && !pen.clear) dotted(pen, (dot) => {
         for (const [x, up, z, strength] of world.pile.slice(0, world.pile.length * light.pile())) dot('gold', strength, s * (0.7 + strength * 0.6), camera.at(g.x + x, world.way(g.x) + up, z));
       });
     }] as const),

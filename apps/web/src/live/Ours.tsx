@@ -26,7 +26,7 @@ export const Ours = () => (
           <span>{nameOf(p)}</span>
           <span>{p.seconds} s</span>
           <svg aria-hidden="true">
-            <rect x="-4" y="0" width={percent(p.seconds / LONGEST)} height="100%" rx="4" />
+            <rect x={percent(p.seconds / LONGEST - 2)} y="0.5" width="200%" height="100%" />
           </svg>
         </li>
       ))}

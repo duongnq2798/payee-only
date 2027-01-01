@@ -1,6 +1,7 @@
 // "One cent more is another address" as rules: a term of a receipt that was paid is changed, and the six checks run again. From the
 // terms and what the checks said to the words and what can be pressed. Nothing here knows the checks: play.ts does.
 import type { CheckWords } from '@payeeonly/session';
+import { day } from '../ground/format.ts';
 import type { MarkState } from '../kit/index.ts';
 import { GATE_NAMES } from '../path/index.ts';
 import { FIRST, OTHER_PAYEE } from './first.ts';
@@ -31,6 +32,8 @@ export interface CheatView {
   mark: MarkState;
   headline: string;
   why: string;
+  /** What a reader hears of it: what was changed, and what that makes. Two presses are never the same sentence. */
+  said: string;
   /** The checks have not answered for the terms that stand there now. */
   busy: boolean;
   /** The field of the amount holds something that is no amount for a request. */
@@ -49,7 +52,17 @@ export const cents = (typed: string, by: 1 | -1): string => {
 export const days = (typed: string, by: 1 | -1): string => new Date(Date.parse(`${typed}Z`) + by * DAY).toISOString().slice(0, 16);
 export const otherPayee = (typed: string): string => (typed === TYPED.payee ? OTHER_PAYEE : TYPED.payee);
 
-export function cheatView({ typed, looked, verdict, failed }: CheatSnapshot): CheatView {
+type Unsaid = Omit<CheatView, 'said'>;
+
+export function cheatView(s: CheatSnapshot): CheatView {
+  const v = viewOf(s);
+  const { amount, payee, expiry } = v.changed;
+  const what = [amount && `${s.typed.amount} USDT`, payee && 'Another payee', expiry && `Expires ${day(Date.parse(`${s.typed.expiry}Z`))}`, v.headline, v.why];
+  // The name of the check is enough to hear. What it found stands there to read.
+  return { ...v, said: what.filter(Boolean).join('. ').replace(/(Refused by this check: [^.]+\.).*/, '$1') };
+}
+
+function viewOf({ typed, looked, verdict, failed }: CheatSnapshot): Unsaid {
   const address = looked?.address ?? null;
   const changed = {
     // "48.5" is the same amount. Without right terms there is only the text.

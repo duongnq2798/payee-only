@@ -1,6 +1,7 @@
 // What stands in the band and beside the sheet: it follows from the snapshot of the stage, and from nothing else.
 import { clock, zec } from '../ground/format.ts';
 import { pathOf, type PageName } from '../pages.ts';
+import { REAL } from '../shared/simulation.ts';
 import type { StageSnapshot } from './stage.ts';
 import { TROUBLES, worksOn, type Trouble } from './troubles.ts';
 
@@ -63,9 +64,9 @@ const IDLE: Partial<Record<PageName, string>> = {
   'demo/pay': 'Nothing to approve. It asks here when you connect, pay or sign.',
 };
 
-export function walletOf(page: PageName, s: StageSnapshot | null): WalletView {
+export function walletOf(page: PageName, s: StageSnapshot | null, settled = false): WalletView {
   const q = s?.question;
-  const says = IDLE[page] ?? 'Nothing to approve. It asks here when you settle.';
+  const says = settled ? 'This payment is done. Nothing is left to approve.' : IDLE[page] ?? 'Nothing to approve. It asks here when you settle.';
   if (!s || !q) return { at: 'idle', says };
   const asking = { at: 'asks', says, slim: page === 'demo/r' } as const;
   const site = { name: 'Site', value: s.site };
@@ -101,8 +102,9 @@ export interface SideView {
   wallet: WalletView;
   /** Time that a person has to move, in words and as a press. */
   wait: { says: string; press: string } | null;
-  /** The payment waits to be settled: the way to the page where the payee does it, or back to the shop that does. */
-  settle: { says: string; press: string; href: string } | null;
+  /** The payment waits to be settled: the way to the page where the payee does it, or back to the shop that does. Once all is
+   *  settled, the way out of the simulation. */
+  settle: { says: string; press: string; href: string; gold?: true } | null;
   troubles: Array<Pick<Trouble, 'id' | 'title' | 'rule' | 'how'> & { on: boolean; /** Why it can do nothing now. */ off: string | null }>;
   /** What is switched on, wherever it shows, as parts of a sentence. */
   on: string[];
@@ -125,7 +127,8 @@ export function offerOf(page: PageName, s: StageSnapshot | null): Offer {
   };
 }
 
-function settleOf(page: PageName, s: StageSnapshot | null): SideView['settle'] {
+function settleOf(page: PageName, s: StageSnapshot | null, settled: boolean): SideView['settle'] {
+  if (s && settled) return { says: 'That was the whole way, from the request to the receipt. A real request starts the same way.', press: REAL.text, href: REAL.href, gold: true };
   if (!s || page !== 'demo/pay') return null;
   const shop = { press: 'Back to the shop', href: pathOf('demo/shop') };
   if (s.shop === 'shipped') return { says: 'The shop has been paid. Go back to its tab.', ...shop };
@@ -141,10 +144,11 @@ const troublesOf = (page: PageName, s: StageSnapshot | null): SideView['troubles
     return { ...trouble, rule: 'The button says so and takes the press away.', off: s?.shop === 'waits' ? null : 'Order the print first.' };
   });
 
-export const sideOf = (page: PageName, s: StageSnapshot | null): SideView => ({
-  wallet: walletOf(page, s),
+/** `settled`: the receipt on this page is paid and with the payee. */
+export const sideOf = (page: PageName, s: StageSnapshot | null, settled = false): SideView => ({
+  wallet: walletOf(page, s, settled),
   wait: waitOf(s),
-  settle: settleOf(page, s),
+  settle: settleOf(page, s, settled),
   troubles: troublesOf(page, s),
   on: TROUBLES.filter((t) => s?.on.includes(t.id) && worksOn(t, page)).map((t) => t.title.charAt(0).toLowerCase() + t.title.slice(1)),
 });

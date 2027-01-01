@@ -9,7 +9,9 @@ import { PasteSheet, type PasteSheetProps } from './PasteSheet.tsx';
 import { ReceiptSheet } from './ReceiptSheet.tsx';
 import { receiptView, settlesOf } from './view.ts';
 
-export interface ReceiptScreenProps extends PageProps {
+export interface ReceiptScreenProps extends Omit<PageProps, 'beside'> {
+  /** The hand of the simulation. It has another word once the payment is settled. */
+  beside?: ((settled: boolean) => ReactNode) | undefined;
   /** Null: there is a link, and nothing is known of it yet. That is also the static HTML. */
   receipt: ReceiptSnapshot | null;
   /** Without a link that can be read, the field to paste one stands in place of the receipt. */
@@ -34,7 +36,7 @@ export function ReceiptScreen({ name, band, beside, offer, receipt, paste, last,
   return (
     <PageFrame name={name} {...aroundOf(name)} band={band}>
       {paste ? (
-        <PasteSheet {...paste} simulated={name.startsWith('demo/')} beside={beside} offer={offer} />
+        <PasteSheet {...paste} simulated={name.startsWith('demo/')} beside={beside?.(false)} offer={offer} />
       ) : (
         <>
           <ReceiptSheet receipt={receipt} view={view} before={isRunning && last ? receiptView(last, { now, settles }) : null} settling={settling} block={block} onCheck={onCheck} onPrint={onPrint} beside={beside} />

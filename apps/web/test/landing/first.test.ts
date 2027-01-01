@@ -21,6 +21,10 @@ test('the other payee differs in the last digit only', () => {
   const [a, b] = [TYPED.payee.toLowerCase(), OTHER_PAYEE.toLowerCase()];
   expect([b.slice(0, -1), b.at(-1) === a.at(-1)]).toEqual([a.slice(0, -1), false]);
   expect(look({ ...TYPED, payee: OTHER_PAYEE }).problems).toEqual({});
+  // The moment of the example is long past for whoever reads it, so "now" would be wrong.
+  const early = look({ ...TYPED, expiry: '2027-01-04T09:30' }).problems.expiry?.replaceAll('\u00a0', ' ');
+  expect(early).toMatch(/^In this example it is 4 Jan 2027, 09:00 UTC\. /);
+  expect(early).not.toContain('now');
 });
 test('the receipt of the example: what the six checks say', async () => {
   const example = played();

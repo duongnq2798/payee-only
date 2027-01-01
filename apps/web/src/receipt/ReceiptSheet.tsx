@@ -3,8 +3,11 @@ import type { ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { moment, shownReference, usdt } from '../ground/format.ts';
 import { zcashTx } from '../ground/links.ts';
-import { Action, Address, Button, Copy, Facts, Holding, Link, Machine, Mark, Plain, Row, Sheet, Terms } from '../kit/index.ts';
+import { Action, Address, Button, Copy, Facts, Holding, InPlace, Link, Machine, Mark, Plain, Row, Sheet, Terms } from '../kit/index.ts';
 import { PaymentPath } from '../path/index.ts';
+import { isPaid } from '../shared/request.ts';
+import { SettleRoomOfOne, Transaction } from '../shared/Settle.tsx';
+import { settlePlace } from '../shared/settling.ts';
 import { Everyone, Settle, SixChecks, gatesOf, type Settling } from '../shared/index.ts';
 import { blockWords, type BlockView } from './block.ts';
 import type { Original } from './cheat.ts';
@@ -24,11 +27,18 @@ export interface ReceiptSheetProps {
   onCheck: () => void;
   onPrint: () => void;
   /** The hand of the simulation. */
-  beside?: ReactNode;
+  beside?: ((settled: boolean) => ReactNode) | undefined;
 }
 
 /** Then the row of BNB Chain right above, or the verdict itself, names the sum that moved. */
 const isSettled = (r: ReceiptSnapshot | null): boolean => !!r?.invoice && r.invoice.totalPaid > 0n && r.invoice.pending === 0n;
+
+/** Settled here, all of it in one transaction: what BNB Chain says of the request then stands where the button was. */
+function settledBy(receipt: ReceiptSnapshot | null, at: Settling | null): string | null {
+  if (receipt?.link.at !== 'ok' || !isSettled(receipt)) return null;
+  const says = settlePlace(at, { on: 'r', request: { ...receipt.link, state: receipt.invoice } })?.says;
+  return says?.at === 'done' && says.lines[0]?.swept === receipt.invoice?.totalPaid ? says.hash : null;
+}
 
 /** The link of this page: with the signature, when it came with one. */
 const linkHere = (link: Original): string => link.proofLink ?? link.receiptLink;
@@ -44,7 +54,7 @@ const held = (like: string, machine = false) => <Holding name="Being read" like=
 /** 64 characters that break where the line ends, as a transaction id does. */
 const AN_ID = '0'.repeat(64);
 
-function Asked({ link, simulated }: { link: Original | null; simulated: boolean }) {
+function Asked({ link, simulated, paid }: { link: Original | null; simulated: boolean; paid: boolean }) {
   return (
     <Terms
       reference={link ? shownReference(link.terms.reference, simulated) : held('The reference of it', true)}
@@ -52,6 +62,7 @@ function Asked({ link, simulated }: { link: Original | null; simulated: boolean 
       unit="USDT"
       on="on BNB Chain"
       crossed="drawn"
+      paid={paid}
       facts={[
         { name: "The payee's wallet", value: link ? <Address address={link.terms.payee} name="The payee's wallet" copy={copyText} /> : held('0x0000…0000', true) },
         { name: 'Expires', value: link ? moment(Number(link.terms.expiry) * 1000) : held('being read from the link') },
@@ -93,6 +104,7 @@ export function ReceiptSheet({ receipt, view, before, settling, block, onCheck, 
   const link = receipt?.link.at === 'ok' ? receipt.link : null;
   const simulated = receipt?.simulated ?? false;
   const { head, action } = view;
+  const by = settledBy(receipt, settling);
   const again = (wide: boolean) => (
     <Button kind={wide ? 'ink' : 'outline'} wide={wide} busy={head.word === 'Checking'} busyWord="Checking" onPress={onCheck}>
       Check again
@@ -108,11 +120,17 @@ export function ReceiptSheet({ receipt, view, before, settling, block, onCheck, 
       </div>
       <div className="receipt-side">
         <Plain>
-          <Asked link={link} simulated={simulated} />
+          <Asked link={link} simulated={simulated} paid={isPaid(receipt?.invoice)} />
         </Plain>
         <PayerRow receipt={receipt} />
-        <ChainRow view={view} before={before} />
-        {action !== null && (
+        {by === null ? (
+          <ChainRow view={view} before={before} />
+        ) : (
+          <InPlace room={<SettleRoomOfOne />}>
+            <ChainRow view={view} before={before} by={<span className="inline-block">Transaction <Transaction hash={by} simulated={simulated} /></span>} />
+          </InPlace>
+        )}
+        {action !== null && by === null && (
           <div className="print:hidden">
             {action === 'settle' && link && <Settle at={settling} on="r" told={isSettled(receipt)} request={{ ...link, state: receipt?.invoice ?? null }} />}
             {action === 'check' && <Action>{again(true)}</Action>}
@@ -139,6 +157,9 @@ export function ReceiptSheet({ receipt, view, before, settling, block, onCheck, 
           </div>
         </div>
       </div>
+      <div className="receipt-band">
+        <Everyone receipt={receipt} />
+      </div>
       <div className="receipt-checks">
         <PaymentPath view="card" checks={gatesOf(receipt)} address={link?.invoiceAddress ?? null} paidTo={link?.invoiceAddress ?? null} run />
         <Sheet
@@ -163,10 +184,7 @@ export function ReceiptSheet({ receipt, view, before, settling, block, onCheck, 
             </div>
           )}
         </Plain>
-        {beside && <div className="print:hidden">{beside}</div>}
-      </div>
-      <div className="receipt-band">
-        <Everyone receipt={receipt} />
+        {beside && <div className="print:hidden">{beside(isSettled(receipt))}</div>}
       </div>
     </div>
   );

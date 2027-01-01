@@ -145,7 +145,7 @@ const PARTS: Parts = {
     await page.getByRole('button', { name: 'Approve' }).click();
     await headline(page, 'Paid on time from shielded funds');
     see('no more to settle', await page.getByRole('button', { name: 'Settle to the payee' }).count(), 0);
-    see('the request beside it', (await page.getByText('This request on BNB Chain').locator('..').innerText()).split(/\n+/), ['This request on BNB Chain', 'Paid', '48.50\u00a0USDT moved to the payee.']);
+    see('the request beside it', (await page.getByText('This request on BNB Chain').locator('..').innerText()).replace(/0x\S+/, '0x').split(/\n+/), ['This request on BNB Chain', 'Paid', '48.50\u00a0USDT moved to the payee. Transaction 0x']);
     await shot(page, resolve(out, 'demo-r-settled-390.png'));
     see('what went wrong', problems, []);
   },
@@ -303,9 +303,10 @@ const PARTS: Parts = {
         return page.$$eval(what, (all) => all.map((e) => Math.round(e.getBoundingClientRect().top + window.scrollY)));
       };
       const CHECKS = '#verdict h2, .check, .band';
+      const FIRST = '#verdict h2, .check';
       const waits = await at('asked', CHECKS);
       for (const name of ['answers', 'paid']) see(`the headline, the checks and the band of ${name} at ${view.width}`, await at(name, CHECKS), waits);
-      see(`a check of the result that stands there at ${view.width}`, (await at('again', CHECKS)).slice(0, 2), (await at('one-source', CHECKS)).slice(0, 2));
+      see(`a check of the result that stands there at ${view.width}`, (await at('again', FIRST)).slice(0, 2), (await at('one-source', FIRST)).slice(0, 2));
       const button = await at('waits', '.action > .button');
       see(`the main action of a receipt that waits stands in the first screen at ${view.width}`, (button[0] ?? Infinity) + 44 <= view.height, true);
       for (const name of ['settle-wallet', 'settle-confirming']) see(`the main action of ${name} at ${view.width}`, await at(name, '.action > .button'), button);

@@ -2,7 +2,7 @@
 import type { SimulationControl } from '@payeeonly/session/sim';
 import { simulatedWorld } from '../ground/simulated.ts';
 import { useWorld, type WorldValue } from '../ground/world.tsx';
-import { PAGES, type PageName } from '../pages.ts';
+import { isSimulated, type PageName } from '../pages.ts';
 import { stageFor, type Around, type Stage } from './stage.ts';
 
 declare global {
@@ -34,7 +34,10 @@ const browser: Around = {
 };
 
 /** Of a host that shows `demo/pay.html` as `/demo/pay/`, too. */
-const pageHere = (): PageName => PAGES.find((p) => p.path === window.location.pathname.replace(/\/$/, ''))?.name ?? 'demo/new';
+const pageHere = (): PageName => {
+  const name = window.location.pathname.replace(/^\/|\/$/g, '') as PageName;
+  return isSimulated(name) ? name : 'demo/new';
+};
 
 export async function demoWorld(): Promise<WorldValue> {
   const page = pageHere();

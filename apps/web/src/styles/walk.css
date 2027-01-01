@@ -65,7 +65,7 @@
     border-block-start: 1px solid var(--color-ink);
     padding-block-start: var(--spacing-4);
 
-    > p {
+    p {
       max-inline-size: var(--container-text);
       margin-block-start: var(--spacing-2);
       color: var(--color-ink-2);
@@ -193,8 +193,32 @@
       font-size: var(--text-mark);
     }
   }
-  .walk-sheet .action-note > .link {
-    margin-inline-start: var(--spacing-4);
-    color: var(--color-ink);
+  .walk-sheet .action-note {
+    /* The way back stays at the right while the words beside it change. */
+    @media (width < 40rem) {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--spacing-4);
+    }
+    > .link {
+      flex: none;
+      margin-inline-start: var(--spacing-4);
+      color: var(--color-ink);
+
+      @media (width < 40rem) {
+        margin-inline-start: 0;
+      }
+    }
+    > .mark-word {
+      display: none;
+
+      @media (width < 40rem) {
+        display: inline-flex;
+
+        + span {
+          display: none;
+        }
+      }
+    }
   }
 }

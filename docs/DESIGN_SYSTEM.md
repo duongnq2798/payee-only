@@ -8,7 +8,7 @@ What is shielded is dark. What is public is clear. Gold is this payment, on both
 
 ## 2. Grounds and colours
 
-A page is dark unless it says otherwise. `data-ground="clear"` on an element gives it, and everything in it, the clear values; `data-ground="dark"` inside gives the dark ones back. The element paints its ground, sets the colour of its text and tells the browser its colour scheme. A part never asks which ground it is on: it uses the names, as a variable (`var(--color-sheet)`) or as a class (`bg-sheet`, `text-ink-2`).
+A page is dark unless it says otherwise. Three say so on `<html>`: `/r`, `/demo/r` and `/live`, which show what everybody can read (`ground` in `apps/web/src/pages.ts`). `data-ground="clear"` on an element gives it, and everything in it, the clear values; `data-ground="dark"` inside gives the dark ones back. The element paints its ground, sets the colour of its text and tells the browser its colour scheme. A part never asks which ground it is on: it uses the names, as a variable (`var(--color-sheet)`) or as a class (`bg-sheet`, `text-ink-2`).
 
 | `--color-…` | Dark | Clear | For |
 |---|---|---|---|
@@ -125,10 +125,11 @@ Layers: `--layer-under` (-1), `--layer-over` (1), `--layer-head` (2), `--layer-s
 
 ## 7. Never
 
-- A fade from one colour to another, a blur, glass or a glow. The edge between the grounds is a cut.
+- A fade from one colour to another, a blur, glass or a glow. The edge between the grounds is a cut, also from page to page.
 - Gold for a refusal, for somebody else's payment or for decoration; two gold buttons in one window.
 - Points for something that can be read.
 - The two strokes as a sign for anything else. Pause has straight bars.
+- A solid large amount that nobody has paid yet, outside a field that is being filled in. It is hollow until the USDT is there.
 - Scroll that hides, moves or fades a text that has to be read, or that is taken over by a script.
 - A style attribute in a document, a colour, a time or a layer without a name, type under 13 px.
 - A hover rule outside `@media (hover: hover)`.

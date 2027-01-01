@@ -79,6 +79,25 @@
     grid-area: sheet;
     margin-block-start: var(--spacing-6);
 
+    /* Under the fields the button comes first: who has typed the last of them sees what to press. The picture follows. */
+    @media (max-width: 59.99rem) {
+      .sheet {
+        display: flex;
+        flex-direction: column;
+      }
+      .sheet-head {
+        order: -2;
+      }
+      .action {
+        order: -1;
+        border: 0;
+        padding-block-start: 0;
+      }
+      .new-path {
+        margin-block-start: 0;
+      }
+    }
+
     @media (min-width: 60rem) {
       margin-block-start: 0;
     }

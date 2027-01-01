@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { copyText } from '../ground/copy.ts';
 import { inUsdt, moment, shownReference, usdt } from '../ground/format.ts';
 import { Action, Address, Amount, Body, Button, Face, Facts, Field, Fields, Holding, InPlace, Machine, Mark, Row, Sheet, Steps, TabPanel, Tabs, Terms, type Tab } from '../kit/index.ts';
+import { Kept, Written } from '../shared/Kept.tsx';
 import { WAYS_IN } from '../shared/simulation.ts';
 import { pathOf } from '../pages.ts';
 import { Stays } from '../shared/Stays.tsx';
@@ -53,6 +54,7 @@ function RequestView({ snapshot, actions, problems }: RunProps & { problems: Ret
     <form
       noValidate
       className="walk-form"
+      data-hollow={snapshot.pay?.sent?.settled !== true || undefined}
       onSubmit={(e) => {
         e.preventDefault();
         actions.press('fix');
@@ -88,13 +90,14 @@ function RequestView({ snapshot, actions, problems }: RunProps & { problems: Ret
   );
 }
 
-const TermsOf = ({ snapshot: { typed, looked } }: { snapshot: RunSnapshot }) => (
+const TermsOf = ({ snapshot: { typed, looked, pay } }: { snapshot: RunSnapshot }) => (
   <Terms
     reference={shownReference(looked?.reference ?? typed.reference, true)}
     amount={looked?.amount ? usdt(looked.amount) : typed.amount}
     unit="USDT"
     on="on BNB Chain"
     crossed="drawn"
+    paid={pay?.sent?.settled === true}
     facts={[
       { name: "The payee's wallet", value: <Address address={typed.payee} name="The payee's wallet" copy={copyText} /> },
       { name: 'Expires', value: moment(Date.parse(`${typed.expiry}Z`)) },
@@ -164,28 +167,61 @@ const On = () => (
 /** One request from the first field to the receipt, in one sheet. */
 export function Example({ snapshot, actions }: RunProps) {
   const { title, state, problems, action, passed } = runView(snapshot);
-  const { view } = snapshot;
-  const press = (): void => actions.press(action.press);
-  const main = useRef<HTMLDivElement>(null);
+  const { view, crossed, looked } = snapshot;
+  const sheet = useRef<HTMLDivElement>(null);
   const held = useRef(false);
+  // Counts what is refused because a field is wrong: each brings the focus to that field, and with it what is wrong into view.
+  const [refused, refuse] = useState(0);
+  const asks = (act: () => void) => () => {
+    act();
+    if (crossed === 'no' && looked && !looked.address) refuse((n) => n + 1);
+  };
+  const press = asks(() => actions.press(action.press));
+  useLayoutEffect(() => {
+    if (refused) sheet.current?.querySelector<HTMLElement>('[aria-invalid]')?.focus();
+  }, [refused]);
   // What was pressed by keyboard goes when something else comes in its place. The focus goes on to that.
   useLayoutEffect(() => {
-    if (held.current && document.activeElement === document.body) main.current?.querySelector<HTMLElement>('a, button')?.focus({ preventScroll: true });
-  }, [passed]);
+    if (held.current && document.activeElement === document.body) sheet.current?.querySelector<HTMLElement>('.action a, .action button')?.focus({ preventScroll: true });
+  }, [passed, crossed]);
   return (
     <section aria-labelledby="three" className="scene walk px-frame">
       <div className="walk-text">
         <h2 id="three" className="text-section">
           One request, three people
         </h2>
-        <p className="walk-lead">Go through a whole payment here. The address of the request is computed by the code of the app, from what you type.</p>
-        <Tabs name="One request, three people" tabs={TABS} selected={view} onSelect={(id) => actions.select(id as ViewId)} panel={PANEL} />
+        <div className="walk-lead">
+          {import.meta.env.SSR || import.meta.env.DEV ? (
+            <Written id="walk">
+              <p>Go through a whole payment here. The address of the request is computed by the code of the app, from what you type.</p>
+            </Written>
+          ) : (
+            <Kept id="walk" />
+          )}
+        </div>
+        <Tabs name="One request, three people" tabs={TABS} selected={view} onSelect={(id) => asks(() => actions.select(id as ViewId))()} panel={PANEL} />
         <div className="walk-refused">
-          <h3 className="text-title">What is wrong is refused before anything is sent</h3>
-          <p>Try one wrong character in the payee's wallet. Capital and small letters follow from the address itself, so one wrong character almost always breaks them.</p>
+          {import.meta.env.SSR || import.meta.env.DEV ? (
+            <Written id="wrong">
+              <h3 className="text-title">What is wrong is refused before anything is sent</h3>
+              <p>Try one wrong character in the payee's wallet. Capital and small letters follow from the address itself, so one wrong character almost always breaks them.</p>
+            </Written>
+          ) : (
+            <Kept id="wrong" />
+          )}
         </div>
       </div>
-      <div translate="no" onFocus={actions.touch} onPointerDown={actions.touch} className="walk-sheet">
+      <div
+        ref={sheet}
+        translate="no"
+        onFocus={() => {
+          held.current = true;
+          actions.touch();
+        }}
+        onBlur={() => void (held.current = false)}
+        onPointerDown={actions.touch}
+        className="walk-sheet"
+      >
         <TabPanel id={PANEL} selected={view}>
           <Sheet level={3} title={title} state={<State state={state} />}>
             <div className="grid">
@@ -200,22 +236,19 @@ export function Example({ snapshot, actions }: RunProps) {
               </View>
             </div>
             {/* The button changes in its place, and so do the two links. The second click of a double one was meant for the button before. */}
-            <div
-              ref={main}
-              onFocus={() => void (held.current = true)}
-              onBlur={() => void (held.current = false)}
-              onClickCapture={(e) => e.detail > 1 && (e.preventDefault(), e.stopPropagation())}
-            >
+            <div onClickCapture={(e) => e.detail > 1 && (e.preventDefault(), e.stopPropagation())}>
               <Action
                 note={
                   snapshot.failed ? (
                     'The example did not load. Check your internet connection, then try again.'
                   ) : (
                     <>
-                      Example. Nothing is sent.
-                      {passed && (
-                        <button type="button" className="link" onClick={press}>
-                          {action.text}
+                      {/* On a phone the head of the sheet, which says it, is out of the window by now. */}
+                      {passed && state && <Mark state={state.mark}>{state.word}</Mark>}
+                      <span>Example. Nothing is sent.</span>
+                      {crossed !== 'no' && (
+                        <button type="button" className="link" onClick={() => actions.press('again')}>
+                          Start again
                         </button>
                       )}
                     </>

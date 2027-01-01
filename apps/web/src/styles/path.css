@@ -72,6 +72,22 @@
   .path-pool > .path-still {
     background-image: url('../path/stills/pool.svg');
   }
+  [data-ground='clear'] {
+    .path > .path-still {
+      background-image: url('../path/stills/tall-clear.svg');
+    }
+    .path-strip > .path-still {
+      background-image: url('../path/stills/flat-clear.svg');
+    }
+    @container (width >= 700px) {
+      .path > .path-still {
+        background-image: url('../path/stills/low-clear.svg');
+      }
+    }
+    .path-pool > .path-still {
+      background-image: url('../path/stills/pool-clear.svg');
+    }
+  }
   .path[data-drawn] > .path-still {
     display: none;
   }

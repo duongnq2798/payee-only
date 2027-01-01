@@ -2,12 +2,12 @@
 import { INKS, type Ink, type Pen } from './draw.ts';
 import { max, round } from './model.ts';
 
-export type Inks = Record<Ink, string>;
+export type Inks = Record<Ink, string> & { clear: boolean };
 
 /** The colours of the tokens where the picture stands (path.css): on a sheet the plane is another one than on the ground. */
 export function inksAt(element: Element): Inks {
   const style = getComputedStyle(element);
-  return Object.fromEntries(INKS.map((ink) => [ink, style.getPropertyValue('--path-' + ink)])) as Inks;
+  return { ...(Object.fromEntries(INKS.map((ink) => [ink, style.getPropertyValue('--path-' + ink)])) as Record<Ink, string>), clear: element.closest('[data-ground="clear"]') !== null };
 }
 
 export function penOn(canvas: CanvasRenderingContext2D, inks: Inks, ratio: number): Pen {
@@ -16,6 +16,7 @@ export function penOn(canvas: CanvasRenderingContext2D, inks: Inks, ratio: numbe
     for (let i = 0; i < points.length; i += 2) canvas.lineTo((points[i] as number) * ratio, (points[i + 1] as number) * ratio);
   };
   return {
+    clear: inks.clear,
     face(ink, alpha, points) {
       path(points);
       canvas.closePath();

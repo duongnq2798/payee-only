@@ -21,10 +21,15 @@ const PACKAGES = await Promise.all(
   })),
 );
 
+/** The packages whose pages stand on the clear ground (src/pages.ts). */
+const CLEAR = ['receipt', 'live'];
+
 function States() {
   const hash = useHash();
   if (hash === null) return null;
   const [name, state] = hash.slice(1).split('/');
+  // At once and not in an effect: the picture of the way asks for its ground when it comes.
+  document.documentElement.dataset.ground = name !== undefined && CLEAR.includes(name) ? 'clear' : 'dark';
   // No key: from one state of a page to the next the screen stays the same one, as on the real page.
   const shown = PACKAGES.find((p) => p.name === name)?.states.find((s) => s.name === state);
   if (shown) return shown.element;

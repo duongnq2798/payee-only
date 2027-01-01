@@ -69,6 +69,10 @@ const held = (length: number): ReactNode => <Holding name="Being checked" like={
 /** The place of a time, while an answer is waited for. */
 const NO_TIME = '\u00a0'.repeat(14);
 
+/** The place of the names before anybody was asked: two nodes take two lines on a phone. Spaces that do not break, about as wide as the letters. */
+const roomOf = (names: string): string => names.replace(/\S/g, '\u00a0\u00a0');
+const ROOM: Partial<Record<Id, string>> = { 'bnb-transfer': roomOf('BNB Chain, bnbchain.orgtime pocket.networktime'), settlement: roomOf('BNB Chain, bnbchain.orgtime pocket.networktime') };
+
 /** While they run. An answer is no result yet: the row says that it is there, and how long it took. */
 function runningOf(id: Id, asked: readonly Asked[]): Check {
   const mine = asked.filter((a) => a.checks.includes(id));
@@ -79,6 +83,8 @@ function runningOf(id: Id, asked: readonly Asked[]): Check {
     : ['unknown', 'No answer'];
   // The first check asks nobody.
   const sources = id === 'terms' ? [{ text: 'This device' }] : mine.map((a, i) => ({ text: named(a.source, i), took: a.ms === null ? NO_TIME : took(a.ms) }));
+  const room = ROOM[id];
+  if (mine.length === 0 && room !== undefined) sources.push({ text: room, took: '' });
   const [expected, found] = LENGTHS[id];
   return { mark, word, what: CHECK_TITLES[id], expected: held(expected), found: held(found), sources };
 }

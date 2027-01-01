@@ -8,7 +8,7 @@ import { ReceiptPage } from '../receipt/ReceiptPage.tsx';
 
 export const tree = (
   <World make={demoWorld}>
-    <ReceiptPage name="demo/r" band={<SimulationBand page="demo/r" />} beside={<SimulationSide page="demo/r" />} offer={<SimulationOffer page="demo/r" />} />
+    <ReceiptPage name="demo/r" band={<SimulationBand page="demo/r" />} beside={(settled) => <SimulationSide page="demo/r" settled={settled} />} offer={<SimulationOffer page="demo/r" />} />
   </World>
 );
 start(tree);

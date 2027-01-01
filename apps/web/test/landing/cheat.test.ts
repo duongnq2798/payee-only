@@ -33,6 +33,15 @@ test.each(TABLE)('%s', (name, state, mark, headline, busy) => {
   if (state === 'refused') expect(Object.values(made.get(name)!.verdict.checks)).toContain('fail');
 });
 
+test('a reader hears what was changed, and no two refusals in the same words', () => {
+  const said = [...made].filter(([, s]) => s.verdict.by !== null).map(([name, s]) => [name, cheatView(s).said] as const);
+  for (const [name, words] of said) if (cheatView(made.get(name)!).state === 'refused') expect(words, name).toMatch(/^(.* USDT|Another payee|Expires .*)\. Not verifiable\. Refused by this check: [^.]+\.$/);
+  const heard = ['cheat-amount', 'cheat-payee', 'cheat-expiry'].map((name) => cheatView(made.get(name)!).said);
+  expect(new Set(heard).size).toBe(3);
+  const more = { ...made.get('cheat-amount')! };
+  expect(cheatView({ ...more, typed: { ...more.typed, amount: cents(more.typed.amount, 1) } }).said).not.toBe(heard[0]);
+});
+
 test('only the term that was changed is marked', () => {
   const marked = (name: string): string[] => Object.entries(cheatView(made.get(name)!).changed).flatMap(([term, is]) => (is && term !== 'any' ? [term] : []));
   expect(['cheat', 'cheat-same', 'cheat-amount', 'cheat-payee', 'cheat-expiry', 'cheat-wrong', 'cheat-early'].map(marked)).toEqual([[], [], ['amount'], ['payee'], ['expiry'], ['amount'], ['expiry']]);

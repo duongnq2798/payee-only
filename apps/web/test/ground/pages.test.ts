@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { SHARED_PICTURE, documentOf, firstFonts } from '../../scripts/document.ts';
+import { GROUNDS, SHARED_PICTURE, documentOf, firstFonts } from '../../scripts/document.ts';
 import { tagsOf } from '../../scripts/built.ts';
 import { policyOf } from '../../scripts/policy.ts';
 import { PAGES, entryOf, pageOf } from '../../src/pages.ts';
@@ -45,8 +45,12 @@ test('the page for an unknown address leads into the simulation: /demo is no pag
   expect(tagsOf(render('404')).map((t) => t.attributes.get('href'))).toContain('/demo/new');
 });
 
+test('the pages that prove something stand on the clear ground, the others on the dark one', () => {
+  expect(PAGES.filter((p) => p.ground === 'clear').map((p) => p.name)).toEqual(['r', 'live', 'demo/r']);
+});
+
 describe('a document', () => {
-  const page = { name: 'pay', title: 'A <b> & "c"', description: '"><script>', indexed: false, live: true };
+  const page = { name: 'pay', title: 'A <b> & "c"', description: '"><script>', indexed: false, live: true, ground: 'dark' as const };
   const html = documentOf({ page, root: '<main>x</main>', script: '/assets/s.js', modules: ['/assets/m.js'], styles: ['/assets/c.css'], fonts: ['/assets/f.woff2'], policy: policyOf(pageOf('pay')) });
   const tags = tagsOf(html);
   test('escapes what it is given', () => {
@@ -58,6 +62,12 @@ describe('a document', () => {
     const policy = at((t) => t.attributes.get('http-equiv') === 'Content-Security-Policy');
     expect(policy).toBeGreaterThan(0);
     expect(policy).toBeLessThan(at((t) => t.attributes.has('href') || t.attributes.has('src')));
+  });
+  test('says on which ground it stands, and holds the rule of the fade on both', () => {
+    const on = (ground: 'clear' | 'dark'): string => documentOf({ page: { ...page, ground }, root: '', script: '/s.js', policy: null });
+    const said = (html: string): unknown[] => [/<html[^>]* data-ground="clear"/.test(html), ...['color-scheme', 'theme-color'].map((name) => tagsOf(html).find((t) => t.attributes.get('name') === name)?.attributes.get('content')), html.includes('@view-transition')];
+    expect(said(on('clear'))).toEqual([true, GROUNDS.clear.scheme, GROUNDS.clear.colour, true]);
+    expect(said(on('dark'))).toEqual([false, GROUNDS.dark.scheme, GROUNDS.dark.colour, true]);
   });
   test('asks for its font, its styles and its modules', () => {
     expect(tags.flatMap((t) => (t.name === 'link' ? [`${t.attributes.get('rel')} ${t.attributes.get('href')}`] : []))).toEqual(['icon /favicon.svg', 'preload /assets/f.woff2', 'stylesheet /assets/c.css', 'modulepreload /assets/m.js']);
@@ -83,7 +93,7 @@ describe('a document', () => {
     expect(tags.find((t) => t.attributes.get('id') === 'late')).toMatchObject({ after: 'This page has not started. Reload it.' });
   });
   test('of any other page may be translated, and is complete without a script', () => {
-    expect(documentOf({ page: { ...page, live: false }, root: '', script: '/s.js', policy: policyOf(pageOf('terms')) })).not.toMatch(/translate|noscript|late/);
+    expect(documentOf({ page: { ...page, live: false, ground: 'dark' as const }, root: '', script: '/s.js', policy: policyOf(pageOf('terms')) })).not.toMatch(/translate|noscript|late/);
   });
   test('of the dev server leaves out the line about the start: its styles come with the script', () => {
     const dev = documentOf({ page, root: '', script: '/s.js', policy: null });

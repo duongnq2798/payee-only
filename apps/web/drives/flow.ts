@@ -138,7 +138,6 @@ async function example(open: Open, view: View = DESKTOP): Promise<Opened> {
 const stored = (page: Page): Promise<string[]> => page.evaluate(() => Object.keys(localStorage));
 const offset = (page: Page): Promise<number> => page.evaluate(() => (JSON.parse(localStorage.getItem('payeeonly.simulated-world.v1') ?? '{}') as { offsetMs: number }).offsetMs);
 
-/** From an empty browser to a cheat that is refused, in one tab. */
 /** How many of these no scrolling brings out from under what lies over the page. */
 const hidden = (page: Page, selector: string): Promise<number> =>
   page.evaluate((s) => {
@@ -157,6 +156,16 @@ const hidden = (page: Page, selector: string): Promise<number> =>
     return covered.length;
   }, selector);
 
+/** The band of the simulation stays at the top. The head of the sheet says how the payment stands, so it has to be below that. */
+async function headSeen(page: Page, when: string): Promise<void> {
+  await page.waitForTimeout(900);
+  const [head, band] = await page.evaluate(() => [document.querySelector('.sheet-head')?.getBoundingClientRect().top ?? -1, document.querySelector('.frame-band')?.getBoundingClientRect().bottom ?? Infinity]);
+  see(`the head of the sheet is in sight when the wallet ${when}`, (head ?? -1) >= (band ?? Infinity), true);
+}
+
+const hollow = (page: Page, selector: string): Promise<boolean> => page.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).webkitTextStrokeWidth) > 0);
+
+/** From an empty browser to a cheat that is refused, in one tab. */
 async function tour(open: Open, name: string, way: Way, view: View): Promise<void> {
   const { page, problems } = await open('/', view);
   see('the browser is empty', await stored(page), []);
@@ -171,6 +180,8 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
     await shot(page, resolve(out, `tour-${view.width}-${String(step).padStart(2, '0')}-${what.replace(/\W+/g, '-')}.png`), false);
   };
   await at('the page is there');
+  // On the first screen of the page these words lead to its own example. In the head, or in its menu, they lead here.
+  if (view.width < 768) await way.press(page, 'Menu');
   await way.press(page, 'Try it without a wallet');
   await page.waitForURL(/demo\/new$/);
   await page.waitForFunction(() => document.querySelector('.frame-band button') !== null);
@@ -181,6 +192,7 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await at('the fields are filled in');
   await way.press(page, 'Create the request');
   await comesTo(page, 'Terms fixed');
+  see('the amount is hollow while it is asked', await hollow(page, '.new-terms [data-kind="amount"] .field-text'), true);
   await at('the terms are fixed');
   await way.press(page, 'The payer pays');
   await page.waitForURL(/demo\/pay#v1/);
@@ -193,16 +205,24 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await at('the wallet is connected');
   await way.press(page, PAY);
   await question(page, 'Send this payment?');
+  await headSeen(page, 'asks');
   await at('the wallet asks');
   await way.press(page, 'Approve');
   await comesTo(page, 'Converting');
+  await headSeen(page, 'has sent');
   await at('the route converts');
   await timeHasRun(page);
   await comesTo(page, 'Arrived');
+  await headSeen(page, 'is done');
   await at('the USDT is there');
   await way.press(page, 'Anyone checks');
   await page.waitForURL(/demo\/r#v1/);
   await says(page, 'not settled to the payee yet');
+  see('and solid once it is there', await hollow(page, '.receipt-side .amount-number'), false);
+  see('what everyone can see begins within two windows, before the checks on a phone', await page.evaluate((narrow) => {
+    const [band, checks] = ['.receipt-band', '.checks'].map((s) => document.querySelector(s)!.getBoundingClientRect().top + window.scrollY) as [number, number];
+    return band < 2 * window.innerHeight && (!narrow || band < checks);
+  }, view.width < 768), true);
   await at('the receipt says that it waits');
   await way.press(page, 'Settle to the payee');
   await question(page, 'Send this call on BNB Chain?');
@@ -215,6 +235,7 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await way.press(page, 'Approve');
   await says(page, 'Paid on time from shielded funds');
   see('the checks', await page.locator('.check .check-word').allInnerTexts(), Array(6).fill('Pass'));
+  see('the one gold way on from a payment that is done', await page.locator('main [data-kind="gold"]').allInnerTexts(), ['Request a payment']);
   await at('the receipt is checked');
   await way.press(page, 'Ten times the amount');
   await says(page, /Refused by this check: The route's record names/);

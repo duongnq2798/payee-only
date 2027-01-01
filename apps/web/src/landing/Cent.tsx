@@ -26,8 +26,8 @@ const ROOM = `Refused by this check: The route's record. The record names anothe
 
 export function Cent({ snapshot, actions }: { snapshot: CheatSnapshot; actions: CheatActions }) {
   const { typed, looked, verdict } = snapshot;
-  const { mark, headline, why, busy, wrong, changed, state } = cheatView(snapshot);
-  useAnnounce(changed.any && !busy ? headline : null);
+  const { mark, headline, why, said, busy, wrong, changed, state } = cheatView(snapshot);
+  useAnnounce(changed.any && !busy ? said : null);
   // Shut is a gate only once the checks have named it. Until then the gold waits before it.
   const gate = state === 'paid' ? 'open' : state === 'refused' ? 'shut' : 'waits';
   const name = gate === 'shut' && verdict.by ? GATE_NAMES[verdict.by.id] : 'Six checks';

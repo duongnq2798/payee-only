@@ -4,7 +4,7 @@ import { BNB_CHAIN_PAGE, NOIR_INSTALL_PAGE, REPOSITORY, ROUTE_STATUS_PAGE, ZCASH
 import type { WayItem } from '../kit/frame.tsx';
 import { Strokes } from '../kit/strokes.tsx';
 import { PAYMENTS } from '../landing/facts.ts';
-import { pageOf, pathOf, type PageName } from '../pages.ts';
+import { isSimulated, pathOf, type PageName } from '../pages.ts';
 import { Crossed } from './Crossed.tsx';
 import { SIMULATION } from './simulation.ts';
 
@@ -57,7 +57,7 @@ const Few = ({ page }: { page: PageName }) => (
  *  script (Kept.tsx). */
 export function Foot({ page }: { page: PageName }) {
   if (page === 'pay' || page === 'demo/pay') return <Few page={page} />;
-  const { simulated } = pageOf(page);
+  const simulated = isSimulated(page);
   const receipt = PAYMENTS[0]?.receipt;
   // No explorer beside a simulated payment: nobody shall look for it there.
   const contract: WayItem[] =

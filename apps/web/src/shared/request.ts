@@ -2,6 +2,9 @@
 import type { InvoiceState } from '@payeeonly/session';
 import type { MarkState } from '../kit/mark.tsx';
 
+/** All that was asked for is at the address of the request, or with the payee already. */
+export const isPaid = (state: InvoiceState | null | undefined): boolean => ['arrived', 'paid', 'overpaid'].includes(state?.status ?? '');
+
 export const REQUEST: Readonly<Record<InvoiceState['status'], { mark: MarkState; word: string }>> = {
   open: { mark: 'waiting', word: 'Open' },
   part: { mark: 'partway', word: 'Part of it came' },

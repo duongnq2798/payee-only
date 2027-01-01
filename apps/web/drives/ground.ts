@@ -107,17 +107,27 @@ const whole = async (site: Site, open: Open): Promise<void> => {
 async function fading(site: Site, open: Open): Promise<void> {
   for (const reducedMotion of [false, true]) {
     const { page: tab } = await open('/', { ...DESKTOP, reducedMotion });
-    await tab.addInitScript(() => addEventListener('pagereveal', (e) => Object.assign(window, { way: { fades: e.viewTransition !== null } })));
+    await tab.addInitScript(() => addEventListener('pagereveal', (e) => {
+      const moving = (): number => document.getAnimations().filter((a) => a.effect instanceof KeyframeEffect && a.effect.pseudoElement?.startsWith('::view-transition')).length;
+      if (!e.viewTransition) return void Object.assign(window, { way: { fades: false, moving: 0 } });
+      void e.viewTransition.ready.then(() => Object.assign(window, { way: { fades: true, moving: moving() } }), () => Object.assign(window, { way: { fades: false, moving: 0 } }));
+    }));
     const without: string[] = [];
+    const mixed: string[] = [];
+    let from = pageOf('index');
     for (const page of [...PAGES, pageOf('index')]) {
       // A fade belongs to a way that a person goes, and not to an address typed anew.
       const to = addressOf(page.path);
       // Not at once: the answer to this call has to be back before its page goes.
       await tab.evaluate((path) => void setTimeout(() => location.assign(path), 50), to);
       await tab.waitForURL(site.origin + to);
-      const way = await tab.waitForFunction(() => (window as unknown as { way?: { fades: boolean } }).way);
-      if (!(await way.jsonValue())?.fades) without.push(page.path);
+      const way = await tab.waitForFunction(() => (window as unknown as { way?: { fades: boolean; moving: number } }).way);
+      const { fades = false, moving = 0 } = (await way.jsonValue()) ?? {};
+      if (!fades) without.push(page.path);
+      if ((from.ground === 'clear' || page.ground === 'clear') && moving > 0) mixed.push(`${from.path} to ${page.path}`);
+      from = page;
     }
+    see('no way from or to a clear page shows a mixture of both grounds', mixed, []);
     if (reducedMotion) see('with reduced motion no way to another page fades', without.length, PAGES.length + 1);
     else see(`the ways to other pages fade${without.length > 0 ? `, but not to ${without.join(', ')}` : ''}`, without.length < 2, true);
     await tab.context().close();

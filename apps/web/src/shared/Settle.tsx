@@ -17,7 +17,7 @@ import { NO_WALLET, UNCLEAR, noticeHead, settlePlace, type Entry, type Line, typ
 /** From here on the results of one transaction are folded: fifty lines would push the list away. */
 const MANY = 6;
 
-const Transaction = ({ hash, simulated }: { hash: string; simulated: boolean }) =>
+export const Transaction = ({ hash, simulated }: { hash: string; simulated: boolean }) =>
   simulated ? (
     <span className="font-mono">{shortHex(hash)}</span>
   ) : (
@@ -125,6 +125,16 @@ type Kind = 'gold' | 'outline';
 
 /** Whether `Settle` has anything to show there: money waits, or has just been settled. If not, the place is free for another action. */
 export const settlesHere = ({ at, ...what }: SettleProps): boolean => settlePlace(at, what) !== null;
+
+/** As high as the place for one request before anybody pressed. */
+export const SettleRoomOfOne = () => (
+  <Action>
+    <Button wide>Settle to the payee</Button>
+    <div className="reason grid max-w-none gap-3 [&_p]:max-w-text">
+      <p>{cost(false)}</p>
+    </div>
+  </Action>
+);
 
 /** As high as the place for all that wait before anybody pressed. */
 export const SettleRoom = ({ at }: { at: Settling | null }) => {

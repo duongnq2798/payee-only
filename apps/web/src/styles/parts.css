@@ -406,6 +406,18 @@
     letter-spacing: var(--text-amount--letter-spacing);
     font-weight: var(--text-amount--font-weight);
   }
+  /* Asked, and not paid: the figures are hollow, as on the landing page. Without motion, so that a figure is one or the other. */
+  .amount[data-hollow]:not([data-chars='long']) > .amount-number,
+  [data-hollow] > .field:not([data-chars='long']) .field-input,
+  [data-hollow] .field[data-kind='amount'][data-fixed]:not([data-chars='long']) .field-text {
+    color: var(--under, var(--color-ground));
+    -webkit-text-stroke: max(2.5px, 0.03em) var(--color-ink);
+    paint-order: stroke fill;
+
+    @media (forced-colors: active) {
+      -webkit-text-stroke: 0;
+    }
+  }
   /* In as many lines as it takes, beside the unit and not beside the network. */
   [data-chars='long'] .field-value,
   .amount[data-chars='long'] {
@@ -537,6 +549,7 @@
   }
   .sheet {
     --rule: var(--color-line-sheet);
+    --under: var(--color-sheet);
     border-radius: var(--radius-sheet);
     padding-block-end: var(--spacing-2);
     background: var(--color-sheet);
@@ -879,6 +892,7 @@
     container-type: inline-size;
   }
   .field-box {
+    --under: var(--color-field);
     position: relative;
     padding: 0.625rem var(--reach, var(--spacing-3));
     /* The plane lies behind the text and before the sheet. */
@@ -907,8 +921,15 @@
     [data-wrong] > &::before {
       border: 2px solid var(--color-ink);
     }
+    [data-fixed] > & {
+      --under: inherit;
+    }
     [data-fixed] > &::before {
       opacity: 0;
+    }
+    /* Whoever is brought to a wrong field sees what is wrong, which stands under it. */
+    [data-wrong] > & .field-input {
+      scroll-margin-block-end: 7rem;
     }
     &:focus-within {
       border-radius: var(--radius-field);
@@ -1192,6 +1213,11 @@
     }
     &[open] > summary > svg {
       transform: rotate(90deg);
+    }
+    @media (hover: hover) {
+      > summary:hover > svg {
+        color: var(--color-ink);
+      }
     }
   }
   .tabs-place {
@@ -1573,6 +1599,11 @@
     > ul {
       display: flex;
       gap: var(--spacing-8);
+
+      /* All of the head stands on one line, also where the links have only just come. */
+      @media (width < 64rem) {
+        gap: var(--spacing-4);
+      }
     }
     a {
       position: relative;
@@ -1765,6 +1796,17 @@
           transform-origin: left;
         }
       }
+    }
+  }
+}
+
+/* What is no button answers a press as well, and a finger has no other answer. */
+@layer components {
+  :is(.link, .frame-links a, .menu a, .tabs > [role='tab'], .folded > summary) {
+    transition: opacity var(--time-press) var(--ease-move);
+
+    &:active {
+      opacity: 0.6;
     }
   }
 }

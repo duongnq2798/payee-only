@@ -5,11 +5,11 @@ import { useAnnounce } from '../ground/announce.tsx';
 import { moment, shortHex, shownReference, usdt } from '../ground/format.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Action, Address, Body, Holding, Mark, Notice, Plain, Row, Sheet, Terms } from '../kit/index.ts';
-import { pageOf } from '../pages.ts';
+import { isSimulated } from '../pages.ts';
 import { Everyone, PageFrame } from '../shared/index.ts';
 import { Above } from './Above.tsx';
 import { AskMaximum, AskPrice, AtTheWallet, Preparing } from './AtWallet.tsx';
-import { Absent, Before, Sentence, Unloaded } from './Before.tsx';
+import { Absent, Before, Sentence, ToSimulation, Unloaded } from './Before.tsx';
 import { Followed } from './Followed.tsx';
 import { Lead, Needs, pageAdvice } from './Introduction.tsx';
 import { MainAction } from './MainAction.tsx';
@@ -18,7 +18,7 @@ import { OtherWay, useCameFrom } from './OtherWay.tsx';
 import { Questions, Room } from './Questions.tsx';
 import type { Slip, SlipActions } from './slip.ts';
 import { Refused, Unclear } from './Unclear.tsx';
-import { ASKS, IF_SENT, viewOf, type Browser, type Row as ViewRow, type View } from './view.ts';
+import { ASKS, IF_SENT, isCovered, viewOf, type Browser, type Row as ViewRow, type View } from './view.ts';
 import { Way } from './Way.tsx';
 
 export type PayActions = Pick<PaySession, 'retry' | 'acceptTerms' | 'connect' | 'useRefundAddress' | 'acceptHistory' | 'acceptStill' | 'refreshQuote' | 'pay' | 'shield' | 'signReceipt' | 'openOther' | 'closeOther'>;
@@ -51,7 +51,10 @@ export function PayScreen({ name, band, beside, held, now }: PayScreenProps) {
             {/* A link that is no link gets no other view, so it needs no room for one. */}
             {held && view && refused ? (
               <Row>
-                <Sentence snapshot={held.snapshot} view={view} />
+                <div className="grid justify-items-start gap-4">
+                  <Sentence snapshot={held.snapshot} view={view} />
+                  {!held.snapshot.simulated && <ToSimulation />}
+                </div>
               </Row>
             ) : (
               <Body view={view?.body ?? 'before'} room={<Place name={name} held={held} />} takesFocus={takesFocus(view, from)}>
@@ -99,6 +102,7 @@ function Asked({ snapshot: s }: { snapshot: PaySnapshot | null }) {
         unit="USDT"
         on="on BNB Chain"
         crossed="drawn"
+        paid={s !== null && (isCovered(s) || (s.pay.at === 'sent' && ['delivered', 'settled'].includes(s.pay.track.stage)))}
         facts={[
           { name: "The payee's wallet", value: terms ? <ToCompare address={terms.payee} name="The payee's wallet" simulated={simulated} /> : <Holding machine like="0xb0Ea…829d" name={reading} /> },
           { name: 'Address of this request', value: s?.link.at === 'ok' ? <ToCompare address={s.link.invoiceAddress} name="Address of this request" simulated={simulated} /> : <Holding machine like="0xb0Ea…829d" name={reading} /> },
@@ -112,7 +116,7 @@ function Asked({ snapshot: s }: { snapshot: PaySnapshot | null }) {
 /** The room of the highest view, so that the main action stays where it is. On a phone, which cannot have the wallet, that
  *  is the first one, and before it is known which browser this is, the width of the window has to say it. */
 function Place({ name, held }: { name: PageProps['name']; held: Held | null }): ReactNode {
-  if (held ? held.snapshot.simulated || held.browser.wallet : pageOf(name).simulated) return <Room />;
+  if (held ? held.snapshot.simulated || held.browser.wallet : isSimulated(name)) return <Room />;
   return (
     <>
       <div className="max-md:hidden">

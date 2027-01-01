@@ -8,7 +8,7 @@ Four things you can do with Payee Only: ask for a payment, pay one, settle one, 
 
 You need an address on BNB Chain that is yours. To ask, no wallet has to be connected, and you need no Zcash software. To receive the money at the end you need a BNB Chain wallet with a little BNB, or somebody who presses Settle for you.
 
-1. Open [New request](https://payeeonly.vercel.app/new).
+1. Open [Request a payment](https://payeeonly.vercel.app/new).
 2. Fill in the reference, the amount (1.50 to 500 USDT), your wallet and the expiry (1 hour to 90 days). Check the wallet twice: nobody can change it later.
 3. Press **Create the request**. Now the address of this request exists.
 4. Copy the link and send it, or let the payer scan the code.

@@ -2,6 +2,7 @@
 // `tsx drives/landing.ts <part> [name or width …]` runs one part:
 //   path      the whole example with the mouse, and what stands on the sheet after each press
 //   keyboard  the same without a mouse, with the focus where it belongs
+//   ways      from the first scene to the checked receipt in four presses, the result in the window, and back from each view
 //   twice     every press twice, presses in the middle of a movement, and the tabs in every order
 //   wrong     terms that are not right, and one wrong character
 //   first     headline, sentence, both ways in, the way to a real payment and the request are in the first window
@@ -145,8 +146,12 @@ const PARTS: Parts = {
     // The tabs go by arrows.
     await page.getByRole('tab', { selected: true }).focus();
     await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(300);
+    see('an arrow goes to a tab and does not choose it', [await focused(page).then((t) => t.split('\n')[0]), await headOf(page)], ['The payer pays', CHECKED]);
+    await page.keyboard.press('Enter');
     await comesTo(page, SETTLED);
     await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Space');
     await comesTo(page, 'Request, Terms fixed');
     await actionOf(page).focus();
     see('the way to the receipt is still open', await buttonOf(page), ['Check the receipt', false]);
@@ -155,8 +160,48 @@ const PARTS: Parts = {
     await field(page, 'Amount').focus();
     await page.keyboard.press('Enter');
     await comesTo(page, 'Request, Terms fixed');
+    see('and the focus goes on to the next one', await focused(page), 'Pay from shielded ZEC');
     see('the console', problems, []);
     await page.context().close();
+  },
+
+  async ways(open) {
+    for (const view of viewsOf([{ width: 320, height: 568 }, { width: 360, height: 740 }, PHONE, DESKTOP])) {
+      const { page, problems } = await open('/', view);
+      let presses = 0;
+      const press = (button: Locator): Promise<void> => (presses++, button.click());
+      await press(page.locator('.stage-ways').getByRole('link', { name: 'Try it without a wallet' }));
+      await page.waitForTimeout(900);
+      const [head, title, sheet] = await page.evaluate(() => ['.frame-head', '#three', '#example .sheet'].map((s) => (document.querySelector(s) as Element).getBoundingClientRect()).map((b) => [b.top, b.bottom]));
+      const from = head?.[1] ?? 0;
+      see(`the heading and the sheet stand under the head at ${view.width}: ${[title?.[0], sheet?.[0]].map((y) => Math.round(y ?? 0)).join(', ')}`, (title?.[0] ?? 0) >= from && (sheet?.[0] ?? 0) < view.height, true);
+      await press(actionOf(page));
+      await comesTo(page, 'Request, Terms fixed');
+      await press(actionOf(page));
+      await comesTo(page, SETTLED);
+      await press(actionOf(page));
+      await comesTo(page, CHECKED);
+      await page.waitForTimeout(400);
+      see('presses from the first scene to the checked receipt', presses, 4);
+      const seen = await page.evaluate(() => [...document.querySelectorAll('#example .mark-word')].filter((e) => e.checkVisibility({ visibilityProperty: true })).some((e) => { const b = e.getBoundingClientRect(); return e.textContent === '6 of 6 pass' && b.top >= (innerHeight < 480 ? 0 : 64) && b.bottom <= innerHeight; }));
+      see(`the result is in the window at ${view.width} by ${view.height}`, seen, true);
+      // From each of the three views one press leads back to fields that somebody can type in.
+      for (const name of ['The payee asks', 'The payer pays', 'Anyone checks']) {
+        await page.getByRole('tab', { name }).click();
+        await page.waitForTimeout(300);
+        await again(page).click();
+        await comesTo(page, 'New request');
+        see(`after Start again from ${name}`, await field(page, 'Amount').isEditable(), true);
+        await actionOf(page).click();
+        await comesTo(page, 'Request, Terms fixed');
+      }
+      await page.locator('a[href="#public"]').first().click();
+      await page.waitForTimeout(900);
+      const question = await page.locator('li:has(#public) summary').boundingBox();
+      see(`the question stands under the head at ${view.width}: ${Math.round(question?.y ?? 0)}`, (question?.y ?? 0) >= from && (question?.y ?? Infinity) < view.height / 2, true);
+      see('the console', problems, []);
+      await page.context().close();
+    }
   },
 
   async twice(open) {
@@ -202,14 +247,27 @@ const PARTS: Parts = {
   },
 
   async wrong(open) {
-    for (const view of viewsOf([PHONE, DESKTOP])) {
+    for (const view of viewsOf([{ width: 320, height: 568 }, { width: 390, height: 664 }, DESKTOP])) {
       const { page, problems } = await open('/', view);
+      /** The field that is wrong has the focus, and stands in the window with what is wrong. */
+      const shown = async (what: string): Promise<void> => {
+        await page.waitForTimeout(500);
+        const found = await page.evaluate(() => {
+          const at = document.activeElement as HTMLElement;
+          const why = document.getElementById(at.getAttribute('aria-describedby')?.split(' ')[0] ?? '');
+          const inside = (e: Element | null): boolean => { const b = e?.getBoundingClientRect(); return !!b && b.height > 0 && b.top >= (document.querySelector('.frame-head') as Element).getBoundingClientRect().bottom && b.bottom <= innerHeight; };
+          return [at.getAttribute('aria-invalid'), inside(at), inside(why)];
+        });
+        see(`${what} at ${view.width}: the field, and what is wrong with it`, found, ['true', true, true]);
+      };
       await field(page, 'Amount').fill('0');
       see('nothing is said while somebody types', await page.locator('#example').getByText('The smallest request').count(), 0);
       await page.getByRole('tab', { name: 'The payer pays' }).click();
       see('there is nothing to pay', await headOf(page), 'New request');
       await page.locator('#example').getByText('The smallest request').waitFor();
+      await shown('after the tab');
       await actionOf(page).click();
+      await shown('after the button');
       see('the button does not fix it', await headOf(page), 'New request');
       await field(page, 'Amount').fill('12');
       await actionOf(page).click();
@@ -221,8 +279,19 @@ const PARTS: Parts = {
       await payee.fill(right.slice(0, -1) + (right.endsWith('e') ? 'd' : 'e'));
       await actionOf(page).click();
       await page.locator('#example').getByText('do not fit together').last().waitFor();
+      await shown('one wrong character');
       see('one wrong character is refused', await headOf(page), 'New request');
       await payee.fill(right);
+      // The clock of the example is not that of the visitor, and every sentence about now names it.
+      for (const [day, rest] of [['2027-01-04T09:30', /^In this example it is 4 Jan 2027, 09:00 UTC\. Choose a later expiry/], ['2027-12-04T09:30', /^In this example it is 4 Jan 2027, 09:00 UTC\. Choose an earlier expiry/]] as const) {
+        const expiry = page.locator('#example input[type="datetime-local"]');
+        const before = await expiry.inputValue();
+        await expiry.fill(day);
+        await actionOf(page).click();
+        const why = (await page.locator('#example').getByText('expiry, at').last().innerText()).replace(/\s+/g, ' ').trim();
+        see(`the sentence about the expiry: ${why}`, rest.test(why) && !/\bnow\b/.test(why), true);
+        await expiry.fill(before);
+      }
       await actionOf(page).click();
       await comesTo(page, 'Request, Terms fixed');
       see('the console', problems, []);
@@ -274,6 +343,25 @@ const PARTS: Parts = {
         see('put back', [...(await answer()), await address()], [...OPEN, first]);
         see('nor then', await box(), room);
       }
+      // Each press of the keyboard is heard with what it changed.
+      const heard = (): Promise<string> => page.waitForTimeout(300).then(() => page.locator('[aria-live] > p').last().innerText());
+      await press('One cent more');
+      await answer();
+      const once = await heard();
+      await press('One cent more');
+      await answer();
+      see('what a reader hears', [once, await heard()], ["48.51 USDT. Not verifiable. Refused by this check: The route's record.", "48.52 USDT. Not verifiable. Refused by this check: The route's record."]);
+      if (view.width >= 960) {
+        for (const name of ['One cent less', 'One cent more', 'One day earlier', 'One day later']) {
+          const button = scene.getByRole('button', { name });
+          const ground = (): Promise<string> => button.evaluate((e) => getComputedStyle(e).backgroundColor);
+          await page.mouse.move(2, 2);
+          const before = await ground();
+          await button.hover();
+          see(`${name} answers to a pointer`, (await ground()) !== before, true);
+        }
+      }
+      await press('Put it back');
       for (let i = 0; i < 5; i++) await press('One cent more');
       see('after many presses', [(await answer())[1], await amount.inputValue()], ['shut', '48.55']);
       await amount.fill('much');

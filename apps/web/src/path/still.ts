@@ -4,8 +4,8 @@ import { drawGround, drawLight, type Ink, type Pen } from './draw.ts';
 import { lightOf } from './light.ts';
 import { FORMS, cameraOf, sceneOf, type FormName } from './model.ts';
 
-/** The values of the tokens (styles/app.css). A picture in a file of its own does not see them. */
-export type Values = Record<Ink, string>;
+/** The values of the tokens (styles/app.css) on one of the two grounds. A picture in a file of its own does not see them. */
+export type Values = Record<Ink, string> & { clear: boolean };
 
 const r = (n: number): string => String(Math.round(n * 2) / 2);
 
@@ -13,6 +13,7 @@ function penInto(out: string[], values: Values): Pen {
   const opacity = (alpha: number): string => (alpha < 0.995 ? ` opacity="${alpha.toFixed(2)}"` : '');
   const path = (points: readonly number[]): string => points.map((n, i) => (i % 2 ? `,${r(n)}` : `${i ? 'L' : 'M'}${r(n)}`)).join('');
   return {
+    clear: values.clear,
     face: (ink, alpha, points) => void (alpha > 0.01 && out.push(`<path fill="${values[ink]}"${opacity(alpha)} d="${path(points)}z"/>`)),
     line: (ink, alpha, points, dash) => void (alpha > 0.01 && out.push(`<path fill="none" stroke="${values[ink]}"${dash ? ` stroke-dasharray="${dash}"` : ''}${opacity(alpha)} d="${path(points)}"/>`)),
     dots(ink, alpha, size, points) {

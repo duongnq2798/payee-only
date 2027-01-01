@@ -10,7 +10,7 @@ const WORKSHOP = [
   { name: 'kit', path: '/_kit', title: 'Kit' },
   { name: 'states', path: '/_states', title: 'States' },
   { name: 'ground', path: '/_ground', title: 'Ground' },
-].map((p) => ({ ...p, description: 'For development only.', indexed: false, live: true }));
+].map((p) => ({ ...p, description: 'For development only.', indexed: false, live: true, ground: 'dark' as const }));
 
 const SERVED = [...PAGES, ...WORKSHOP];
 

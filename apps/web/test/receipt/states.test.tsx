@@ -34,6 +34,22 @@ describe.each([...pages])('%s', (name, html) => {
   });
 });
 
+test('the band stands before the checks: whoever reads on a phone sees first what is public', () => {
+  const page = pages.get('paid') ?? '';
+  expect(page.indexOf('Everyone can see')).toBeLessThan(page.indexOf('Six checks'));
+});
+
+test('a request that was just settled here says it in one sentence, with its transaction', () => {
+  const words = wordsIn(pages.get('settle-done') ?? '').replaceAll('\u00a0', ' ');
+  expect(words).toMatch(/48\.50 USDT moved to the payee\.\s+Transaction/);
+  expect(words.match(/\bTransaction\b(?! id)/g)).toHaveLength(1);
+});
+
+test('an amount is solid once it is paid, and hollow before', () => {
+  const hollow = (name: string): boolean => /class="amount"[^>]*data-hollow/.test(pages.get(name) ?? '');
+  expect(['paid', 'waits', 'in-progress', 'refunded'].map(hollow)).toEqual([false, false, true, true]);
+});
+
 test('on a simulated page the example comes first, and the press of the form steps back', () => {
   const page = pages.get('paste-simulated') ?? '';
   expect(page.indexOf('the offer of an example')).toBeLessThan(page.indexOf('Paste the link here'));

@@ -141,7 +141,7 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
         <h1 className="new-title text-section">Request a payment</h1>
         <p className="new-lead max-w-text text-lead" data-over={v.fixed || undefined}>Ask for an exact amount in USDT on BNB Chain and send the link. The payer pays from shielded ZEC, and the money can only go to your wallet.</p>
         <form ref={form} noValidate onSubmit={submit} className="contents">
-          <div className="new-terms">
+          <div className="new-terms" data-hollow="">
             {v.standing === 'above' && (
               <div className="new-standing">
                 <Standing id={why} simulated={simulated} deployed={null} />

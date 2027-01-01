@@ -39,7 +39,7 @@ export function SideScreen({ view: { wallet, wait, settle, troubles, on }, actio
         <div className="grid gap-3">
           <p className="max-w-text">{settle.says}</p>
           <p>
-            <Button kind="outline" href={settle.href}>
+            <Button kind={settle.gold ? 'gold' : 'outline'} href={settle.href}>
               {settle.press}
             </Button>
           </p>
@@ -54,7 +54,7 @@ export function SideScreen({ view: { wallet, wait, settle, troubles, on }, actio
 }
 
 /** What a simulated page shows beside its sheet: the wallet, and the hand on the simulation. */
-export function SimulationSide({ page }: { page: PageName }) {
+export function SimulationSide({ page, settled = false }: { page: PageName; settled?: boolean }) {
   const stage = useStage();
   const staged = useStaged();
   const filled = staged?.filled === true;
@@ -69,5 +69,5 @@ export function SimulationSide({ page }: { page: PageName }) {
   useEffect(() => {
     if (starts) typeExample(stage.getSnapshot().requests > 0);
   }, [starts, stage]);
-  return <SideScreen view={sideOf(page, staged)} actions={stage && { ...stage, answer: stage.desk.answer }} />;
+  return <SideScreen view={sideOf(page, staged, settled)} actions={stage && { ...stage, answer: stage.desk.answer }} />;
 }

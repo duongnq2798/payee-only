@@ -3,7 +3,7 @@
 import type { PageInfo } from '../src/pages.ts';
 
 export interface DocumentParts {
-  page: Pick<PageInfo, 'title' | 'description' | 'indexed' | 'live'> & { name: string };
+  page: Pick<PageInfo, 'title' | 'description' | 'indexed' | 'live' | 'ground'> & { name: string };
   /** The HTML inside #root. */
   root: string;
   /** Address of the module that starts the page. */
@@ -20,8 +20,13 @@ export interface DocumentParts {
 /**
  * From one page to the next the sheets fade into each other. Chrome looks for this rule before it has read a style sheet
  * that has just arrived, so it is the one style that stands in the document itself. The policy allows it by its hash.
+ * Every page holds it, or Chrome reports an error on the way to the one without it. Between two grounds the change is still a
+ * cut (styles/app.css).
  */
 export const FADE = '@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}';
+
+/** The colours of each ground (styles/app.css), for what the browser draws itself before and around the page. */
+export const GROUNDS = { dark: { scheme: 'dark', colour: '#0b0b09' }, clear: { scheme: 'light', colour: '#f4f2ea' } } as const;
 
 /** Where the app is public. Only the picture beside a shared link needs it: other sites fetch it by its full address. */
 const PUBLIC = 'https://payeeonly.vercel.app';
@@ -42,6 +47,7 @@ const LATE = '<p id="late" class="unstarted" role="alert">This page has not star
 
 export function documentOf(o: DocumentParts): string {
   const { page } = o;
+  const { scheme, colour } = GROUNDS[page.ground];
   const head = [
     '<meta charset="utf-8">',
     o.policy === null ? '' : `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(o.policy)}">`,
@@ -60,8 +66,8 @@ export function documentOf(o: DocumentParts): string {
     '<meta name="twitter:card" content="summary_large_image">',
     page.indexed ? '' : '<meta name="robots" content="noindex">',
     '<meta name="referrer" content="no-referrer">',
-    '<meta name="color-scheme" content="dark">',
-    '<meta name="theme-color" content="#0b0b09">',
+    `<meta name="color-scheme" content="${scheme}">`,
+    `<meta name="theme-color" content="${colour}">`,
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
     `<style>${FADE}</style>`,
     ...(o.fonts ?? []).map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`),
@@ -74,7 +80,9 @@ export function documentOf(o: DocumentParts): string {
   const root = `<div id="root" data-page="${page.name}"${fixed}>${o.root}</div>`;
   // The styles of the dev server come with the script. Until then they could not hide the line.
   const body = page.live ? [NO_SCRIPT, root, o.policy === null ? '' : LATE] : [root];
-  return `<!doctype html>\n<html lang="en"${fixed}>\n<head>\n${head.filter(Boolean).join('\n')}\n</head>\n<body>\n${body.filter(Boolean).join('\n')}\n</body>\n</html>\n`;
+  // A page that says nothing is dark.
+  const ground = page.ground === 'clear' ? ' data-ground="clear"' : '';
+  return `<!doctype html>\n<html lang="en"${ground}${fixed}>\n<head>\n${head.filter(Boolean).join('\n')}\n</head>\n<body>\n${body.filter(Boolean).join('\n')}\n</body>\n</html>\n`;
 }
 
 /** Whether a range of CSS, `U+20-7E` or `U+??`, holds the letter A. */

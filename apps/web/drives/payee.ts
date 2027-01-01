@@ -369,6 +369,10 @@ const PARTS: Parts = {
       };
       await moved('empty');
       await page.goto(new URL('/demo/new', page.url()).href);
+      if (view.width < 768) {
+        const [top, low] = await page.evaluate(() => [[...document.querySelectorAll('.new-terms .field')].at(-1)?.getBoundingClientRect().top ?? 0, document.querySelector('.new-sheet .action > .button')?.getBoundingClientRect().bottom ?? Infinity]);
+        see(`the last field and the button that follows it stand in one window at ${view.width}`, (low ?? Infinity) - (top ?? 0) < view.height / 2, true);
+      }
       await fill(page, { amount: '48.50', reference: EXAMPLE.reference });
       await fix(page);
       await moved('with one request');

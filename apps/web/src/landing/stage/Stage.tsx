@@ -6,7 +6,7 @@ import { groups, shortHex, usdt } from '../../ground/format.ts';
 import { Button, Link } from '../../kit/index.ts';
 import { pathOf } from '../../pages.ts';
 import { CHECK_GATES, GATE_NAMES } from '../../path/index.ts';
-import { WAYS_IN } from '../../shared/simulation.ts';
+import { SIMULATION, WAYS_IN } from '../../shared/simulation.ts';
 import { SHIELDED } from '../../shared/Stays.tsx';
 import { PAYMENTS } from '../facts.ts';
 import { CHECKS, FIRST, SEEN } from '../first.ts';
@@ -124,7 +124,8 @@ const Opening = () => (
     </p>
     <p className="stage-ways" data-quiet>
       {WAYS_IN.map(({ href, text }, i) => (
-        <Button key={href} kind={i === 0 ? 'gold' : 'outline'} href={href}>
+        // The simulation is here already, further down: nobody has to leave the page to try it.
+        <Button key={href} kind={i === 0 ? 'gold' : 'outline'} href={href === SIMULATION.href ? '#three' : href}>
           {text}
         </Button>
       ))}
@@ -243,8 +244,12 @@ const Checks = () => (
       <div className="stage-proof" data-at="say">
         <p className="stage-lead">It rests on public data, not on our word.</p>
         <p className="stage-count">
-          <span>
+          {/* It counts while the payment passes. Who hears the page hears what it comes to. */}
+          <span aria-hidden="true">
             <b data-count>{NAMES.length}</b> of {NAMES.length} pass
+          </span>
+          <span className="sr-only">
+            {NAMES.length} of {NAMES.length} pass
           </span>{' '}
           <Example />
         </p>

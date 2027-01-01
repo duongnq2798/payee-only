@@ -68,18 +68,20 @@ interface TermsProps {
   /** Payee and expiry, each with its name. */
   facts: readonly Fact[];
   crossed: Crossed;
+  /** As on Amount. */
+  paid?: boolean | undefined;
 }
 
 /** The terms of a request, the same block in every view: request, payment, receipt. The reference is the one text on it that
  *  a stranger wrote, and it can sound like the app: so it says whose it is. */
-export const Terms = ({ reference, amount, unit, on, facts, crossed }: TermsProps) => (
+export const Terms = ({ reference, amount, unit, on, facts, crossed, paid }: TermsProps) => (
   <Face crossed={crossed}>
     <p className="text-mark font-medium text-ink-2">Reference, written by the payee</p>
     <p className="terms-reference">
       {reference === '' ? <span className="text-ink-2">No reference</span> : typeof reference === 'string' ? <Machine>{reference}</Machine> : reference}
     </p>
     <p className="terms-amount">
-      <Amount size="large" value={amount} unit={unit} on={on} />
+      <Amount size="large" value={amount} unit={unit} on={on} paid={paid} />
     </p>
     <Facts as="line" facts={facts} />
   </Face>

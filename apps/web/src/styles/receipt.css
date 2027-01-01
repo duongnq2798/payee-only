@@ -247,7 +247,7 @@
    Outside the layer, as the rules for paper in parts.css. */
 @media print {
   .receipt {
-    gap: var(--spacing-2);
+    gap: 0.375rem;
   }
   /* The longest verdict is one line. */
   .receipt-top h2 {
@@ -285,10 +285,20 @@
     padding-block: var(--spacing-1) 0;
   }
   .receipt-band > .band {
-    padding-block: var(--spacing-2) 0;
+    padding-block: 0;
 
     > .band-facts {
+      /* The two addresses stand there whole, and a shielded one is long. */
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.8fr);
       margin-block-start: var(--spacing-1);
+
+      .fact {
+        padding-block-start: var(--spacing-1);
+      }
+      .fact-is:has(.address),
+      .slip {
+        line-height: var(--text-mark--line-height);
+      }
     }
   }
   .receipt-ids {

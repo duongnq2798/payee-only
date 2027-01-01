@@ -2,6 +2,8 @@
 // `tsx drives/stage.ts <part> [width …]` runs one part:
 //   places    at each width, at the places where somebody stops: no line is cut by the edge or by the window, none lies over another,
 //             nothing goes sideways or shifts, and in a narrow head the edge halts beside the buttons
+//   names     the first scene in every height of a window: no line over another, and each at a distance from the next
+//   low       on a phone that is held sideways the head is there, and its buttons answer a tap
 //   still     the same for the page that does not move
 //   under     what is drawn behind a line of text
 //   reader    wheel, keys, jumps and other sizes come back to the same picture, nothing runs at rest, and the pause holds
@@ -212,6 +214,8 @@ const nameOf = (page: Page): Promise<string> => page.locator('[data-pause]').eva
 
 /** Where a part stands in the window. */
 const topOf = (page: Page, query: string): Promise<number> => page.evaluate((q) => (document.querySelector(q) as Element).getBoundingClientRect().top, query);
+/** The middle of something that is pressed, as a place in the window: whatever lies there takes the press. */
+const middle = (page: Page, query: string): Promise<[number, number]> => page.locator(query).evaluate((e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
 const letters = async (page: Page, size: number): Promise<void> => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: size, fixed: Math.round(size * 0.8125) } });
@@ -220,6 +224,50 @@ const letters = async (page: Page, size: number): Promise<void> => {
 const PARTS: Parts = {
   places: (open) => atPlaces(open, false),
   still: (open) => atPlaces(open, true),
+
+  async names(open) {
+    const row = (from: number, to: number): number[] => Array.from({ length: (to - from) / 20 + 1 }, (_, i) => from + 20 * i);
+    for (const [widths, heights] of [[[360, 375, 390, 393, 402, 412, 430], row(560, 920)], [[1280, 1366, 1440, 1536, 1680, 1920], row(560, 1000)]] as const) {
+      for (const { width } of viewsOf(widths.map((width) => ({ width, height: 900 })))) {
+        const { page } = await stageAt(open, { width, height: heights.at(-1) as number });
+        await comes(page);
+        const at: string[] = [];
+        for (const height of heights) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(250);
+          const faults = await look(page, '0');
+          const near = await page.evaluate(() => {
+            const name = document.querySelector('.stage-promise .stage-name') as HTMLElement;
+            if (!name.checkVisibility()) return null;
+            const it = name.getBoundingClientRect();
+            const others = [...document.querySelectorAll('.stage-promise .stage-ways > *, .stage-promise .stage-real > *, .stage-promise .stage-pause')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+            return Math.min(...others.filter((b) => b.left < it.right && it.left < b.right).map((b) => (b.top < it.top ? it.top - b.bottom : b.top - it.bottom)), Infinity);
+          });
+          if (near !== null) at.push(String(height));
+          if (near !== null && near < 12) faults.push(`the name of the pool is ${near.toFixed(0)} px from what is pressed`);
+          see(`${width} by ${height}`, faults, []);
+        }
+        console.log(`${width}: the pool is named in the heights ${at.join(', ') || 'none'}`);
+        await page.context().close();
+      }
+    }
+  },
+
+  async low(open) {
+    for (const view of viewsOf([{ width: 844, height: 390 }, { width: 740, height: 360 }, { width: 932, height: 430 }, { width: 568, height: 320 }])) {
+      const { page, problems } = await stageAt(open, view);
+      const size = `${view.width} by ${view.height}`;
+      const over = await page.evaluate(() => [...document.querySelectorAll('.frame > .frame-head .logo, .frame > .frame-head .watch, .frame > .frame-head .frame-menu')].filter((e) => { const b = e.getBoundingClientRect(); return !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).map((e) => e.className));
+      see(`${size}: what lies over the head`, over, []);
+      await page.mouse.click(...(await middle(page, '.frame > .frame-head .frame-menu')));
+      await page.waitForSelector('.menu:popover-open', { timeout: 3000 }).catch(() => see(`${size}: the menu opens`, false, true));
+      await page.keyboard.press('Escape');
+      await page.mouse.click(...(await middle(page, '.frame > .frame-head .watch')));
+      await page.waitForSelector('dialog[open]', { timeout: 3000 }).catch(() => see(`${size}: the film opens`, false, true));
+      see(`${size}: the console`, problems, []);
+      await page.context().close();
+    }
+  },
 
   async under(open) {
     for (const view of viewsOf(SIZES)) {

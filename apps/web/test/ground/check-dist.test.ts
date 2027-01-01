@@ -60,6 +60,10 @@ const BROKEN: Array<[what: string, rule: RuleName, files: Files, says: string]> 
   ['one more file for shops', 'checkout', { ...small, 'checkout/other.js': 'export {};' }, '/checkout/other.js is no file for shops.'],
   ['a page for shops with an old checksum', 'checkout', changed('shops.html', (t) => t.replace(/<p>[0-9a-f]{64}<\/p>/, '')), '/shops.html does not name the checksum of /checkout/payee-only-button.js.'],
 
+  ['a clear page that calls itself dark', 'ground', changed('r.html', (t) => t.replace(' data-ground="clear"', '')), '/r.html stands on another ground than src/pages.ts says: dark'],
+  ['a clear page whose browser is told of a dark one', 'ground', changed('live.html', (t) => t.replace(/(name="color-scheme" content=")\w+/, '$1dark')), '/live.html stands on another ground than src/pages.ts says'],
+  ['a class that lost its rule', 'classes', changed('shops.html', root('<ol class="lost-part"><li>x</li></ol>')), '/shops.html has the class lost-part, which no style sheet knows.'],
+
   ['the work of others without its licence', 'notices', without('third-party.txt'), '/third-party.txt does not name react, viem, Host Grotesk, JetBrains Mono.'],
   ['one package without its licence', 'notices', changed('third-party.txt', (t) => t.replace('viem 2', '')), '/third-party.txt does not name viem.'],
 

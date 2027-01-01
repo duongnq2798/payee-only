@@ -1,6 +1,7 @@
 // Every state of the shared parts on a sheet as it will stand, for /_states#shared/<name>. The sessions made the snapshots
 // (stages.ts). Where the simulation cannot reach a state, one that it can reach is changed in the one point named there.
-import { whatIf, type BookSnapshot, type PaySnapshot, type ReceiptSnapshot, type SettleSnapshot } from '@payeeonly/session';
+import { whatIf, type Asked, type BookSnapshot, type PaySnapshot, type ReceiptSnapshot, type SettleSnapshot } from '@payeeonly/session';
+import { BNB_NODES } from '@zecpay/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { deskFor, type Desk } from '../demo/desk.ts';
 import { copyText } from '../ground/copy.ts';
@@ -262,7 +263,10 @@ function Running({ list, first, desk, several }: { list: () => Promise<Entry[]>;
 const stage = (name: string, made: () => Promise<Paid>, at: Stage): State => staged(name, made, (p) => <Payment s={there(p.stages.get(at))} />);
 /** The view of a settle, from the snapshots of one press. */
 const at = (seen: ReadonlyArray<SettleSnapshot | undefined>, view: SettleSnapshot['settle']['at']): SettleSnapshot => there(seen.findLast((s) => s?.settle.at === view));
-const answered = (seen: readonly ReceiptSnapshot[], count: number): ReceiptSnapshot => there(seen.findLast((s) => s.check.at === 'running' && s.check.asked.length === 4 && s.check.asked.filter((a) => a.at === 'answered').length === count));
+const askedIn = ({ check }: ReceiptSnapshot): readonly Asked[] => ('asked' in check ? check.asked : []);
+/** A check that has asked everybody it asks, with `count` answers so far. The end of the same check says how many that are. */
+const answered = (seen: readonly ReceiptSnapshot[], count: number): ReceiptSnapshot =>
+  there(seen.findLast((s) => s.check.at === 'running' && askedIn(s).length === askedIn(there(seen.at(-1))).length && askedIn(s).filter((a) => a.at === 'answered').length === count));
 
 const PAYMENTS: State[] = [
   { name: 'payment-static', element: <Payment s={null} name="pay" /> },
@@ -291,17 +295,19 @@ const PAYMENTS: State[] = [
 function real(s: ReceiptSnapshot): ReceiptSnapshot {
   if (s.check.at !== 'done' || s.link.at !== 'ok') return s;
   const link = s.link;
-  const names: Partial<Record<string, { name: string; url: string | null }>> = {
-    route: { name: 'The route, NEAR Intents', url: ROUTE_STATUS_PAGE },
-    'zcash-a': { name: 'ZecBlock', url: zcashTx(link.zcashTxid) },
-    'zcash-b': { name: 'Blockchair', url: zcashTx(link.zcashTxid) },
-    'bnb-transfer': { name: 'BNB Chain', url: bnbTx(`0x${link.zcashTxid}`) },
-    settlement: { name: 'BNB Chain', url: bnbTx(`0x${link.zcashTxid}`) },
+  // Two nodes answer, and the link to a block explorer stands once.
+  const nodes = BNB_NODES.slice(0, 2).map(({ operator }, i) => ({ name: `BNB Chain, ${operator}`, url: i === 0 ? bnbTx(`0x${link.zcashTxid}`) : null }));
+  const names: Partial<Record<string, ReadonlyArray<{ name: string; url: string | null }>>> = {
+    route: [{ name: 'The route, NEAR Intents', url: ROUTE_STATUS_PAGE }],
+    'zcash-a': [{ name: 'ZecBlock', url: zcashTx(link.zcashTxid) }],
+    'zcash-b': [{ name: 'Blockchair', url: zcashTx(link.zcashTxid) }],
+    'bnb-transfer': nodes,
+    settlement: nodes,
   };
   // The library's sentence for two sources that agree.
   const statement = 'Zcash details on this page come from ZecBlock and Blockchair, public services run by others; the page compared their answers and did not check the Zcash chain itself.';
   const result = { ...s.check.result, trust: { ...s.check.result.trust, statement } };
-  return { ...s, simulated: false, check: { ...s.check, result, words: { ...s.check.words, checks: s.check.words.checks.map((c) => ({ ...c, sources: c.sources.map((x) => ({ ...x, ...names[c.id] })) })) } } };
+  return { ...s, simulated: false, check: { ...s.check, result, words: { ...s.check.words, checks: s.check.words.checks.map((c) => ({ ...c, sources: c.sources.map((x, i) => ({ ...x, ...names[c.id]?.[i] })) })) } } };
 }
 
 const RECEIPTS: State[] = [

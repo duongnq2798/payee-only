@@ -23,14 +23,15 @@ import { APP, inChrome, shot, type Open, type Site } from './harness.ts';
 const STILLS = resolve(APP, 'src/path/stills');
 const css = readFileSync(resolve(APP, 'src/styles/app.css'), 'utf8');
 
-/** The values of the tokens, read where they are decided. */
-export function values(): Values {
+/** The values of the tokens on one of the two grounds, read where they are decided. */
+export function values(ground: 'dark' | 'clear'): Values {
+  const block = css.slice(css.indexOf(`[data-ground='${ground}'] {\n    color-scheme`));
   const of = (name: string): string => {
-    const value = new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`).exec(css)?.[1];
-    if (!value) throw new Error(`app.css has no --color-${name}`);
+    const value = new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6})`).exec(block)?.[1];
+    if (!value) throw new Error(`app.css has no --color-${name} on the ${ground} ground`);
     return value;
   };
-  return { plane: of('ground'), ink: of('ink'), gold: of('gold'), deep: of('gold-deep'), top: of('block-top'), front: of('block-front'), side: of('block-side') };
+  return { clear: ground === 'clear', plane: of('ground'), ink: of('ink'), gold: of('gold'), deep: of('gold-deep'), top: of('block-top'), front: of('block-front'), side: of('block-side') };
 }
 
 function stills(): void {
@@ -39,7 +40,10 @@ function stills(): void {
     writeFileSync(resolve(STILLS, `${file}.svg`), text);
     console.log(file, `${(text.length / 1000).toFixed(0)} kB, gzipped ${(gzipSync(text).length / 1000).toFixed(1)} kB`);
   };
-  for (const name of ['low', 'tall', 'flat', 'pool'] satisfies FormName[]) write(name, stillOf(name, values()));
+  for (const name of ['low', 'tall', 'flat', 'pool'] satisfies FormName[]) {
+    write(name, stillOf(name, values('dark')));
+    write(`${name}-clear`, stillOf(name, values('clear')));
+  }
 }
 
 /** What a host serves of the picture: the static HTML and the style sheets, and no script. */

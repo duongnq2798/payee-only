@@ -62,7 +62,7 @@ export function Before({ snapshot: s, view }: { snapshot: PaySnapshot | null; vi
 }
 
 /** It opens beside this page, so that the request stays open. */
-const ToSimulation = () => (
+export const ToSimulation = () => (
   <Button kind="outline" href={SIMULATION.href} away>
     {SIMULATION.text}
   </Button>

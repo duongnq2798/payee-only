@@ -5,7 +5,7 @@ import { copyText } from '../ground/copy.ts';
 import { DEPLOYED } from '../ground/deployment.ts';
 import type { PageProps } from '../ground/page.ts';
 import { Button, Copy, Folded, Holding, InPlace, Machine, Mark, Notice, Row, Sheet } from '../kit/index.ts';
-import { pageOf, pathOf } from '../pages.ts';
+import { isSimulated, pathOf } from '../pages.ts';
 import { PageFrame, Settle, SettleRoom, Standing, settlesAll, settlesHere, type Settling } from '../shared/index.ts';
 import { aroundOf } from '../shared/head.tsx';
 import { ADD, AddLink } from './AddLink.tsx';
@@ -95,7 +95,7 @@ export interface RequestsScreenProps extends PageProps {
 
 export function RequestsScreen({ name, band, beside, offer, book, now, chosen, settling, finding, actions, deployed = DEPLOYED }: RequestsScreenProps) {
   const view = listOf(book, chosen);
-  const { simulated } = pageOf(name);
+  const simulated = isSimulated(name);
   const low = band !== undefined;
   const page = (inside: ReactNode, high = true): ReactNode => (
     <PageFrame name={name} {...aroundOf(name)} band={band}>

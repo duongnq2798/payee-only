@@ -297,3 +297,11 @@
   animation-duration: var(--time-in);
   animation-timing-function: var(--ease-move);
 }
+/* Between two grounds it would show a mixture that is neither. So a clear page takes no part, and the change is a cut. */
+:root[data-ground='clear'] {
+  view-transition-name: none;
+}
+::view-transition-old(root):only-child,
+::view-transition-new(root):only-child {
+  animation: none;
+}

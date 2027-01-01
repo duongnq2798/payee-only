@@ -68,10 +68,11 @@ describe('the page before anything is pressed', () => {
   test('the gold button of the first scene leads to what works today, and the last button of the page too', () => {
     // The copies of the head are pictures of it.
     const own = tagsOf(html.replace(/<div class="head-over"[\s\S]*?<span class="frame-menu">/g, ''));
-    const ways = own.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? ''));
+    const ways = own.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new', '#three'].includes(t.attributes.get('href') ?? ''));
     const [now, other] = DEPLOYED === null ? ['/demo/new', '/new'] : ['/new', '/demo/new'];
-    // The first is in the head of the page, and always the one that needs no wallet.
-    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([['/demo/new', 'outline'], [now, 'gold'], [other, 'outline'], [now, 'gold'], [other, 'outline']]);
+    // The first is in the head of the page, and always the one that needs no wallet. In the first scene that one leads to the example.
+    const here = (to: string | undefined): string | undefined => (to === '/demo/new' ? '#three' : to);
+    expect(ways.map((t) => [t.attributes.get('href'), t.attributes.get('data-kind')])).toEqual([['/demo/new', 'outline'], [here(now), 'gold'], [here(other), 'outline'], [now, 'gold'], [other, 'outline']]);
   });
   test('shows the verdict on the example before a script runs', () => {
     expect(words).toContain('Paid on time from shielded funds');

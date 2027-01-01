@@ -10,10 +10,12 @@ interface AmountProps {
   on?: string;
   token?: TokenName;
   size?: 'large' | 'lead' | 'text';
+  /** The USDT has arrived in full. Until then a large number is hollow: asked, and not paid. */
+  paid?: boolean | undefined;
 }
 
 /** Number and unit. The digits are all equally wide. */
-export function Amount({ value, unit, on, token, size = 'text' }: AmountProps) {
+export function Amount({ value, unit, on, token, size = 'text', paid }: AmountProps) {
   if (size !== 'large') {
     return (
       <span className="amount" data-size={size}>
@@ -25,7 +27,7 @@ export function Amount({ value, unit, on, token, size = 'text' }: AmountProps) {
     );
   }
   return (
-    <span className="amount" data-size="large" data-chars={charsOf(value)}>
+    <span className="amount" data-size="large" data-chars={charsOf(value)} data-hollow={(!paid && typeof value === 'string') || undefined}>
       <span className="amount-number">{value}</span> <Unit unit={unit} on={on} />
     </span>
   );

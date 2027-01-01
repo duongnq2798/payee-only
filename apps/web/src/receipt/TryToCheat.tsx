@@ -91,6 +91,7 @@ export function TryToCheat({ original, wanted, forged, problem, result, onType, 
         <form
           noValidate
           className="grid gap-3"
+          data-hollow={(wanted.change === 'amount' && forged.at !== 'same') || undefined}
           onSubmit={(e) => {
             e.preventDefault();
             onCheck();

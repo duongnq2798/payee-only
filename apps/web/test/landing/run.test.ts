@@ -27,7 +27,7 @@ const TABLE: ReadonlyArray<[string, string, string | null, string, string, strin
   ['payment-converting', 'Request', 'Converting', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
   ['payment-arrived', 'Request', 'Arrived', 'Pay from shielded ZEC', 'pay', 'gold', 'Paying'],
   ['payment-settled', 'Request', 'Settled', 'Check the receipt', 'check', 'gold', null],
-  ['receipt-checking', 'Receipt', 'Checking', 'Start again', 'again', 'outline', 'Checking'],
+  ['receipt-checking', 'Receipt', 'Checking', 'Check the receipt', 'check', 'gold', 'Checking'],
   ['receipt-done', 'Receipt', '6 of 6 pass', 'Start again', 'again', 'outline', null],
   ['failed', 'Request', 'Could not load', 'Try again', 'retry', 'ink', null],
 ];

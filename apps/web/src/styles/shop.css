@@ -97,6 +97,28 @@
     font-size: var(--text-lead);
     font-weight: 700;
   }
+  /* What the shop does itself: each line under its name, or beside it. */
+  .shops-part {
+    margin-block-start: var(--spacing-8);
+    border-block-end: 1px solid var(--color-line);
+
+    > li {
+      display: grid;
+      gap: var(--spacing-1) var(--spacing-8);
+      border-block-start: 1px solid var(--color-line);
+      padding-block: var(--spacing-3);
+
+      @media (width >= 48rem) {
+        grid-template-columns: 12rem minmax(0, 1fr);
+      }
+    }
+    h3 {
+      font-weight: var(--font-weight-medium);
+    }
+    p {
+      color: var(--color-ink-2);
+    }
+  }
   /* The button takes the type and the colour of the page around it. */
   .shop-pay {
     scroll-margin-block: var(--spacing-4);

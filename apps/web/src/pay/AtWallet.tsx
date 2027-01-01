@@ -81,7 +81,8 @@ export function AtTheWallet({ pay, ownWindowOnly, now }: { pay: At<'wallet'>; ow
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    place.current?.scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
+    // The whole sheet, whose head says how it stands: what stays at the top of the window covers no part of it.
+    place.current?.closest('.sheet')?.scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
   }, []);
   const left = now === null ? null : pay.askedAt + LIMITS.walletWindowMs - now;
   const late = pay.overdue || (left !== null && left <= 0);

@@ -7,7 +7,7 @@ import { PAGES, type PageInfo, type PageName, type ServiceName } from '../src/pa
 import { SERVICES } from '../src/services.ts';
 import { addressesIn, addressesOn, fileOf, moduleOf, proseOf, readSite, scriptsOf, sizesOf, tagsOf, textOf, type Site, type Tag } from './built.ts';
 import { checkoutContents, checkoutFiles } from './checkout-files.ts';
-import { FADE, escapeHtml } from './document.ts';
+import { FADE, GROUNDS, escapeHtml } from './document.ts';
 import { NOTICES } from './notices.ts';
 import { headersFile, policyOf } from './policy.ts';
 import { DIST } from './serve.ts';
@@ -29,6 +29,28 @@ export const pages: Rule = (site) => {
     }),
     ...strangers.map((file) => `${file} is no page of src/pages.ts. Name it there, or leave it out of the site.`),
   ];
+};
+
+/** Each page stands on its ground, which it says on <html> and to the browser. */
+export const ground: Rule = onEveryPage((page, site) => {
+  const tags = tagsOn(site, page);
+  const meta = (name: string): string | undefined => tags.find((t) => t.name === 'meta' && t.attributes.get('name') === name)?.attributes.get('content');
+  const is = [tags.find((t) => t.name === 'html')?.attributes.get('data-ground') ?? 'dark', meta('color-scheme'), meta('theme-color')];
+  const { scheme, colour } = GROUNDS[page.ground];
+  const shall = [page.ground, scheme, colour];
+  return is.every((one, i) => one === shall[i]) ? [] : [`${fileOf(page)} stands on another ground than src/pages.ts says: ${is.join(', ')} in place of ${shall.join(', ')}. scripts/document.ts writes all three.`];
+});
+
+/** Hooks of a script or of a test, with no look of their own. */
+const WITHOUT_LOOK: readonly string[] = ['live-bridge'];
+/** Every class in a document has a rule in the style sheets. One that has lost it leaves a list as plain text. */
+export const classes: Rule = (site) => {
+  const sheets = [...site.keys()].filter((file) => file.endsWith('.css')).map((file) => textOf(site, file)).join('\n');
+  const styled = new Set([...sheets.matchAll(/\.((?:\\[0-9a-f]{1,6} ?|\\.|[\w-])+)/gi)].map(([, name = '']) => name.replace(/\\([0-9a-f]{1,6}) ?|\\(.)/gi, (_, code?: string, sign?: string) => (code ? String.fromCodePoint(parseInt(code, 16)) : (sign ?? '')))));
+  return onEveryPage((page) => {
+    const lost = new Set(tagsOn(site, page).flatMap((t) => (t.attributes.get('class') ?? '').replaceAll('&amp;', '&').replaceAll('&gt;', '>').replaceAll('&lt;', '<').split(/\s+/)).filter((name) => name && !styled.has(name) && !WITHOUT_LOOK.includes(name)));
+    return [...lost].map((name) => `${fileOf(page)} has the class ${name}, which no style sheet knows. Write its rule, or take the class away.`);
+  })(site);
 };
 
 /**
@@ -263,7 +285,7 @@ export const notices: Rule = (site) => {
   return missing.length === 0 ? [] : [`${NOTICES} does not name ${missing.join(', ')}. Write the file with scripts/notices.ts: the site may not hand on the work of others without its licence.`];
 };
 
-export const RULES = { pages, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, checkout, notices } satisfies Record<string, Rule>;
+export const RULES = { pages, ground, classes, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, checkout, notices } satisfies Record<string, Rule>;
 
 export const check = (site: Site): string[] => Object.values(RULES).flatMap((rule) => rule(site));
 

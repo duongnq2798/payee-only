@@ -69,7 +69,12 @@ export async function inChrome<T>(site: Site, work: (open: Open) => Promise<T>, 
       await context.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`policy: ${e.effectiveDirective} refuses ${e.blockedURI}`)));
       const page = await context.newPage();
       const problems: string[] = [];
-      page.on('console', (m) => void (['error', 'warning'].includes(m.type()) && problems.push(m.text().startsWith('policy: ') ? m.text() : `console: ${m.text()}`)));
+      page.on('console', (m) => {
+        if (!['error', 'warning'].includes(m.type())) return;
+        const text = m.text();
+        // What a host refuses names only its status. The address is where the message comes from.
+        problems.push(text.startsWith('policy: ') ? text : `console: ${text}${text.startsWith('Failed to load resource: the server responded') ? ` (from ${m.location().url})` : ''}`);
+      });
       page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
       // Aborted: the page was left while the file was still on its way. What the policy or a host refuses has another name.
       page.on('requestfailed', (r) => void (r.failure()?.errorText !== 'net::ERR_ABORTED' && problems.push(`failed: ${r.url()} ${r.failure()?.errorText ?? ''}`)));

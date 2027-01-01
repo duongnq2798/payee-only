@@ -269,7 +269,7 @@
     inline-size: var(--bar);
     block-size: var(--tall);
     background: var(--color-ink);
-    transform: skewX(-21.801deg);
+    transform: skewX(calc(-1 * var(--slant)));
     transform-origin: 0 0;
   }
   .stage-what {
@@ -1029,16 +1029,33 @@
       --clear: calc(var(--pitch) + var(--bar) + clamp(1rem, 2cqw, 2rem));
       --type: clamp(0.8125rem, (var(--right) - var(--top) + 0.4 * (var(--figure) - 15.25rem) - var(--clear)) / 15.75, 1.25rem);
       padding-block-start: calc(var(--head) + 0.045 * var(--tall));
+      /* The lower side of what is read: three lines of the headline, three of the sentence, the buttons, the links. */
+      --ends: calc(var(--head) + 0.045 * var(--tall) + 3 * var(--h1) + 4.5 * var(--text-lead) + 8.5rem);
 
       .stage-pool {
         --stream: url('/stills/promise-wide.svg');
         --r: calc(0.24 * var(--tall));
         --x: calc(var(--top) - 0.4 * var(--band) - 1.12 * var(--r));
-        --y: calc(0.99 * var(--tall));
+        /* The points keep away from a text, so a text on the dome would tear a hole into its outline. It stands 42 pixels or more from
+           every text: in a low window it is the upper end of a dome that is still to come. */
+        --y: max(1.04 * var(--tall), var(--ends) + var(--under, clamp(1.625rem, 13.4rem - 13cqw, 2.625rem)) + var(--r));
+        /* The picture of the stream goes up by this many radii of its own (still.ts). Standing still, it is as high as the way to the
+           band, so that the pool has one place, and does not jump when the picture begins to move. */
+        --up: 0.82;
+        --way: calc((var(--y) - var(--band) - 0.5 * var(--thick)) / var(--up));
+
+        &::after {
+          top: calc(var(--r) - 1.1 * var(--way));
+          block-size: calc(1.9 * var(--way));
+        }
       }
+      /* In the middle over the dome. */
       .stage-name[data-quiet] {
         display: block;
-        top: calc(0.28 * var(--r));
+        top: -4rem;
+        left: 0;
+        inline-size: 100%;
+        text-align: center;
       }
       h1 {
         line-height: 1;
@@ -1209,15 +1226,48 @@
       forced-color-adjust: auto;
     }
   }
-  /* A wide window with room for all: the six checks are a list that stays, and each is marked when the payment has passed. */
-  /* In a low window the name of the pool has no room beside it: it has none in the first scene, and stands over it in the second. */
-  @media (height < 55rem) {
+  /* Where the dome comes close to the links, its name has no room over it. In a wide window it stands at the margin under them, and
+     in the others the next scene names the pool. */
+  @media (height < 62.5rem) {
     @container stage (width >= 60rem) {
       .stage-promise .stage-name[data-quiet] {
         display: none;
       }
     }
   }
+  @media (55rem <= height < 62.5rem) {
+    @container stage (width >= 90rem) {
+      .stage-promise .stage-name[data-quiet] {
+        display: block;
+        top: calc(var(--ends) + 2.125rem - var(--y) + var(--r));
+        left: calc(var(--side) - var(--x) + var(--r));
+        inline-size: fit-content;
+      }
+    }
+  }
+  @media (height < 55rem) {
+    @container stage (width >= 60rem) {
+      .stage-promise .stage-pool {
+        --stream: url('/stills/promise-low.svg');
+        --up: 1.15;
+
+        /* This picture begins further up. */
+        &::after {
+          top: calc(var(--r) - 1.9 * var(--way));
+          block-size: calc(2.7 * var(--way));
+        }
+      }
+    }
+  }
+  /* The dome is small there, and its crown stands beside the links and not under them. */
+  @media (height < 42rem) {
+    @container stage (width >= 80rem) {
+      .stage-promise {
+        --under: clamp(0.25rem, 12.2rem - 14cqw, 1rem);
+      }
+    }
+  }
+  /* In a low window the name of the pool has no room beside it in the second scene either: there it stands over it. */
   @media (height < 50rem) {
     @container stage (width >= 60rem) {
       .stage-shielded .stage-name[data-quiet] {
@@ -1227,6 +1277,8 @@
       }
     }
   }
+  /* A wide window with room for all: the six checks are a list that stays, and each is marked when the payment has passed. Two names
+     are written twice, because this has to beat the rules of `.stage-checks` that lay all of them in one place and hide them. */
   @media (height >= 50rem) {
     @container stage (width >= 72rem) {
       .stage.stage[data-live] .stage-checks.stage-checks {
@@ -1267,7 +1319,7 @@
           inline-size: 0.5rem;
           block-size: 0.875rem;
           border: 1.5px solid var(--color-ink);
-          transform: skewX(-21.8deg);
+          transform: skewX(calc(-1 * var(--slant)));
         }
         li[data-passed]::before {
           background: var(--color-gold);

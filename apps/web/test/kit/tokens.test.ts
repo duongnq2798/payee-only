@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { usdt } from '../../src/ground/format.ts';
+import { SLANT } from '../../src/landing/stage/edge.ts';
 import { GATHER_MS } from '../../src/kit/gather.ts';
 
 const source = (path: string): string => readFileSync(fileURLToPath(new URL(`../../src/${path}`, import.meta.url)), 'utf8');
@@ -253,6 +254,17 @@ describe('the parts', () => {
     expect(moved.filter((t) => t !== 'none !important' && !/^(transform|opacity|visibility) var\(--time-(out|press|in|draw)\)/.test(t))).toEqual([]);
     const frames = [...parts.matchAll(/@keyframes \w+ \{(.*?)\n\}/gs)].flatMap((m) => [...(m[1] as string).matchAll(/([a-z-]+):/g)].map((p) => p[1] as string));
     expect(frames.filter((p) => !['transform', 'clip-path', 'opacity'].includes(p))).toEqual([]);
+  });
+  test('lean by one angle, the one that the edge of the stage is cut with', () => {
+    expect(Math.tan((parseFloat(token('slant')) * Math.PI) / 180)).toBeCloseTo(SLANT, 4);
+    const sheets = readdirSync(fileURLToPath(new URL('../../src/styles', import.meta.url))).filter((f) => f.endsWith('.css'));
+    expect(sheets.filter((f) => /skewX\(-?\d/.test(bare(source(`styles/${f}`))))).toEqual([]);
+  });
+  test('show a place that waits on the planes where the usual colour of it would not be seen', () => {
+    for (const [file, rule] of [['live', '.tile'], ['receipt', '.receipt-band']] as const) {
+      const rules = [...bare(source(`styles/${file}.css`)).matchAll(new RegExp(`(?:^|[\\s,}])\\${rule} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('');
+      expect(rules, rule).toContain('--held: var(--color-line)');
+    }
   });
   test('have no style that no part uses', () => {
     const files = readdirSync(fileURLToPath(new URL('../../src/kit', import.meta.url))).filter((f) => /\.tsx?$/.test(f));

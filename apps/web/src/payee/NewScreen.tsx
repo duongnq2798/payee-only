@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type FormEvent } from 'react';
 import { LIMITS } from '@payeeonly/session';
 import { copyText } from '../ground/copy.ts';
+import { EXAMPLE } from '../example/draft.ts';
 import { DEPLOYMENT } from '../ground/deployment.ts';
 import { usdt } from '../ground/format.ts';
 import type { PageProps } from '../ground/page.ts';
@@ -150,14 +151,14 @@ export function NewScreen({ name, band, beside, snapshot, actions, early, starts
             <Plain>
               <Face crossed={v.fixed ? 'drawing' : 'no'}>
                 <Fields>
-                  <Field kind="text" label="Reference" hint="What it is for. The payer reads it" placeholder={v.fixed ? 'No reference' : ''} {...field('reference')} />
+                  <Field kind="text" label="Reference" hint="What it is for. The payer reads it" placeholder={v.fixed ? 'No reference' : ''} room={simulated ? EXAMPLE.reference : undefined} {...field('reference')} />
                   <Field kind="amount" label="Amount" hint={`${usdt(LIMITS.minRequest)} to ${usdt(LIMITS.maxRequest)}`} placeholder="0.00" unit="USDT" on="on BNB Chain" {...field('amount')} />
                 </Fields>
               </Face>
               <Row>
                 <Fields>
                   <div>
-                    <Field kind="address" label="Your wallet on BNB Chain" hint={v.payeeHint} placeholder="0x" {...field('payee')} />
+                    <Field kind="address" label="Your wallet on BNB Chain" hint={v.payeeHint} placeholder="0x" room={DEPLOYMENT.factory} {...field('payee')} />
                     {v.careful && <p className="new-under mt-1 text-small">{v.careful}</p>}
                   </div>
                   {/* Before the script runs there is no moment yet, and the browser would write its own kind of date there. */}

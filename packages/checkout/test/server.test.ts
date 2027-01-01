@@ -18,7 +18,7 @@ const over = (...nodes: FakeNode[]): ReadOptions => ({ now, freshFor: 0, nodes: 
 describe('createPayment', () => {
   it('gives a link that the library reads back, and plain JSON that says the same', () => {
     const { link, payment } = createPayment(ask);
-    expect(link).toMatch(/^https:\/\/payeeonly\.vercel\.app\/pay#v1\.[\w-]+$/);
+    expect(link).toMatch(/^https:\/\/payeeonly\.xyz\/pay#v1\.[\w-]+$/);
     expect(decodePayLink(link, DEPLOYMENT)).toEqual({
       chainId: 56, token: USDT_BNB, payee: PAYEE, amount: parseUnits('48.50', 18), expiry: 1_800_086_400n, reference: 'Order 1007', salt: payment.salt,
     });
@@ -68,7 +68,7 @@ describe('createPayment', () => {
       const whole = Math.floor(Math.random() * 499), part = String(Math.floor(Math.random() * 1e9)) + String(i);
       const { link, payment } = createPayment({ payee: PAYEE, amount: `${whole}.${part}`, reference: `Nº ${i} ✓ ${'é'.repeat(i % 60)}` });
       const terms = decodePayLink(link, DEPLOYMENT);
-      expect(encodePayLink('https://payeeonly.vercel.app', { ...terms, amount: parseUnits(`${whole}.${part}`, 18) }, DEPLOYMENT)).toBe(link);
+      expect(encodePayLink('https://payeeonly.xyz', { ...terms, amount: parseUnits(`${whole}.${part}`, 18) }, DEPLOYMENT)).toBe(link);
       const { to, data, chainId } = settleCall(payment);
       expect([chainId, to]).toEqual([56, DEPLOYMENT.factory]);
       expect(decodeFunctionData({ abi: invoiceFactoryAbi, data })).toEqual({

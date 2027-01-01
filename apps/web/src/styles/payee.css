@@ -75,6 +75,12 @@
   .new-under {
     padding-inline: var(--spacing-3);
   }
+  /* The time at home comes with the script, and takes a line of its own here. */
+  @media (max-width: 22.49rem) {
+    .field[data-kind='moment'] .field-names {
+      min-block-size: 2lh;
+    }
+  }
   .new-sheet {
     grid-area: sheet;
     margin-block-start: var(--spacing-6);

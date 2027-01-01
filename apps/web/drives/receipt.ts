@@ -13,12 +13,16 @@
 //   paste     a good link, a cut one, a pay link, words, and a refused address
 //   keyboard  the same with the keyboard alone, and what a screen reader hears
 //   steady    neither the main action nor the checks move between states that follow each other without a press
+//   silent    a real receipt on the built /r, with the real services but one that is cut off, and on the built /demo/r one whose USDT
+//             has arrived and is not settled: nothing moves when the verdict comes
 //   pictures  of every state at three widths, into the folder of `--out`
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Page } from 'playwright-core';
+import { NEWEST_RECEIPT } from '../src/landing/facts.ts';
+import { SERVICES } from '../src/services.ts';
 import { DESKTOP, PHONE, TABLET, shot, type Open, type View } from './harness.ts';
-import { axe, moving, out, run, see, sideways, statesOf, type Parts } from './part.ts';
+import { axe, moving, out, run, see, sideways, statesOf, viewsOf, type Parts } from './part.ts';
 
 const { show, each, parts } = statesOf('receipt');
 
@@ -90,6 +94,16 @@ async function payments(open: Open, minutesBack = 0): Promise<Payments> {
   };
 }
 
+/** Runs in the page, before it. Below 0.005 is a word at the right side of its row that another one replaces, and a row at the lower
+ *  edge of the window. */
+const noteShifts = (): void => {
+  const w = window as unknown as { shifted: string[] };
+  w.shifted = [];
+  type Shift = PerformanceEntry & { value: number; sources: Array<{ node: Node | null }> };
+  new PerformanceObserver((l) => (l.getEntries() as Shift[]).forEach((e) => e.value > 0.005 && w.shifted.push(`${e.value.toFixed(4)} ${e.sources.map((s) => (s.node as Element | null)?.className).join(', ')}`))).observe({ type: 'layout-shift', buffered: true });
+};
+const shifted = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { shifted: string[] }).shifted);
+
 const PARTS: Parts = {
   ...parts,
 
@@ -125,7 +139,7 @@ const PARTS: Parts = {
       await prints(page, `demo-r-${view.width}`);
       // Another link in the same tab is another receipt.
       await page.evaluate((hash) => void (window.location.hash = hash), new URL(made.links.waits).hash);
-      await headline(page, 'Arrived at the address of this request');
+      await headline(page, 'Arrived, not settled');
       see('what went wrong', problems, []);
     }
   },
@@ -140,7 +154,7 @@ const PARTS: Parts = {
       await page.evaluate(() => window.simulation?.advance(31_000));
       await page.waitForTimeout(150);
     }
-    await headline(page, 'Arrived at the address of this request');
+    await headline(page, 'Arrived, not settled');
     await page.getByRole('button', { name: 'Settle to the payee' }).click();
     await page.getByRole('button', { name: 'Approve' }).click();
     await headline(page, 'Paid on time from shielded funds');
@@ -156,7 +170,7 @@ const PARTS: Parts = {
     await headline(page, 'Paid on time from shielded funds');
     await page.evaluate(() => window.simulation?.set('zcash-second-down'));
     await again(page);
-    await headline(page, 'shielded funding seen by one Zcash source only');
+    await headline(page, 'Paid on time, one Zcash source');
     see('the second source', await page.locator('.check .check-word').nth(2).innerText(), 'Could not check');
     await page.evaluate(() => (window.simulation?.clear('zcash-second-down'), window.simulation?.set('zcash-down')));
     await again(page);
@@ -277,9 +291,9 @@ const PARTS: Parts = {
     await page.keyboard.insertText(made.links.waits);
     await tabTo('Check the receipt');
     await page.keyboard.press('Enter');
-    await headline(page, 'Arrived at the address of this request');
+    await headline(page, 'Arrived, not settled');
     await page.waitForTimeout(300);
-    see('what a reader hears', (await page.$$eval('[aria-live] p', (all) => all.map((p) => p.textContent))).at(-1), 'Arrived at the address of this request, not settled to the payee yet');
+    see('what a reader hears', (await page.$$eval('[aria-live] p', (all) => all.map((p) => p.textContent))).at(-1), 'Arrived, not settled');
     await tabTo('Settle to the payee');
     await tabTo('Check again');
     await page.keyboard.press('Enter');
@@ -314,7 +328,47 @@ const PARTS: Parts = {
     }
   },
 
+  async silent(open) {
+    const cut: Record<string, readonly string[]> = { nobody: [], route: SERVICES.route, 'the first Zcash source': SERVICES.zecblock, 'BNB Chain': [...SERVICES.bnb, ...SERVICES.nodes], 'a second Zcash source': [...SERVICES.blockchair, ...SERVICES.chainsafe] };
+    const verdicts: Record<string, string> = { route: 'Not verifiable', 'BNB Chain': 'Not verifiable', 'a second Zcash source': 'Paid on time, one Zcash source' };
+    // At 1024 and at 1180 the headline is the largest for its column.
+    for (const view of viewsOf([PHONE, { width: 1024, height: 768 }, { width: 1180, height: 820 }, DESKTOP])) {
+      for (const [who, origins] of Object.entries(cut)) {
+        const { page } = await open('/terms', view);
+        await page.route((url) => origins.includes(url.origin), (route) => route.abort());
+        await page.addInitScript(noteShifts);
+        await page.goto(`${new URL(page.url()).origin}/r#${NEWEST_RECEIPT}`);
+        await page.getByText(/^Checked /).first().waitFor({ timeout: 60_000 });
+        await page.waitForTimeout(500);
+        see(`the verdict without ${who} at ${view.width}`, await page.locator('#verdict h2').first().innerText(), verdicts[who] ?? 'Paid on time from shielded funds');
+        see(`what shifted without ${who} at ${view.width}`, await shifted(page), []);
+        await page.context().close();
+      }
+    }
+    for (const view of viewsOf([PHONE, TABLET, { width: 1024, height: 768 }, DESKTOP])) {
+      const { page } = await open('/demo/new', view);
+      const press = (name: string | RegExp): Promise<void> => page.getByRole('button', { name }).first().click();
+      await press('Create the request');
+      await page.getByRole('link', { name: 'See what the payer sees' }).click();
+      await press('Connect Noir Wallet');
+      await press('Approve');
+      await page.getByRole('checkbox', { name: 'I accept the terms of use' }).check();
+      await press(/^Pay .*ZEC/);
+      await page.getByText('Send this payment?').waitFor();
+      await press('Approve');
+      await page.locator('.sheet-head > div', { hasText: /^Arrived$/ }).waitFor({ timeout: 60_000 });
+      const link = await page.getByRole('link', { name: 'Open it' }).evaluate((a) => (a as HTMLAnchorElement).href);
+      await page.addInitScript(noteShifts);
+      await page.goto(link);
+      await page.getByText(/^Checked /).first().waitFor({ timeout: 60_000 });
+      await page.waitForTimeout(500);
+      see(`the verdict before it is settled at ${view.width}`, await page.locator('#verdict h2').first().innerText(), 'Arrived, not settled');
+      see(`what shifted before it is settled at ${view.width}`, await shifted(page), []);
+      await page.context().close();
+    }
+  },
+
   pictures: (open) => each(open, [PHONE, TABLET, DESKTOP], (page, name, { width }) => shot(page, resolve(out, `${name}-${width}.png`))),
 };
 
-await run(PARTS);
+await run(PARTS, ['silent']);

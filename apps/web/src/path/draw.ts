@@ -149,6 +149,16 @@ function gate(pen: Pen, camera: Camera, g: Gate, light: Light): void {
   /** An upright rectangle across the way, on the side of the pool. */
   const upright = (z: number, low: number, high: number): number[] => joined(camera, [a, low, -z], [a, high, -z], [a, high, z], [a, low, z]);
 
+  if (g.state === 'waiting' && pen.clear) {
+    // A body, lighter than one that is paid: in lines alone it would be a frame before the blocks, and the picture would be empty.
+    for (const [z, y] of frame) sidesOf(camera, thick, y, z).slice(0, 2).forEach((points, i) => pen.face(i ? 'front' : 'side', 1, points));
+    const top = sidesOf(camera, thick, [y0, y1], [-half, half])[2];
+    pen.face('plane', 1, top);
+    pen.line('ink', 0.8, closed(top));
+    pen.line('ink', 0.8, upright(half, y0, y1));
+    pen.line('ink', 0.8, upright(inner, y0, y1 - post));
+    return;
+  }
   if (g.state === 'waiting' || g.state === 'unavailable') {
     const [alpha, dash] = g.state === 'waiting' ? [0.5, 0] : [0.8, 3];
     pen.line('ink', alpha, upright(half, y0, y1), dash);

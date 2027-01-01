@@ -129,8 +129,10 @@ export function scriptsOf(site: Site, page: PageInfo): { first: string[]; all: s
 /** Kilobytes of 1000 bytes, compressed as a host sends them. */
 export const kilobytes = (site: Site, addresses: readonly string[]): number => addresses.reduce((sum, a) => sum + gzipSync(site.get(a) ?? '', { level: 9 }).length, 0) / 1000;
 
+/** The style sheets that the document of a page asks for. */
+export const sheetsOf = (site: Site, page: PageInfo): string[] => tagsOf(textOf(site, fileOf(page))).filter((t) => t.name === 'link' && t.attributes.get('rel') === 'stylesheet').flatMap(sourceOf);
+
 export function sizesOf(site: Site, page: PageInfo): { first: number; all: number; css: number } {
   const { first, all } = scriptsOf(site, page);
-  const sheets = tagsOf(textOf(site, fileOf(page))).filter((t) => t.name === 'link' && t.attributes.get('rel') === 'stylesheet');
-  return { first: kilobytes(site, first), all: kilobytes(site, all), css: kilobytes(site, sheets.flatMap(sourceOf)) };
+  return { first: kilobytes(site, first), all: kilobytes(site, all), css: kilobytes(site, sheetsOf(site, page)) };
 }

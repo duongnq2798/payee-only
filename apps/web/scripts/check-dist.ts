@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { linkedOrigins } from '../src/ground/links.ts';
 import { PAGES, type PageInfo, type PageName, type ServiceName } from '../src/pages.ts';
 import { SERVICES } from '../src/services.ts';
-import { addressesIn, addressesOn, fileOf, moduleOf, proseOf, readSite, scriptsOf, sizesOf, tagsOf, textOf, type Site, type Tag } from './built.ts';
+import { addressesIn, addressesOn, fileOf, moduleOf, proseOf, readSite, scriptsOf, sheetsOf, sizesOf, tagsOf, textOf, type Site, type Tag } from './built.ts';
 import { checkoutContents, checkoutFiles } from './checkout-files.ts';
 import { FADE, GROUNDS, escapeHtml } from './document.ts';
 import { NOTICES } from './notices.ts';
@@ -43,15 +43,30 @@ export const ground: Rule = onEveryPage((page, site) => {
 
 /** Hooks of a script or of a test, with no look of their own. */
 const WITHOUT_LOOK: readonly string[] = ['live-bridge'];
-/** Every class in a document has a rule in the style sheets. One that has lost it leaves a list as plain text. */
-export const classes: Rule = (site) => {
-  const sheets = [...site.keys()].filter((file) => file.endsWith('.css')).map((file) => textOf(site, file)).join('\n');
-  const styled = new Set([...sheets.matchAll(/\.((?:\\[0-9a-f]{1,6} ?|\\.|[\w-])+)/gi)].map(([, name = '']) => name.replace(/\\([0-9a-f]{1,6}) ?|\\(.)/gi, (_, code?: string, sign?: string) => (code ? String.fromCodePoint(parseInt(code, 16)) : (sign ?? '')))));
-  return onEveryPage((page) => {
-    const lost = new Set(tagsOn(site, page).flatMap((t) => (t.attributes.get('class') ?? '').replaceAll('&amp;', '&').replaceAll('&gt;', '>').replaceAll('&lt;', '<').split(/\s+/)).filter((name) => name && !styled.has(name) && !WITHOUT_LOOK.includes(name)));
-    return [...lost].map((name) => `${fileOf(page)} has the class ${name}, which no style sheet knows. Write its rule, or take the class away.`);
-  })(site);
-};
+/** The names of all classes that the style sheets of a page have a rule for. */
+const styledOn = (site: Site, page: PageInfo): Set<string> =>
+  new Set([...sheetsOf(site, page).map((file) => textOf(site, file)).join('\n').matchAll(/\.((?:\\[0-9a-f]{1,6} ?|\\.|[\w-])+)/gi)].map(([, name = '']) => name.replace(/\\([0-9a-f]{1,6}) ?|\\(.)/gi, (_, code?: string, sign?: string) => (code ? String.fromCodePoint(parseInt(code, 16)) : (sign ?? '')))));
+/** Every class in a document has a rule in a style sheet of its page. One that has lost it leaves a list as plain text. */
+export const classes: Rule = onEveryPage((page, site) => {
+  const styled = styledOn(site, page);
+  const lost = new Set(tagsOn(site, page).flatMap((t) => (t.attributes.get('class') ?? '').replaceAll('&amp;', '&').replaceAll('&gt;', '>').replaceAll('&lt;', '<').split(/\s+/)).filter((name) => name && !styled.has(name) && !WITHOUT_LOOK.includes(name)));
+  return [...lost].map((name) => `${fileOf(page)} has the class ${name}, which no style sheet of it knows. Write its rule, or take the class away.`);
+});
+
+/** Kilobytes of styles, compressed: what every page shares, and the second sheet of the landing page (src/styles/home.css). */
+const STYLES = { shared: 24, index: 33 };
+/** The scenes of the landing page, each by a class that only its own style sheet has. */
+const OF_LANDING: readonly string[] = ['stage-promise', 'paid', 'cent', 'walk'];
+/** No page waits for the styles of the landing page but that page itself. */
+export const styles: Rule = onEveryPage((page, site) => {
+  const { css } = sizesOf(site, page);
+  const most = page.name === 'index' ? STYLES.index : STYLES.shared;
+  const styled = page.name === 'index' ? new Set<string>() : styledOn(site, page);
+  return [
+    ...(css > most ? [`${page.path} loads ${css.toFixed(1)} kB of styles, and ${most} kB is the most. Take out what no page uses.`] : []),
+    ...OF_LANDING.filter((name) => styled.has(name)).map((name) => `${page.path} loads the styles of .${name}, which only the landing page shows. Import them in src/styles/home.css.`),
+  ];
+});
 
 /**
  * A browser changes no text of a page that shows a session, and may translate every other page. The example on / carries
@@ -138,19 +153,18 @@ export const links: Rule = (site) => {
  * A simulated page also holds the other side of the simulation (wallet, route, both chains), which no real page loads.
  * The example on / is the whole receipt check, and it is loaded only when somebody presses. /pay loads the same check after the
  * press on "Find the receipt", with a copy of our packages for itself, so that the first load stays small (scripts/build.ts).
- * On 2027-01-01, with the payment from another Zcash wallet in the session, / could load 235 kB, /pay 258 and /demo/pay 282:
- * the last kB of it asks whoever comes back whether the other wallet has sent something, before anything can be paid again.
- * The stage then learned of the order of the invented shop, a few hundred bytes, and that took /demo/pay over 282.
- * /shops holds its text in the document alone, so it loads 74 kB: React, the frame and the film. /demo/shop loads 187 kB, with the button
- * and the reader of the contract, and can load 247: what makes and settles its order comes at the first press.
+ * On 2027-01-01, without the parts of viem that no page uses (scripts/build.ts), / can load 228 kB, /pay 251, /demo/pay 272 and
+ * every other page less. /shops holds its text in the document alone, so it loads 73 kB: React, the frame and the film. /demo/shop
+ * loads 180 kB, with the button and the reader of the contract, and can load 237: what makes and settles its order comes at the
+ * first press.
  */
 const OWN_BUDGETS: Partial<Record<PageName, { first: number; all: number }>> = {
-  index: { first: 120, all: 236 },
-  pay: { first: 220, all: 259 },
+  index: { first: 120, all: 233 },
+  pay: { first: 220, all: 253 },
   shops: { first: 80, all: 80 },
-  'demo/shop': { first: 195, all: 255 },
+  'demo/shop': { first: 195, all: 240 },
 };
-export const budgetOf = (page: PageInfo): { first: number; all: number } => OWN_BUDGETS[page.name] ?? (page.simulated ? { first: 270, all: 283 } : { first: 220, all: 220 });
+export const budgetOf = (page: PageInfo): { first: number; all: number } => OWN_BUDGETS[page.name] ?? (page.simulated ? { first: 270, all: 275 } : { first: 220, all: 220 });
 
 export const budget: Rule = onEveryPage((page, site) => {
   const size = sizesOf(site, page);
@@ -285,7 +299,7 @@ export const notices: Rule = (site) => {
   return missing.length === 0 ? [] : [`${NOTICES} does not name ${missing.join(', ')}. Write the file with scripts/notices.ts: the site may not hand on the work of others without its licence.`];
 };
 
-export const RULES = { pages, ground, classes, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, checkout, notices } satisfies Record<string, Rule>;
+export const RULES = { pages, ground, classes, styles, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, checkout, notices } satisfies Record<string, Rule>;
 
 export const check = (site: Site): string[] => Object.values(RULES).flatMap((rule) => rule(site));
 

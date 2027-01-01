@@ -2,7 +2,8 @@
 // `tsx drives/stage.ts <part> [width …]` runs one part:
 //   places    at each width, at the places where somebody stops: no line is cut by the edge or by the window, none lies over another,
 //             nothing goes sideways or shifts, and in a narrow head the edge halts beside the buttons
-//   names     the first scene in every height of a window: no line over another, and each at a distance from the next
+//   names     the first scene in every height of a window: no line over another, each at a distance from the next, and in a wide window
+//             none so near to the dome that it tears a hole into its outline
 //   low       on a phone that is held sideways the head is there, and its buttons answer a tap
 //   still     the same for the page that does not move
 //   under     what is drawn behind a line of text
@@ -227,7 +228,7 @@ const PARTS: Parts = {
 
   async names(open) {
     const row = (from: number, to: number): number[] => Array.from({ length: (to - from) / 20 + 1 }, (_, i) => from + 20 * i);
-    for (const [widths, heights] of [[[360, 375, 390, 393, 402, 412, 430], row(560, 920)], [[1280, 1366, 1440, 1536, 1680, 1920], row(560, 1000)]] as const) {
+    for (const [widths, heights] of [[[360, 375, 390, 393, 402, 412, 430], row(560, 920)], [[1024, 1280, 1366, 1440, 1536, 1680, 1920], row(560, 1080)]] as const) {
       for (const { width } of viewsOf(widths.map((width) => ({ width, height: 900 })))) {
         const { page } = await stageAt(open, { width, height: heights.at(-1) as number });
         await comes(page);
@@ -243,6 +244,14 @@ const PARTS: Parts = {
             const others = [...document.querySelectorAll('.stage-promise .stage-ways > *, .stage-promise .stage-real > *, .stage-promise .stage-pause')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
             return Math.min(...others.filter((b) => b.left < it.right && it.left < b.right).map((b) => (b.top < it.top ? it.top - b.bottom : b.top - it.bottom)), Infinity);
           });
+          const dome = await page.evaluate(() => {
+            const pool = (document.querySelector('.stage-promise .stage-pool') as HTMLElement).getBoundingClientRect();
+            const [r, x, y] = [pool.width / 2, pool.left + pool.width / 2, pool.bottom];
+            const texts = [...document.querySelectorAll('.stage-promise [data-quiet]')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+            return Math.min(...texts.map((b) => Math.hypot(Math.max(b.left - x, x - b.right, 0), Math.max(b.top - y, y - b.bottom, 0)) - r));
+          });
+          // From 42 on no point goes out (pen.ts). Where the window leaves no room for that, the first of them may.
+          if (width >= 960 && dome < (height >= 680 ? 41 : 33)) faults.push(`a text is ${dome.toFixed(0)} px from the outline of the pool`);
           if (near !== null) at.push(String(height));
           if (near !== null && near < 12) faults.push(`the name of the pool is ${near.toFixed(0)} px from what is pressed`);
           see(`${width} by ${height}`, faults, []);
@@ -377,7 +386,7 @@ const PARTS: Parts = {
         if (stop.on) see(`by Tab at ${view.width}: ${stop.name} is whole and not covered`, stop.ok, true);
       }
       console.log(`by Tab at ${view.width}: ${stops.join(' > ')}`);
-      see(`by Tab at ${view.width}: the ways in and the button`, ['Request a payment', 'Try it without a wallet', 'Check a real payment', 'Pause the picture'].filter((name) => !stops.includes(name)), []);
+      see(`by Tab at ${view.width}: the ways in and the button`, ['Request a payment', 'Go through a payment', 'Check a real payment', 'Pause the picture'].filter((name) => !stops.includes(name)), []);
       await walk.context().close();
     }
     // 200 percent at 1440 by 900: half the window, with pixels twice as large.
@@ -556,6 +565,35 @@ const PARTS: Parts = {
     see('a lost one: the still page with its pictures', [await isStill(lost), (await stillsOf(lost)) > 0], [true, true]);
     see('and the same scene is in the window', await lost.evaluate(() => { const b = (document.querySelector('[data-scene=crossing]') as Element).getBoundingClientRect(); return b.top < innerHeight / 2 && b.bottom > innerHeight / 2; }), true);
     await lost.context().close();
+
+    // A browser that cannot space out the type of a canvas: each character of the amount is drawn where the page has it.
+    const { page: type } = await stageAt(open, DESKTOP, (page) =>
+      page.addInitScript(`window.drawn = []; delete CanvasRenderingContext2D.prototype.letterSpacing;
+        { const fill = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (text, x, ...a) { window.drawn.push([text, x]); fill.call(this, text, x, ...a); }; }`),
+    );
+    await comes(type);
+    await go(type, 'c0.1');
+    await settle(type);
+    see(
+      'without the spacing of a canvas: every character of the amount in its place',
+      await type.evaluate(() => {
+        const points = document.querySelector('.stage-crossing .stage-points') as HTMLElement;
+        const node = points.firstChild as Text;
+        // The moving stage hides the amount in its own type: it is shown again to be measured.
+        points.style.setProperty('display', 'block', 'important');
+        const range = document.createRange();
+        const left = (i: number): number => (range.setStart(node, i), range.setEnd(node, i + 1), range.getBoundingClientRect().left);
+        const drawn = (window as unknown as { drawn: Array<[string, number]> }).drawn.slice(-node.length);
+        return [...node.data].map((c, i) => c === drawn[i]?.[0] && Math.abs((drawn[i]?.[1] ?? 0) - (left(i) - left(0))) < 1);
+      }),
+      [true, true, true, true, true],
+    );
+    // The count keeps its text node: with a new one the browser lays out the whole page while the camera moves.
+    const kept = await type.evaluateHandle(() => document.querySelector('[data-count]')?.firstChild);
+    await go(type, 'q0.9');
+    await settle(type);
+    see('the count changes its text and not its node', await type.evaluate((node) => [node === document.querySelector('[data-count]')?.firstChild, node?.textContent !== '6'], kept), [true, true]);
+    await type.context().close();
 
     const { page: late } = await stageAt(open, DESKTOP, (page) => page.route('**/stage-*.js', (r) => void setTimeout(() => void r.continue(), 4500)));
     await go(late, 'c0.1');

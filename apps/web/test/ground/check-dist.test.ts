@@ -62,7 +62,9 @@ const BROKEN: Array<[what: string, rule: RuleName, files: Files, says: string]> 
 
   ['a clear page that calls itself dark', 'ground', changed('r.html', (t) => t.replace(' data-ground="clear"', '')), '/r.html stands on another ground than src/pages.ts says: dark'],
   ['a clear page whose browser is told of a dark one', 'ground', changed('live.html', (t) => t.replace(/(name="color-scheme" content=")\w+/, '$1dark')), '/live.html stands on another ground than src/pages.ts says'],
-  ['a class that lost its rule', 'classes', changed('shops.html', root('<ol class="lost-part"><li>x</li></ol>')), '/shops.html has the class lost-part, which no style sheet knows.'],
+  ['a class that lost its rule', 'classes', changed('shops.html', root('<ol class="lost-part"><li>x</li></ol>')), '/shops.html has the class lost-part, which no style sheet of it knows.'],
+  ['too many styles', 'styles', changed('assets/app.css', (t) => `${t}p{content:"${noise(25_000)}"}`), '/new loads 2'],
+  ['the styles of the landing page on another page', 'styles', changed('assets/app.css', (t) => `${t}.walk{display:grid}`), '/new loads the styles of .walk, which only the landing page shows.'],
 
   ['the work of others without its licence', 'notices', without('third-party.txt'), '/third-party.txt does not name react, viem, Host Grotesk, JetBrains Mono.'],
   ['one package without its licence', 'notices', changed('third-party.txt', (t) => t.replace('viem 2', '')), '/third-party.txt does not name viem.'],

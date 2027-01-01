@@ -61,4 +61,4 @@ The record does not say who paid. Deliver once per id, to a recipient you stored
 
 ## State of the project
 
-The contract is on BNB Chain mainnet at `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`. It is tested and not audited. The page that opens a pay link is [payeeonly.vercel.app](https://payeeonly.vercel.app); its source is in [apps/web](../apps/web).
+The contract is on BNB Chain mainnet at `0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`. It is tested and not audited. The page that opens a pay link is [payeeonly.xyz](https://payeeonly.xyz); its source is in [apps/web](../apps/web).

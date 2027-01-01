@@ -21,7 +21,7 @@ describe('the link', () => {
 
   it('takes https and this computer, and the path of a simulation', () => {
     const hash = link.slice(link.indexOf('#'));
-    for (const good of ['https://payeeonly.vercel.app/pay', 'http://localhost:5175/pay', 'http://127.0.0.1:5175/demo/pay']) expect(readLink(good + hash), good).not.toBeNull();
+    for (const good of ['https://payeeonly.xyz/pay', 'http://localhost:5175/pay', 'http://127.0.0.1:5175/demo/pay']) expect(readLink(good + hash), good).not.toBeNull();
     for (const bad of ['http://shop.example/pay', 'javascript:alert(1)//pay', 'data:text/html,/pay', 'blob:https://a.example/pay', 'https://a@b.example/pay', 'https://b.example/pay?x=1', 'https://b.example/r', '/pay', ''])
       expect(readLink(bad + hash), bad).toBeNull();
   });

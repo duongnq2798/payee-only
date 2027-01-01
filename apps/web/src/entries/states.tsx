@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import { useHash } from '../ground/session.ts';
 import { start } from '../ground/start.tsx';
+import '../styles/home.css';
 
 interface State {
   name: string;

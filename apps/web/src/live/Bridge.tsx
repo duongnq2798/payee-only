@@ -36,16 +36,17 @@ function Curve({ day }: { day: readonly Level[] }) {
   );
 }
 
-/** When it was read, or that nobody answers. An old number is never shown as one of now. */
+/** When it was read, or that nobody answers. An old number is never shown as one of now. It ends at the right, so a sentence of
+ *  another length begins elsewhere: each kind is an element of its own, and none moves. */
 export function Stamp({ reading, now, who }: { reading: Reading<unknown>; now: number | null; who: string }) {
-  if (reading.at === 'asked') return <p className="stamp">Being read</p>;
+  if (reading.at === 'asked') return <p key="asked" className="stamp">Being read</p>;
   const last = lastOf(reading);
-  if (last === null) return <p className="stamp">No number from {who} yet. Asked again soon.</p>;
-  if (reading.at === 'silent') return <p className="stamp">No new number from {who}. Last read {clock(last.readAt)}</p>;
-  if (isOld(reading, now)) return <p className="stamp">Last read {clock(last.readAt)}</p>;
+  if (last === null) return <p key="none" className="stamp">No number from {who} yet. Asked again soon.</p>;
+  if (reading.at === 'silent') return <p key="silent" className="stamp">No new number from {who}. Last read {clock(last.readAt)}</p>;
+  if (isOld(reading, now)) return <p key="old" className="stamp">Last read {clock(last.readAt)}</p>;
   const ago = (now ?? last.readAt) - last.readAt;
   return (
-    <p className="stamp" data-live>
+    <p key="live" className="stamp" data-live>
       Live, read {ago < 1000 ? 'just now' : `${span(ago)} ago`}
     </p>
   );

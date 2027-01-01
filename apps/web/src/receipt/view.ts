@@ -8,7 +8,7 @@ import { REQUEST } from '../shared/request.ts';
 export interface Verdict {
   mark: MarkState;
   headline: string;
-  /** "4 of 6 checks pass." Only beside the tick of a request that was paid, where not all of them do. */
+  /** "4 of 6 checks pass.", and what the headline is short of. Only beside the tick of a request that was paid, where not all of them do. */
   tally: string | null;
   /** The check it rests on, in the words of the session, and what is true besides. */
   reasons: string[];
@@ -26,7 +26,7 @@ export interface ReceiptView {
   head: { mark: MarkState | null; word: string };
   /** Null: nothing runs yet, and its place is kept. */
   verdict: Verdict | null;
-  /** Null: it is being read. `said`: the headline has said it already. */
+  /** Null: it is being read. `said`: the verdict has said it already. */
   chain: OnChain | 'said' | null;
   /** When the page looks again, or that it has stopped. Null: nothing changes any more by itself. */
   next: string | null;
@@ -67,9 +67,17 @@ function markOf({ result, words }: Done, looks: boolean): MarkState {
   }
 }
 
-function tallyOf({ words: { checks } }: Done, mark: MarkState): string | null {
+/** What the headline is short of. Which check says so, and why, stands at that check. */
+const BESIDES: Partial<Record<Done['result']['verdict']['code'], string>> = {
+  PAID_ON_TIME_SHIELDED_ONE_SOURCE: 'Only one source confirms that shielded funds paid this.',
+  PAID_FROM_TRANSPARENT: "The payer's address is visible.",
+};
+
+function tallyOf(check: Done, mark: MarkState): string | null {
+  const { checks } = check.words;
   const passed = checks.filter((c) => c.status === 'pass').length;
-  return mark === 'done' && passed < checks.length ? `${passed} of ${checks.length} checks pass.` : null;
+  if (mark !== 'done' || passed === checks.length) return null;
+  return [`${passed} of ${checks.length} checks pass.`, BESIDES[check.result.verdict.code] ?? []].flat().join(' ');
 }
 
 /** Whether the verdict can still change by itself: as long as it does, the page looks again. */
@@ -81,10 +89,10 @@ function nextOf(check: Done, at: number | null, now: number | null): string | nu
   return now >= at ? 'Looking now' : `The page looks again by itself in ${span(Math.max(at - now, 1000))}.`;
 }
 
-/** All of the money waits and none was settled: that is the headline, and the button is there for it. A sentence and a state would
- *  say it twice more. What an earlier payment has moved is news, and stands there. */
-const saysAll = ({ result }: Done, invoice: ReceiptSnapshot['invoice']): boolean =>
-  result.verdict.code === 'AWAITING_SETTLEMENT' && invoice?.status === 'arrived' && invoice.totalPaid === 0n;
+/** All of the money waits and none was settled: the verdict says that in two lines, and the button is there for it, with who may press
+ *  it. The state would say it once more. What an earlier payment has moved is news, and stands there. Null: it is not so. */
+const waitsOf = ({ result }: Done, invoice: ReceiptSnapshot['invoice']): string | null =>
+  result.verdict.code === 'AWAITING_SETTLEMENT' && invoice?.status === 'arrived' && invoice.totalPaid === 0n ? `${inUsdt(invoice.pending)} waits at the address of this request.` : null;
 
 /** Null as a snapshot: there is none yet, as in the static HTML. */
 export function receiptView(receipt: ReceiptSnapshot | null, { now, settles }: { now: number | null; settles: Settles }): ReceiptView {
@@ -106,11 +114,12 @@ export function receiptView(receipt: ReceiptSnapshot | null, { now, settles }: {
     const { headline, why, also } = check.words;
     const next = receipt.nextCheckAt;
     const mark = markOf(check, next !== null);
-    const isSaid = saysAll(check, receipt.invoice);
+    const waits = waitsOf(check, receipt.invoice);
+    const reason = waits ?? (BESIDES[check.result.verdict.code] === undefined ? why?.text : undefined);
     return {
       head: { mark: null, word: `Checked ${moment(check.finishedAt)}` },
-      verdict: { mark, headline, tally: tallyOf(check, mark), reasons: [...(why && !isSaid ? [why.text] : []), ...also.map((a) => a.text)] },
-      chain: isSaid ? 'said' : chain,
+      verdict: { mark, headline, tally: tallyOf(check, mark), reasons: [...(reason === undefined ? [] : [reason]), ...also.map((a) => a.text)] },
+      chain: waits === null ? chain : 'said',
       next: nextOf(check, next, now),
       action,
     };

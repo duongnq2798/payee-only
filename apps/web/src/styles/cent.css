@@ -399,6 +399,9 @@
     font-size: var(--text-small);
     line-height: var(--text-small--line-height);
 
+    p {
+      text-wrap: balance;
+    }
     @media (width >= 60rem) {
       margin-block-start: var(--spacing-2);
       font-size: var(--text-body);

@@ -19,6 +19,9 @@ interface FieldProps {
   unit?: string;
   on?: string;
   placeholder?: string;
+  /** What can come into the field by itself, as an example or the wallet of the last request. Its lines have their place before, so
+   *  that nothing under the field moves. */
+  room?: string | undefined;
   /** The terms are fixed: the same text, in the same size and place, without the box. */
   fixed?: boolean;
 }
@@ -69,7 +72,7 @@ function atRest(kind: FieldProps['kind'], value: string): ReactNode {
  * A field is two layers in one place: the text as it will stand when the terms are fixed, and over it the input. The
  * text gives the place its size, so the input grows with it, and fixing the terms moves nothing.
  */
-export function Field({ label, hint, problem, kind, value, onChange, onLeave, unit, on, placeholder = '', fixed }: FieldProps) {
+export function Field({ label, hint, problem, kind, value, onChange, onLeave, unit, on, placeholder = '', room, fixed }: FieldProps) {
   const id = useId();
   const described = [problem && 'problem', unit && 'unit', hint && 'hint'].filter(Boolean).map((part) => `${id}-${part}`);
   // The text of a link runs in its own direction, here as on the page of the payer.
@@ -102,6 +105,11 @@ export function Field({ label, hint, problem, kind, value, onChange, onLeave, un
             <span dir={dir} className="field-text" aria-hidden={!fixed || undefined}>
               {read ?? (value || placeholder)}
             </span>
+            {room && (
+              <span aria-hidden="true" className="invisible wrap-anywhere">
+                {atRest(kind, room) ?? room}
+              </span>
+            )}
             {!fixed && (kind === 'text' || kind === 'address') && <textarea {...input} rows={1} enterKeyHint="done" onKeyDown={submit} onChange={(e) => onChange(oneLine[kind](e.target.value))} />}
             {!fixed && kind === 'amount' && <input {...input} type="text" inputMode="decimal" size={1} onChange={(e) => onChange(digits(e))} />}
             {!fixed && kind === 'moment' && <input {...input} type="datetime-local" onChange={(e) => onChange(e.target.value)} />}

@@ -28,12 +28,12 @@ describe('while it is checked', () => {
 describe('the verdict', () => {
   test.each<[Name, mark: string, headline: string]>([
     ['paid', 'done', 'Paid on time from shielded funds'],
-    ['oneSource', 'done', 'Paid on time; shielded funding seen by one Zcash source only'],
+    ['oneSource', 'done', 'Paid on time, one Zcash source'],
     ['late', 'done', 'Paid after the expiry'],
-    ['transparent', 'done', 'Paid'],
+    ['transparent', 'done', 'Paid from transparent funds'],
     ['overpaid', 'done', 'Paid on time from shielded funds'],
     ['part', 'partway', 'Partially paid'],
-    ['waits', 'partway', 'Arrived at the address of this request, not settled to the payee yet'],
+    ['waits', 'partway', 'Arrived, not settled'],
     ['refunded', 'refused', 'Refunded'],
     ['noRecord', 'unknown', 'Not verifiable'],
     ['noSource', 'unknown', 'Not verifiable'],
@@ -48,25 +48,33 @@ describe('the verdict', () => {
   });
   test.each<[Name, string | null]>([
     ['paid', null],
-    ['oneSource', '5 of 6 checks pass.'],
-    ['transparent', '4 of 6 checks pass.'],
+    ['oneSource', '5 of 6 checks pass. Only one source confirms that shielded funds paid this.'],
+    ['transparent', "4 of 6 checks pass. The payer's address is visible."],
     ['late', '5 of 6 checks pass.'],
     ['waits', null],
     ['refunded', null],
     ['noRecord', null],
   ])('%s: a tick over a check that did not pass says how many did', (n, tally) => expect(view(last(n)).verdict?.tally).toBe(tally));
-  test.each(NAMES.filter((n) => n !== 'waits'))('%s: the headline, the reason and what is true besides are the words of the session', (n) => {
+  test.each(NAMES.filter((n) => !['waits', 'oneSource', 'transparent'].includes(n)))('%s: the headline, the reason and what is true besides are the words of the session', (n) => {
     const { check } = last(n);
     if (check.at !== 'done') throw new Error('not done');
     const { headline, why, also } = check.words;
     expect(view(last(n)).verdict).toMatchObject({ headline, reasons: [...(why ? [why.text] : []), ...also.map((a) => a.text)] });
   });
-  test('all of the money waits: the headline says it, and nothing beside it says it again', () => {
+  test.each(['oneSource', 'transparent'] as const)('%s: what the headline is short of stands beside the tally, and the check says why', (n) => {
+    const { check } = last(n);
+    if (check.at !== 'done') throw new Error('not done');
+    const { headline, why, also } = check.words;
+    expect(view(last(n)).verdict).toMatchObject({ headline, reasons: also.map((a) => a.text) });
+    expect(check.words.checks.find((c) => c.id === why?.check)?.found).toBe(why?.text);
+  });
+  test('all of the money waits: the verdict says it, and the state beside it does not say it again', () => {
     const s = last('waits');
     if (s.check.at !== 'done' || !s.invoice) throw new Error('not done');
-    expect(view(s, 'offered')).toMatchObject({ verdict: { headline: s.check.words.headline, reasons: [] }, chain: 'said', action: 'settle' });
-    // What the headline does not say stands there: an earlier payment, or that the state could not be read.
     const why = s.check.words.why?.text;
+    const waits = '48.50\u00a0USDT waits at the address of this request.';
+    expect(view(s, 'offered')).toMatchObject({ verdict: { headline: 'Arrived, not settled', reasons: [waits] }, chain: 'said', action: 'settle' });
+    // What the verdict does not say stands there: an earlier payment, or that the state could not be read.
     const more = view({ ...s, invoice: { ...s.invoice, status: 'paid', totalPaid: s.invoice.pending } });
     expect(more).toMatchObject({ verdict: { reasons: [why] }, chain: { word: 'Paid' } });
     expect(view({ ...s, invoice: null })).toMatchObject({ verdict: { reasons: [why] }, chain: { word: 'Could not check' } });

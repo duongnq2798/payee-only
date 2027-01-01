@@ -89,6 +89,8 @@
   /* ---- A tile ---- */
 
   .tile {
+    /* On this plane the usual colour of a place that waits would not be seen. */
+    --held: var(--color-line);
     container-type: inline-size;
     display: flex;
     flex-direction: column;
@@ -160,6 +162,19 @@
       fill: var(--color-ink-2);
       font-size: var(--text-mark);
       font-variant-numeric: tabular-nums;
+    }
+    /* Before the numbers come, the lines of their field: its two edges and the middle. */
+    &:empty::before,
+    &:empty::after {
+      content: '';
+      grid-area: 1 / 1 / 2 / -1;
+      border-block-start: 1px solid var(--color-line);
+    }
+    &:empty::before {
+      border-block-end: 1px solid var(--color-line);
+    }
+    &:empty::after {
+      align-self: center;
     }
   }
   .plot-low {
@@ -345,7 +360,7 @@
     /* Its end is cut like the strokes of a crossed cheque, and its start lies outside. */
     rect {
       height: calc(100% - 1px);
-      transform: skewX(-21.8deg);
+      transform: skewX(calc(-1 * var(--slant)));
     }
   }
 

@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { C, Picture } from './kit.js';
 
-const scene = readFileSync(new URL('../../../apps/web/src/path/stills/low-paid.svg', import.meta.url), 'utf8').replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+/** The path with everything paid, as src/path of the app drew it on the dark ground. */
+const scene = readFileSync(new URL('../parts/hero-scene.svg', import.meta.url), 'utf8').replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
 
 export default () => {
   const p = new Picture({

@@ -92,6 +92,8 @@ export interface Pen {
   film(film: Dark): void;
   /** Clear ground without an edge. */
   clear(): void;
+  /** Puts the world together. Whoever does it before the checks come has no long picture when they do. */
+  ready(): void;
   /** `texts`: two places of the pane that stay free. */
   world(film: Film, down: number, texts: readonly Frame[]): void;
   free(): void;
@@ -102,7 +104,7 @@ export function penOn(canvas: HTMLCanvasElement, inks: Palettes): Pen | null {
   // On a fine screen the steps are half a pixel of the page; smoothing them there costs every second picture.
   const gl = canvas.getContext('webgl', { antialias: devicePixelRatio < 2, alpha: false, depth: true, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const made = ([vertex, fragment]: readonly [string, string]) => {
+  const linked = ([vertex, fragment]: readonly [string, string]): WebGLProgram | null => {
     const program = gl.createProgram();
     for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const shader = gl.createShader(kind);
@@ -114,7 +116,10 @@ export function penOn(canvas: HTMLCanvasElement, inks: Palettes): Pen | null {
       gl.deleteShader(shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+    return program;
+  };
+  const made = (program: WebGLProgram | null) => {
+    if (!program || !gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
     const known = new Map<string, WebGLUniformLocation | null>();
     const at = (name: string): WebGLUniformLocation | null => {
       if (!known.has(name)) known.set(name, gl.getUniformLocation(program, name));
@@ -122,7 +127,9 @@ export function penOn(canvas: HTMLCanvasElement, inks: Palettes): Pen | null {
     };
     return { program, at };
   };
-  const [ground, points, world] = [made(GROUND), made(POINTS), made(WORLD)];
+  // All three are begun before the first is asked for: the question waits for its answer, and meanwhile the others get on.
+  const [first, second, third] = [linked(GROUND), linked(POINTS), linked(WORLD)];
+  const [ground, points, world] = [made(first), made(second), made(third)];
   if (!ground || !points || !world) return null;
   const [corner, dots, blocks] = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
   const fill = (buffer: WebGLBuffer, data: Float32Array<ArrayBuffer>): void => {
@@ -156,7 +163,15 @@ export function penOn(canvas: HTMLCanvasElement, inks: Palettes): Pen | null {
   };
   const colour = (p: NonNullable<ReturnType<typeof made>>, name: string, c: Rgb): void => gl.uniform3f(p.at(name), c[0], c[1], c[2]);
 
+  const ready = (): void => {
+    if (corners) return;
+    const all = buildWorld();
+    corners = all.length / STRIDE;
+    fill(blocks, all);
+  };
+
   return {
+    ready,
     size(width, height, sharp) {
       [w, h, ratio] = [width, height, sharp];
       const [W, H] = [Math.round(w * ratio), Math.round(h * ratio)];
@@ -211,11 +226,7 @@ export function penOn(canvas: HTMLCanvasElement, inks: Palettes): Pen | null {
       gl.clear(gl.COLOR_BUFFER_BIT);
     },
     world({ shot, stop, stand, start, low }, down, texts) {
-      if (!corners) {
-        const all = buildWorld();
-        corners = all.length / STRIDE;
-        fill(blocks, all);
-      }
+      ready();
       const [rx, ry, rz] = rowsOf(shot);
       const [x, y, z] = shot.middle;
       const from = (r: readonly [number, number, number]): number => r[0] * x + r[1] * y + r[2] * z;

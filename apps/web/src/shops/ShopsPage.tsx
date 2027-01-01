@@ -12,6 +12,9 @@ import { aroundOf } from '../shared/head.tsx';
 import { Pictured } from './Pictured.tsx';
 import { COPY_THEM, IN_THE_PAGE, ON_THE_SERVER, THE_ANSWER } from './snippets.ts';
 
+/** The guide and the new example come into the public repository with its next version. Until then nothing leads to them. */
+const GUIDE_IS_PUBLIC: boolean = false;
+
 const File = ({ file: { address, sha256, kB }, children }: { file: HandedOut; children: ReactNode }) => {
   const name = address.slice(address.lastIndexOf('/') + 1);
   return (
@@ -124,7 +127,7 @@ const Content = () => (
           </li>
         ))}
       </ul>
-      {REPOSITORY !== null && (
+      {REPOSITORY !== null && GUIDE_IS_PUBLIC && (
         <p className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
           <Button kind="outline" href={docOf('CHECKOUT')} away>
             Read all of it

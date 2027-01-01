@@ -57,7 +57,7 @@ const AN_ID = '0'.repeat(64);
 function Asked({ link, simulated, paid }: { link: Original | null; simulated: boolean; paid: boolean }) {
   return (
     <Terms
-      reference={link ? shownReference(link.terms.reference, simulated) : held('The reference of it', true)}
+      reference={link ? shownReference(link.terms.reference, simulated) : held('What it was paid for', true)}
       amount={link ? usdt(link.terms.amount) : held('00.00')}
       unit="USDT"
       on="on BNB Chain"
@@ -114,7 +114,7 @@ export function ReceiptSheet({ receipt, view, before, settling, block, onCheck, 
     <div className="receipt">
       <div className="receipt-top">
         <h1 className="text-title">Receipt</h1>
-        <div id={VERDICT} tabIndex={-1}>
+        <div id={VERDICT} tabIndex={-1} className="receipt-verdict">
           <VerdictRow view={view} before={before} />
         </div>
       </div>

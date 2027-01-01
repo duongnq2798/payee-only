@@ -112,8 +112,8 @@ A first settle used 135,857 gas on a fork of BNB Chain, a repeated one 60,194. D
 ![From source to what runs: contracts once, the web app each time, and whom each page may talk to](diagrams/deployment-architecture.svg)
 
 - **Contracts, once.** The address follows from the compiled code, so it was known and tested before the deployment. The person who runs the project signed the deployment in a wallet, which gives that wallet no rights; afterwards the code on the chain was compared with the build.
-- **Web app.** The build reads the pinned address from `contracts/deployments/`, renders twelve pages, and stops if one of 13 rules is broken. A script packs the files for the static host. Another one compares the public site with the build, byte by byte and header by header.
-- **Each page has its own policy.** The start page, the terms and the simulation may connect to nobody. The page that makes a request may reach BNB Chain only. The payee's list and the receipt may also reach the route, the Zcash services and two more nodes of BNB Chain; the pay page the route, the Zcash services and one NEAR node; the page with live data all of them.
+- **Web app.** The build reads the pinned address from `contracts/deployments/`, renders fourteen pages, and stops if one of 17 rules is broken. A script packs the files for the static host. Another one compares the public site with the build, byte by byte and header by header.
+- **Each page has its own policy.** The start page, the page for shops, the terms and the simulation may connect to nobody. The page that makes a request may reach BNB Chain only. The payee's list and the receipt may also reach the route, the Zcash services and two more nodes of BNB Chain; the pay page the route, the Zcash services and one NEAR node; the page with live data all of them.
 
 ## Why it is built like this
 

@@ -22,7 +22,7 @@ describe('the page for shops', () => {
     expect([...page.html.matchAll(/<pre/g)]).toHaveLength(Object.keys(snippets).length);
   });
   test('shows all that the steps need: how to copy the files, the imports, the answer to the button', () => {
-    for (const words of ['curl -O https://payeeonly.vercel.app/checkout/payee-only-server.js', "import { createPayment, readPayment } from './payee-only-server.js';", 'await readPayment(order.payment)', 'JSON.stringify({ state, expired })', '"type": "module"']) expect(page.words).toContain(words);
+    for (const words of ['curl -O https://payeeonly.xyz/checkout/payee-only-server.js', "import { createPayment, readPayment } from './payee-only-server.js';", 'await readPayment(order.payment)', 'JSON.stringify({ state, expired })', '"type": "module"']) expect(page.words).toContain(words);
     expect(page.words).not.toContain('pnpm');
   });
   test('shows what the button looks like, in the words that the button has', () => {

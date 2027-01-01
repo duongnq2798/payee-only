@@ -56,6 +56,7 @@ function pointsOf(el: HTMLElement, from: DOMRect, step: number): number[] {
   const range = document.createRange();
   range.selectNodeContents(el);
   const box = range.getBoundingClientRect();
+  const node = el.firstChild as Text;
   const sheet = document.createElement('canvas');
   sheet.width = Math.ceil(box.width) + 40;
   sheet.height = Math.ceil(box.height);
@@ -63,9 +64,13 @@ function pointsOf(el: HTMLElement, from: DOMRect, step: number): number[] {
   const out: number[] = [];
   if (!ctx || !box.width) return out;
   ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  ctx.letterSpacing = style.letterSpacing;
   const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText('0');
-  ctx.fillText(el.textContent ?? '', 0, (box.height - up - down) / 2 + up);
+  // Character by character, where the page has it: not every browser can space out the type of a canvas.
+  for (let i = 0; i < node.length; i++) {
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    ctx.fillText(node.data.charAt(i), range.getBoundingClientRect().left - box.left, (box.height - up - down) / 2 + up);
+  }
   const { data } = ctx.getImageData(0, 0, sheet.width, sheet.height);
   for (let y = step / 2; y < sheet.height; y += step) {
     for (let x = step / 2; x < sheet.width; x += step) {
@@ -140,7 +145,8 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
   const signs = all(root, '[data-sign]');
   const steps = all(root, '[data-step]');
   const names = all(root, '[data-name]');
-  const count = one(root, '[data-count]');
+  // Its text node stays: with a new one the browser lays out the whole page, in the middle of a move of the camera.
+  const count = one(root, '[data-count]').firstChild as Text;
   const head = one(root, '.head-over > [data-side]');
 
   let plan: Plan | null = null;
@@ -148,7 +154,7 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
   let [at, last, flow, asked, seen, risen] = [-1, 0, 0.4, 0, true, 0];
   /** How long a picture takes in the mean. */
   let [cost, since] = [0, 0];
-  let pause: ReturnType<typeof setTimeout> | undefined;
+  let [pause, later]: Array<ReturnType<typeof setTimeout> | undefined> = [];
   let [shown, spoken, letters] = [-1, '', ''];
   const quiet = new Float32Array(QUIET * 4);
 
@@ -273,7 +279,7 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
     const n = passed(view.stop);
     if (n !== shown) {
       shown = n;
-      count.textContent = String(n);
+      count.data = String(n);
       for (const s of steps) s.toggleAttribute('data-passed', s.dataset['step'] === 'home' ? n > 4 : Number(s.dataset['step']) < n);
     }
     // At the address its own sentence stands, between the fifth check and the last.
@@ -303,6 +309,8 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
     since ||= now;
     // After everything that this picture makes the browser do.
     if (lives && now - since > WARM_MS) setTimeout(() => void (cost += (performance.now() - now - cost) / 32));
+    // The world of the checks is put together before somebody comes to them, and after everything that is in the first window.
+    if (risen === 1) later ??= setTimeout(pen.ready);
     if (!seen) return;
     if (at !== raw || risen < 1) ask();
     else if (lives) pause = setTimeout(ask, PAUSE_MS);
@@ -317,8 +325,9 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
     // Once more on the way out, so that nothing of a wrong side is left when it comes back into the window.
     if (seen || was) ask();
   };
-  /** Where the page stands now, without the way there. */
+  /** Where the page stands now, without the way there. An observer also reports the size that it finds first. */
   const again = (): void => {
+    if (plan && plan.w === canvas.clientWidth && plan.h === canvas.clientHeight && plan.ends === root.getBoundingClientRect().bottom + scrollY) return;
     fit();
     at = -1;
     seen = true;
@@ -337,6 +346,7 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
     ended = true;
     cancelAnimationFrame(asked);
     clearTimeout(pause);
+    clearTimeout(later);
     removeEventListener('scroll', scrolled);
     document.removeEventListener('close', ask, true);
     screen?.removeEventListener('change', other);
@@ -346,7 +356,7 @@ function live(root: HTMLElement, place: Keeper, paused: () => boolean, lost: () 
     for (const el of signs) el.toggleAttribute('data-on', false);
     for (const el of names) el.style.translate = '';
     for (const el of steps) for (const name of ['data-now', 'data-passed']) el.toggleAttribute(name, false);
-    count.textContent = '6';
+    count.data = '6';
     plan = null;
     pen.free();
     place.across(() => root.toggleAttribute('data-live', false));

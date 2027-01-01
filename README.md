@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="https://payeeonly.vercel.app"><b>Open the app</b></a> ·
-  <a href="https://payeeonly.vercel.app/demo/new"><b>Try it without a wallet</b></a> ·
-  <a href="https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90"><b>Check a real receipt</b></a> ·
-  <a href="https://payeeonly.vercel.app/live"><b>Live data</b></a> ·
+  <a href="https://payeeonly.xyz"><b>Open the app</b></a> ·
+  <a href="https://payeeonly.xyz/demo/new"><b>Try it without a wallet</b></a> ·
+  <a href="https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90"><b>Check a real receipt</b></a> ·
+  <a href="https://payeeonly.xyz/live"><b>Live data</b></a> ·
   <a href="https://youtu.be/CtShNQ03FH4"><b>Watch the film</b></a> ·
   <a href="docs/JUDGES.md"><b>For judges</b></a>
 </p>
@@ -28,7 +28,7 @@ Say you rent out a server for 48.50 USDT a month. You type the amount, your wall
 
 <sub>The simulation on the public site: no wallet, no money, no network. The screens and the rules behind them are those of the real app.</sub>
 
-**Where it stands, 29 December 2026.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. The rules of the contracts were also tried in [1,122 transactions on a public testnet](#the-rules-tried-on-a-public-testnet), and all ended as expected. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
+**Where it stands, 1 January 2027.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. The rules of the contracts were also tried in [1,122 transactions on a public testnet](#the-rules-tried-on-a-public-testnet), and all ended as expected. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
 **Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Live data](#live-from-both-chains) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
 
@@ -68,7 +68,7 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 
 ![A real receipt in the public app: 1.50 USDT, paid on time from shielded funds, six checks passed](docs/media/real-receipt.png)
 
-<sub>A real receipt, paid through the public app between our own wallets. <a href="https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90">Run its six checks yourself</a>, then press "Try to cheat".</sub>
+<sub>A real receipt, paid through the public app between our own wallets. <a href="https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90">Run its six checks yourself</a>, then press "Try to cheat".</sub>
 
 ## What is proven today
 
@@ -85,13 +85,13 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 
 ### Live from both chains
 
-[**Open the page with live data**](https://payeeonly.vercel.app/live). It has no server of ours behind it: your browser asks public services while you look, and each number says when it was read or measured. These are pictures of it from 28 December 2026.
+[**Open the page with live data**](https://payeeonly.xyz/live). It has no server of ours behind it: your browser asks public services while you look, and each number says when it was read or measured. These are pictures of it from 1 January 2027.
 
-[![The newest block of both chains, the ZEC on the bridge over a day as a curve, and our four payments as bars: 125, 173, 80 and 76 seconds](docs/media/live-data.png)](https://payeeonly.vercel.app/live)
+[![The newest block of both chains, the ZEC on the bridge over a day as a curve, and our four payments as bars: 125, 173, 80 and 76 seconds](docs/media/live-data.png)](https://payeeonly.xyz/live)
 
 <sub>**Left:** all the ZEC that the bridge of this route holds, read every two hours over a day. This is everybody's. **Right:** our four payments, in seconds from the Zcash block to the USDT at the address of the request.</sub>
 
-[![A table of our four payments with amount in USDT, amount in ZEC, seconds, and links to both chains. Each one has a tick and the words: Paid on time from shielded funds](docs/media/live-receipts.png)](https://payeeonly.vercel.app/live)
+[![A table of our four payments with amount in USDT, amount in ZEC, seconds, and links to both chains. Each one has a tick and the words: Paid on time from shielded funds](docs/media/live-receipts.png)](https://payeeonly.xyz/live)
 
 <sub>**Your browser as the auditor.** This table starts with only the names and the links of the four payments. Amounts and times are read again from public services, and the verdicts are worked out on your device, each time the page is opened.</sub>
 
@@ -99,7 +99,7 @@ Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence
 
 Before our own first payment we measured the route on other people's. In 24 hours 473 deposits to one-time addresses of the kind our payments use came only from shielded pools. The bridge took 472 of them in full, from 0.0014 to 380 ZEC, half of them within 72 seconds of their Zcash block. The one refused was below the minimum.
 
-[![The 472 deposits that the bridge took, as points: the amount in ZEC from left to right, the seconds until the bridge took it from bottom to top. Most lie between 30 and 150 seconds, at small and at large amounts alike](docs/media/live-deposits.png)](https://payeeonly.vercel.app/live)
+[![The 472 deposits that the bridge took, as points: the amount in ZEC from left to right, the seconds until the bridge took it from bottom to top. Most lie between 30 and 150 seconds, at small and at large amounts alike](docs/media/live-deposits.png)](https://payeeonly.xyz/live)
 
 | Amount | Deposits | Half taken within | Nine of ten within |
 |---|---:|---:|---:|
@@ -143,9 +143,9 @@ It asks a public node and compares 3,972 facts in about half a minute.
 | What | Fact | Where |
 |---|---|---|
 | Contracts | 140 tests pass; 8 of them run on a fork of BNB Chain mainnet, 7 of these with the real USDT contract. 116 single changes to the code were each caught by a test. A hostile world of tokens and payees made 450,000 calls against nine rules, and none broke | [contracts/](contracts/README.md) |
-| Library | 1,548 tests pass (47 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
-| App without its screens | 1,546 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
-| Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. We were both seller and buyer. An example shop server without a key: 29 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
+| Library | 1,554 tests pass (47 more are opt-in: they need the live network or a local chain) | [packages/core/](packages/core/README.md) |
+| App without its screens | 1,724 tests pass: create a request, shield, pay, settle, sign, check | [packages/session/](packages/session/README.md) |
+| Contracts can wait for a payment | An example sale hands over an NFT when the record says paid: 38 tests, 4 of them on a fork. On 2026-12-26 it [did so on mainnet](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67), paid from shielded ZEC. We were both seller and buyer. An example shop server without a key: 28 tests | [examples/](examples/README.md), [evidence](evidence/sale/sale-45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed.json) |
 | Same address everywhere | Solidity and TypeScript compute the same ids and addresses from shared test vectors | [contracts/test-vectors/](contracts/test-vectors/invoices.json) |
 | Factory on BNB Chain | [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97), at the predicted address. The address is computed from the code of our build, so anyone can repeat the check. Sourcify has compiled the published source again: it gives the same code as on the chain | [how to check](contracts/README.md#reproduce-the-prediction), [deployment](contracts/deployments/56.json), source of the [factory](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) and the [vault](https://repo.sourcify.dev/56/0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4) |
 | Can a payer be warned when the ZEC bridge stands still? | Yes, from public data, before the wallet is asked. In 26 hours of past data the rule warns twice: once during planned maintenance, and once in another hour of real trouble | [spikes/08](spikes/08-bridge-pulse/README.md) |
@@ -170,9 +170,9 @@ More pictures and the reasons behind them: [docs/ARCHITECTURE.md](docs/ARCHITECT
 
 ### Try it
 
-Nothing to install: open [payeeonly.vercel.app/demo/new](https://payeeonly.vercel.app/demo/new). The form holds an example. Press "Create the request", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost, or starts with ZEC that is not shielded yet.
+Nothing to install: open [payeeonly.xyz/demo/new](https://payeeonly.xyz/demo/new). The form holds an example. Press "Create the request", pay with the simulated wallet, open the receipt, and press "Try to cheat". "Make something go wrong" lets the price move, the wallet decline or its answer get lost, or starts with ZEC that is not shielded yet.
 
-To pay for real you need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) with shielded ZEC in desktop Chrome. The [user guide](docs/USER_GUIDE.md) shows every step.
+To pay for real you need [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) with shielded ZEC in desktop Chrome, or another Zcash wallet that can pay an exact amount of USDT. The [user guide](docs/USER_GUIDE.md) shows every step.
 
 ### Run it
 
@@ -182,6 +182,7 @@ You need [Node](https://nodejs.org) 24.2 or newer and [pnpm](https://pnpm.io) 10
 pnpm install
 pnpm --filter @zecpay/core build
 pnpm --filter @payeeonly/session build
+pnpm --filter @payeeonly/checkout build
 pnpm --filter @payeeonly/web build
 pnpm --filter @payeeonly/web start
 ```
@@ -219,7 +220,7 @@ A payment is a link, and "paid" is one read of a public contract. No API key, no
 import { encodePayLink, invoiceAddress } from '@zecpay/core'
 
 const address = invoiceAddress(terms, deployment)   // computed, not asked for
-const link = encodePayLink('https://payeeonly.vercel.app', terms, deployment)
+const link = encodePayLink('https://payeeonly.xyz', terms, deployment)
 ```
 
 `terms` are chain, token, payee, amount, expiry, reference and a random salt; `deployment` holds the two contract addresses. [The whole program](docs/API.md#library).
@@ -246,6 +247,7 @@ Exit code 0 means: paid on time from shielded funds.
 | Start here | For |
 |---|---|
 | [docs/API.md](docs/API.md) | Terms, links, contract functions, errors, the services behind it |
+| [docs/CHECKOUT.md](docs/CHECKOUT.md) | A payment button for a shop: two files and no account, [shown on a page](https://payeeonly.xyz/shops) and with an invented shop in the simulation |
 | [examples/](examples/README.md) | A link, a shop server and an NFT sale, all with code that runs |
 | [packages/verify-cli/](packages/verify-cli/README.md) | The command for receipts, with its exit codes |
 
@@ -276,7 +278,7 @@ What is built and tested today:
 - **Signed quotes.** The route signs its quotes. The app checks that signature before it asks the wallet, so a deposit address that was changed on the way is never paid.
 - **Price limits.** More than 2% above the price on the screen asks the payer again. More than 10% is refused. The price is also compared with ZEC pools on BNB Chain: more than 5% above them asks the payer again.
 - **Requests from 1.50 to 500 USDT.** The app keeps amounts small in this first version. The contracts have not been audited.
-- **A strict policy for each page.** The start page and the simulation may talk to nobody, the others only to the services they need. No inline scripts, no cookies, no analytics.
+- **A strict policy for each page.** The start page, the page for shops and the simulation may talk to nobody, the others only to the services they need. No inline scripts, no cookies, no analytics.
 - **Text from outside is not trusted.** Answers of services are cut, and hidden characters are written out before they are shown.
 - **Services can fail.** A receipt compares nodes of two BNB Chain operators and asks three Zcash services. A check that got no answer counts as not passed.
 
@@ -300,6 +302,7 @@ contracts/            The two contracts, their tests, address prediction, deploy
 packages/
   core/               Terms, links, addresses, route client, chain readers, the receipt check
   session/            Everything the app decides, without its screens; the simulation
+  checkout/           The payment button for shops: two files, no account
   verify-cli/         The command that checks a receipt link
 apps/
   web/                The web app
@@ -318,6 +321,7 @@ spikes/               Small experiments made before building, with their results
 | [User guide](docs/USER_GUIDE.md) | Asking, paying, settling, checking, and what to do when something goes wrong |
 | [Architecture](docs/ARCHITECTURE.md) | How the parts fit together, and why |
 | [API](docs/API.md) · [Development](docs/DEVELOPMENT.md) | Using it from code · working on it |
+| [Web app](docs/WEB.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Design research](docs/DESIGN_INTELLIGENCE.md) · [Quality report](docs/QA_REPORT.md) | What every page does · how it looks and moves · what that came from · how it was tested |
 | [Specification](docs/SPEC.md) · [Product](docs/PRODUCT.md) · [Terms of use](docs/TERMS.md) | The exact rules · who it is for · what a payer accepts |
 
 ## Roadmap
@@ -326,7 +330,7 @@ spikes/               Small experiments made before building, with their results
 |---|---|
 | Contracts on BNB Chain mainnet | Security audit, then a higher limit than 500 USDT |
 | Public web app and simulation | Packages on npm |
-| Receipt check in browser and command line | More Zcash wallets |
+| Receipt check in browser and command line | More Zcash wallets that the page can ask directly |
 | Four real payments between our own wallets, one of them for the NFT of the example sale | Paying the other way, from USDT to ZEC |
 | The entry for the BNB Privacy Hackathon, with [a film of every press](https://youtu.be/CtShNQ03FH4) |  |
 

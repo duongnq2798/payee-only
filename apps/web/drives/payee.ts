@@ -3,7 +3,8 @@
 //   list      the list: another row on a phone, a request added from its link, a request removed, a list in two tabs
 //   keyboard  a request and its settle without a mouse: every stop, and where the focus is after each press
 //   steady    the main action stands still from the press on, and while nobody presses anything
-//   load      the list comes without pushing anything away, empty and with a request
+//   forced    fixed terms can be read in forced colours
+//   load      the list comes without pushing anything away, empty and with a request, and without one the foot stays as well
 //   motion    with reduced motion nothing moves, and a check that is interrupted leaves nothing behind
 //   axe       no finding of axe-core in any state, at 390 and at 1440
 //   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
@@ -347,7 +348,7 @@ const PARTS: Parts = {
   },
 
   async load(open) {
-    for (const view of viewsOf([PHONE, TABLET, DESKTOP])) {
+    for (const view of viewsOf([PHONE, TABLET, DESKTOP, { width: 1920, height: 1080 }])) {
       const { page, problems } = await open('/demo/new', view);
       const moved = async (what: string): Promise<void> => {
         await page.goto(new URL('/demo/requests', page.url()).href);
@@ -368,6 +369,20 @@ const PARTS: Parts = {
         see(`what the list pushes away, ${what}, at ${view.width}`, pushed, []);
       };
       await moved('empty');
+      // Without a request, on both pages, and all of the page: under a list that is short the foot stands in the window.
+      for (const path of ['/requests', '/demo/requests']) {
+        await page.goto(new URL(path, page.url()).href);
+        await page.locator('main').getByText('Request a payment').first().waitFor();
+        const shifts = await page.evaluate(
+          () =>
+            new Promise<number>((done) => {
+              let sum = 0;
+              new PerformanceObserver((list) => (list.getEntries() as Array<PerformanceEntry & { value: number }>).forEach((e) => void (sum += e.value))).observe({ type: 'layout-shift', buffered: true });
+              setTimeout(() => done(sum), 800);
+            }),
+        );
+        see(`next to nothing shifts on ${path} without a request at ${view.width}, ${shifts.toFixed(4)}`, shifts < 0.005, true);
+      }
       await page.goto(new URL('/demo/new', page.url()).href);
       if (view.width < 768) {
         const [top, low] = await page.evaluate(() => [[...document.querySelectorAll('.new-terms .field')].at(-1)?.getBoundingClientRect().top ?? 0, document.querySelector('.new-sheet .action > .button')?.getBoundingClientRect().bottom ?? Infinity]);
@@ -379,6 +394,17 @@ const PARTS: Parts = {
       see(`the console at ${view.width}`, problems, []);
       await page.context().close();
     }
+  },
+
+  async forced(open) {
+    // The system's own colours: the words of fixed terms stay, and above all the wallet that the money goes to.
+    const { page, problems } = await open('/demo/new', DESKTOP);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await fill(page, { amount: '48.50', reference: EXAMPLE.reference });
+    await fix(page);
+    const read = await page.$$eval('.field[data-fixed]', (all) => all.map((f) => [(f.querySelector('.field-text') as HTMLElement).innerText.replace(/\s/g, ''), getComputedStyle(f.querySelector('.field-text') as Element).visibility]));
+    see('fixed terms in forced colours', [read.length > 2, read.every(([text, visibility]) => text !== '' && visibility === 'visible'), read.some(([text]) => /^0x[0-9a-fA-F]{40}$/.test(text ?? ''))], [true, true, true]);
+    see('problems', problems, []);
   },
 
   async motion(open) {

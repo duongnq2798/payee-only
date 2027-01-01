@@ -1,62 +1,63 @@
 # Design intelligence
 
-Status: research of 1 January 2027, before the fourth design round. It says what was read, what was measured, and what follows for the site. It decides nothing by itself: the look in force is `design/v3/DIRECTION.md`, the rules of every page are in `docs/WEB.md`.
+Status: 1 January 2027. What was read and tried for the look and the motion of the site, what came of it, and where that is in the code. It decides nothing: the look is decided in `design/v4/DIRECTION.md`, its values are in `docs/DESIGN_SYSTEM.md`, the rules of every page in `docs/WEB.md`, and what was tested in `docs/QA_REPORT.md`.
 
-How to read the numbers. "Measured" means measured on the build of 1 January 2027, in Chrome, on one computer with an Intel UHD graphics unit and a screen of 144 Hz that did other work at the same time. Slowing the processor in the browser does not slow the graphics unit, so it does not stand for a weak phone. "Estimate" means nobody has built it yet. Licences and dates of repositories come from GitHub on the same day.
+How to read the numbers. They were measured in Chrome, on one computer with an Intel UHD graphics unit and a screen of 144 Hz that did other work at the same time. Slowing the processor in the browser does not slow the graphics unit, so it does not stand for a weak phone. A "trial" is a small page built only to answer a question. Licences and dates of repositories are those that GitHub showed on 1 January 2027.
 
-## 1. The project today
+## 1. The project
 
 **The product.** A payment request in USDT on BNB Chain, paid from shielded ZEC, with a receipt that anybody can check without a wallet (`docs/PRODUCT.md`). Readers are the payee who asks, the payer who approves, and a third person who checks.
 
-**The identity is settled and strong.** Three materials with one meaning each: points are what stays in the dark, gold light is this payment, ivory type is what everyone can read. Around them one picture, the path: pool, six gates, blocks. And one sign, the two strokes of a crossed cheque. The picture shows real states. A gate opens when its check has passed.
+**The identity.** What is shielded is dark, what is public is clear, and gold is this payment on both sides. Around that stands one picture, the path: pool, six gates, blocks. And one sign, the two strokes of a crossed cheque, whose angle is also the edge between dark and clear. The picture shows real states. A gate opens when its check has passed.
 
-**What is there to build on.**
+**What the site is built on.**
 
 | What | Why it matters | Source |
 |---|---|---|
-| The path is already a small 3D world with its own camera model and drawing code | A moving camera needs one new function, not a 3D library | `apps/web/src/path/model.ts`, `draw.ts` |
-| The light can run, stop and turn round half way | New scenes can drive it in place of a second engine | `apps/web/src/path/light.ts` |
-| Points gather into type when a fact becomes public | A typographic motion that carries the meaning of the product | `apps/web/src/kit/gather.ts` |
-| One changed cent shuts a gate, decided by the real checks of the library | The best demonstration on the site | `apps/web/src/landing/cheat.ts` |
+| The path is a small 3D world with its own camera model and drawing code | The stage of the home page needed a camera and a second pen, not a 3D library | `apps/web/src/path/model.ts`, `src/landing/stage/world.ts`, `camera.ts` |
+| The light of the path can run, stop and turn round half way | A picture follows what the visitor does, also back again | `apps/web/src/path/light.ts` |
+| Points gather into type when a fact becomes public | A motion that carries the meaning of the product | `apps/web/src/kit/gather.ts` |
+| One changed cent shuts a gate, decided by the real checks of the library | The strongest demonstration on the site | `apps/web/src/landing/cheat.ts`, `Cent.tsx` |
 | Everything a visitor can do in the example also works in the simulation, without a wallet | A complete walk for somebody who only wants to see it | `/demo/new` |
 
-**What the next round is about.** The first screen is the one large scene, and it holds the promise, the proof and the thing to try at the same time. The sections after it stand evenly. The task is pacing: give the strong parts a scene each, say each thing once, and carry the picture through the page.
+**The home page** gives each strong part a scene, says each thing once, and carries one picture through its first half.
 
 | Home page, measured | 1440 x 900 | 390 x 844 |
 |---|---|---|
-| Height | 8,650 px | 11,206 px |
-| Words in the hero | 133 | 111 |
-| Controls in the hero, without the head | 11 in the page, 10 to be seen at rest | the same |
-| Height of the picture in the hero | 816 px | 192 px |
-| "What is proven today" begins at | 5,333 px | 6,944 px |
-| Space between main sections | 120.6 px nearly everywhere | |
+| Height | 11,768 px | 12,763 px |
+| Of this the stage, its first four scenes | 4,870 px | 4,743 px |
+| Words in the first scene, without the labels of the picture | 46 | 46 |
+| Controls in the first scene, without the head | 4: two ways in, a real payment, pause | the same |
+| Space inside a chapter, and before a new one | 80 and 160 px | 40 and 72 px |
 
-Length alone is not the point: the landing pages of Linear, Increase, Oxide and Tempo are 9 to 12 windows long, ours is 9.6.
+That is 13 windows at 1440. The landing pages of Linear, Increase, Oxide and Tempo are 9 to 12 windows long.
 
 ## 2. Technical architecture
 
-| Topic | Today | Source |
+| Topic | How it is | Source |
 |---|---|---|
 | Framework | React 19, Vite 8, TypeScript, Tailwind 4 with our own tokens only | `apps/web/package.json`, `docs/WEB.md` section 5 |
 | Pages | One document and one entry per page, no router in the browser, written as HTML at build time | `apps/web/src/pages.ts`, `scripts/build.ts` |
 | Logic | `packages/core` (terms, addresses, checks) and `packages/session` (states of a payment). A screen shows a snapshot and holds no rule of its own | `docs/WEB.md`, `docs/SESSION.md` |
 | Services | No server of ours. Each page may ask only the services named for it. `/` asks nobody | `src/services.ts`, `scripts/policy.ts` |
-| Static parts of `/` | What nobody can change is HTML only and in no script (`Kept`). Motion there has to be CSS or a small script on the document | `src/shared/Kept.tsx`, `src/landing/LandingScreen.tsx` |
-| Motion | CSS, the canvas of the path, a canvas of `gather.ts`. No motion library | `docs/WEB.md` section 5 |
-| Fonts | Host Grotesk and JetBrains Mono, subsets from the own origin | `src/styles/app.css` |
+| Static parts of `/` | What nobody can change is HTML only and in no script (`Kept`). Motion there is CSS or a small script on the document | `src/shared/Kept.tsx`, `src/landing/LandingScreen.tsx` |
+| Grounds | Two sets of values under one set of names, chosen by `data-ground` | `src/styles/app.css` |
+| Motion | CSS, the Web Animations API, the canvas of the path, a canvas of `gather.ts`, and WebGL for the stage. No motion library | `docs/DESIGN_SYSTEM.md` section 6 |
+| Fonts | Host Grotesk and JetBrains Mono, subsets from the own origin | `src/styles/fonts.css` |
 | Delivery | Static files with fixed headers; the public address is compared with the build | `scripts/vercel.ts`, `scripts/check-live.ts` |
-| Checks | Type check, unit tests, and the rules of the built site in CI. The drives in a real browser are started by hand | `.github/workflows/`, `scripts/check-dist.ts`, `apps/web/drives/` |
+| Checks | Type check, unit tests, and the 17 rules of the built site in CI. The drives in a real browser are started by hand | `.github/workflows/`, `scripts/check-dist.ts`, `apps/web/drives/` |
 
-**The budget is two limits, not one** (`budgetOf` in `scripts/check-dist.ts`; kB of JavaScript, gzip):
+**The budget is two limits for scripts and one for styles** (`scripts/check-dist.ts`; kB, gzip):
 
 | `/` | Measured | Limit | Free |
 |---|---|---|---|
-| First load | 103.0 | 120 | 17.0 |
-| Everything the page can load, also later | 234.8 | 236 | 1.2 |
+| Scripts of the first load | 92.5 | 120 | 27.5 |
+| All scripts the page can load, also later | 227.7 | 233 | 5.3 |
+| Styles | 31.4 | 33 | 1.6 |
 
-So loading a part later does not make room. New script needs something else to go, or a decision to raise the second limit. The one style sheet has 23.3 kB and no limit yet.
+So loading a part later does not make room: new script needs something else to go. The styles of `/` alone are a sheet of their own, and every other page loads 21.9 to 22.8 kB of 24.
 
-**Cost of the living picture.** At 1440 the two moving canvases of the hero take about 190 ms of script in a second and the page runs at about 95 pictures a second. With the picture paused, and everywhere below the hero, it is 144. With the processor slowed four times, three runs gave 87, 129 and 142. The sections below are cheap, so there is room for motion there; the hero has to become lighter before it gets anything new.
+**Cost of the living picture.** While somebody scrolls through the stage it runs at 143 pictures a second at 1440 and 144 at 390, and with the processor slowed four times at 112 and at 116 to 125. At rest it is drawn at most every 30 ms, and out of sight not at all.
 
 ## 3. Repositories that were read, and their strengths
 
@@ -86,138 +87,121 @@ Read as text only. Nothing was installed.
 | [dimensional-drawing](https://github.com/enesozturk/dimensional-drawing) | MIT | An exploded view with leaders, lines first and faces after | Adapt |
 | [web-design-studio](https://github.com/MustBeSimo/web-design-studio) | MIT | Found in the search: a checklist for scroll stories (opening, change, readable hold, exit) | Study |
 
-The categories without an address in the brief (explainer videos, cinematic styles, reels, image to motion) were searched by name. What turned up makes video files or sells a service. Nothing there helps a web page.
+Tools for explainer videos, cinematic styles, reels and moving images were searched by name too. What turned up makes video files or sells a service. Nothing there helps a web page.
 
-**Sites that were opened** at 1440, most also at 390. What they teach: one object owns the first window (Oxide, AirPods, Increase). At most one or two pinned scenes on a page (Tempo). The ground or the scale changes a few times (Mullvad, Mercury). One control stands directly under the picture it changes (the article on the mechanical watch by Bartosz Ciechanowski). First windows with few words: Tempo 26, Increase 33, Family 45, Mercury 53.
+**Sites that were opened** at 1440, most also at 390. What they teach: one object owns the first window (Oxide, AirPods, Increase). At most one or two pinned scenes on a page (Tempo). The ground or the scale changes a few times (Mullvad, Mercury). One control stands directly under the picture it changes (a well-known article on the mechanical watch). First windows with few words: Tempo 26, Increase 33, Family 45, Mercury 53.
 
-**What is common in this field** and would make us look like everybody: gold or amber on near-black by itself, a sphere of points, a stream between two ends, padlocks and coins, pills with the block height, a grey second half of a headline, a giant name in the foot, and a pinned list of steps beside a card. What nobody else has: six gates that answer to real checks, the block that moves when a term changes, and the two strokes. Those have to carry the scenes.
+**What is common in this field** and would make us look like everybody: gold or amber on near-black by itself, a sphere of points, a stream between two ends, padlocks and coins, pills with the block height, a grey second half of a headline, a giant name in the foot, and a pinned list of steps beside a card. What nobody else has: six gates that answer to real checks, the block that moves when a term changes, and the two strokes. Those carry the scenes of our page.
 
-## 4. The four lists
+## 4. What came of it
 
-### 4.1 Worth integrating
+### 4.1 Used, from the browser and our own code
 
-Nothing from outside has to be installed. What is worth wiring in is in the browser or in our own code.
+Nothing from outside was installed.
 
-| What | Use | Condition |
+| What | Use | Where |
 |---|---|---|
-| `path/model.ts`, `draw.ts`, `light.ts` | The one world for every scene of the home page | A function for a free camera, and only what is in the frame is drawn |
-| `kit/gather.ts` | The public facts beside the pool | Needs a second origin: the pool and not only the surroundings of the letter |
-| WebGL, written by hand, as a second pen beside the canvas pen | The points of a moving camera | Only on `/`, loaded after the first picture, with a still version for everybody else |
-| `position: sticky` | The stage, a heading beside a long list | No script takes over the scrolling |
-| IntersectionObserver | Start a scene once, stop what is out of sight | The text stands complete without it |
-| CSS scroll timelines (`animation-timeline: view()`) | Small drawings below the stage | Chrome 115, Safari 26, Firefox 159 ([status](https://api.webstatus.dev/v1/features/scroll-driven-animations)). Inside `@supports`, with the end state as default |
-| Names for view transitions | The head stands while pages change | Nothing more than that on pages of a payment |
+| The world and the drawing of the path | One world for the stage, the still pictures and the app | `src/path/`, `src/landing/stage/world.ts` |
+| WebGL, written by hand | The stage of `/`: the grounds, the points and the blocks, one small program for each | `src/landing/stage/pen.ts` |
+| `position: sticky` | The stage, and the head over its grounds. No script takes over the scrolling | `src/styles/stage.css`, `parts.css` |
+| IntersectionObserver | Starts a drawing once, stops what is out of sight. The text stands complete without it | `src/landing/once.ts`, `src/path/picture.ts` |
+| `clip-path` | The slanted edge between the grounds, and the head that is cut with it | `src/landing/stage/edge.ts`, `src/styles/landing.css` |
+| View transitions between documents | A short fade between two dark pages | `scripts/document.ts`, `src/styles/app.css` |
 
-### 4.2 Worth adapting
+### 4.2 Adapted
 
 | Technique | From | Our form |
 |---|---|---|
-| Only the difference moves | Torph | An address turns over character by character when a term changes, about 500 ms, 45 lines |
-| A mark drawn at the right moment | Rough Notation | The ring around the one open point of 473, in ivory |
-| Swap of one line | React Text Transition | The new verdict rises a little; the old one goes at once, so a refusal is never late |
+| A changing text keeps its place | Torph | The address of a request turns over, character by character, in half a second (`src/landing/Turning.tsx`, 37 lines) |
+| A mark drawn at the right moment | Rough Notation | The two strokes: across a request when its terms are fixed, and beside the edge at the close |
 | A line with a direction | LineHoverStyles | Links of one line in head, foot and evidence, only where a pointer hovers |
-| One state for every position | HyperFrames | The camera is a pure function of the scroll position, so it also runs backwards |
-| Keep one thing recognisable | Cinetic | The gold light goes through every scene |
-| Zoom by factors, lines first and faces after | Dimensional Drawing | The camera; later perhaps the block that opens into its four terms |
-| Countable rules | Hallmark | Words per window, height of a section, different gaps |
-| Cause before word | Emil Kowalski's skills | No label says "Pass" before the light has reached its gate |
+| One state for every position | HyperFrames | The camera, the gold and the edge are pure functions of the scroll position, so they also run backwards |
+| Keep one thing recognisable | Cinetic | The gold of one payment goes from the pool through the gates to the address |
+| A view from outside, then close | Dimensional Drawing | The camera of the stage |
+| Countable rules | Hallmark | Limits for words in a window and for the height of the page, two distances in place of one |
+| Cause before word | emilkowalski/skills | No gate has its writing before the gold has reached it, and a test holds that |
 
-### 4.3 Worth studying
+### 4.3 Studied
 
-FlowToken, Taste, UI UX Pro Max, GSAP skills, Web Design Studio, awesome-design-md, and the sites of section 3. Their use is a checklist or a comparison. None of their looks is to be copied.
+FlowToken, Taste, UI UX Pro Max, GSAP skills, Web Design Studio, awesome-design-md, and the sites of section 3. Their use was a checklist or a comparison. None of their looks is copied.
 
 ### 4.4 Left out on purpose
 
 | Tool | Why |
 |---|---|
-| GSAP with ScrollTrigger | 46.4 kB, where 17 are free in the first load and 1.2 in all. It is free of charge under a licence of its own that is not an open-source one. What it would do here is `position: sticky` and one number |
+| GSAP with ScrollTrigger | 46.4 kB, where 5.3 are free. It is free of charge under a licence of its own that is not an open-source one. What it would do here is `position: sticky` and one number |
 | Motion, React Spring | No use on a screen that CSS, the Web Animations API and our light do not cover |
-| Three.js, React Three Fiber | The world exists and is orthographic; only the points need the graphics unit |
-| Lenis and every other smooth scroll | It takes over the scrolling of the page. The picture may follow softly, the page may not |
-| FlowToken, Torph, Rough Notation, React Text Transition as packages | Far larger than the 12 to 45 lines they would save; Torph and Rough Notation also write a style element, which our policy refuses |
+| Three.js, React Three Fiber | The world exists and is orthographic; three small programs draw it |
+| Lenis and every other smooth scroll | It takes over the scrolling of the page. The picture follows softly, the page does not |
+| CSS scroll timelines (`animation-timeline`) | What depends on the scroll is drawn by the stage, and nothing below it does. The [support](https://api.webstatus.dev/v1/features/scroll-driven-animations) is young: Chrome 115, Safari 26, Firefox 159 |
+| FlowToken, Torph, Rough Notation, React Text Transition as packages | Far larger than the few lines they would save; Torph and Rough Notation also write a style element, which our policy refuses |
 | TypewriterJS | Writes `innerHTML` and a style element, and makes people wait for a text that is known |
 | Blur, scrambled and split letters | The tests forbid blur. And here points mean "hidden": a headline has to be readable in the first frame |
 | Scrubbed video, loaders, custom cursors, sound | Weight or waiting without a gain for somebody who pays |
-| A polyfill for scroll timelines | The end state is a complete fallback |
 
-## 5. Recommended technology
+## 5. Choices of technology, and the reasons
 
-1. **No new dependency.** React, CSS and our own path code stay the whole stack.
-2. **A hand-written WebGL pen for the home page only.** A trial with a free camera over our own world ran at 135 to 144 pictures a second at 1440, with 0.8 ms of script for each. The same trial on canvas 2D ran at 35, and at 18 with a pixel ratio of 2. Under our kind of policy, with trusted types, it runs.
-3. **Canvas 2D stays** for the first picture, the app and every other page.
-4. **The still version is a full version.** One fallback for reduced motion, no script, a very low window, and a computer without a graphics unit, where the WebGL trial reached only 23 pictures a second. The browser can tell: it gives no context when asked with `failIfMajorPerformanceCaveat`.
-5. **CSS scroll timelines for lines and fields.** Tried on the finished page: no measurable loss of pictures and no layout shift. A test with our build tools: write `animation-timeline` after `animation`. In the other order the style compiler drops it without a word.
-6. **Budget.** The camera and the pen are estimated at 5 kB. First remove what the new order no longer needs, then measure, and only then decide about the limit of 236. Give the style sheet a limit too.
+1. **No new dependency.** React, CSS and our own drawing code are the whole stack.
+2. **A hand-written WebGL pen for the home page only.** A trial with a free camera over our own world ran at 135 to 144 pictures a second at 1440, with 0.8 ms of script for each. The same trial on canvas 2D ran at 35, and at 18 with a pixel ratio of 2. It runs under our policy, with trusted types. The stage is a file of 12 kB that comes after the first picture.
+3. **Canvas 2D for the path** in the app, where a picture is small and mostly at rest.
+4. **The still version is a full version.** One fallback for reduced motion, no script, a low or very narrow window, paper, and a computer without a graphics unit, where the WebGL trial reached only 23 pictures a second. The browser can tell: it gives no context when asked with `failIfMajorPerformanceCaveat`.
+5. **Both versions come from one world.** The still pictures are written from the same blocks, camera and colours, and a test says when one of them is out of date.
 
-## 6. Motion opportunities
+## 6. Motion and its jobs
 
-Each one names its job. At most one rehearsed moment per scene, each in another form.
+Each motion names its job. The durations are in `docs/DESIGN_SYSTEM.md` section 6.
 
 | Where | Motion | Job |
 |---|---|---|
-| Hero, first run | The word of a gate and the tick of the verdict come when the light is there, 160 ms | Cause: the run explains the checks |
-| Stage | The camera goes along the path with the scroll: whole way, pool, gates, block of the request | Place: one picture carries the page |
-| Pool | The ZEC amount leaves the pool as points and becomes type; the other facts gather in place. 1.7 s, once | Meaning: this payment is public, the rest stays in the dark |
-| Change one cent | The gate shuts close to the viewer, the light piles up, the address turns over | Cause and effect, by the visitor's own press |
-| 473 points | The field opens from one side; the open ring is drawn last. The number stands from the start | Attention: the one exception |
+| Stage | The camera goes along the path with the scroll: the pool, the crossing, the gates, the address | Place: one picture carries the first half of the page |
+| Crossing | The edge between dark and clear goes through the window, and the amount stands across it | Meaning: this payment becomes public, the rest stays in the dark |
+| Six checks | A gate gets its gold top and its writing when the gold has passed it | Cause: the picture explains the checks |
+| One cent more | The gate shuts, the gold stops before it, the address turns over | Cause and effect, by the visitor's own press |
+| 473 points | The field is counted from one side; the one that was refused is open | Attention: the one exception |
 | Close | The two strokes are drawn once | The sign of the name, learned on the way |
-| Controls | The minus and plus answer in 100 ms like every other button; the film and the menu close and open alike | Feedback |
+| The app | A public fact gathers out of points when it becomes public; a picture moves only when the payment does | Feedback |
 
 Rules for all of them:
 
-- Text stands in the document and scrolls natively. Scroll moves the camera or draws a line. It never hides, fades or moves something that has to be read.
-- `transform`, `opacity`, `clip-path`, `stroke-dashoffset` and a canvas only. Answers to a press within 300 ms, the picture within 500.
-- The picture can be paused, rests out of sight, and runs at the full rate only while the camera moves.
-- On `/new`, `/pay` and `/r` a picture moves only when the payment does. This stays as it is.
-- Durations and easings get names in `app.css` first, and the test of the tokens learns to read them.
+- Text stands in the document and scrolls natively. Scroll moves the camera and the edge. It never hides, fades or moves something that has to be read.
+- `transform`, `opacity`, `clip-path`, `stroke-dashoffset` and a canvas only.
+- The picture that moves by itself can be paused, and rests out of sight.
+- Durations and easings have names in `app.css`, and a test reads them.
 
-## 7. UX opportunities
+## 7. What a visitor gets at each step
 
-| Step of a visitor | Opportunity |
+| Step | How the site answers |
 |---|---|
-| First impression | One job for the hero: headline, one sentence, one gold way and one outlined way, the picture, one line to the real payments. Aim: about 55 words. On a phone the picture gets 300 px and more |
-| Understanding | Follow the payment in its own order: it leaves the pool, passes six checks, lands on the address of the request. Only then invite the visitor to change a term. The walk of the three people comes after that, as the thing to do |
-| Value | One sentence for what a request adds to a wallet, beside the thing it explains |
-| Trust | The four real payments come before the part for developers. One number leads, one link per payment; the links to the explorers stand on `/live` and on each receipt |
-| Difference | "Change one cent" gets a scene, with its control and its effect in one window at every size |
-| Action | Every walk ends with a next step: from the example to one changed cent and to a real receipt, from the simulation to a real receipt. The close offers both ways in |
-| In the simulation | The gold button is the next step of the tour |
-| On a phone | On `/new` and `/pay` the main press comes before the picture and the side notes |
+| First impression | One headline, one sentence, one gold way and one outlined way, a line to a real payment, and the picture |
+| Understanding | The payment in its own order: it leaves the pool, becomes public, passes six checks, lands on the address of the request |
+| Trust | The four real payments come directly after the checks, each with its receipt and its two transactions |
+| Difference | "One cent more" has a scene, with its control and its effect in one window |
+| Doing it | The walk of three people, on the page itself, and then the same in the simulation |
+| Building with it | The contract that waits for a payment, and the payment button for shops |
+| Action | The close offers both ways in |
 
-Goals that can be counted: at most 120 words in a window of 900 px, no section over 1.3 windows at 1440 or 2 at 390, each fact once where it does work, the start of the next scene visible at the fold.
+Words in one window of 900 px, by our own count: at most 152 at 1440 and 129 at 390 in the stage and the payments, up to 194 and 139 where "One cent more" and the walk meet, and 186 and 124 where the part for developers meets the answers.
 
 ## 8. Visual direction
 
-- **Keep** the three materials, the type, the tokens, the gates, the strokes. No new style, no second accent.
-- **One payment, one path, one page.** The picture stops being an opening image and becomes the place in which the first half of the page happens.
-- **Order:** promise, what stays shielded, six checks, one request and one address, change one cent, the walk of three people, real payments, for developers, short answers, close.
-- **Rhythm in two steps.** About 80 px inside a chapter and 160 before a new one at 1440, in place of one distance. A scene that is almost only picture next to one that is almost only type.
-- **Gold stays strict.** It is this payment or the one main press. Payments of other people are ivory, also the one that was refused.
+- **Three materials:** points and black for what is shielded, gold for this payment, black type on ivory for what everyone can read.
+- **One payment, one path, one page.** The picture is the place in which the first half of the page happens.
+- **Rhythm in two steps,** and wide scenes next to dense ones.
+- **Gold is strict.** It is this payment or the one main press. Payments of other people are in the colour of the text, also the one that was refused.
 - **The strokes mean the name and a fixed request.** No control borrows their form.
 - **The gates are the sign of the site, not the pool.** A sphere of points is common; a gate that shuts is ours.
-- **A light picture of depth:** what the scene is about is fully lit, the rest sinks back. No glow, no blur, no gradient behind text.
-- **Open, to be judged on a picture:** the public record once on an ivory ground. It fits the meaning of ivory. It needs an exception to "dark only" and another treatment of gold, which is too pale on ivory.
+- **Depth without tricks:** solid blocks with three sides. No glow, no blur, no gradient behind text.
+- **In the clear gold is an area** with a dark edge, because it is too pale on ivory for a line or a text.
 
-## 9. Risks and constraints
+## 9. Constraints for whoever goes on
 
 | Constraint or risk | What follows |
 |---|---|
-| `design/v3/DIRECTION.md` says "nothing moves on scroll", "canvas 2D of our own", at most 9 kB for the path, and wants the verdict and the amount in the first screen of a phone | These four lines have to be changed by decision before anybody builds a stage or moves the instrument |
-| `default-src 'none'`, own origin only, trusted types without a policy | No `innerHTML`, no style element, no style attribute in a document. Styles from a script and the Web Animations API are fine |
-| Second limit of the budget, 1.2 kB free | See section 5. A builder must not meet it at the end |
-| Height: a stage of five windows and a much shorter page exclude each other | Stage with the hero 4 to 4.5 windows; the whole page not longer than today (estimate: about 8,500 px at 1440, 9,500 at 390) |
-| Two pens draw one picture | A test holds both against each other at every stop |
-| Labels on a phone | Places are worked out once for each stop, with the code that exists; the text stands under the picture |
-| No weak phone has been measured, nor Safari or Firefox with the stage | One real cheap Android phone and both browsers before it goes public |
-| Tests that name today's look | `test/kit/tokens.test.ts` (durations, no blur, no gradient), `test/path/*` (labels, stills), `test/landing/*` (order, one gold press), `drives/landing.ts` (phone screen, three canvases, still below). Change a test only with the rule it tests, and name it |
+| `default-src 'none'`, own origin only, trusted types without a policy | No `innerHTML` with a text, no style element but the one named by its hash, no style attribute in a document. Styles from a script and the Web Animations API are fine |
+| 5.3 kB of script and 1.6 kB of styles are free on `/` | Something has to go before something large comes |
+| 32 px of height are free at 1440, 37 at 390 | A new section needs room from another one |
+| Two pens draw one world | After a change of world, camera or colours the still pictures are written again (`scripts/stills.ts`) |
+| No phone has been measured, nor Safari or Firefox with the stage | One real cheap Android phone and both browsers are the next thing to try |
+| Tests that name the look | `test/kit/tokens.test.ts`, `test/path/`, `test/landing/`, `drives/stage.ts`, `drives/landing.ts`. Change a test only with the rule it tests, and name it |
 | Texts that stay word for word | The privacy sentence, "Tested, not audited", "Example", "Simulation", "between our own wallets" |
-| Graphics context lost, or a picture that takes too long | Lower the pixel ratio, then stop the idle life, then the still version |
-
-## 10. Order of work
-
-1. Names for motion, layers and distances; the small repairs (ring in ivory, answer of the dials, hover only for pointers, straight bars for pause).
-2. Hero with one job; the instrument as a scene of its own; the new order with its cuts. This is complete without any new motion.
-3. The stage, first as still chapters, then the camera on top. If the camera does not hold on a real phone, the chapters stand.
-4. The facts out of the pool and the address that turns over.
-5. Next steps at the end of each walk; the order on phones; drawings below the stage.
-6. Three rounds of review against the numbers of section 7, in real browsers.
+| Graphics context lost, or a picture that takes too long | The idle life stops, or the still version takes over |

@@ -45,7 +45,7 @@ pnpm --filter @payeeonly/web build
 pnpm --filter @payeeonly/web start
 ```
 
-Or set `PAY_ORIGIN=https://payeeonly.vercel.app` for links that others can open.
+Or set `PAY_ORIGIN=https://payeeonly.xyz` for links that others can open.
 
 Settings: `PAYEE` (required), `PAY_ORIGIN`, `PORT` (5180), `ORDERS_FILE` (`orders.json`; one server per file), `RPC_URL`. Without `RPC_URL` the shop asks public nodes, and two operators have to agree. With it, that node alone is believed: name one that you run.
 
@@ -64,7 +64,7 @@ On a local chain the page has no button, because the pay page works with real mo
 ## What to change for a real shop
 
 - Keep orders in a database, and limit how often one visitor can make one: hundreds of open orders of one visitor can block the reading for everybody.
-- Settle: by hand in [your requests](https://payeeonly.vercel.app/requests), or with a job on another machine that sends `settleCall` for orders that are `arrived`.
+- Settle: by hand in [your requests](https://payeeonly.xyz/requests), or with a job on another machine that sends `settleCall` for orders that are `arrived`.
 - Keep the look at open orders that `server.ts` takes every minute. A buyer can pay and close the page, and nobody tells you.
 - Refunds, partial and second payments are your own business. A payment seen more than a day after the expiry is not shipped by itself here.
 - Put the server behind HTTPS, and its public host name into `handle`. It listens on 127.0.0.1 only.

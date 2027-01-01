@@ -15,7 +15,7 @@
 //   pictures  of the pages, and of the states with a name that was asked for, into the folder of `--out`
 // Two parts look at a finished build, whose folder follows `--dist`:
 //   plain     without its script the page says everything that matters
-//   weight    kilobytes before and after the presses, and what a slow connection shifts
+//   weight    kilobytes before and after the presses, what a slow connection shifts, and how high the page is
 import { resolve } from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { budgetOf } from '../scripts/check-dist.ts';
@@ -170,7 +170,7 @@ const PARTS: Parts = {
       const { page, problems } = await open('/', view);
       let presses = 0;
       const press = (button: Locator): Promise<void> => (presses++, button.click());
-      await press(page.locator('.stage-ways').getByRole('link', { name: 'Try it without a wallet' }));
+      await press(page.locator('.stage-ways').getByRole('link', { name: 'Go through a payment' }));
       await page.waitForTimeout(900);
       const [head, title, sheet] = await page.evaluate(() => ['.frame-head', '#three', '#example .sheet'].map((s) => (document.querySelector(s) as Element).getBoundingClientRect()).map((b) => [b.top, b.bottom]));
       const from = head?.[1] ?? 0;
@@ -324,6 +324,16 @@ const PARTS: Parts = {
       const OPEN = [PAID, 'open', 'Six checks'];
       await scene.scrollIntoViewIfNeeded();
       see('the first view', await answer(), OPEN);
+      // In the same step as the press, before the first picture of it: what stands after the 0x has gone, all of it.
+      const left = (name: string): Promise<string> => scene.evaluate(async (e, label) => {
+        [...e.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').startsWith(label))?.click();
+        while (!e.querySelector('.cent-address i')?.parentElement?.parentElement?.getAnimations({ subtree: true }).length) await new Promise(requestAnimationFrame);
+        return [...e.querySelectorAll('.cent-address i')].filter((i) => Number(getComputedStyle(i).opacity) > 0.9).map((i) => i.textContent).join('');
+      }, name);
+      see('no character stays behind', await left('One cent more'), '0x');
+      await answer();
+      await press('Put it back');
+      await answer();
       const room = await box();
       const first = await address();
       const high = await page.evaluate(() => {
@@ -488,6 +498,15 @@ const PARTS: Parts = {
   },
 
   async weight(open) {
+    // What design/v4/DIRECTION.md allows.
+    for (const [view, most] of [[DESKTOP, 11_800], [PHONE, 12_800]] as const) {
+      const { page } = await open('/', view);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.waitForTimeout(1_500);
+      const high = await page.evaluate(() => document.documentElement.scrollHeight);
+      see(`${high} pixels high at ${view.width}`, high <= most, true);
+      await page.context().close();
+    }
     const { page, problems } = await open('/terms', PHONE);
     await page.context().addInitScript(countShifts(true));
     const cdp = await page.context().newCDPSession(page);

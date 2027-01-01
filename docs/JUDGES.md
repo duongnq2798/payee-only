@@ -6,19 +6,19 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 
 **The problem.** Somebody holds shielded ZEC and gets a bill in USDT. A swap can pay it, but a USDT transfer has no field that says which bill it pays. With two customers who owe the same amount, the seller cannot tell who has paid, and the payer cannot show a third person that this transfer paid that bill.
 
-**Status, 2026-12-29.** The contracts are on BNB Chain mainnet ([factory on BscScan](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97)), and we have made [four real payments](../README.md#what-is-proven-today) between our own wallets, the last one through the public app. The contracts are tested and have not been audited.
+**Status, 2027-01-01.** The contracts are on BNB Chain mainnet ([factory on BscScan](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97)), and we have made [four real payments](../README.md#what-is-proven-today) between our own wallets, the last one through the public app. The contracts are tested and have not been audited.
 
 ## Three minutes
 
-**First, a real payment.** Open [this receipt](https://payeeonly.vercel.app/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90). Your browser runs six checks on public data of both chains. Then press "Try to cheat". It was 1.50 USDT, requested, paid from shielded ZEC and settled on the public app on 2026-12-26, between our own wallets. [Sent on Zcash](https://zecblock.com/tx/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90), [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) and [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) on BNB Chain. The same check [on the command line](../packages/verify-cli/README.md).
+**First, a real payment.** Open [this receipt](https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90). Your browser runs six checks on public data of both chains. Then press "Try to cheat". It was 1.50 USDT, requested, paid from shielded ZEC and settled on the public app on 2026-12-26, between our own wallets. [Sent on Zcash](https://zecblock.com/tx/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90), [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) and [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) on BNB Chain. The same check [on the command line](../packages/verify-cli/README.md).
 
-**All four at once, live.** Open [Live data](https://payeeonly.vercel.app/live). Your browser asks both chains and checks our four real payments, usually in about ten seconds, and within half a minute when one of the public services is slow. Beside them: the newest blocks, the ZEC on the bridge over a day, and how fast 472 of 473 deposits of other people were taken. [Pictures of it](../README.md#live-from-both-chains) are in the README.
+**All four at once, live.** Open [Live data](https://payeeonly.xyz/live). Your browser asks both chains and checks our four real payments, usually in about ten seconds, and within half a minute when one of the public services is slow. Beside them: the newest blocks, the ZEC on the bridge over a day, and how fast 472 of 473 deposits of other people were taken. [Pictures of it](../README.md#live-from-both-chains) are in the README.
 
 **The rules, on testnet.** 1,122 transactions on BNB Smart Chain testnet, 30 of them attempts that the contracts had to refuse, and did: [another payee](https://testnet.bscscan.com/tx/0xd3b073f363e2fbdecc312f6ebf61587d277963914bdc627dda16800e893ccb9b), [the money taken directly](https://testnet.bscscan.com/tx/0xdd01c7bcecbc9d659ff624d2b3afbbd5c2e2ec17b84d594b1ce2beb929f01657), [the item before the payment](https://testnet.bscscan.com/tx/0x2db93ada411eca0c9e72d41b484e1bb42a995f77fd596c8df679f8a4245b2c2c). Test tokens, no ZEC, the same contract code as on mainnet. [Picture and table](../README.md#the-rules-tried-on-a-public-testnet), [every transaction](../evidence/testnet/README.md).
 
-**Then the whole path, simulated.** No wallet, no money: [payeeonly.vercel.app](https://payeeonly.vercel.app). Or [run it yourself](../README.md#run-it); that opens the form of step 1 directly. [This film](https://youtu.be/CtShNQ03FH4) (2:59) shows every press of it, then the real receipt.
+**Then the whole path, simulated.** No wallet, no money: [payeeonly.xyz](https://payeeonly.xyz). Or [run it yourself](../README.md#run-it); that opens the form of step 1 directly. [This film](https://youtu.be/CtShNQ03FH4) (2:59) shows every press of it, then the real receipt.
 
-1. **The payee asks.** Press "Try it without a wallet". The form holds an example. Press "Create the request", then "See what the payer sees".
+1. **The payee asks.** Open [the simulation](https://payeeonly.xyz/demo/new). The form holds an example. Press "Create the request", then "See what the payer sees".
 2. **The payer pays.** Press "Connect Noir Wallet" and "Approve". Tick "I accept the terms of use". Press "Pay from shielded ZEC" and "Approve". Time then runs faster by itself.
 3. **Anyone checks.** Press "Anyone checks" at the top, "Settle to the payee", "Approve". Six checks pass.
 4. **Cheat.** Press "Try to cheat", then "Ten times the amount". The changed receipt has another address. The page says "Not verifiable" and names the check that refused it.
@@ -27,7 +27,7 @@ An address on BNB Chain is computed from the payee's terms. The payer approves o
 
 **Or pay yourself, for real.** You need Noir Wallet with a little shielded ZEC, and a wallet on BNB Chain with a little BNB, for example MetaMask.
 
-1. Open [New request](https://payeeonly.vercel.app/new). Type a reference, 1.50 and your own address on BNB Chain, press "Create the request", then "Copy the link", and open it in a new tab.
+1. Open [New request](https://payeeonly.xyz/new). Type a reference, 1.50 and your own address on BNB Chain, press "Create the request", then "Copy the link", and open it in a new tab.
 2. Connect Noir Wallet, read what becomes public, accept the terms of use, press "Pay from shielded ZEC" and approve. Our own four payments took one to three minutes after the Zcash block. Allow 15 minutes.
 3. Press "Settle to the payee". The 1.50 USDT is in your wallet, and you have a receipt of your own to check. It costs you the fees of the route and of the two networks.
 
@@ -59,7 +59,7 @@ It does this on mainnet today, in exact USDT. The arrival and the payout are rea
 
 ## Install and integrate
 
-Node 24.2 or newer and pnpm 10: [five commands](../README.md#run-it). In a contract, "paid" is one read:
+Node 24.2 or newer and pnpm 10: [six commands](../README.md#run-it). In a contract, "paid" is one read:
 
 ```solidity
 (uint256 totalPaid,,,) = factory.invoices(invoiceId);

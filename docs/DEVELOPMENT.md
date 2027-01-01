@@ -29,7 +29,7 @@ After a change in one of them, build it again before you look at the app.
 | Command | Does |
 |---|---|
 | `pnpm --filter @payeeonly/web dev` | Development server, <http://localhost:5175> |
-| `pnpm --filter @payeeonly/web build` | Production build into `apps/web/dist`, checked against 13 rules |
+| `pnpm --filter @payeeonly/web build` | Production build into `apps/web/dist`, checked against 17 rules |
 | `pnpm --filter @payeeonly/web start` | Serves `dist` with the headers of the public site, <http://localhost:5175> |
 
 `dev` and `start` use the same port, so run one at a time. The development server has three pages more: `/_kit` shows every part of the interface, `/_states` every state of every page, and `/_ground` is a bench for the shared hooks.
@@ -110,7 +110,7 @@ The public repository goes first and the site second: `/shops` leads to `docs/CH
 Then, in that folder, `vercel deploy --prebuilt --prod`. Afterwards compare the public site with the build:
 
 ```sh
-npx tsx scripts/check-live.ts https://payeeonly.vercel.app
+npx tsx scripts/check-live.ts https://payeeonly.xyz
 ```
 
 ## Deploy the contracts
@@ -138,5 +138,8 @@ The diagrams are drawn by a small program: [docs/diagrams/](diagrams/README.md).
 | [SPEC.md](SPEC.md) | Every rule of terms, contracts, payment and verification |
 | [SESSION.md](SESSION.md) | The session package: states, limits, stored data |
 | [WEB.md](WEB.md) | The web app: every state, the simulation, budgets, the host |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | How it looks and moves: grounds, colours, type, motion, parts |
+| [DESIGN_INTELLIGENCE.md](DESIGN_INTELLIGENCE.md) | What was read and tried for that, and what came of it |
+| [QA_REPORT.md](QA_REPORT.md) | How the web app was tested, with every result |
 | [API.md](API.md) | Use from code |
 | [CHECKOUT.md](CHECKOUT.md) | The payment button for shops |

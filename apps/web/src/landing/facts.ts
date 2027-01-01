@@ -7,15 +7,17 @@ export const FORK_TESTS = 8;
 /** README.md, the same row: single changes to the code of the contracts, one at a time (contracts/README.md lists them). */
 export const CODE_CHANGES = 116;
 /** README.md, "Library". */
-export const LIBRARY_TESTS = 1548;
+export const LIBRARY_TESTS = 1554;
 /** README.md, "App without its screens". */
-export const APP_TESTS = 1546;
+export const APP_TESTS = 1724;
 export const DEFECTS = 99;
 /** README.md, "How fast the route takes shielded ZEC" (spikes/06-shielded-deposit-survey): payments of other people. */
 export const SURVEY = { credited: 472, of: 473, hours: 24, method: 'spikes/06-shielded-deposit-survey' } as const;
 /** README.md, "Contracts can wait for a payment". */
 export const SALE_TESTS = 38;
-export const SHOP_TESTS = 29;
+export const SHOP_TESTS = 28;
+/** The day on which all of these numbers were counted again. */
+export const COUNTED = '1 January 2027';
 
 /** docs/TERMS.md section 5: what the route charges more because this site uses it without a key, and the margin of a price. */
 export const ROUTE_WITHOUT_KEY_PERCENT = 0.25;

@@ -412,7 +412,7 @@ describe('processes', { timeout: 90_000 }, () => {
     const run = await node(['try.js'], { PAYEE }, '', undefined, dir);
     await close();
     expect(run.code, run.out).toBe(0);
-    expect(run.out).toMatch(/https:\/\/payeeonly\.vercel\.app\/pay#v1\.[\w-]+\s+open false/);
+    expect(run.out).toMatch(/https:\/\/payeeonly\.xyz\/pay#v1\.[\w-]+\s+open false/);
   });
 
   /** Orders as a browser does, pays, and comes back to the page. */

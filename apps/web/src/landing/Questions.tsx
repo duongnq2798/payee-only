@@ -7,14 +7,14 @@ import { ASKED_AGAIN_PERCENT, MARGIN_PERCENT, MINUTES, REFUSED_PERCENT, ROUTE_WI
 
 /** Short enough to stand open. Both lists are functions: a value of the module would stay in the bundle of the browser (Kept.tsx). */
 const short = (): ReadonlyArray<{ question: string; answer: string; text: string }> => [
-  { question: 'What do you charge?', answer: 'No fee', text: 'We take no fee. The route and the two networks take theirs.' },
-  { question: 'What does the payer need?', answer: 'Noir Wallet', text: 'In Chrome on a computer, with shielded ZEC in it. No BNB, no wallet for BNB Chain, no account.' },
-  { question: 'How long does it take?', answer: 'A few minutes', text: `Our own four payments took ${MINUTES.from} to ${MINUTES.to} minutes after the Zcash block. Allow ${MINUTES.allow} minutes. That is our estimate, not a promise.` },
+  { question: 'What do you charge?', answer: 'No fee', text: 'We take no fee. The route and the two networks take\u00a0theirs.' },
+  { question: 'What does the payer need?', answer: 'Noir Wallet', text: 'In Chrome on a computer, with shielded ZEC. Or another Zcash wallet that pays exact USDT amounts. No BNB, no BNB Chain wallet, no\u00a0account.' },
+  { question: 'How long does it take?', answer: 'A few minutes', text: `Our own four payments took ${MINUTES.from} to ${MINUTES.to} minutes after the Zcash block. Allow ${MINUTES.allow} minutes, by our estimate.` },
 ];
 
 const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [
   [
-    'What does a payment cost, and who gets it?',
+    'What does a payment cost?',
     <>
       <p>The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to {ASKED_AGAIN_PERCENT}% higher than the amount that the page showed before.</p>
       <p>
@@ -34,7 +34,7 @@ const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [
     </>,
   ],
   [
-    'What if a payment is late, stuck or refunded?',
+    'Late, stuck or refunded?',
     <>
       <p>Late: the money still goes to the payee, and the receipt says that it came after the expiry.</p>
       <p>
@@ -56,7 +56,7 @@ const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [
     </>,
   ],
   [
-    'Who settles, and what if nobody does?',
+    'What if nobody settles?',
     <>
       <p>Anyone who has the link and a wallet for BNB Chain. Most often that is the payee.</p>
       <p>If nobody does, the USDT stays at the address of the request. It does not come back, and it can still go to nobody but the payee.</p>

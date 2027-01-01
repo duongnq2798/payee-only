@@ -217,7 +217,7 @@ async function tour(open: Open, name: string, way: Way, view: View): Promise<voi
   await at('the USDT is there');
   await way.press(page, 'Anyone checks');
   await page.waitForURL(/demo\/r#v1/);
-  await says(page, 'not settled to the payee yet');
+  await says(page, 'Arrived, not settled');
   see('and solid once it is there', await hollow(page, '.receipt-side .amount-number'), false);
   see('what everyone can see begins within two windows, before the checks on a phone', await page.evaluate((narrow) => {
     const [band, checks] = ['.receipt-band', '.checks'].map((s) => document.querySelector(s)!.getBoundingClientRect().top + window.scrollY) as [number, number];

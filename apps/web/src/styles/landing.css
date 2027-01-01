@@ -71,7 +71,7 @@
   /* It answers to the pointer that is on the head. */
   @media (hover: hover) {
     .frame:has(> .frame-head > .watch:hover) .head-over .watch-slab {
-      transform: translateX(0) skewX(-21.8deg);
+      transform: translateX(0) skewX(calc(-1 * var(--slant)));
     }
     .frame:has(> .frame-head > .frame-action:hover) .head-over .button {
       border-color: var(--color-ink-2);
@@ -102,7 +102,7 @@
 
     > rect {
       fill: var(--color-gold);
-      transform: skewX(-21.8deg);
+      transform: skewX(calc(-1 * var(--slant)));
     }
   }
 
@@ -310,6 +310,7 @@
 
     > p {
       max-inline-size: 40rem;
+      text-wrap: balance;
     }
     @media (width >= 60rem) {
       grid-template-columns: minmax(0, 1fr) var(--third);
@@ -344,34 +345,6 @@
       > h2 {
         grid-column: 1 / -1;
       }
-    }
-  }
-  .code {
-    border-radius: var(--radius-plane);
-    padding: var(--spacing-4);
-    background: var(--color-sheet);
-    box-shadow: var(--shadow-light);
-    font-family: var(--font-mono);
-    font-size: var(--text-small);
-    line-height: 1.7;
-    white-space: pre-wrap;
-
-    @media (width >= 40rem) {
-      padding: var(--spacing-6);
-    }
-    > code > span {
-      display: block;
-      min-block-size: 1lh;
-      padding-inline-start: 4ch;
-      overflow-wrap: anywhere;
-      text-indent: -4ch;
-    }
-    @media (width < 40rem) {
-      font-size: var(--text-mark);
-    }
-    /* Its longest word in one line, at 320 pixels too. */
-    @media (width < 22.5rem) {
-      padding-inline: var(--spacing-2);
     }
   }
   .answers {
@@ -449,6 +422,12 @@
         justify-self: stretch;
       }
     }
+    /* Only where its button stands in one line. */
+    > figure {
+      @media (width < 80rem) {
+        display: none;
+      }
+    }
     ul {
 
       > li {
@@ -464,6 +443,9 @@
     }
     @media (width >= 60rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @media (width >= 80rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -490,6 +472,7 @@
     .short-text {
       max-inline-size: 26rem;
       color: var(--color-ink-2);
+      text-wrap: balance;
     }
     @media (width >= 60rem) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -642,7 +625,7 @@
       position: absolute;
       inset-block: 0;
       left: calc(var(--cut) + var(--first));
-      transform: skewX(-21.801deg);
+      transform: skewX(calc(-1 * var(--slant)));
       transform-origin: 0 0;
     }
     > i {
@@ -670,7 +653,7 @@
       letter-spacing: -0.03em;
       font-weight: var(--font-weight-medium);
       white-space: nowrap;
-      transform: translate(-50%, -50%) skewX(21.801deg) rotate(-68.199deg);
+      transform: translate(-50%, -50%) skewX(var(--slant)) rotate(calc(var(--slant) - 90deg));
     }
   }
   /* With letters so large that a phone is narrower than 19 of them, the words need its whole width. */

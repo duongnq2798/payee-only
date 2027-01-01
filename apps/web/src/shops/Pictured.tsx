@@ -11,20 +11,35 @@ export const PICTURED = {
 
 const Amount = () => <span className="block text-title font-strong">48.50 USDT</span>;
 
+/** The button as a buyer finds it. */
+const Unpaid = () => (
+  <div className="rounded-field border border-ink-2 p-4 min-[30rem]:p-6">
+    <Amount />
+    <span className="block text-small">Pay before 1 Mar 2027, 12:00 UTC</span>
+    <span className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-field bg-gold px-4 py-2 text-center font-strong text-on-gold">
+      <svg viewBox="0 0 17 16" className="h-4 w-4 flex-none fill-none stroke-current stroke-2">
+        <path d={PICTURED.strokes} />
+      </svg>
+      Pay from shielded ZEC
+    </span>
+    <span className="mt-3 block text-small">{PICTURED.note}</span>
+  </div>
+);
+
+/** The first half of the picture, for the landing page. */
+export const PicturedUnpaid = () => (
+  <figure>
+    <div role="img" aria-label="The button before the payment, with the amount, the time to pay and the press" className="rounded-sheet bg-ink p-4 text-ground">
+      <Unpaid />
+    </div>
+    <figcaption className="mt-3 text-small text-ink-2">A picture of the button.</figcaption>
+  </figure>
+);
+
 export const Pictured = () => (
   <figure>
     <div role="img" aria-label="The button before the payment, with the amount, the time to pay and the press, and after it, with the word Paid" className="grid gap-4 rounded-sheet bg-ink p-4 text-ground min-[30rem]:p-8">
-      <div className="rounded-field border border-ink-2 p-4 min-[30rem]:p-6">
-        <Amount />
-        <span className="block text-small">Pay before 2 Jan 2027, 12:00 UTC</span>
-        <span className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-field bg-gold px-4 py-2 text-center font-strong text-on-gold">
-          <svg viewBox="0 0 17 16" className="h-4 w-4 flex-none fill-none stroke-current stroke-2">
-            <path d={PICTURED.strokes} />
-          </svg>
-          Pay from shielded ZEC
-        </span>
-        <span className="mt-3 block text-small">{PICTURED.note}</span>
-      </div>
+      <Unpaid />
       <div className="rounded-field border border-ink-2 p-4 min-[30rem]:p-6">
         <Amount />
         <span className="mt-3 flex gap-2">

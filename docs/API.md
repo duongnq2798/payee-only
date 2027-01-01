@@ -50,7 +50,7 @@ const terms = {
 } as const;
 
 console.log(invoiceAddress(terms, deployment)); // computed, no network
-console.log(encodePayLink('https://payeeonly.vercel.app', terms, deployment)); // send this and keep it: all terms are in it
+console.log(encodePayLink('https://payeeonly.xyz', terms, deployment)); // send this and keep it: all terms are in it
 ```
 
 Each run makes a new request, because the salt is random.

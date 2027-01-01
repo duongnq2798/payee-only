@@ -53,20 +53,20 @@
         border-color: var(--color-ink);
       }
       &:hover > .watch-slab {
-        transform: translateX(0) skewX(-21.8deg);
+        transform: translateX(0) skewX(calc(-1 * var(--slant)));
       }
     }
     &:focus-visible > .watch-slab {
-      transform: translateX(0) skewX(-21.8deg);
+      transform: translateX(0) skewX(calc(-1 * var(--slant)));
     }
   }
-  /* 21.8 degrees off the upright, as the strokes: 15 up for 6 to the right. Longer than the button on both sides, by what the
+  /* Leaning as the strokes do: 15 up for 6 to the right. Longer than the button on both sides, by what the
      slant takes away. */
   .watch-slab {
     position: absolute;
     inset: 0 -1rem;
     background: var(--color-ink);
-    transform: translateX(calc(-100% + var(--slab) + 0.5rem)) skewX(-21.8deg);
+    transform: translateX(calc(-100% + var(--slab) + 0.5rem)) skewX(calc(-1 * var(--slant)));
     transition: transform var(--time-draw) var(--ease-move);
   }
   .watch-play {

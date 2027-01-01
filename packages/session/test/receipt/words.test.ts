@@ -227,7 +227,7 @@ describe('the sentences', () => {
   });
   it('the verdict, its reason and what is true besides', async () => {
     const waiting = (await play({ ...GOOD, settled: 'waiting' })).done.words;
-    expect(waiting.headline).toBe('Arrived at the address of this request, not settled to the payee yet');
+    expect(waiting.headline).toBe('Arrived, not settled');
     expect(waiting.why).toEqual({ check: 'settlement', text: '48.50 USDT waits at the address of this request, and anyone can settle it.' });
     const late = (await play({ ...GOOD, bnb: 'late', settled: 'over' })).done.words;
     expect(late).toMatchObject({ headline: 'Paid after the expiry', why: { check: 'bnb-transfer' }, also: [{ flag: 'OVERPAID', text: 'More came than this request asks for.' }] });

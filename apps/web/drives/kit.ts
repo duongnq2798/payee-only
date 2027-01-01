@@ -156,8 +156,12 @@ async function keyboard(open: Open): Promise<void> {
     await page.keyboard.press(key);
     return [await focused(), await tabs.getByRole('tab', { selected: true }).innerText(), await tabs.getByRole('tabpanel').innerText()].map((t) => t.split('\n')[0]?.replace(/(asks|pays|checks).*/, '$1') ?? '');
   };
+  let standing = 'The payee asks';
   for (const [key, title] of [['ArrowDown', 'The payer pays'], ['End', 'Anyone checks'], ['ArrowRight', 'The payee asks'], ['ArrowUp', 'Anyone checks'], ['Home', 'The payee asks']] as const) {
-    see(`${key}: focus, choice and panel go to "${title}"`, await chosen(key), [title, title, title]);
+    const before = (await chosen(key)).slice(1);
+    see(`${key}: the focus goes to "${title}", and nothing is chosen by that`, [await focused().then((t) => t.startsWith(title)), ...before], [true, standing, standing]);
+    see('Enter chooses it, with its panel', await chosen('Enter'), [title, title, title]);
+    standing = title;
   }
 
   await page.locator('#pay .body-view:not([inert]) .tick input').first().focus();
@@ -589,10 +593,15 @@ async function paper(open: Open): Promise<void> {
     const shown = (el: Element): boolean => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const texts = [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => shown(el) && !el.closest('.sr-only, .skip, svg') && [...el.childNodes].some((n) => n instanceof Text && n.data.trim()));
     // Without the grounds of a printer: every text stands on white. A bar that holds a place has no words to read.
+    // What a hollow amount is read by is its line.
+    const colourOf = (el: Element): string => {
+      const style = getComputedStyle(el);
+      return parseFloat(style.webkitTextStrokeWidth) > 0 ? style.webkitTextStrokeColor : style.color;
+    };
     const light = (colour: string): number => Math.max(...(colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
     return {
       many: texts.length > 300,
-      pale: [...new Set(texts.filter((el) => light(getComputedStyle(el).color) > 110 && !el.closest('.holding, .bg-ink, .bg-gold')).map((el) => `${el.className} ${el.textContent?.slice(0, 30)}`))],
+      pale: [...new Set(texts.filter((el) => light(colourOf(el)) > 110 && !el.closest('.holding, .bg-ink, .bg-gold')).map((el) => `${el.className} ${el.textContent?.slice(0, 30)}`))],
       buttons: [...document.querySelectorAll('.button')].filter(shown).length,
       short: texts.filter((el) => el.matches('.address')).length,
       bare: [...document.querySelectorAll('.row')].filter((row) => shown(row) && !row.querySelector('svg, input, textarea') && !texts.some((el) => row.contains(el))).map((row) => row.outerHTML.slice(0, 80)),

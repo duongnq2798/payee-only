@@ -20,8 +20,8 @@ export interface DocumentParts {
 /**
  * From one page to the next the sheets fade into each other. Chrome looks for this rule before it has read a style sheet
  * that has just arrived, so it is the one style that stands in the document itself. The policy allows it by its hash.
- * Every page holds it, or Chrome reports an error on the way to the one without it. Between two grounds the change is still a
- * cut (styles/app.css).
+ * Every page holds it, or Chrome reports an error on the way to the one without it. To and from a clear
+ * page, and to and from /, which stands on both grounds, the change is a cut all the same (styles/app.css).
  */
 export const FADE = '@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}';
 
@@ -29,7 +29,7 @@ export const FADE = '@media (prefers-reduced-motion:no-preference){@view-transit
 export const GROUNDS = { dark: { scheme: 'dark', colour: '#0b0b09' }, clear: { scheme: 'light', colour: '#f4f2ea' } } as const;
 
 /** Where the app is public. Only the picture beside a shared link needs it: other sites fetch it by its full address. */
-const PUBLIC = 'https://payeeonly.vercel.app';
+const PUBLIC = 'https://payeeonly.xyz';
 /** 1200 by 630, in public/. */
 export const SHARED_PICTURE = '/share.jpg';
 
@@ -62,7 +62,7 @@ export function documentOf(o: DocumentParts): string {
     `<meta property="og:image" content="${PUBLIC}${SHARED_PICTURE}">`,
     '<meta property="og:image:width" content="1200">',
     '<meta property="og:image:height" content="630">',
-    '<meta property="og:image:alt" content="Paid. Prove it.">',
+    '<meta property="og:image:alt" content="Request USDT, get paid from shielded ZEC. A request for 48.50 USDT on BNB Chain.">',
     '<meta name="twitter:card" content="summary_large_image">',
     page.indexed ? '' : '<meta name="robots" content="noindex">',
     '<meta name="referrer" content="no-referrer">',

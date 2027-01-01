@@ -22,6 +22,8 @@ const R = 500;
 /** What a picture of the pool and one of the stream hold: this far to the left, above the ground, wide and high (stage.css places them so). */
 const POOL = [-1.4 * R, -1.1 * R, 3.2 * R, 1.9 * R] as const;
 const STREAM = [0.6 * R, -1.1 * R, 2.4 * R, 1.9 * R] as const;
+/** The same for one that goes up further than that. */
+const HIGH = [0.6 * R, -1.9 * R, 2.4 * R, 2.7 * R] as const;
 interface Point { x: number; y: number; light: number; size: number }
 
 /** Points of one colour, in as many steps of light as this, from point to point: that keeps the file small. */
@@ -76,7 +78,8 @@ function stream({ up, half, meet }: { up: number; half: number; meet: number }, 
 }
 /** Where the band lies beside the pool in the still compositions of stage.css. */
 const STREAMS = {
-  'promise-wide': { up: 0.55, half: 0.05, meet: 1.12 },
+  'promise-wide': { up: 0.82, half: 0.05, meet: 1.12 },
+  'promise-low': { up: 1.15, half: 0.06, meet: 1.12 },
   'promise-tall': { up: 0.18, half: 0.07, meet: 1.02 },
   'crossing-wide': { up: 0.385, half: 0.058, meet: 2.8 },
   'crossing-tall': { up: 0.24, half: 0.066, meet: 1.5 },
@@ -169,7 +172,7 @@ function world({ film, w, h }: World, inks: Palettes['clear']): string {
 export function stillsOf({ dark, clear }: Palettes): Record<string, string> {
   return {
     'pool.svg': svgOf(...POOL, pool(dark.ink)),
-    ...Object.fromEntries(Object.entries(STREAMS).map(([name, at]) => [`${name}.svg`, svgOf(...STREAM, stream(at, dark.gold))])),
+    ...Object.fromEntries(Object.entries(STREAMS).map(([name, at]) => [`${name}.svg`, svgOf(...(at.up > 1 ? HIGH : STREAM), stream(at, dark.gold)).replace('>', ' preserveAspectRatio="none">')])),
     ...Object.fromEntries(Object.entries(WORLDS).map(([name, at]) => [`${name}.svg`, world(at, clear)])),
     // One point: the amount in the dark is type that is filled with it.
     'point.svg': svgOf(0, 0, 10, 10, `<circle cx="5" cy="5" r="4" fill="${hex(dark.gold)}"/>`),

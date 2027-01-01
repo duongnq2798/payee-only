@@ -11,6 +11,35 @@
     display: grid;
     gap: var(--spacing-2);
   }
+  /* The verdict comes seconds after the page, and under it nothing may move then. So it has one height from the first picture on,
+     with room for a headline of one line and a reason, as it is when a service gives no answer. The same holds for what
+     BNB Chain says: one more sentence stands there when the payment itself could not be confirmed. */
+  @media screen {
+    .receipt-verdict {
+      min-block-size: calc(var(--text-section) + 6rem);
+
+      /* Headline, reason and the next look take two lines each here. */
+      @media (max-width: 22.49rem) {
+        min-block-size: calc(2 * var(--text-section) + 7.25rem);
+      }
+
+      /* The headline of a receipt that passes takes two lines here, and one under it says how many checks pass. */
+      @media (min-width: 40rem) {
+        min-block-size: calc(2 * var(--text-headline) + 2rem);
+      }
+      @media (min-width: 64rem) {
+        min-block-size: calc(var(--text-headline) + 3.625rem);
+      }
+    }
+    .receipt-chain {
+      min-block-size: 7.8125rem;
+
+      /* That sentence is one line here. */
+      @media (30rem <= width < 60rem), (width >= 85rem) {
+        min-block-size: 6.5625rem;
+      }
+    }
+  }
   .receipt-chain {
     display: grid;
     align-content: start;
@@ -89,6 +118,7 @@
     container-type: inline-size;
     border-radius: var(--radius-sheet);
     background: var(--color-ground-2);
+    --held: var(--color-line);
     box-shadow: 0 0 0 1px var(--color-line);
 
     @media print {
@@ -107,7 +137,6 @@
     }
     .receipt-top {
       grid-area: top;
-      margin-block-end: var(--spacing-6);
     }
     .receipt-side {
       grid-area: side;

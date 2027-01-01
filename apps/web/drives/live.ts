@@ -5,12 +5,33 @@
 //   points    the words beside every point stay in the window, and a finger, a pointer and the keyboard get the value they mean
 // On /live itself, with the real services:
 //   real      every number comes, all payments pass, nothing shifts on the way, and it stays readable with the keyboard
-//             alone; a picture at each width goes into the folder of `--out`
+//             alone; a picture at each width goes into the folder of `--out`. A node that says "too many" or "not you" is named and
+//             counted: another one has to answer then, and everything still has to be there
+//   late      the bridge gives no answer at first: nothing moves when it does
 import { resolve } from 'node:path';
+import { BRIDGE } from '@payeeonly/session';
+import { PAGES } from '../src/pages.ts';
+import { SERVICES } from '../src/services.ts';
 import { DESKTOP, PHONE, TABLET, shot } from './harness.ts';
 import { axe, moving, out, run, see, sideways, statesOf, viewsOf } from './part.ts';
 
 const { each, parts } = statesOf('live');
+
+/** The hosts that /live may ask. */
+const ASKED = new Set((PAGES.find((p) => p.name === 'live')?.services ?? []).flatMap((name) => SERVICES[name]).map((o) => new URL(o).host));
+/** The host that refused, when this is a refusal of one of them: 403 or 429, and nothing else. Blockchair alone says 402 when
+ *  the free requests of a visitor are used up. */
+function refusedBy(problem: string): string | null {
+  const [, status, url = ''] = /^console: Failed to load resource: the server responded with a status of (\d+) .*\(from (.+)\)$/.exec(problem) ?? [];
+  if (!URL.canParse(url)) return null;
+  const { host } = new URL(url);
+  const refusals = host === 'api.blockchair.com' ? ['402', '403', '429'] : ['403', '429'];
+  return ASKED.has(host) && refusals.includes(status ?? '') ? host : null;
+}
+/** NEAR can skip a height. A node answers with 422 and this cause then, and the page asks for the next one (session, browser/near.ts). */
+const skipped = (body: string): boolean => /"name":\s*"UNKNOWN_BLOCK"/.test(body);
+/** More than this is no visit any more: a reading that runs in circles. */
+const MOST_REQUESTS = 200;
 
 await run({
   ...parts,
@@ -78,9 +99,31 @@ await run({
     }
   },
 
-  async real(open) {
+  async late(open) {
     for (const view of viewsOf([PHONE, TABLET, DESKTOP])) {
-      const { page, problems } = await open('/live', view);
+      const { page } = await open('/terms', view);
+      let silent = true;
+      await page.route(`${BRIDGE.rpc}/**`, (route) => (silent ? route.abort() : route.continue()));
+      await page.addInitScript(`window.shifted = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => e.value > 0.0005 && window.shifted.push(e.value.toFixed(4) + e.sources.map((s) => ' ' + s.node?.className)))).observe({ type: 'layout-shift' });`);
+      await page.goto(new URL('/live', page.url()).href);
+      await page.getByText('No number from NEAR yet.').waitFor({ timeout: 30_000 });
+      silent = false;
+      // The node itself may say "too many" for a while. It is asked again until it answers.
+      await page.locator('.curve').waitFor({ timeout: 240_000 });
+      await page.waitForTimeout(500);
+      see(`what shifted at ${view.width}`, await page.evaluate(() => (window as unknown as { shifted: string[] }).shifted), []);
+      await page.context().close();
+    }
+  },
+
+  async real(open) {
+    for (const [i, view] of viewsOf([PHONE, TABLET, DESKTOP]).entries()) {
+      // The public nodes count how often somebody asks.
+      if (i > 0) await new Promise((done) => setTimeout(done, 20_000));
+      const { page, problems } = await open('/terms', view);
+      const answers422: Array<Promise<string>> = [];
+      page.on('response', (r) => void (r.status() === 422 && answers422.push(r.text())));
+      await page.goto(new URL('/live', page.url()).href);
       await page.evaluate(() => {
         const w = window as unknown as { shifted: string[] };
         w.shifted = [];
@@ -102,7 +145,16 @@ await run({
       await page.keyboard.press('End');
       see(`scrolls sideways at the last point at ${view.width}`, await sideways(page), 0);
       await axe(page, `the page at ${view.width}`);
-      see(`problems at ${view.width}`, problems.filter((p) => !p.startsWith('other host: ')), []);
+      see(`after all of that at ${view.width}`, [await page.getByText('Live, 4 of 4 pass').count(), await page.locator('.stamp[data-live]').count()], [1, 4]);
+      const asked = problems.filter((p) => p.startsWith('other host: '));
+      see(`${asked.length} requests at ${view.width} are at most ${MOST_REQUESTS}`, asked.length <= MOST_REQUESTS, true);
+      const refusals = Map.groupBy(problems.flatMap((p) => refusedBy(p) ?? []), (host) => host);
+      const without = await Promise.all(answers422);
+      see(`every answer 422 at ${view.width} is a height without a block`, without.filter((body) => !skipped(body)), []);
+      console.log(`${view.width}: ${asked.length} requests; refused: ${[...refusals].map(([host, all]) => `${host} ${all.length}`).join(', ') || 'none'}; heights without a block: ${without.length}`);
+      const said422 = problems.filter((p) => p.includes('status of 422 ') && p.endsWith(`(from ${BRIDGE.rpc}/)`));
+      see(`what the console says of them at ${view.width}`, said422.length, without.length);
+      see(`problems at ${view.width}`, problems.filter((p) => !p.startsWith('other host: ') && refusedBy(p) === null && !said422.includes(p)), []);
       await page.context().close();
     }
   },

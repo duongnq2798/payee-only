@@ -32,7 +32,9 @@ function useWindow(asks: boolean) {
     const comeOut = ({ target }: FocusEvent): void => {
       if (!(target instanceof Element) || card.contains(target) || !target.matches(':focus-visible')) return;
       const [it, over] = [target.getBoundingClientRect(), card.getBoundingClientRect()];
-      if (it.right > over.left && it.left < over.right && it.bottom + GAP > over.top) window.scrollBy(0, it.bottom + GAP - over.top);
+      // While the question still comes up, its place is already where it will stand.
+      const top = card.parentElement?.getBoundingClientRect().top ?? over.top;
+      if (it.right > over.left && it.left < over.right && it.bottom + GAP > top) window.scrollBy(0, it.bottom + GAP - top);
     };
     document.addEventListener('focusin', comeOut);
     return () => {

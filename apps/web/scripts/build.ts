@@ -38,9 +38,33 @@ const withoutCurve: Plugin = {
 };
 
 /**
+ * Two parts of viem that no page uses, 7 kB together: the bytecode for a call to a contract that is not deployed yet, and the
+ * way to an address that a contract names as its helper, which the policy of every page refuses. Our clients say `ccipRead: false`.
+ * Whoever asks for the second all the same gets the revert of the contract as an error.
+ */
+const UNUSED = /[\\/]viem[\\/]_esm[\\/](constants[\\/]contracts|utils[\\/]ccip)\.js$/;
+const NO_CCIP = `export const offchainLookupSignature = '0x556f1830';
+export const offchainLookupAbiItem = null;
+export const offchainLookup = async () => { throw new Error('This contract asks for a helper outside the chain, and this page asks none.'); };
+export const ccipRequest = offchainLookup;`;
+const withoutUnused: Plugin = {
+  name: 'without-unused',
+  load(id) {
+    const which = UNUSED.exec(id)?.[1];
+    if (!which) return null;
+    if (which.startsWith('utils')) return NO_CCIP;
+    const text = readFileSync(id, 'utf8');
+    const short = text.replace(/'0x[0-9a-f]{200,}'/g, "'0x'");
+    if (short === text) throw new Error(`${id} holds no bytecode any more: look at scripts/build.ts again.`);
+    return short;
+  },
+};
+
+/**
  * A module that two chunks need stands whole in the first of them. On /pay that would put 12 kB of the search for a receipt into
  * the first load, for a press that most payers never make. So the search gets our two packages once more, for itself, and with them
- * the hash of a Zcash transaction, which nothing else here needs: no answer of it is compared by identity on the page. `withoutCurve` and this one are the only two that change what is bundled.
+ * the hash of a Zcash transaction, which nothing else here needs: no answer of it is
+ * compared by identity on the page.
  */
 const APART = '?apart';
 const OWN_COPY = /[\\/]packages[\\/](core|session)[\\/]dist[\\/].*\.js$|[\\/]@noble[\\/]hashes[\\/](_?blake2?|utils)\.js$/;
@@ -65,7 +89,7 @@ const helperWithin: Plugin = {
   renderChunk: (code) => (ASKED.test(code) ? code.replace(ASKED, HELPER) : null),
 };
 /** What the build of a page changes in what is bundled. */
-const pluginsOf = (name: PageName | undefined): Plugin[] => (name === 'index' ? [withoutCurve, helperWithin] : name === 'pay' ? [finderApart] : []);
+const pluginsOf = (name: PageName | undefined): Plugin[] => [withoutUnused, ...(name === 'index' ? [withoutCurve, helperWithin] : name === 'pay' ? [finderApart] : [])];
 
 /**
  * /pay loads four parts later. What the first load has in common with them would stand in three more files, which are 3 kB

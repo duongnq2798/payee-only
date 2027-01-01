@@ -17,7 +17,7 @@ export function AddLink({ add }: { add: (link: string) => Note | null }) {
   };
   return (
     <form noValidate onSubmit={submit} className="grid gap-4">
-      <p className="max-w-text">Nobody can settle a request without its link. Add it here when your wallet is in this browser and the request is not, or when the data of this browser was cleared.</p>
+      <p className="max-w-text">Nobody can settle a request without its link. Add it here when your wallet is in this browser and the request is not, when the data of this browser was cleared, or when you made it at payeeonly.vercel.app, our earlier address.</p>
       <Field
         kind="text"
         label="The link of the request"

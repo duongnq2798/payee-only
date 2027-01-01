@@ -10,7 +10,7 @@ import { getBlock, getChainId, readContract } from 'viem/actions';
 /** The contract on BNB Chain that every payment goes through. Pinned here: it never comes from a link, a browser or a database. */
 const DEPLOYMENT = { factory: '0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97', vaultImplementation: '0x9A2aBf43351Ef70c130A7a73EDa0a242dA5E69E4' } as const;
 
-const PAY_ORIGIN = 'https://payeeonly.vercel.app';
+const PAY_ORIGIN = 'https://payeeonly.xyz';
 /** What the pay page takes at most, in USDT, and the times it offers, in seconds. A link outside of them could not be paid. */
 const MOST_USDT = 500n;
 const HOUR = 3600;

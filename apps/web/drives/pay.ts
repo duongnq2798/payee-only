@@ -6,7 +6,7 @@
 //   still     the main action stands at one place in all states that follow each other without a press on this page
 //   pictures  of every state at three widths, into the folder of `--out`, and with `--unfolded` of what is folded, too
 // Over /demo/pay, a person who pays:
-//   good      from the link to the settled payment, with every place of the main action on the way
+//   good      from the link to the settled payment, with every place of the main action on the way, and what shifts after the press
 //   keyboard  the same without a pointer and with reduced motion, and what a reader hears
 //   shield    ZEC that is still transparent: declined, shielded, paid, and the receipt signed and checked
 //   declined, price, lost, unsynced, expires, bridge, refund    the ways that end or turn elsewhere
@@ -211,19 +211,35 @@ const PARTS: Parts = {
       await page.waitForTimeout(700);
       const shown = await page.evaluate(() => {
         const here = document.activeElement as HTMLElement;
-        return { focus: here.className, top: here.getBoundingClientRect().top, bottom: here.getBoundingClientRect().bottom, atEnd: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1, scrolled: window.scrollY, addresses: [...document.querySelectorAll('.body-view:not([data-room]) .groups, section[aria-label="Simulated wallet"] .groups')].map((e) => e.textContent), low: document.querySelector('.body-view:not([data-room]) .groups')?.getBoundingClientRect().bottom ?? 0, high: document.querySelector('section[aria-label="Simulated wallet"] h2')?.getBoundingClientRect().top ?? 0 };
+        return { focus: here.className, top: here.closest('.sheet')?.getBoundingClientRect().top ?? -1, band: document.querySelector('.frame-band')?.getBoundingClientRect().bottom ?? 0, bottom: here.getBoundingClientRect().bottom, atEnd: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1, scrolled: window.scrollY, addresses: [...document.querySelectorAll('.body-view:not([data-room]) .groups, section[aria-label="Simulated wallet"] .groups')].map((e) => e.textContent), low: document.querySelector('.body-view:not([data-room]) .groups')?.getBoundingClientRect().bottom ?? 0, high: document.querySelector('section[aria-label="Simulated wallet"] h2')?.getBoundingClientRect().top ?? 0 };
       });
       see('the focus is at what has to be compared', shown.focus, 'body-view');
-      if (shown.top < 0 || (shown.top > 130 && !shown.atEnd)) see(`the text is at the top of the window at ${view.width}`, shown, '0 to 130');
+      // With its head, which says how the payment stands: nothing that stays at the top of the window covers it.
+      if (shown.top < shown.band || (shown.top > 130 && !shown.atEnd)) see(`the sheet is at the top of the window at ${view.width}`, shown, 'from the band to 130');
       see('page and wallet show the same address', new Set(shown.addresses).size, 1);
       if (namesAsked().includes('shot')) await shot(page, resolve(out, `at-wallet-${view.width}.png`), false);
       if (view === PHONE && shown.low > shown.high) see('the wallet covers the address', shown.low, shown.high);
       await says(page, amount);
       await button(page, 'Approve').click();
       await followed(page);
+      await atRest(page);
+      // From here on nobody presses anything: what stands there stays, when the route answers and when the USDT arrives.
+      await page.evaluate(() => {
+        const w = window as unknown as { shifted: number };
+        w.shifted = 0;
+        new PerformanceObserver((l) => (l.getEntries() as Array<PerformanceEntry & { value: number }>).forEach((e) => void (w.shifted += e.value))).observe({ type: 'layout-shift' });
+      });
+      // Steps, transaction and picture, and the button.
+      const tops = (): Promise<number[]> => page.evaluate(() => [...[...document.querySelectorAll('.body-view:not([data-room], [data-leaving]) .pay-followed > *')].slice(0, 3), document.querySelector('.action > .button')].map((e) => Math.round(e?.getBoundingClientRect().top ?? -1)));
+      const held = await tops();
       await says(page, 'You can close this page. The payment goes on, and this browser remembers it.');
       await word(page, 'Arrived');
       await says(page, 'The payee settles it from the list of requests, and anyone can settle it from the receipt.');
+      await atRest(page);
+      see(`what stood there when the USDT arrived at ${view.width}`, await tops(), held);
+      const moved = await page.evaluate(() => (window as unknown as { shifted: number }).shifted);
+      console.log(`what shifted from the press to the arrival at ${view.width}: ${moved.toFixed(4)}`);
+      see(`next to nothing shifts until the USDT arrives at ${view.width}`, moved < 0.005, true);
       await settle(page);
       await advance(page, MINUTE);
       await word(page, 'Settled');
@@ -655,6 +671,12 @@ const PARTS: Parts = {
         if (moved > 0.01) see(`what moves on ${path} at ${view.width}`, moved, 0);
         await page.context().close();
       }
+      // A request that is paid already says one word less there.
+      const { page } = await open('/pay', { ...view, script: false });
+      await page.$eval('.pay-way figcaption li:last-child', (e) => e.remove());
+      const beside = await page.$eval('.pay-way figcaption > p:last-child', (e) => e.getBoundingClientRect().top < (e.previousElementSibling as Element).getBoundingClientRect().bottom);
+      see(`the sentence comes up beside what stays shielded at ${view.width}`, beside, false);
+      await page.context().close();
     }
   },
 

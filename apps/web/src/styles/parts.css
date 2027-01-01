@@ -104,7 +104,7 @@
       /* Where a high face makes the second one longer than the sheet is wide, both start a little further left, as far as
          the texts leave room. */
       .sheet & {
-        transform: translateX(clamp(-0.5rem, 4.25rem - 40cqh, 0rem));
+        transform: translateX(clamp(-0.9rem, 4.25rem - 40cqh, 0rem));
       }
     }
     .sheet & {
@@ -297,6 +297,11 @@
   }
   .piece {
     margin-inline-end: 0.6em;
+
+    /* A comma after the address stands at its end. */
+    &:last-of-type {
+      margin-inline-end: 0;
+    }
   }
   .slip {
     border: 0;
@@ -1040,7 +1045,8 @@
       color: transparent;
     }
     @media (forced-colors: active) {
-      .field-text:not(:only-child) {
+      /* The words of fixed terms have no input over them, and stay. */
+      &:not([data-fixed]) .field-text {
         visibility: hidden;
       }
     }
@@ -1450,6 +1456,36 @@
         position: absolute;
         inset: calc((1lh - var(--spacing-11)) / 2) calc(-1 * var(--spacing-2));
       }
+    }
+  }
+
+  /* ---- Code for a developer, and the word on an example ---- */
+  .code {
+    border-radius: var(--radius-plane);
+    padding: var(--spacing-4);
+    background: var(--color-sheet);
+    box-shadow: var(--shadow-light);
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+    line-height: 1.7;
+    white-space: pre-wrap;
+
+    @media (width >= 40rem) {
+      padding: var(--spacing-6);
+    }
+    > code > span {
+      display: block;
+      min-block-size: 1lh;
+      padding-inline-start: 4ch;
+      overflow-wrap: anywhere;
+      text-indent: -4ch;
+    }
+    @media (width < 40rem) {
+      font-size: var(--text-mark);
+    }
+    /* Its longest word in one line, at 320 pixels too. */
+    @media (width < 22.5rem) {
+      padding-inline: var(--spacing-2);
     }
   }
 

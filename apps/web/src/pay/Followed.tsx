@@ -64,27 +64,7 @@ export function Followed({ pay, simulated, amount, address, slip, actions, proof
   const leaves = track.stage === 'refunded' || track.stage === 'failed';
   return (
     <div className="pay-followed">
-      {settled && (
-        <div className="grid gap-1">
-          <p className="text-section">Settled to the payee</p>
-          <p>{inUsdt(track.invoice?.totalPaid ?? amount)} reached the payee&apos;s wallet.</p>
-        </div>
-      )}
-      {end !== null && <p className="text-lead">{end}</p>}
       <Steps name="The way of this payment" steps={stepsOf(pay)} />
-      {besidesOf(pay, slip).map((text) => (
-        <p key={text} className="max-w-text">
-          {text}
-        </p>
-      ))}
-      {track.stopped?.code === 'TRACK_LIMIT' && (
-        <div className="grid justify-items-start gap-3">
-          <p>{track.stopped.text}</p>
-          <Button kind="outline" busy={slip.atWork === 'check'} busyWord="Checking" onPress={actions.checkNow}>
-            Check again
-          </Button>
-        </div>
-      )}
       <Facts
         as="line"
         facts={[
@@ -100,6 +80,28 @@ export function Followed({ pay, simulated, amount, address, slip, actions, proof
           ...(end === null ? [] : [{ name: 'Route', value: <RouteStatus /> }]),
         ]}
       />
+      <WayInSheet pay={pay} address={address} />
+      {/* The news comes by itself: it stands under the steps, the transaction and the picture, and moves none of them. */}
+      {settled && (
+        <div className="grid gap-1">
+          <p className="text-section">Settled to the payee</p>
+          <p>{inUsdt(track.invoice?.totalPaid ?? amount)} reached the payee&apos;s wallet.</p>
+        </div>
+      )}
+      {end !== null && <p className="text-lead">{end}</p>}
+      {besidesOf(pay, slip).map((text) => (
+        <p key={text} className="max-w-text">
+          {text}
+        </p>
+      ))}
+      {track.stopped?.code === 'TRACK_LIMIT' && (
+        <div className="grid justify-items-start gap-3">
+          <p>{track.stopped.text}</p>
+          <Button kind="outline" busy={slip.atWork === 'check'} busyWord="Checking" onPress={actions.checkNow}>
+            Check again
+          </Button>
+        </div>
+      )}
       {leaves && (
         <div className="grid justify-items-start gap-3">
           <Copy text={pay.receiptLink} copy={copyText}>
@@ -109,7 +111,6 @@ export function Followed({ pay, simulated, amount, address, slip, actions, proof
         </div>
       )}
       <Signed proof={proof} sign={sign} note={slip.note} typeNote={actions.typeNote} />
-      <WayInSheet pay={pay} address={address} />
     </div>
   );
 }

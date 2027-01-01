@@ -10,7 +10,7 @@ Two files and no account. Your server makes the request and reads the contract; 
 - [Why it is built this way](#why-it-is-built-this-way)
 - [Limits](#limits)
 
-No server? Make a request by hand at [payeeonly.vercel.app/new](https://payeeonly.vercel.app/new) and send its link.
+No server? Make a request by hand at [payeeonly.xyz/new](https://payeeonly.xyz/new) and send its link.
 
 ## Put it in
 
@@ -19,12 +19,12 @@ You need a server that runs JavaScript (Node 24, or another runtime with `fetch`
 **1. Copy two files.** Both are whole: no package, no import.
 
 ```sh
-curl -O https://payeeonly.vercel.app/checkout/payee-only-server.js
-curl -O https://payeeonly.vercel.app/checkout/payee-only-button.js
+curl -O https://payeeonly.xyz/checkout/payee-only-server.js
+curl -O https://payeeonly.xyz/checkout/payee-only-button.js
 sha256sum payee-only-*.js
 ```
 
-[payeeonly.vercel.app/shops](https://payeeonly.vercel.app/shops) names the two checksums. `payee-only-server.js` goes beside your server code, `payee-only-button.js` to the files that your site serves. Both are ES modules: Node reads them and the code that imports them when your `package.json` says `"type": "module"` (`npm pkg set type=module`).
+[payeeonly.xyz/shops](https://payeeonly.xyz/shops) names the two checksums. `payee-only-server.js` goes beside your server code, `payee-only-button.js` to the files that your site serves. Both are ES modules: Node reads them and the code that imports them when your `package.json` says `"type": "module"` (`npm pkg set type=module`).
 
 Or build them yourself, and get the same bytes. In a copy of this repository:
 
@@ -50,7 +50,7 @@ const { link, payment } = createPayment({ payee: process.env.PAYEE, amount: '48.
 
 ```html
 <payee-only status="/orders/8f…/status">
-  <a href="https://payeeonly.vercel.app/pay#v1…">Pay from shielded ZEC</a>
+  <a href="https://payeeonly.xyz/pay#v1…">Pay from shielded ZEC</a>
 </payee-only>
 <script type="module" src="/payee-only-button.js"></script>
 ```
@@ -164,7 +164,7 @@ Mark an order as shipped in the same step in which you look whether it was: two 
 
 Money that has arrived is not yet yours. One transaction moves it to you and writes the record. Anybody can send it and pays its gas in BNB; the money can only go to the payee. Two ways:
 
-- **By hand.** Open [your requests](https://payeeonly.vercel.app/requests), add the link of the order, connect a wallet and press Settle. Up to 50 in one transaction.
+- **By hand.** Open [your requests](https://payeeonly.xyz/requests), add the link of the order, connect a wallet and press Settle. Up to 50 in one transaction.
 - **From code.** `settleCall(payment)` gives `{ chainId, to, data }`. Send it with any wallet library on chain 56, without value, and for an order that is `arrived` or `part`: it fails when nothing waits. Do it on another machine than the shop, so that the server of the shop needs no key.
 
 ## The server file
@@ -255,7 +255,7 @@ payee-only {
 - **No key and no message to you.** There is nothing to steal from your server, and nobody can send it a false "paid". It asks the contract.
 - **The button decides nothing.** It opens the payment page in a new tab, asks your server, and shows the answer. It keeps nothing in the browser.
 
-Both files are the same bytes each time they are built from the same sources, so you can compare yours with the checksums on [payeeonly.vercel.app/shops](https://payeeonly.vercel.app/shops). The build fails when one of them has an import, names a host that it must not have, or when the button is over 5 kB (gzip).
+Both files are the same bytes each time they are built from the same sources, so you can compare yours with the checksums on [payeeonly.xyz/shops](https://payeeonly.xyz/shops). The build fails when one of them has an import, names a host that it must not have, or when the button is over 5 kB (gzip).
 
 ## Limits
 

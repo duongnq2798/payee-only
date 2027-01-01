@@ -238,9 +238,12 @@ function settlementWords({ terms, result }: Checked, { status, actual }: Check):
 
 // ---- The verdict ----
 
-/** The library's headline speaks of an "invoice address"; the app calls it the address of the request. */
+/** As long as the headline of a receipt that passes: it comes seconds after the page, and nothing may move then. What the library's
+ *  words say besides stands under it. */
 const HEADLINES: Partial<Record<VerdictCode, string>> = {
-  AWAITING_SETTLEMENT: 'Arrived at the address of this request, not settled to the payee yet',
+  AWAITING_SETTLEMENT: 'Arrived, not settled',
+  PAID_ON_TIME_SHIELDED_ONE_SOURCE: 'Paid on time, one Zcash source',
+  PAID_FROM_TRANSPARENT: 'Paid from transparent funds',
 };
 
 const FLAGS: Record<VerdictFlag, string> = {

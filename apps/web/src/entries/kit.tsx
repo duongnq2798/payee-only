@@ -1,5 +1,6 @@
 // The parts of the kit, each in every state, for whoever builds a page. The dev server only.
 import { useState } from 'react';
+import '../styles/home.css';
 import { start } from '../ground/start.tsx';
 import { Beside, Button, Frame, Row, Sheet } from '../kit/index.ts';
 import { NewRequest, Payment, Receipt } from '../kit/workshop/compositions.tsx';

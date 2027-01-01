@@ -10,7 +10,7 @@ const MOST_GZIP = 5000;
 /** The only hosts that each file may ever ask or link to. */
 const HOSTS = {
   server: [
-    'payeeonly.vercel.app',
+    'payeeonly.xyz',
     'bsc-dataseed.bnbchain.org', 'bsc-dataseed1.defibit.io', 'bsc-dataseed1.ninicoin.io', 'bsc.api.pocket.network', 'bsc-rpc.publicnode.com', 'rpc-bnb.blockmachine.io',
   ],
   button: ['www.w3.org'], // the name of SVG, no address

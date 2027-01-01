@@ -124,9 +124,10 @@ const Opening = () => (
     </p>
     <p className="stage-ways" data-quiet>
       {WAYS_IN.map(({ href, text }, i) => (
-        // The simulation is here already, further down: nobody has to leave the page to try it.
+        // The simulation is here already, further down: nobody has to leave the page to try it. The button of the head that leads
+        // to the page of the simulation has the other name.
         <Button key={href} kind={i === 0 ? 'gold' : 'outline'} href={href === SIMULATION.href ? '#three' : href}>
-          {text}
+          {href === SIMULATION.href ? 'Go through a payment' : text}
         </Button>
       ))}
     </p>

@@ -3,7 +3,7 @@ import { DEPLOYED, DEPLOYMENT } from '../ground/deployment.ts';
 import { bnbAddress, bnbSource, bnbTx, zcashTx } from '../ground/links.ts';
 import { Address, Folded, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
-import { APP_TESTS, CODE_CHANGES, CONTRACT_TESTS, DEFECTS, FORK_TESTS, LIBRARY_TESTS, PAYMENTS, type MainnetPayment } from './facts.ts';
+import { APP_TESTS, CODE_CHANGES, CONTRACT_TESTS, COUNTED, DEFECTS, FORK_TESTS, LIBRARY_TESTS, PAYMENTS, type MainnetPayment } from './facts.ts';
 
 const count = (n: number): string => n.toLocaleString('en-US');
 
@@ -36,7 +36,16 @@ const Bars = ({ payments }: { payments: readonly MainnetPayment[] }) => {
 /** What a person should know before trusting the contract with money: as large as the praise would be. */
 const Contract = () => (
   <div className="trust">
-    <h3 className="text-section">{DEPLOYED === null ? 'Not there yet' : 'Tested, not audited'}</h3>
+    <h3 className="text-section">
+      {DEPLOYED === null ? (
+        'Not there yet'
+      ) : (
+        // Two words in one line, but not with letters twice as large in a narrow window.
+        <>
+          Tested, <span className="min-[20rem]:whitespace-nowrap">not audited</span>
+        </>
+      )}
+    </h3>
     <div>
       <p className="font-medium">Contract on BNB Chain</p>
       <Address address={DEPLOYMENT.factory} whole />
@@ -59,7 +68,7 @@ const Contract = () => (
             {CONTRACT_TESTS} are for the two contracts, and {FORK_TESTS} of these run on a copy of BNB Chain, {FORK_TESTS - 1} of them with the real USDT contract. {count(LIBRARY_TESTS)} are for the library and {count(APP_TESTS)} for the app without its screens.
           </p>
           <p>We put {CODE_CHANGES} mistakes into the contract code, one at a time. A test failed every time.</p>
-          <p>As of 29 December 2026.</p>
+          <p>As of {COUNTED}.</p>
         </div>
       </Folded>
     </div>

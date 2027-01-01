@@ -77,7 +77,7 @@ describe('a document', () => {
     expect(shared.get('og:title')).toBe('A &lt;b&gt; &amp; &quot;c&quot;');
     expect(shared.get('twitter:card')).toBe('summary_large_image');
     expect(shared.has('og:url')).toBe(false);
-    expect(shared.get('og:image')).toBe(`https://payeeonly.vercel.app${SHARED_PICTURE}`);
+    expect(shared.get('og:image')).toBe(`https://payeeonly.xyz${SHARED_PICTURE}`);
     expect(existsSync(new URL(`../../public${SHARED_PICTURE}`, import.meta.url))).toBe(true);
   });
   test('is kept out of search engines unless the page says otherwise', () => {

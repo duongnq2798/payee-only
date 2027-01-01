@@ -12,7 +12,7 @@ import { runView, type RunSnapshot, type ViewId } from './run.ts';
 import type { RunActions } from './useRun.ts';
 
 const TABS: readonly Tab[] = [
-  { id: 'payee', title: 'The payee asks', text: 'An exact amount, and an address that can pay only the payee' },
+  { id: 'payee', title: 'The payee asks', text: 'An exact amount, at an address that can pay only the payee' },
   { id: 'payer', title: 'The payer pays', text: 'From shielded ZEC, by approving one payment' },
   { id: 'anyone', title: 'Anyone checks', text: 'Six checks on public data, without a wallet' },
 ];
@@ -193,7 +193,7 @@ export function Example({ snapshot, actions }: RunProps) {
         <div className="walk-lead">
           {import.meta.env.SSR || import.meta.env.DEV ? (
             <Written id="walk">
-              <p>Go through a whole payment here. The address of the request is computed by the code of the app, from what you type.</p>
+              <p>Go through a whole payment. The code of the app computes the address from what you type.</p>
             </Written>
           ) : (
             <Kept id="walk" />

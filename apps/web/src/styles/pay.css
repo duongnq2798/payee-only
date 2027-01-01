@@ -149,6 +149,10 @@
         gap: 0 var(--spacing-4);
         font-weight: var(--font-weight-medium);
       }
+      /* Always under the list: of a request that is paid already the list has one word less, and this would come up beside it. */
+      > p:last-child {
+        flex-basis: 100%;
+      }
     }
   }
   /* The body of the sheet is as high as its highest view, so that the button stays where it is. What a payment on its way

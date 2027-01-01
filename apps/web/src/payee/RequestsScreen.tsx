@@ -26,11 +26,10 @@ interface RequestsActions {
   download(): void;
 }
 
-/** The sheet stands beside the list from here on, in the second column. One track takes what it is higher than the list. */
-const GRID = 'requests min-[60rem]:grid min-[60rem]:grid-rows-[repeat(399,auto)_1fr]';
+/** The sheet stands beside the list from here on, in the second column. One track takes what it is higher than the list. In every
+ *  state it is as high as the window: the foot does not come up and go again, whatever this browser finds in its storage. */
+const GRID = 'requests min-h-dvh min-[60rem]:grid min-[60rem]:grid-rows-[repeat(399,auto)_1fr]';
 const LEFT = 'min-[60rem]:col-start-1 min-[60rem]:min-w-0';
-/** A list is as high as the window, whichever sheet is open: the foot does not come up and go again. An empty one has none. */
-const HIGH = 'min-h-dvh';
 
 /** Under the head, which stays in view. `low`: the band of the simulation stands over it. */
 const Right = ({ low, children }: { low: boolean; children: ReactNode }) => (
@@ -97,9 +96,9 @@ export function RequestsScreen({ name, band, beside, offer, book, now, chosen, s
   const view = listOf(book, chosen);
   const simulated = isSimulated(name);
   const low = band !== undefined;
-  const page = (inside: ReactNode, high = true): ReactNode => (
+  const page = (inside: ReactNode): ReactNode => (
     <PageFrame name={name} {...aroundOf(name)} band={band}>
-      <div className={`${GRID} ${high ? HIGH : ''}`}>
+      <div className={GRID}>
         {inside}
         {/* Not before the list: it would stand in its place, and be pushed away under a finger. */}
         {beside && view.at !== 'held' && <div className={`pt-6 min-[60rem]:pt-10 ${LEFT}`}>{beside}</div>}
@@ -165,7 +164,6 @@ export function RequestsScreen({ name, band, beside, offer, book, now, chosen, s
             </section>
           </Right>
         </>,
-        false,
       );
     case 'list':
       return page(<List view={view} low={low} simulated={simulated} now={now} settling={settling} finding={finding} actions={actions} />);

@@ -3,8 +3,8 @@ import { Holding, InPlace, Mark, type MarkState } from '../kit/index.ts';
 import { Drawing } from '../kit/mark.tsx';
 import type { ReceiptView } from './view.ts';
 
-/** As long as the verdict of a receipt that passes. Its own words would stand in the document before anything is known. */
-const USUAL = 'The payment is being checked now';
+/** As many lines as the verdict of a receipt that passes, at every width. Its own words would stand in the document before anything is known. */
+const USUAL = 'The payment is being checked';
 
 /** The verdict of the page is its largest type. */
 const LARGE = 'text-section min-[40rem]:text-headline print:text-section';

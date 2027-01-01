@@ -3,6 +3,7 @@ import { REPOSITORY, bnbTx } from '../ground/links.ts';
 import { Button, Folded, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
 import { CodeBlock } from '../shared/CodeBlock.tsx';
+import { PicturedUnpaid } from '../shops/Pictured.tsx';
 import { HANDED_OVER, SALE_TESTS, SHOP_TESTS, SOLIDITY } from './facts.ts';
 
 /** Where it is described: how it is built and called, and what it answers. */
@@ -64,14 +65,15 @@ export const Developers = () => (
     </div>
     <div className="ways px-frame">
       <h3 className="text-section">A payment button for your shop</h3>
+      <PicturedUnpaid />
       <div>
-        <p>Your buyer pays from shielded ZEC. You get USDT on BNB Chain, and your own server reads the contract to know that the order is paid.</p>
+        <p>Your buyer pays from shielded ZEC, you get USDT on BNB Chain. Your own server reads the contract to know it is paid.</p>
         <p>
           <Button kind="outline" href={pathOf('shops')}>
             For shops
           </Button>
         </p>
-        <Folded title={<h3>Locked sale, shop server, check a receipt</h3>}>
+        <Folded title={<h3>More for developers</h3>}>
           <ul>
             {ways().map(([name, text]) => (
               <li key={name}>

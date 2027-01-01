@@ -1,6 +1,6 @@
 # User guide
 
-Four things you can do with Payee Only: ask for a payment, pay one, settle one, and check one. To try all of them without money, open the [simulation](https://payeeonly.vercel.app/demo/new).
+Four things you can do with Payee Only: ask for a payment, pay one, settle one, and check one. To try all of them without money, open the [simulation](https://payeeonly.xyz/demo/new).
 
 **Before real money:** the contracts are tested but not audited, and a payment cannot be taken back. Start small.
 
@@ -8,14 +8,14 @@ Four things you can do with Payee Only: ask for a payment, pay one, settle one, 
 
 You need an address on BNB Chain that is yours. To ask, no wallet has to be connected, and you need no Zcash software. To receive the money at the end you need a BNB Chain wallet with a little BNB, or somebody who presses Settle for you.
 
-1. Open [Request a payment](https://payeeonly.vercel.app/new).
+1. Open [Request a payment](https://payeeonly.xyz/new).
 2. Fill in the reference, the amount (1.50 to 500 USDT), your wallet and the expiry (1 hour to 90 days). Check the wallet twice: nobody can change it later.
 3. Press **Create the request**. Now the address of this request exists.
 4. Copy the link and send it, or let the payer scan the code.
 
 Choose an expiry that gives the payer time. The app starts no payment when less than 30 minutes are left, and after the expiry you need a new request.
 
-Keep the link. The whole request is in it, and only in it and in this browser. Without it nobody can settle. If the data of your browser was cleared, add the link again under [Your requests](https://payeeonly.vercel.app/requests).
+Keep the link. The whole request is in it, and only in it and in this browser. Without it nobody can settle. If the data of your browser was cleared, add the link again under [Your requests](https://payeeonly.xyz/requests).
 
 ## Pay a request
 
@@ -52,7 +52,7 @@ If that wallet says that the payment was refunded, open **Nothing was sent, or i
 
 When the USDT has arrived, it waits at the address of the request. Moving it to the payee is one transaction.
 
-1. Open [Your requests](https://payeeonly.vercel.app/requests) in the browser that made the request, or open the receipt.
+1. Open [Your requests](https://payeeonly.xyz/requests) in the browser that made the request, or open the receipt. A request made at payeeonly.vercel.app, the earlier address, is in the list there; here, add it by its link.
 2. Connect a BNB Chain wallet, for example MetaMask, with a little BNB for the network fee.
 3. Press **Settle to the payee** and sign.
 
@@ -69,9 +69,9 @@ Your list shows what one node of BNB Chain says. The receipt compares two. Befor
 The payer gets the receipt link after paying and can send it to anyone. It opens in any browser, on any device, without a wallet. Six checks run:
 
 1. The terms give this address, computed again on your device.
-2. The route's record names this payment, this address and this amount.
-3. A Zcash service shows the payment: in a block, from shielded funds only, to the deposit address.
-4. A second Zcash service says the same.
+2. A Zcash service shows the payment: in a block, from shielded funds only, to the deposit address.
+3. A second Zcash service says the same.
+4. The route's record names this payment, this address and this amount.
 5. The USDT arrived in full and before the expiry.
 6. It was moved on to the payee.
 
@@ -82,8 +82,8 @@ One verdict stands at the top:
 | Verdict | What it means | What to do |
 |---|---|---|
 | Paid on time from shielded funds | All six checks pass | Nothing |
-| Paid on time; shielded funding seen by one Zcash source only | The same, but a second Zcash service did not answer | Check again later |
-| Delivered to the invoice address, not yet settled to the payee | The USDT is at the address of the request (the invoice address) and waits | Settle |
+| Paid on time, one Zcash source | The same, but only one Zcash service confirms that shielded funds paid this. A second one did not answer, or could not say so | Check again later |
+| Arrived, not settled | The USDT is at the address of the request (the invoice address) and waits | Settle |
 | Payment in progress | It is on its way | Check again later |
 | Partially paid, Paid after the expiry | The amount or the time does not match the request | Payee and payer talk to each other |
 | Paid from transparent funds | The payment is fine, but the payer's address is visible | Nothing |

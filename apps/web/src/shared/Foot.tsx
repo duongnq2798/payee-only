@@ -9,7 +9,7 @@ import { Crossed } from './Crossed.tsx';
 import { SIMULATION } from './simulation.ts';
 
 /** Bills of Exchange Act 1882, section 81A (docs/SPEC.md section 16). */
-const NAME = 'Two strokes across a cheque with the words "account payee" mean that it is paid to the named payee and to nobody else.';
+const NAME = 'Two strokes across a cheque with the words “account payee” mean that it is paid to the named payee and to nobody else.';
 
 const Links = ({ items }: { items: readonly WayItem[] }) => (
   <ul>

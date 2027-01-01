@@ -1,13 +1,9 @@
-/* Tailwind with our own tokens only: a class for a colour, a size, a space or a radius that is not in this file does not
+/* What every page needs; the landing page has a second sheet (home.css). Tailwind with our own tokens only: a class for a colour, a size, a space or a radius that is not in this file does not
    exist. What each token is for, and its contrast on both grounds: docs/DESIGN_SYSTEM.md. */
 @import 'tailwindcss' source('../');
 @import './fonts.css';
 @import './parts.css';
 @import './path.css';
-@import './landing.css';
-@import './stage.css';
-@import './cent.css';
-@import './walk.css';
 @import './pay.css';
 @import './receipt.css';
 @import './payee.css';
@@ -88,7 +84,7 @@
   --text-mark: 0.8125rem;
   --text-mark--line-height: 1.125rem;
 
-  /* 4, 8, 12, 16, 24, 32, 48, 64, 96, 128. Eleven is the height of a target, 44. */
+  /* 4, 8, 12, 16, 24, 32, 48, 64, 96. Eleven is the height of a target, 44. */
   --spacing-0: 0rem;
   --spacing-1: 0.25rem;
   --spacing-2: 0.5rem;
@@ -100,7 +96,6 @@
   --spacing-12: 3rem;
   --spacing-16: 4rem;
   --spacing-24: 6rem;
-  --spacing-32: 8rem;
   /* The margin of the page: 16 at 390, 80 at 1440. */
   --spacing-page: clamp(1rem, 6.0952vw - 0.4857rem, 5rem);
 
@@ -117,7 +112,6 @@
   --radius-plane: 0.75rem;
   --radius-sheet: 1.25rem;
   --radius-ground: 1.25rem;
-  --radius-full: 624rem;
 
   /* The answer to a press, what goes, what comes, a line that is drawn, points that gather, and the one moment of a scene. */
   --time-press: 100ms;
@@ -129,6 +123,10 @@
   --ease-move: cubic-bezier(0.2, 0.7, 0.2, 1);
   --default-transition-timing-function: var(--ease-move);
   --default-transition-duration: var(--time-in);
+
+  /* The one angle, off the upright: 2 to the side for 5 up, as the strokes of the logo. SLANT in src/landing/stage/edge.ts is the
+     same as a ratio. */
+  --slant: 21.801deg;
 
   /* A plane behind its own text, what stands over its neighbours, what stays at the top of the window, and the way past it. */
   --layer-under: -1;
@@ -297,8 +295,9 @@
   animation-duration: var(--time-in);
   animation-timing-function: var(--ease-move);
 }
-/* Between two grounds it would show a mixture that is neither. So a clear page takes no part, and the change is a cut. */
-:root[data-ground='clear'] {
+/* Between two grounds it would show a mixture that is neither. So a clear page takes no part, nor does the landing page, which
+   stands on both, and the change is a cut. */
+:root:is([data-ground='clear'], :has(.stage)) {
   view-transition-name: none;
 }
 ::view-transition-old(root):only-child,

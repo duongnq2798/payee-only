@@ -24,7 +24,7 @@ export const JURISDICTIONS_PAGE = 'https://docs.near-intents.org/security-compli
 export const REPOSITORY: string | null = 'https://github.com/duongnq2798/payee-only';
 
 /** A document of the repository, by its name there. */
-export const docOf = (name: 'USER_GUIDE' | 'API' | 'JUDGES'): string => `${REPOSITORY}/blob/main/docs/${name}.md`;
+export const docOf = (name: 'USER_GUIDE' | 'API' | 'JUDGES' | 'CHECKOUT'): string => `${REPOSITORY}/blob/main/docs/${name}.md`;
 
 /** The two chains, for who meets one of them here first. */
 export const ZCASH_PAGE = 'https://z.cash';

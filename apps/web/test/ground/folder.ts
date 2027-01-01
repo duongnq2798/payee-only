@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { checkoutContents, checkoutFiles } from '../../scripts/checkout-files.ts';
 import { documentOf } from '../../scripts/document.ts';
 import { headersFile, policyOf } from '../../scripts/policy.ts';
 import { PAGES, entryOf, type PageName } from '../../src/pages.ts';
@@ -25,11 +26,13 @@ export function smallSite(): Files {
     'assets/chivo.woff2': Buffer.from([0x77, 0x4f, 0x46, 0x32, 0, 1, 2, 3]),
     'assets/shared.js': `export const wait = (name) => name, store = wait;${REACT}`,
     'assets/example.js': SIMULATION + ADAPTER,
+    ...Object.fromEntries([...checkoutContents()].map(([address, content]) => [address.slice(1), content])),
   };
+  const sums = Object.values(checkoutFiles()).map((f) => `<p>${f.sha256}</p>`).join('');
   for (const page of PAGES) {
     const script = `/assets/${entryOf(page.name)}.js`;
     files[script.slice(1)] = `import { wait, store } from "./shared.js";${code[page.name] ?? (page.simulated ? SIMULATION + ADAPTER : '')}`;
-    files[`${page.name}.html`] = documentOf({ page, root: `<main><h1>${page.name}</h1><a href="/new">New request</a></main>`, script, modules: ['/assets/shared.js'], styles: ['/assets/app.css'], policy: policyOf(page) });
+    files[`${page.name}.html`] = documentOf({ page, root: `<main><h1>${page.name}</h1><a href="/new">New request</a>${page.name === 'shops' ? sums : ''}</main>`, script, modules: ['/assets/shared.js'], styles: ['/assets/app.css'], policy: policyOf(page) });
   }
   return files;
 }

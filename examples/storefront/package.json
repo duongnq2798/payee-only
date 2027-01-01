@@ -7,16 +7,19 @@
   "description": "Example: a shop that asks for USDT on BNB Chain, takes shielded ZEC, and reads the contract to know that an order is paid.",
   "scripts": {
     "start": "node server.ts",
+    "drive": "node drives/shop.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "@zecpay/core": "workspace:*",
-    "viem": "2.58.15"
+    "@payeeonly/checkout": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@zecpay/core": "workspace:*",
+    "playwright-core": "1.66.1",
     "typescript": "7.1.2",
+    "viem": "2.58.15",
     "vitest": "5.1.2"
   }
 }

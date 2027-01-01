@@ -25,7 +25,7 @@ export const Troubles = ({ troubles, on, trouble }: TroublesProps) => (
               {t.how === 'press' ? (
                 <div className="grid max-w-text justify-items-start gap-3 py-3 pl-8">
                   <p>{words}</p>
-                  <Button kind="outline" onPress={() => trouble(t.id, true)}>
+                  <Button kind="outline" off={t.off} onPress={() => trouble(t.id, true)}>
                     Pay a part
                   </Button>
                 </div>

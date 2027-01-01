@@ -33,7 +33,7 @@ describe('the navigation of a page', () => {
   test('simulated pages lead to simulated pages', () => {
     for (const { name } of PAGES.filter((p) => p.simulated)) {
       expect(navigationOf(name).map((i) => i.href), name).toEqual(['/demo/new', '/demo/requests', '/demo/r']);
-      expect(navigationOf(name).filter((i) => i.current).map((i) => i.href), name).toEqual(name === 'demo/pay' ? [] : [`/${name}`]);
+      expect(navigationOf(name).filter((i) => i.current).map((i) => i.href), name).toEqual(name === 'demo/pay' || name === 'demo/shop' ? [] : [`/${name}`]);
     }
   });
   test('every link leads to a page', () => {

@@ -2,7 +2,7 @@
 import { clock, zec } from '../ground/format.ts';
 import { pathOf, type PageName } from '../pages.ts';
 import type { StageSnapshot } from './stage.ts';
-import { TROUBLES, type Trouble } from './troubles.ts';
+import { TROUBLES, worksOn, type Trouble } from './troubles.ts';
 
 export interface Stop {
   text: string;
@@ -25,7 +25,7 @@ const local = (link: string): string => link.replace(/^https?:\/\/[^/]+/, '');
 
 export function bandOf(page: PageName, s: StageSnapshot | null): BandView {
   const tour: Stop[] = [
-    { text: 'The payee asks', href: pathOf('demo/new'), current: page === 'demo/new' || page === 'demo/requests', next: false, none: null },
+    { text: 'The payee asks', href: pathOf(page === 'demo/shop' || s?.shop ? 'demo/shop' : 'demo/new'), current: page === 'demo/new' || page === 'demo/requests' || page === 'demo/shop', next: false, none: null },
     {
       text: 'The payer pays',
       href: s?.request ? local(s.request) : null,
@@ -59,6 +59,7 @@ export type WalletView =
 
 const IDLE: Partial<Record<PageName, string>> = {
   'demo/new': 'This page opens with an example, and you can change it. A request needs no wallet.',
+  'demo/shop': 'Nothing to approve. It asks on the payment page, in the other tab.',
   'demo/pay': 'Nothing to approve. It asks here when you connect, pay or sign.',
 };
 
@@ -100,9 +101,9 @@ export interface SideView {
   wallet: WalletView;
   /** Time that a person has to move, in words and as a press. */
   wait: { says: string; press: string } | null;
-  /** The payment waits to be settled: the way to the page where the payee does it. */
+  /** The payment waits to be settled: the way to the page where the payee does it, or back to the shop that does. */
   settle: { says: string; press: string; href: string } | null;
-  troubles: Array<Pick<Trouble, 'id' | 'title' | 'rule' | 'how'> & { on: boolean }>;
+  troubles: Array<Pick<Trouble, 'id' | 'title' | 'rule' | 'how'> & { on: boolean; /** Why it can do nothing now. */ off: string | null }>;
   /** What is switched on, wherever it shows, as parts of a sentence. */
   on: string[];
 }
@@ -124,10 +125,26 @@ export function offerOf(page: PageName, s: StageSnapshot | null): Offer {
   };
 }
 
+function settleOf(page: PageName, s: StageSnapshot | null): SideView['settle'] {
+  if (!s || page !== 'demo/pay') return null;
+  const shop = { press: 'Back to the shop', href: pathOf('demo/shop') };
+  if (s.shop === 'shipped') return { says: 'The shop has been paid. Go back to its tab.', ...shop };
+  if (!s.arrived) return null;
+  if (s.shop) return { says: 'The shop settles this by itself. Go back to its tab.', ...shop };
+  return { says: 'The USDT waits at the address of the request. In this simulation you are the payee as well.', press: 'Settle it as the payee', href: pathOf('demo/requests') };
+}
+
+const troublesOf = (page: PageName, s: StageSnapshot | null): SideView['troubles'] =>
+  TROUBLES.filter((t) => t.on.includes(page)).map(({ id, title, rule, how }) => {
+    const trouble = { id, title, rule, how, on: s?.on.includes(id) ?? false, off: null };
+    if (page !== 'demo/shop' || id !== 'part') return trouble;
+    return { ...trouble, rule: 'The button says so and takes the press away.', off: s?.shop === 'waits' ? null : 'Order the print first.' };
+  });
+
 export const sideOf = (page: PageName, s: StageSnapshot | null): SideView => ({
   wallet: walletOf(page, s),
   wait: waitOf(s),
-  settle: s?.arrived ? { says: 'The USDT waits at the address of the request. In this simulation you are the payee as well.', press: 'Settle it as the payee', href: pathOf('demo/requests') } : null,
-  troubles: TROUBLES.filter((t) => t.on.includes(page)).map(({ id, title, rule, how }) => ({ id, title, rule, how, on: s?.on.includes(id) ?? false })),
-  on: TROUBLES.filter((t) => s?.on.includes(t.id)).map((t) => t.title.charAt(0).toLowerCase() + t.title.slice(1)),
+  settle: settleOf(page, s),
+  troubles: troublesOf(page, s),
+  on: TROUBLES.filter((t) => s?.on.includes(t.id) && worksOn(t, page)).map((t) => t.title.charAt(0).toLowerCase() + t.title.slice(1)),
 });

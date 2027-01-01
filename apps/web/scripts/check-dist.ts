@@ -3,9 +3,10 @@
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { linkedOrigins } from '../src/ground/links.ts';
-import { PAGES, type PageInfo, type ServiceName } from '../src/pages.ts';
+import { PAGES, type PageInfo, type PageName, type ServiceName } from '../src/pages.ts';
 import { SERVICES } from '../src/services.ts';
 import { addressesIn, addressesOn, fileOf, moduleOf, proseOf, readSite, scriptsOf, sizesOf, tagsOf, textOf, type Site, type Tag } from './built.ts';
+import { checkoutContents, checkoutFiles } from './checkout-files.ts';
 import { FADE, escapeHtml } from './document.ts';
 import { NOTICES } from './notices.ts';
 import { headersFile, policyOf } from './policy.ts';
@@ -117,9 +118,17 @@ export const links: Rule = (site) => {
  * press on "Find the receipt", with a copy of our packages for itself, so that the first load stays small (scripts/build.ts).
  * On 2027-01-01, with the payment from another Zcash wallet in the session, / could load 235 kB, /pay 258 and /demo/pay 282:
  * the last kB of it asks whoever comes back whether the other wallet has sent something, before anything can be paid again.
+ * The stage then learned of the order of the invented shop, a few hundred bytes, and that took /demo/pay over 282.
+ * /shops holds its text in the document alone, so it loads 74 kB: React, the frame and the film. /demo/shop loads 187 kB, with the button
+ * and the reader of the contract, and can load 247: what makes and settles its order comes at the first press.
  */
-export const budgetOf = (page: PageInfo): { first: number; all: number } =>
-  page.name === 'index' ? { first: 120, all: 236 } : page.simulated ? { first: 270, all: 282 } : { first: 220, all: page.name === 'pay' ? 259 : 220 };
+const OWN_BUDGETS: Partial<Record<PageName, { first: number; all: number }>> = {
+  index: { first: 120, all: 236 },
+  pay: { first: 220, all: 259 },
+  shops: { first: 80, all: 80 },
+  'demo/shop': { first: 195, all: 255 },
+};
+export const budgetOf = (page: PageInfo): { first: number; all: number } => OWN_BUDGETS[page.name] ?? (page.simulated ? { first: 270, all: 283 } : { first: 220, all: 220 });
 
 export const budget: Rule = onEveryPage((page, site) => {
   const size = sizesOf(site, page);
@@ -237,6 +246,16 @@ export const words: Rule = (site) =>
     return [...found].map((word) => `${file} says "${word}", which docs/SPEC.md section 2 forbids. Say what is true instead.`);
   });
 
+/** What a shop downloads is what packages/checkout has built: the page for shops names the checksums of those bytes. */
+export const checkout: Rule = (site) => {
+  const files = checkoutContents();
+  const wrong = [...files].filter(([address, content]) => !site.get(address)?.equals(content)).map(([address]) => `${address} is not the file that packages/checkout has built. Build both again: that package first, then the site.`);
+  const strangers = [...site.keys()].filter((file) => file.startsWith('/checkout/') && !files.has(file)).map((file) => `${file} is no file for shops. Name it in scripts/checkout-files.ts, or leave it out of the site.`);
+  const page = site.has('/shops.html') ? textOf(site, '/shops.html') : '';
+  const unnamed = Object.values(checkoutFiles()).filter((f) => !page.includes(f.sha256)).map((f) => `/shops.html does not name the checksum of ${f.address}. Build the site again.`);
+  return [...wrong, ...strangers, ...unnamed];
+};
+
 /** Code and fonts of others may be handed on only together with their licences. */
 export const notices: Rule = (site) => {
   const text = site.has(NOTICES) ? textOf(site, NOTICES) : '';
@@ -244,7 +263,7 @@ export const notices: Rule = (site) => {
   return missing.length === 0 ? [] : [`${NOTICES} does not name ${missing.join(', ')}. Write the file with scripts/notices.ts: the site may not hand on the work of others without its licence.`];
 };
 
-export const RULES = { pages, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, notices } satisfies Record<string, Rule>;
+export const RULES = { pages, translation, policy, inline, links, budget, react, adapter, simulation, origins, places, words, checkout, notices } satisfies Record<string, Rule>;
 
 export const check = (site: Site): string[] => Object.values(RULES).flatMap((rule) => rule(site));
 

@@ -55,6 +55,11 @@ const BROKEN: Array<[what: string, rule: RuleName, files: Files, says: string]> 
   ['a host that takes the policy back', 'policy', changed('_headers', (t) => `${t}\n/*\n  ! Content-Security-Policy\n`), '_headers says "/*" in line'],
   ['a host that sends no headers', 'policy', without('_headers'), '_headers says "" in line 1, where headersFile writes "/*".'],
 
+  ['a file for shops that was changed', 'checkout', { ...small, 'checkout/payee-only-button.js': 'export {};' }, '/checkout/payee-only-button.js is not the file that packages/checkout has built.'],
+  ['a file for shops that is missing', 'checkout', without('checkout/payee-only-server.js'), '/checkout/payee-only-server.js is not the file that packages/checkout has built.'],
+  ['one more file for shops', 'checkout', { ...small, 'checkout/other.js': 'export {};' }, '/checkout/other.js is no file for shops.'],
+  ['a page for shops with an old checksum', 'checkout', changed('shops.html', (t) => t.replace(/<p>[0-9a-f]{64}<\/p>/, '')), '/shops.html does not name the checksum of /checkout/payee-only-button.js.'],
+
   ['the work of others without its licence', 'notices', without('third-party.txt'), '/third-party.txt does not name react, viem, Host Grotesk, JetBrains Mono.'],
   ['one package without its licence', 'notices', changed('third-party.txt', (t) => t.replace('viem 2', '')), '/third-party.txt does not name viem.'],
 

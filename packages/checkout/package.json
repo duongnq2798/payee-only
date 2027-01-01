@@ -1,0 +1,27 @@
+{
+  "name": "@payeeonly/checkout",
+  "license": "MIT",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A payment button for shops: one file for the shop's server, one for its page. Each is a single file without an import.",
+  "files": ["dist"],
+  "exports": {
+    "./server": { "types": "./dist/payee-only-server.d.ts", "import": "./dist/payee-only-server.js" },
+    "./button": { "types": "./dist/payee-only-button.d.ts", "import": "./dist/payee-only-button.js" }
+  },
+  "scripts": {
+    "build": "node scripts/build.ts && node scripts/check.ts",
+    "check": "node scripts/check.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@zecpay/core": "workspace:*",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2",
+    "viem": "2.58.15",
+    "vitest": "5.1.2"
+  }
+}

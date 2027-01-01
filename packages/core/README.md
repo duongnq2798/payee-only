@@ -217,6 +217,9 @@ All functions take a `BnbReader` (a viem public client, or any object with the s
   them. `BNB_NODES` lists public nodes that a browser can ask, as `{ operator, urls }`: `bnbchain.org`, `pocket.network`,
   `publicnode.com`, `blockmachine.io`. `bnbTransport(urls)` is the viem transport for the addresses of one operator: each in
   turn with a limit of 6 seconds, all of them once more after a second, and no long wait for a node that is busy.
+- `openBnb(nodes)` -> `BnbFacts { read, finalBlock, operators(), aloneFor(kind), difference() }`, or `{ problem }`: what
+  `verifyReceipt` reads through. Every answer of `read` was given by two operators alike at `finalBlock`, or by one alone,
+  which `aloneFor` names; it throws when two answers differ.
 - `chainIdProblem(client)`: null when the reader reports chain id 56, otherwise the reason. Never throws.
 - `readSettlementRecord(client, { factory, terms })` -> `SettlementRecord { totalPaid, firstSettledBlock,
   lastSettledBlock, settlements, pending, pendingNote }`. Two `eth_call`s on the pinned factory: `invoices(invoiceId)`

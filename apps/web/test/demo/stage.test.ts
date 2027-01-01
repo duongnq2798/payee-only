@@ -1,7 +1,10 @@
-import { createPaySession, createReceiptFinder, createReceiptSession, type PaySnapshot } from '@payeeonly/session';
+import { createPaySession, createReceiptFinder, createReceiptSession, readPayLink, type PaySnapshot } from '@payeeonly/session';
 import { afterEach, describe, expect, test } from 'vitest';
 import { payer, staged } from '../../src/demo/stages.ts';
 import type { TroubleId } from '../../src/demo/troubles.ts';
+import { sideOf } from '../../src/demo/view.ts';
+import { makeRequest } from '../../src/example/example.ts';
+import { counterFor } from '../../src/shop/counter.ts';
 import { eyes, soon, world } from './world.ts';
 
 const ends: Array<() => void> = [];
@@ -271,4 +274,59 @@ test('taken back, time stops at once, and the next payment from there clears an 
   await p.session.takeBackOther();
   expect(p.pays().other.at).toBe('closed');
   await soon(() => p.now().time === 'off');
+});
+
+// ---- The example shop ----
+
+describe('on the page of the shop', () => {
+  const ordered = async () => {
+    const at = world();
+    const counter = counterFor({ at, own: () => at, after: () => () => {} });
+    await counter.order();
+    return { at, counter };
+  };
+  test('a part goes to the order, also when the payee has made another request since', async () => {
+    const { at, counter } = await ordered();
+    await makeRequest(at, { reference: 'Something else' });
+    const shop = page('demo/shop', at);
+    shop.stage.trouble('part', true);
+    await soon(() => shop.went.includes('reload'));
+    expect((await counter.check()).state).toBe('part');
+  });
+  test('the stage knows the order there, and on the page of the payer when its request is that order', async () => {
+    const at = world();
+    const shop = page('demo/shop', at);
+    expect(shop.now().shop).toBeNull();
+    const counter = counterFor({ at: shop.world, own: () => at, after: (_, fn) => (setTimeout(fn, 5), () => {}) });
+    await counter.order();
+    expect(shop.now().shop).toBe('waits');
+    const { link } = counter.getSnapshot().order!;
+    expect(page('demo/pay', at, new URL(link).hash).now().shop).toBe('waits');
+    const other = await makeRequest(at, { reference: 'Something else' });
+    expect(page('demo/pay', at, new URL(other.payLink).hash).now().shop).toBeNull();
+    const read = readPayLink(link, at.deployment, 'http://localhost:5175/demo');
+    if (read.at !== 'ok') throw new Error(read.text);
+    at.control.transfer(read.invoiceAddress, read.terms.amount);
+    await counter.check();
+    await soon(() => shop.now().shop === 'shipped');
+    expect(page('demo/pay', at, new URL(link).hash).now().shop).toBe('shipped');
+  });
+  test('nodes that do not answer stand in the way of no other page', async () => {
+    const at = world();
+    page('demo/shop', at).stage.trouble('nodes', true);
+    expect(at.control.faults()).toEqual(['chain-unreadable']);
+    at.control.clear();
+    page('demo/pay', at);
+    expect(at.control.faults()).toEqual([]);
+    expect(sideOf('demo/pay', page('demo/pay', at).now()).on).toEqual([]);
+    expect(sideOf('demo/shop', page('demo/shop', at).now()).on).toEqual(['the shop cannot read BNB Chain']);
+  });
+  test('starting over takes the order away and stays at the shop', async () => {
+    const { at } = await ordered();
+    const shop = page('demo/shop', at);
+    shop.stage.startOver();
+    await soon(() => shop.went.length > 0);
+    expect(shop.went).toEqual(['/demo/shop']);
+    expect(at.ports.store.keys()).toEqual(['payeeonly.simulated-world.v1']);
+  });
 });

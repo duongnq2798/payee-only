@@ -10,6 +10,8 @@ What a developer can use: a link format, a contract on BNB Chain, a TypeScript l
 - [Services behind it](#services-behind-it)
 - [Errors](#errors)
 
+For a shop there is a [payment button](CHECKOUT.md): two files to copy, one for the server and one for the page, and nothing below is needed.
+
 Whole programs that run, a link, a shop and an NFT sale: [examples/](../examples/README.md).
 
 ## Addresses
@@ -104,6 +106,7 @@ Anyone may send it, and the money can only go to the payee.
 | `checkPayerProof({ receipt, proof, factory, refundTo })` | Whether the refund address of the payment signed it: `signed`, `other` or `unknown` |
 | `chainIdProblem(client)` | `null`, or a sentence that says why this node is the wrong one |
 | `readSettlementRecord(client, { factory, terms })` | What the contract says about these terms |
+| `openBnb(nodes)` | One reader over nodes of several operators at a final block. Two have to give the same answer; when only one could answer, `aloneFor` names it |
 | `toContractTerms(terms)`, `invoiceFactoryAbi` | What a call of the contract needs |
 | `RouteClient`, `buildQuoteRequest`, `validateQuoteResponse` | The client of the route. Never show a quote to a wallet that has not been validated |
 | `checkQuoteSignature(answer, keys?)` | Whether the route signed this answer: `valid`, `invalid`, `missing`, `malformed`, or `unsupported` on a platform without Ed25519. `keys` are `ROUTE_QUOTE_KEYS` when left out. It says that nobody changed the answer on its way, not that the answer fits: ask it and `validateQuoteResponse`, and send nothing unless both agree |

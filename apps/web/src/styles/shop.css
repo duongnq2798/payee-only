@@ -1,0 +1,119 @@
+/* The invented shop of /demo/shop. It is somebody else's page, so it has colours and type of its own: they stand in this block
+   and in no other file, and nothing of them belongs to our design. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .shop {
+    --shop-ground: #f3f6f8;
+    --shop-ink: #16304a;
+    --shop-soft: #4b6178;
+    --shop-line: #cfd9e1;
+    --shop-pale: #dbe8ee;
+    --shop-spot: #e0453a;
+    --shop-white: #ffffff;
+    overflow: clip;
+    container-type: inline-size;
+    border-radius: var(--spacing-1);
+    background: var(--shop-ground);
+    color: var(--shop-ink);
+    color-scheme: light;
+    font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+
+    h2 {
+      font-size: var(--text-section);
+      line-height: var(--text-section--line-height);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+    }
+    :focus-visible {
+      border-radius: var(--spacing-1);
+      outline: 3px solid var(--shop-ink);
+      outline-offset: 3px;
+      box-shadow: none;
+    }
+    [tabindex='-1']:focus-visible {
+      outline: none;
+    }
+  }
+  .shop-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-1) var(--spacing-4);
+    border-block-end: 1px solid var(--shop-line);
+    padding: var(--spacing-4);
+    color: var(--shop-soft);
+    font-size: var(--text-small);
+
+    @container (width >= 40rem) {
+      padding-inline: var(--spacing-8);
+    }
+  }
+  .shop-name {
+    color: var(--shop-ink);
+    font-size: var(--text-title);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .shop-goods {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+
+    @container (width >= 40rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+  .shop-print {
+    inline-size: 100%;
+    block-size: 17rem;
+    background: var(--shop-pale);
+    fill: var(--shop-ink);
+
+    @container (width >= 40rem) {
+      block-size: 100%;
+      min-block-size: 27rem;
+    }
+    .shop-spot {
+      fill: var(--shop-spot);
+    }
+    .shop-water {
+      fill: none;
+      stroke: var(--shop-ink);
+      stroke-width: 3;
+    }
+  }
+  .shop-side {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-3);
+    padding: var(--spacing-6) var(--spacing-4);
+
+    @container (width >= 40rem) {
+      padding: var(--spacing-8);
+    }
+  }
+  .shop-price {
+    font-size: var(--text-lead);
+    font-weight: 700;
+  }
+  /* The button takes the type and the colour of the page around it. */
+  .shop-pay {
+    scroll-margin-block: var(--spacing-4);
+    margin-block-start: var(--spacing-3);
+    border: 1px solid var(--shop-line);
+    border-radius: var(--spacing-1);
+    padding: var(--spacing-4);
+    background: var(--shop-white);
+  }
+  .shop-press {
+    min-block-size: var(--spacing-12);
+    border: 1px solid var(--shop-ink);
+    border-radius: var(--spacing-1);
+    padding: var(--spacing-2) var(--spacing-6);
+    background: var(--shop-ink);
+    color: var(--shop-white);
+    font-weight: 700;
+    cursor: pointer;
+  }
+}

@@ -10,6 +10,9 @@ beforeAll(async () => {
   [pay, other] = await Promise.all([payments(), others()]);
 });
 
+/** The stage of a page on which nothing is under way. */
+const pageless: Omit<StageSnapshot, 'page'> = { site: 'localhost:5175', question: null, requests: 0, request: null, receipt: null, ended: false, arrived: false, shop: null, on: [], time: 'off', wait: null, filled: false, making: false, failed: false };
+
 /** One line for what stands there: where the tour leads, what the time says, and what the wallet asks. */
 function lineOf(s: StageSnapshot): string[] {
   const { tour, time } = bandOf(s.page, s);
@@ -53,6 +56,32 @@ describe('the way on after the payment', () => {
 
 test('a payment that has arrived leads to the list, where the payee settles it', () => expect(sideOf('demo/pay', pay.arrived).settle?.href).toBe('/demo/requests'));
 
+describe('the order of the example shop', () => {
+  const shop = { ...pageless, page: 'demo/shop' } as const;
+  test('on the page of the payer nobody is told to settle it: the shop does, and the way back to it stands there', () => {
+    const arrived = sideOf('demo/pay', { ...pay.arrived, shop: 'waits' }).settle;
+    expect(arrived).toMatchObject({ says: expect.stringContaining('The shop settles this by itself'), href: '/demo/shop' });
+    expect(arrived?.press).not.toMatch(/settle/i);
+    // Settled and shipped: the way back stays, also when the page of the payer has not read the record yet.
+    for (const s of [pay.arrived, pay.running, { ...pay.arrived, arrived: false }]) expect(sideOf('demo/pay', { ...s, shop: 'shipped' }).settle).toMatchObject({ says: expect.stringContaining('The shop has been paid'), href: '/demo/shop' });
+    expect(sideOf('demo/pay', { ...pay.running, shop: 'waits' }).settle).toBeNull();
+    expect(sideOf('demo/shop', { ...shop, shop: 'shipped' }).settle).toBeNull();
+  });
+  test('the payee who asks is the shop there', () => {
+    expect(bandOf('demo/pay', { ...pay.open, shop: 'waits' }).tour[0]?.href).toBe('/demo/shop');
+    expect(bandOf('demo/pay', pay.open).tour[0]?.href).toBe('/demo/new');
+    expect(bandOf('demo/shop', null).tour[0]).toMatchObject({ href: '/demo/shop', current: true });
+  });
+  test('a part can be paid only while an order waits for its money, and the sentence is that of the button', () => {
+    const part = (s: StageSnapshot | null, page: 'demo/shop' | 'demo/pay' = 'demo/shop') => sideOf(page, s).troubles.find((t) => t.id === 'part');
+    expect(part(null)?.off).toBe('Order the print first.');
+    expect(part({ ...shop, shop: null })?.off).toBe('Order the print first.');
+    expect(part({ ...shop, shop: 'shipped' })?.off).toBe('Order the print first.');
+    expect(part({ ...shop, shop: 'waits' })).toMatchObject({ off: null, rule: 'The button says so and takes the press away.' });
+    expect(part(pay.open, 'demo/pay')).toMatchObject({ off: null, rule: 'The page says what has arrived before anybody pays more.' });
+  });
+});
+
 describe('two things at once', () => {
   test('a question of the wallet and time to wait for: the question alone', () => {
     expect(sideOf('demo/pay', { ...pay.unmined, question: pay.connect.question })).toMatchObject({ wallet: { at: 'asks' }, wait: null });
@@ -88,8 +117,8 @@ test('the question leaves the checks of a receipt in sight, and says what the re
 });
 
 test('before the simulation is there nothing leads anywhere, and nothing is offered', () => {
-  for (const page of ['demo/new', 'demo/pay', 'demo/r', 'demo/requests'] as const) {
-    expect(bandOf(page, null).tour.map((t) => t.href)).toEqual(['/demo/new', null, null]);
+  for (const page of ['demo/new', 'demo/pay', 'demo/r', 'demo/requests', 'demo/shop'] as const) {
+    expect(bandOf(page, null).tour.map((t) => t.href)).toEqual([page === 'demo/shop' ? '/demo/shop' : '/demo/new', null, null]);
     expect(sideOf(page, null)).toMatchObject({ wait: null, on: [], wallet: { at: 'idle' } });
   }
 });
@@ -102,5 +131,6 @@ test('the links are those of this site', () => {
 test('every trouble has a place where it can be seen, and the page of the payer has ten of them', () => {
   expect(TROUBLES.filter((t) => t.on.length === 0)).toEqual([]);
   expect(sideOf('demo/pay', pay.open).troubles.map((t) => t.id)).toEqual(['transparent', 'price', 'declines', 'lost', 'bridge', 'refund', 'unmined', 'part', 'sanctions', 'source']);
+  expect(sideOf('demo/shop', null).troubles.map((t) => t.id)).toEqual(['part', 'nodes']);
   for (const t of TROUBLES) expect(t.rule, t.id).toMatch(/^[A-Z].*\.$/);
 });

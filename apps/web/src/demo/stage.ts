@@ -4,10 +4,11 @@ import { LIMITS, createLive, keyPrefix, readPayLink, type LinkView, type Ports, 
 import type { SimulatedWorld } from '../ground/simulated.ts';
 import type { WorldValue } from '../ground/world.tsx';
 import { pathOf, type PageName } from '../pages.ts';
+import { orderIn } from '../shop/kept.ts';
 import { deskFor, type Desk, type Question } from './desk.ts';
 import { paymentsIn } from './payments.ts';
 import { timelapse, type TimeState, type Wait } from './timelapse.ts';
-import { TROUBLES, troubleOf, type TroubleId } from './troubles.ts';
+import { TROUBLES, troubleOf, worksOn, type TroubleId } from './troubles.ts';
 
 export interface StageSnapshot {
   page: PageName;
@@ -24,6 +25,8 @@ export interface StageSnapshot {
   ended: boolean;
   /** There as well: it has arrived and waits for somebody who settles it. */
   arrived: boolean;
+  /** The order of the example shop, on its own page, and on the page of the payer when that is the request there. Null: none. */
+  shop: 'waits' | 'shipped' | null;
   /** What goes wrong on purpose. */
   on: readonly TroubleId[];
   time: TimeState;
@@ -145,8 +148,9 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
   const isOn = (id: TroubleId): boolean => on.includes(id);
   /** Brings the simulation to what is switched on, also when another tab has switched it. */
   function apply(): void {
-    for (const { id, how } of TROUBLES) {
-      if (typeof how !== 'object') continue;
+    for (const t of TROUBLES) {
+      const { id, how } = t;
+      if (typeof how !== 'object' || !worksOn(t, page)) continue;
       if (isOn(id)) control.set(how.switch);
       else if (control.faults().includes(how.switch)) control.clear(how.switch);
     }
@@ -190,11 +194,17 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
       receipt: paid?.receipt ?? null,
       ended: mine !== null && time.ended(mine),
       arrived: mine !== null && time.arrived(mine),
+      shop: shopNow(),
       on,
       time: time.state(),
       wait: time.wait(),
     };
   };
+  function shopNow(): StageSnapshot['shop'] {
+    const order = page === 'demo/shop' || page === 'demo/pay' ? orderIn(at) : null;
+    if (order === null || (page === 'demo/pay' && new URL(order.link).hash !== around.hash())) return null;
+    return order.shippedAt === null ? 'waits' : 'shipped';
+  }
   const { filled } = kept();
   if (filled) keep({ filled: false });
   const live = createLive<StageSnapshot>({ ...now(), making: false, failed: false, filled });
@@ -214,9 +224,9 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
     desk.answer(false);
     around.after(asked ? 100 : 0, go);
   }
-  /** The request on the page, or the newest one: what somebody else pays a part of. */
+  /** The request on the page, the order of the shop, or the newest one: what somebody else pays a part of. */
   function requestHere(): Extract<LinkView, { at: 'ok' }> | null {
-    for (const link of [around.hash(), ...links().reverse()]) {
+    for (const link of [around.hash(), ...(page === 'demo/shop' ? [orderIn(at)?.link ?? ''] : links().reverse())]) {
       const read = readPayLink(link, deployment, ports.page.origin);
       if (read.at === 'ok') return read;
     }
@@ -316,7 +326,7 @@ export function stageFor(world: SimulatedWorld, page: PageName, around: Around):
           closed = true;
           control.reset();
           for (const key of store.keys()) if (key === KEPT || key.startsWith(keyPrefix(true))) store.remove(key);
-          around.go(pathOf('demo/new'));
+          around.go(pathOf(page === 'demo/shop' ? page : 'demo/new'));
         });
       },
       stop() {

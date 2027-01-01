@@ -857,6 +857,7 @@
     }
     > code > span {
       display: block;
+      min-block-size: 1lh;
       padding-inline-start: 4ch;
       overflow-wrap: anywhere;
       text-indent: -4ch;

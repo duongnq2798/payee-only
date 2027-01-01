@@ -1,6 +1,8 @@
-// The dev server's documents: every page of src/pages.ts at its clean address, and three pages that exist only here.
+// The dev server's documents: every page of src/pages.ts at its clean address, the files for shops, and three pages that
+// exist only here.
 import type { Plugin } from 'vite';
 import { PAGES, entryOf } from '../src/pages.ts';
+import { checkoutContents } from './checkout-files.ts';
 import { documentOf } from './document.ts';
 
 /** Pages for the people who build the app: every part of the kit, every state of every page, and a bench for the hooks of the ground. Never built. */
@@ -20,6 +22,8 @@ export function documentsInDev(): Plugin {
       server.middlewares.use((req, res, next) => {
         // Not with URL, which throws for `//`.
         const path = (req.url ?? '/').replace(/[?#].*$/s, '');
+        const file = path.startsWith('/checkout/') ? checkoutContents().get(path) : undefined;
+        if (file) return void res.setHeader('content-type', 'text/javascript; charset=utf-8').end(file);
         const page = SERVED.find((p) => p.path === path);
         if (!page || req.method !== 'GET') return next();
         server

@@ -13,7 +13,7 @@ let all: Array<[string, PageName, StageSnapshot | null]>;
 beforeAll(async () => {
   const [pay, other] = await Promise.all([payments(), others()]);
   all = [
-    ...(['demo/new', 'demo/pay', 'demo/r', 'demo/requests'] as const).map((page): [string, PageName, null] => [`${page} static`, page, null]),
+    ...(['demo/new', 'demo/pay', 'demo/r', 'demo/requests', 'demo/shop'] as const).map((page): [string, PageName, null] => [`${page} static`, page, null]),
     ...Object.entries({ ...pay, ...other }).map(([name, s]): [string, PageName, StageSnapshot] => [name, s.page, s]),
     ['making', 'demo/requests', { ...other.requests, making: true }],
     ['failed', 'demo/r', { ...other.r, failed: true }],

@@ -361,7 +361,8 @@ const parts: Parts = {
 
   async switches(open) {
     const names = namesAsked().length === 0 ? Object.keys(SWITCHES) : namesAsked();
-    see('switches that nobody drives', TROUBLES.map((t) => t.title).filter((title) => !Object.values(SWITCHES).some((s) => s.title === title)), []);
+    // What works on one page alone is driven there: drives/shop.ts.
+    see('switches that nobody drives', TROUBLES.filter((t) => !t.here).map((t) => t.title).filter((title) => !Object.values(SWITCHES).some((s) => s.title === title)), []);
     for (const name of names) {
       const { title, play } = SWITCHES[name] ?? { title: name, play: async () => /never/ };
       const { page, problems } = await example(open);

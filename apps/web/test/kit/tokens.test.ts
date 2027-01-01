@@ -121,8 +121,11 @@ describe('every file of styles', () => {
     'styles/parts.css': ['animation: turn 1.2s linear infinite;'],
     // The strokes of a crossing that waits, and the line through a term that was replaced: lines, drawn as a background.
     'styles/payee.css': ['repeating-linear-gradient(90deg, var(--edge) 0 4px, transparent 4px 8px)', 'linear-gradient(currentColor, currentColor)', 'transform 480ms var(--ease-move)'],
+    // Somebody else's page: the shop of /demo/shop has its own colours, in one block. No other file may use them.
+    'styles/shop.css': ['ground: #f3f6f8', 'ink: #16304a', 'soft: #4b6178', 'line: #cfd9e1', 'pale: #dbe8ee', 'spot: #e0453a', 'white: #ffffff'].map((c) => `--shop-${c};`),
   };
   test('are all here', () => expect(files.map(([f]) => f)).toEqual(expect.arrayContaining(['styles/app.css', 'styles/landing.css', 'styles/parts.css', 'styles/path.css', 'styles/pay.css', 'styles/payee.css', 'styles/receipt.css'])));
+  test('only the shop has the colours of the shop', () => expect(files.filter(([, css]) => css.includes('--shop-')).map(([f]) => f)).toEqual(['styles/shop.css']));
   describe.each(files)('%s', (name, css) => {
     const own = OWN[name] ?? [];
     const rest = own.reduce((text, o) => {

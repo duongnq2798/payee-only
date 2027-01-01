@@ -26,9 +26,10 @@ Save it as `link.ts` in `storefront/` (the library is not published, it resolves
 
 ## 2. A server: [storefront](storefront/README.md)
 
-Choose this when visitors order something and your server has to know when to ship. It has no key, no webhook and no account.
+Choose this when visitors order something and your server has to know when to ship. Two files to copy: a [button](../docs/CHECKOUT.md) for the page and a few functions for the server. No key, no webhook, no account.
 
 ```sh
+pnpm --filter @payeeonly/checkout build
 cd examples/storefront && PAYEE=<your address> node server.ts   # http://127.0.0.1:5180/
 ```
 

@@ -53,6 +53,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@payeeonly/checkout':
+        specifier: workspace:*
+        version: link:../../packages/checkout
       '@payeeonly/session':
         specifier: workspace:*
         version: link:../../packages/session
@@ -163,19 +166,25 @@ importers:
 
   examples/storefront:
     dependencies:
-      '@zecpay/core':
+      '@payeeonly/checkout':
         specifier: workspace:*
-        version: link:../../packages/core
-      viem:
-        specifier: 2.58.15
-        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+        version: link:../../packages/checkout
     devDependencies:
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5
+      '@zecpay/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+      viem:
+        specifier: 2.58.15
+        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
@@ -198,6 +207,27 @@ importers:
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+
+  packages/checkout:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      '@zecpay/core':
+        specifier: workspace:*
+        version: link:../core
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      viem:
+        specifier: 2.58.15
+        version: 2.58.15(bufferutil@4.2.0)(typescript@7.1.2)(utf-8-validate@6.1.0)(zod@4.6.7)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
   packages/core:
     dependencies:

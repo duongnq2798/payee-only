@@ -11,9 +11,9 @@ test.each(PAGES.map((p) => p.name))('the frame of %s', (name) => {
   const { html, words, all } = htmlOf(<PageFrame name={name} band="The band">What stands on it</PageFrame>);
   const foot = html.slice(html.indexOf('<footer'));
   const links = [...foot.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-  for (const to of [pathOf('terms'), ROUTE_STATUS_PAGE, REPOSITORY, docOf('USER_GUIDE')]) expect(links).toContain(to);
-  // Beside a payment stand these four alone.
-  expect(links.length === 4).toBe(name === 'pay' || name === 'demo/pay');
+  for (const to of [pathOf('terms'), pathOf('shops'), ROUTE_STATUS_PAGE, REPOSITORY, docOf('USER_GUIDE')]) expect(links).toContain(to);
+  // Beside a payment stand these five alone.
+  expect(links.length === 5).toBe(name === 'pay' || name === 'demo/pay');
   for (const { href } of navigationOf(name)) expect(all('href')).toContain(href);
   expect(words).toContain('What stands on it');
   expect(words).toContain('The band');

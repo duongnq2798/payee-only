@@ -54,7 +54,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build the libraries
-        run: pnpm --filter @zecpay/core build && pnpm --filter @payeeonly/session build
+        run: pnpm --filter @zecpay/core build && pnpm --filter @payeeonly/session build && pnpm --filter @payeeonly/checkout build
       - run: pnpm typecheck
       - run: pnpm test
       - name: Build the app and check it against its rules

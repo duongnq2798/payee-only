@@ -34,6 +34,7 @@ const Group = ({ name, items }: { name: ReactNode; items: readonly WayItem[] }) 
  *  nothing, and a page needs no second one of itself. */
 const wayFrom = (page: PageName, href: string, text: string): WayItem => ({ href, text, away: page !== 'index' && href !== pathOf(page) });
 const STATUS: WayItem = { href: ROUTE_STATUS_PAGE, text: 'NEAR Intents status', away: true };
+const shopsFrom = (page: PageName): WayItem => wayFrom(page, pathOf('shops'), 'For shops');
 const documents = (): WayItem[] =>
   REPOSITORY === null
     ? []
@@ -48,7 +49,7 @@ const documents = (): WayItem[] =>
 const Few = ({ page }: { page: PageName }) => (
   <div className="foot-few">
     <p>{NAME}</p>
-    <Links items={[wayFrom(page, pathOf('terms'), 'Terms of use'), STATUS, ...documents().filter((d) => d.text === 'User guide' || d.text === 'Source code')]} />
+    <Links items={[wayFrom(page, pathOf('terms'), 'Terms of use'), STATUS, shopsFrom(page), ...documents().filter((d) => d.text === 'User guide' || d.text === 'Source code')]} />
   </div>
 );
 
@@ -91,7 +92,8 @@ export function Foot({ page }: { page: PageName }) {
       {page !== 'index' && <Crossed className="foot-strokes" />}
       <div className="foot-end">
         <p>No account, no cookies, no statistics.</p>
-        <Links items={[wayFrom(page, pathOf('terms'), 'Terms of use')]} />
+        {/* Not in a list above: the strokes are as high as five rows. */}
+        <Links items={[shopsFrom(page), wayFrom(page, pathOf('terms'), 'Terms of use')]} />
       </div>
     </div>
   );

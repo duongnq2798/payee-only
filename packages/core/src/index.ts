@@ -15,7 +15,7 @@ export type {
 // passes every remote value it prints itself through remoteText.
 export { REMOTE_TEXT_MAX, remoteText } from './errors.js';
 export * from './bnb.js';
-export { BNB_NODES, BNB_NODES_DIFFER, bnbTransport, type BnbNode } from './bnb-nodes.js';
+export { BNB_NODES, BNB_NODES_DIFFER, bnbTransport, openBnb, type BnbFacts, type BnbNode } from './bnb-nodes.js';
 export * from './verify.js';
 export * from './linkability.js';
 export * from './proof.js';

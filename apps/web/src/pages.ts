@@ -3,7 +3,7 @@
 
 export type ServiceName = 'bnb' | 'nodes' | 'route' | 'zecblock' | 'blockchair' | 'chainsafe' | 'near';
 
-export type PageName = 'index' | 'new' | 'requests' | 'pay' | 'r' | 'live' | 'terms' | '404' | 'demo/new' | 'demo/requests' | 'demo/pay' | 'demo/r';
+export type PageName = 'index' | 'new' | 'requests' | 'pay' | 'r' | 'live' | 'shops' | 'terms' | '404' | 'demo/new' | 'demo/requests' | 'demo/pay' | 'demo/r' | 'demo/shop';
 
 export interface PageInfo {
   /** Also the file on the host: `<name>.html`. */
@@ -57,12 +57,14 @@ export const PAGES: readonly PageInfo[] = [
   real('pay', 'Pay a request', 'Pay a request in USDT on BNB Chain from shielded ZEC.', [...RECEIPT, 'near']),
   real('r', 'Receipt', 'Check a payment from public data, without a wallet.', RECEIPT),
   real('live', 'Live from both chains', 'The newest blocks, the ZEC on the bridge, and our real payments, checked by your own browser while you look.', [...RECEIPT, 'near'], true),
+  real('shops', 'For shops', 'A payment button for shops: the buyer pays from shielded ZEC, the shop gets USDT on BNB Chain, and its own server reads that an order is paid.', [], true),
   real('terms', 'Terms of use', 'The terms of use, what is public, and which services learn what.', [], true),
   real('404', 'Page not found', 'There is no page at this address.', []),
   demo('demo/new', 'New request'),
   demo('demo/requests', 'Your requests'),
   demo('demo/pay', 'Pay a request'),
   demo('demo/r', 'Receipt'),
+  demo('demo/shop', 'An example shop'),
 ];
 
 export function pageOf(name: PageName): PageInfo {

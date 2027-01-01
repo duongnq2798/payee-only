@@ -38,13 +38,15 @@ const EVERYWHERE: Headers = {
 };
 /** The name of a file in this folder changes with its content, so a browser may keep it. Every page is a document of its own and asks for the same files again. */
 const ASSETS: Headers = { 'Cache-Control': 'public, max-age=31536000, immutable' };
+/** The files that a shop copies keep their names when they change, so nobody keeps an old one for long. */
+const CHECKOUT: Headers = { 'Cache-Control': 'public, max-age=300' };
 /** `frame-ancestors` works in a header only: in a meta element a browser ignores it and complains. */
 const ownHeaders = (page: PageInfo): Headers => ({ 'Content-Security-Policy': `${policyOf(page)}; frame-ancestors 'none'` });
 
 export const headersOf = (page: PageInfo): Headers => ({ ...EVERYWHERE, ...ownHeaders(page) });
 
 /** What a host has to send, for every address first. No header stands in two rules that fit one address: the host would join them. */
-export const rulesOf = (): Array<[address: string, headers: Headers]> => [['/*', EVERYWHERE], ['/assets/*', ASSETS], ...PAGES.map((page): [string, Headers] => [page.path, ownHeaders(page)])];
+export const rulesOf = (): Array<[address: string, headers: Headers]> => [['/*', EVERYWHERE], ['/assets/*', ASSETS], ['/checkout/*', CHECKOUT], ...PAGES.map((page): [string, Headers] => [page.path, ownHeaders(page)])];
 
 /** The file `_headers`, in the form that Cloudflare Pages and Netlify read. */
 export function headersFile(): string {

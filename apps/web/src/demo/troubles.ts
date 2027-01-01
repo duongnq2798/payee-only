@@ -4,7 +4,7 @@ import { LIMITS } from '@payeeonly/session';
 import type { SimulatedFault } from '@payeeonly/session/sim';
 import type { PageName } from '../pages.ts';
 
-export type TroubleId = 'transparent' | 'price' | 'declines' | 'lost' | 'bridge' | 'refund' | 'unmined' | 'part' | 'sanctions' | 'source' | 'overtaken';
+export type TroubleId = 'transparent' | 'price' | 'declines' | 'lost' | 'bridge' | 'refund' | 'unmined' | 'part' | 'sanctions' | 'source' | 'overtaken' | 'nodes';
 
 export interface Trouble {
   id: TroubleId;
@@ -20,6 +20,8 @@ export interface Trouble {
   how: { switch: SimulatedFault } | 'once' | 'press';
   /** Where the page has looked already and looks again only when it is loaded anew. */
   reloads: readonly PageName[];
+  /** It would stand in the way of everything else, so it is at work on its own pages only. */
+  here?: true;
 }
 
 const PAY = ['demo/pay'] as const;
@@ -32,11 +34,15 @@ export const TROUBLES: readonly Trouble[] = [
   { id: 'bridge', title: 'The bridge stands still', rule: 'The page says so before the wallet is asked, and wants a separate yes.', on: PAY, how: { switch: 'bridge-still' }, reloads: [] },
   { id: 'refund', title: 'The route sends the money back', rule: 'The page says where the ZEC went, and never calls the request paid.', on: PAY, how: { switch: 'route-refund' }, reloads: [] },
   { id: 'unmined', title: 'No block takes the payment', rule: 'A transaction id alone is no payment. After a wait the payer can give it up.', on: PAY, how: { switch: 'wallet-expires' }, reloads: [] },
-  { id: 'part', title: 'Somebody pays a part directly', rule: 'The page says what has arrived before anybody pays more.', on: ['demo/pay', 'demo/requests'], how: 'press', reloads: ['demo/pay', 'demo/requests'] },
+  { id: 'part', title: 'Somebody pays a part directly', rule: 'The page says what has arrived before anybody pays more.', on: ['demo/pay', 'demo/requests', 'demo/shop'], how: 'press', reloads: ['demo/pay', 'demo/requests', 'demo/shop'] },
   { id: 'sanctions', title: 'The payee is on a sanctions list', rule: 'No request is made for this address, and none is paid.', on: ['demo/new', 'demo/pay'], how: { switch: 'payee-flagged' }, reloads: PAY },
   { id: 'source', title: 'One Zcash source is down', rule: 'The receipt says what could not be checked. It does not count as a pass.', on: ['demo/pay', 'demo/r'], how: { switch: 'zcash-second-down' }, reloads: ['demo/r'] },
   { id: 'overtaken', title: 'Somebody else settles first', rule: 'Whoever presses, the money can only go to the payee.', on: ['demo/requests', 'demo/r'], how: { switch: 'settled-by-other' }, reloads: [] },
+  { id: 'nodes', title: 'The shop cannot read BNB Chain', rule: 'The button says so and takes the press away. It never says "not paid".', on: ['demo/shop'], how: { switch: 'chain-unreadable' }, reloads: ['demo/shop'], here: true },
 ];
+
+/** Whether a switch that is on is at work on this page. */
+export const worksOn = (t: Trouble, page: PageName): boolean => !t.here || t.on.includes(page);
 
 export function troubleOf(id: TroubleId): Trouble {
   const found = TROUBLES.find((t) => t.id === id);

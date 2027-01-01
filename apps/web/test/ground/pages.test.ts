@@ -18,7 +18,8 @@ describe('src/pages.ts', () => {
     for (const p of PAGES.filter((x) => x.simulated)) {
       expect(p.services).toEqual([]);
       expect(p.path).toMatch(/^\/demo\//);
-      expect(PAGES.map((x) => x.path)).toContain(p.path.slice('/demo'.length));
+      // Beside the invented shop stands the page that says how a real one puts the button in.
+      expect(PAGES.map((x) => x.path)).toContain(p.name === 'demo/shop' ? '/shops' : p.path.slice('/demo'.length));
     }
   });
   test('every page has an entry, and every entry but the workshop has a page', () => {
@@ -90,7 +91,7 @@ describe('a document', () => {
   });
 });
 test('the pages with a session are those that ask a service, and the simulated ones', () => {
-  expect(PAGES.filter((p) => p.live).map((p) => p.name)).toEqual(['new', 'requests', 'pay', 'r', 'live', 'demo/new', 'demo/requests', 'demo/pay', 'demo/r']);
+  expect(PAGES.filter((p) => p.live).map((p) => p.name)).toEqual(['new', 'requests', 'pay', 'r', 'live', 'demo/new', 'demo/requests', 'demo/pay', 'demo/r', 'demo/shop']);
 });
 
 describe('the font that is asked for at once', () => {

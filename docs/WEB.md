@@ -1,6 +1,6 @@
 # The web app
 
-Status: draft 10, 2027-01-01 (in line with `docs/SESSION.md` draft 8; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
+Status: draft 11, 2027-01-01 (in line with `docs/SESSION.md` draft 8; every page is built, in the look of the third design round). Folder `apps/web`. How it looks and moves: `design/v3/DIRECTION.md`. What things are called: section 2 of `design/v2/DIRECTION.md`. Everything here holds for any look. Logic and rules: `docs/SESSION.md`. Links, claims, compliance: `docs/SPEC.md`. If those two disagree with this file, they win; stop and report it.
 
 A screen shows a snapshot of a session and calls its actions. It holds no rule of its own, and no number that `LIMITS` already holds.
 
@@ -16,9 +16,11 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 | `/pay#…` | `pay.html` | Payer | `createPaySession` |
 | `/r#…` | `r.html` | Anyone with a receipt link; without one a field to paste it | `createReceiptSession`, `createSettleSession` |
 | `/live` | `live.html` | Anyone who wants to see it in numbers: the newest blocks, the ZEC on the bridge, how fast deposits are taken, and our own payments checked while they look | `createReceiptSession` for each payment, and a reader of its own (`src/live/pulse.ts`) |
+| `/shops` | `shops.html` | Whoever runs a shop: what the button looks like, the three steps, the two files to copy with their checksums, and what stays the shop's own part | none |
 | `/terms` | `terms.html` | Terms of use (SPEC section 8), limits, who sees what | none |
 | `/404` | `404.html` | An address that leads nowhere: one sentence, the ways on, one of them to `/demo/new` | none |
 | `/demo/new`, `/demo/requests`, `/demo/pay#…`, `/demo/r#…` | `demo/*.html` | A judge or a visitor without a wallet | the same sessions over `createSimulation` |
+| `/demo/shop` | `demo/shop.html` | Whoever wants to see the button at work: an invented shop, one order, and the button of `packages/checkout` itself | none: a counter of its own (`src/shop/counter.ts`) plays the server of the shop over the same simulation |
 
 - A page gives a session `location.hash`, not the whole address, so that a host that adds a slash does no harm. It listens to `hashchange` and starts a new session. `/pay` loads the document anew instead: the wallet may still have the request of the old link, and only then does `beforeunload` ask.
 - One request, one page, one session. The page creates it and hands it down; no part of a page creates its own, but "Try to cheat".
@@ -41,6 +43,7 @@ Every page is a document of its own, built as `<name>.html`. There is no client-
 - A small control panel lets a judge choose what goes wrong (the price moves, the payer declines, the answer is lost, the bridge stands still, a refund). Each choice says in one line which rule it shows.
 - A page hears the storage of this browser from other tabs only. So whatever the stage itself puts there or takes away (a list of examples, a new start) ends with a new load of the page.
 - What the stage offers on an empty page (an example to open, a list to fill) goes in as `offer` (section 8, "A page") and is the first thing to press there, in gold. The page keeps its own empty state, and its own main action is an outline button then. On `/demo/r` without a receipt the simulated wallet stands after the six checks.
+- `/demo/shop` opens `/demo/pay` in a tab of its own with the request of the order, and the visitor pays there. The two tabs share the world in the storage of the browser, so the shop learns of the payment without a reload. A switch counts only on the pages that it can show something on (`worksOn`): "The shop cannot read BNB Chain" works on `/demo/shop` alone, and "Pay a part" goes to the order there, once there is one. On `/demo/pay` the stage knows the order of the shop (`shop` in its snapshot): then "The payee asks" leads to the shop, nobody is told to settle as the payee, and when the money has arrived the way back to the shop stands beside the sheet. "Start over" on that page comes back to it.
 - The pages under `/demo` put the control of the simulation on `window.simulation`, in every build, for the drives. It reaches nothing but the simulation.
 
 ## 3. What each state shows
@@ -262,6 +265,36 @@ What is read now and what was measured before stand side by side, and each says 
 - Ivory is what everybody does, gold is a payment of ours. Every plot can be walked through with the arrow keys and has its numbers as a table.
 - No numbers of users or of volume: there are four payments, and the page says whose they are.
 
+### `/shops`
+
+A page to read. It asks nobody, and its text stands in the document only and in no script (`Kept`). One gold button, "Try the example shop", leads to `/demo/shop`. "For shops" stands in the last line of every foot, and among the links beside a payment.
+
+- The picture at the top shows the button before and after the payment (`src/shops/Pictured.tsx`). It is drawn and says so, because the page runs no button and has to show one without a script; a test compares its words and marks with the source of the button.
+- The commands and the code in the three steps are those of `docs/CHECKOUT.md`, to the letter (`src/shops/snippets.ts`); a test compares them.
+- The two files are downloaded from this site, as `/checkout/payee-only-button.js` and `/checkout/payee-only-server.js`. The page names the SHA-256 of each, worked out from the built package while the site is built (`scripts/checkout-files.ts`, `__CHECKOUT__`). A shop serves both from its own site and loads nothing from here while it sells.
+- "Your part" says what the button does not do: ship only on the answer of `readPayment`, settle what has arrived, refund. There it also says that the contract is not audited, and what is public.
+
+### `/demo/shop`
+
+The shop is invented and says so in its own head. It has colours of its own (`src/styles/shop.css`, which no other file may use) and the fonts of the system, so that one sees the button on somebody else's page. The button is the built file of `packages/checkout`, with `check` in place of an address. Beside the shop, "Behind the counter" shows the four things that a shop's server does.
+
+| State of the button | Behind the counter | What the shop offers |
+|---|---|---|
+| no order yet, so no button | four times "Waiting" | **Order the print**, off until the simulation is there. When the browser keeps nothing: that no order could be made |
+| `checking`, `ready`, `opened` | the request is stored with the order | the button alone |
+| `part` | "Only a part has arrived", and that the shop ships nothing for it | "Your part payment has come. Write to us." No new order: that would be a second payment |
+| `arrived` | the money is there, and the settle is under way. The shop sends it by itself a moment later | the button alone |
+| `paid`, `overpaid` | all four done | "Thank you. Here a real shop ships your print.", and **Order another one**. Not before the button says that it is paid |
+| `expired` | "Time is over", and that money which comes now still goes to the shop | **Make a new order** |
+| `unread` | "Not known": the nodes do not answer, and the shop ships nothing on that | the button alone, with its "Check again" |
+| `unreachable` | as at `ready` | the same |
+
+- It ships once, and only on `paid` or `overpaid` as the contract says it. An order that was shipped before the page was loaded has no button any more: there is nothing left to ask.
+- The page plays the server too, so it knows at once what the button would ask for later. Whenever the two differ it tells the button to ask (`refresh()`).
+- After the press on "Order the print" the focus goes to the title of the order, and the payment is scrolled into the window: on a phone it would stand under the edge. What comes by itself takes no focus: the button says it in its own live region.
+- No address is shown on this page. The payment page shows those of a simulated request short only, as always.
+- The order is kept as `payeeonly.sim.v1.shop`: its number, its link, and when it was shipped.
+
 ### What everyone can see
 
 The band under a sheet, on `/pay`, `/r` and the landing page. It takes the facts of `publicFactsOf` or of a receipt (`docs/SESSION.md` 5.8). What is public follows from what happened, never from whether this page could read it.
@@ -318,13 +351,14 @@ A payment is five events. While the stage of `track` is one of them, that one ha
 | Topic | Decision |
 |---|---|
 | Stack | React 19 and Vite 8, TypeScript, Tailwind v4 with our own tokens only (`--color-*: initial` and the same for type, radius, shadow). Motion is CSS. Dialogs, popovers and folded parts are the browser's own elements. The few drawings are our own, `uqr` makes the code, the fonts are self-hosted. No component library, no icon library, no motion library, no toasts: nothing in the direction needs one. A library enters only with a use on a screen |
-| Bundles | One entry per page. At most 120 kB of JavaScript (gzip) before the first press on the landing page and 236 kB in total (raised from 200 on 2026-12-24: the example on that page is the whole receipt check, which is loaded only when somebody presses; the curve that says who signed something is left out there, because nothing on that page is signed; and to 232 on 2026-12-29, for the button "Watch demo" and its window, and to 236 on 2027-01-01, because the session of the payer in that example knows the payment from another wallet); at most 220 kB on any other real page, and 259 in total on `/pay`: after the press on "Find the receipt" it loads the check of a receipt with a copy of our packages of its own (`scripts/build.ts`), so that the first load does not carry a part of it. The views for another wallet come after the first load as well (`src/pay/otherParts.ts`), as soon as that way is open, and the code of the address only where it is shown; at most 270 kB, 282 in total, on a page of the simulation, which also holds the simulated wallet, route and chains (raised from 220 on 2026-12-24, when the finished pages were measured, and by 7 on 2027-01-01 for the same views). Of the real pages only `/pay` holds the wallet adapter. The simulation is in `/demo/*` and, loaded at the first press, in the landing page; it runs the real adapter against a simulated wallet, and the policy keeps it from asking anyone. The pages of the simulation are built together, every real page by itself (since 2026-12-31: a page then holds no code that only another one uses): so the code of a page does not even name a service that it may not ask. React alone is 68 kB (`spikes/09-ui-under-strict-policy`) |
+| Bundles | One entry per page. At most 120 kB of JavaScript (gzip) before the first press on the landing page and 236 kB in total (raised from 200 on 2026-12-24: the example on that page is the whole receipt check, which is loaded only when somebody presses; the curve that says who signed something is left out there, because nothing on that page is signed; and to 232 on 2026-12-29, for the button "Watch demo" and its window, and to 236 on 2027-01-01, because the session of the payer in that example knows the payment from another wallet); at most 220 kB on any other real page, and 259 in total on `/pay`: after the press on "Find the receipt" it loads the check of a receipt with a copy of our packages of its own (`scripts/build.ts`), so that the first load does not carry a part of it. The views for another wallet come after the first load as well (`src/pay/otherParts.ts`), as soon as that way is open, and the code of the address only where it is shown; at most 270 kB, 283 in total, on a page of the simulation, which also holds the simulated wallet, route and chains (raised from 220 on 2026-12-24, when the finished pages were measured, by 7 on 2027-01-01 for the same views, and by 1 for the order of the example shop). `/shops` loads at most 80 kB and `/demo/shop` 195, 255 in total: what makes and settles its order comes with the first press. Of the real pages only `/pay` holds the wallet adapter. The simulation is in `/demo/*` and, loaded at the first press, in the landing page; it runs the real adapter against a simulated wallet, and the policy keeps it from asking anyone. The pages of the simulation are built together, every real page by itself (since 2026-12-31: a page then holds no code that only another one uses): so the code of a page does not even name a service that it may not ask. React alone is 68 kB (`spikes/09-ui-under-strict-policy`) |
 | Static HTML | Every document is rendered at build time, so that the first paint needs no script. A page with a session is rendered in its neutral state: the frame, and places of the final size where values will stand. Classes only, no `style` prop: the policy refuses a `style` attribute in a document, and hydration does not put it back. A `style` prop set after hydration works |
 | Without its script | A page with a session says so in a `<noscript>` line, and when its script has not started after ten seconds, in a line that asks for a reload (`src/ground/late.css`). Before `start()` nothing changes gradually: Chrome would fade out over the first picture what is hidden from the start. When the code of a page fails, a screen without any part of the kit stands in its place; on `/pay` it says to look at the wallet's activity before paying again |
 | Translation | A browser may not translate a page that shows a session (`translate="no"`): a translation puts its own elements in place of the texts, React goes on changing the old ones, and the page would name an old amount. Every other page may be translated; the example on `/` carries the mark itself |
 | Between pages | A cross-document fade where the browser has it; nothing depends on it. Its one rule stands in a style element of the document, allowed by its SHA-256, because Chrome looks for it before it has read a style sheet |
 | Content security policy | In every document as a meta element, and as a header where the host allows it: `default-src 'none'`; scripts, styles, fonts, images and the film from the own origin only, and the one style element above; `base-uri 'none'`, `form-action 'none'`, `require-trusted-types-for 'script'`, `trusted-types 'none'`, `frame-ancestors 'none'` (header only); and `connect-src` for each page only what it asks (below). A wallet injected the way the public source of Noir Wallet 2.3.0 does it works under this policy (`spikes/07-csp-and-wallet-injection`); the store build is looked at in the owner's test |
 | The film | "Watch demo" stands in the head of every page but `/pay` and `/demo/pay`: nothing stands beside a payment. A press opens the film of the app over the page, in the browser's own dialog (`src/film`). The film lies on this site (`public/film.mp4`, 17 MB, H.264, 1600 by 900, with its table at the front) and is not embedded from another one, so nobody else learns who watches it, and nothing of it is loaded before the press. Without a script the button is a link to the file. The window says which parts run in the simulation. `drives/film.ts` drives it |
+| The files for shops | `/checkout/payee-only-button.js` and `/checkout/payee-only-server.js` are the bytes that `packages/checkout` has built, so that package is built before the site (`pnpm build` in the root does both, in this order). They keep their names when they change, so a browser may keep them for five minutes only (`Cache-Control: public, max-age=300`) |
 | Other headers | `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy` without camera, microphone, location |
 | Host | Any static host that serves `/pay` from `pay.html` at the root of a domain, sends the headers of the file `_headers`, and does not let a browser keep the answer for an unknown address. That answer gets only the general headers; its policy stands in the document, and it has no action to misuse. The choice, the account and the domain are the owner's. Since 2026-12-26 it is Vercel, which does not read `_headers`: `scripts/vercel.ts` packs the same rules in its form, and `scripts/check-live.ts` compares the public address with `dist/`, file by file and header by header |
 
@@ -332,7 +366,7 @@ Who may be asked, by page. The browser enforces it, and the terms page prints it
 
 | Page | `connect-src` |
 |---|---|
-| `/`, `/terms`, `/404`, `/demo/*` | `'none'`. "No network" in the simulation is therefore not a promise but a fact |
+| `/`, `/shops`, `/terms`, `/404`, `/demo/*` | `'none'`. "No network" in the simulation is therefore not a promise but a fact |
 | `/new` | the four BNB Chain endpoints (`bnb`) |
 | `/r` | those, two more nodes of BNB Chain (`nodes`), so that two operators can be compared, the route, ZecBlock, Blockchair, ChainSafe |
 | `/requests` | the same as `/r`: a receipt that was found is checked like any other. Before the press on "Find the receipt" only `bnb` is asked |
@@ -400,11 +434,13 @@ scripts/
   serve.ts          dist/ on http://localhost:5175 with clean addresses and the headers
   vercel.ts         dist/ in the form that Vercel takes, into a folder outside the repository. There: `vercel deploy --prebuilt --prod`
   check-live.ts     compares a public address with dist/
+  checkout-files.ts the two files for shops: their addresses, their bytes, their checksums
   built.ts          the built site as the checks read it: files, tags, the modules a page can load
   check-dist.ts     the rules below
 drives/
   harness.ts        devSite(), distSite(folder?), inChrome(), shot(); VITE_CACHE=<folder> for whoever drives next to others
   look.ts           pictures of a page
+  shop.ts           /shops and /demo/shop: the walk over both tabs with a mouse, a finger and the keyboard, what goes wrong, without a script, every state of the button
   live.ts           /live with the real services, at every width, with a finger and with the keyboard
   ground.ts, kit.ts what holds for every page, and for every part; path.ts for the picture
 ```
@@ -455,7 +491,7 @@ The entry of `/demo/pay` gives the same `<PayPage>` a simulated world, the band 
 |---|---|---|
 | `PageFrame` | The kit's `Frame` with the navigation and the foot of a page, from its name | every page |
 | `aroundOf(name)` | What stands in the head besides the navigation: "Watch demo", the way to the simulation, and in the menu of a narrow window the source code | every page but `/pay` and `/demo/pay`, which do not load it |
-| `Foot` | Four lists of links and the strokes; four links beside a payment. Only the build and the dev server hold its code: the page keeps what the build wrote (`Kept.tsx`) | `PageFrame` |
+| `Foot` | Four lists of links and the strokes; five links beside a payment. Only the build and the dev server hold its code: the page keeps what the build wrote (`Kept.tsx`) | `PageFrame` |
 | `Standing` | The sentence about the contracts: not on BNB Chain yet and the way to the simulation (`DEPLOYED` is null), or not audited. Nothing in a simulated world. Left out on `/pay` where the reason is `NO_FACTORY`, which says the same | `/new`, `/pay`, the empty `/requests` |
 | `Everyone` | The band of section 3 from `PublicFacts` | `/pay`, `/r`, `/` |
 | `stepsOf`, `headOf` | The five steps and the word at the head of the sheet, from the `sent` view of `pay` | `/pay`, `/` |
@@ -467,7 +503,7 @@ The entry of `/demo/pay` gives the same `<PayPage>` a simulated world, the band 
 - `#root` carries the name of its page (`data-page`), so that a page that fails says what is true on this one.
 - The dev server sends no policy, because Vite's client needs inline styles. Whatever is said about the policy is tested on the built pages.
 - `build.ts` writes `/third-party.txt` with the licence of every package and font that is in the site (`scripts/notices.ts`); a package without a licence text stops the build, apart from the one exception named there.
-- `check-dist.ts` fails the build when: that file is missing or does not name React, viem and the fonts; a page of `PAGES` has no document or another title, or a document stands there that is no page; a document can be translated although it shows a session; a document has another policy than `policyOf`, or anything above it, or `_headers` says something else; an inline script, a `style` attribute, an `on…` attribute or an address of another host that would be loaded stands in a document or a style sheet; an address inside the site leads nowhere; the JavaScript of a page is over its budget; React is in two files; the wallet adapter is reachable from another real page than `/pay`, or the simulation from a page that is neither the landing page nor a demo page; an origin stands in the JavaScript of a page that neither its policy nor `links.ts` names (`/terms` may name every service, because it prints their table); a path of this computer or a forbidden word of SPEC section 2 is in any file. An origin that the code puts together from pieces gets past this check; the policy refuses it then.
+- `check-dist.ts` fails the build when: that file is missing or does not name React, viem and the fonts; a page of `PAGES` has no document or another title, or a document stands there that is no page; a document can be translated although it shows a session; a document has another policy than `policyOf`, or anything above it, or `_headers` says something else; an inline script, a `style` attribute, an `on…` attribute or an address of another host that would be loaded stands in a document or a style sheet; an address inside the site leads nowhere; the JavaScript of a page is over its budget; React is in two files; the wallet adapter is reachable from another real page than `/pay`, or the simulation from a page that is neither the landing page nor a demo page; an origin stands in the JavaScript of a page that neither its policy nor `links.ts` names (`/terms` may name every service, because it prints their table); a file under `/checkout` is not the one that `packages/checkout` has built, or `/shops` names another checksum; a path of this computer or a forbidden word of SPEC section 2 is in any file. An origin that the code puts together from pieces gets past this check; the policy refuses it then.
 
 ## 9. The kit
 

@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@payeeonly/checkout": "workspace:*",
     "@payeeonly/session": "workspace:*",
     "@zecpay/core": "workspace:*",
     "react": "19.3.1",

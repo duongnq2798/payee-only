@@ -7,6 +7,7 @@ import { build, type InlineConfig, type Plugin, type Rolldown } from 'vite';
 import { PAGES, entryOf, type PageInfo, type PageName } from '../src/pages.ts';
 import { moduleOf, readSite, sizesOf, textOf, type Site } from './built.ts';
 import { budgetOf, check } from './check-dist.ts';
+import { checkoutContents } from './checkout-files.ts';
 import { documentOf, firstFonts } from './document.ts';
 import { NOTICES, noticesOf, packageOf, packagesOfStyles } from './notices.ts';
 import { headersFile, policyOf } from './policy.ts';
@@ -114,7 +115,7 @@ async function renderer(): Promise<(page: PageName) => string> {
   }
 }
 
-function write(address: string, text: string): void {
+function write(address: string, text: string | Buffer): void {
   const file = resolve(SITE, `.${address}`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
@@ -138,6 +139,7 @@ for (const page of PAGES) {
   const fonts = styles.flatMap((s) => firstFonts(textOf(assets, s)));
   write(`/${page.name}.html`, documentOf({ page, root: render(page.name), script, modules, styles, fonts, policy: policyOf(page) }));
 }
+for (const [address, content] of checkoutContents()) write(address, content);
 write('/_headers', headersFile());
 write(NOTICES, noticesOf(taken));
 

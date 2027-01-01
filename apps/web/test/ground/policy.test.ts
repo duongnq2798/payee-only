@@ -12,12 +12,14 @@ const directives = (policy: string): Record<string, string> => Object.fromEntrie
 /** The table of docs/WEB.md section 5, written once more by hand. */
 const MAY_ASK: Record<PageName, string[]> = {
   index: [],
+  shops: [],
   terms: [],
   '404': [],
   'demo/new': [],
   'demo/requests': [],
   'demo/pay': [],
   'demo/r': [],
+  'demo/shop': [],
   live: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe, ...SERVICES.near],
   new: SERVICES.bnb.slice(),
   requests: [...SERVICES.bnb, ...SERVICES.nodes, ...SERVICES.route, ...SERVICES.zecblock, ...SERVICES.blockchair, ...SERVICES.chainsafe],
@@ -63,6 +65,11 @@ test('the policy allows the style that stands in the document, and no other', ()
 test('a file of the bundles may be kept, and carries no policy of a page', () => {
   expect(headersFor('/assets/pay-1a2b.js', headersFile())).toMatchObject({ 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
   expect(headersFor('/assets/pay-1a2b.js', headersFile())).not.toHaveProperty('Content-Security-Policy');
+});
+test('a file for shops is fetched again after some minutes: it keeps its name when it changes', () => {
+  const sent = headersFor('/checkout/payee-only-button.js', headersFile());
+  expect(sent).toMatchObject({ 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+  expect(sent).not.toHaveProperty('Content-Security-Policy');
 });
 test('no address of a page lets another page frame it', () => {
   for (const address of ['/pay', '/pay.html', '/pay/', '/demo/pay.html']) expect(headersFor(address, headersFile())['X-Frame-Options'], address).toBe('DENY');

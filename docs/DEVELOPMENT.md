@@ -13,12 +13,13 @@ How to build, run, test and publish Payee Only.
 
 ## First build
 
-`core` and `session` are used through their built files, so they come first.
+`core`, `session` and `checkout` are used through their built files, so they come first. The last two are built from `core`.
 
 ```sh
 pnpm install
 pnpm --filter @zecpay/core build
 pnpm --filter @payeeonly/session build
+pnpm --filter @payeeonly/checkout build
 ```
 
 After a change in one of them, build it again before you look at the app.
@@ -35,6 +36,12 @@ After a change in one of them, build it again before you look at the app.
 
 `/demo/new` starts the simulation. **`/new`, `/pay`, `/requests` and `/r` are the real thing, also on your computer:** they talk to mainnet, and a payment there is a real payment.
 
+## The payment button for shops
+
+`packages/checkout` makes the two files that a shop copies, `dist/payee-only-server.js` and `dist/payee-only-button.js`. Its build ends with a check: no import, no host that is not on its list, the button at most 5000 bytes in gzip, and the same bytes when it is built a second time. How to use them: [CHECKOUT.md](CHECKOUT.md).
+
+After a change in `core`, build `core` first and then `checkout`: the server file holds a copy of it.
+
 ## Settings
 
 The web app has none. It reads no environment variables, and the addresses of the contracts come from [contracts/deployments/](../contracts/deployments/56.json) at build time. The build stops if the files there disagree.
@@ -43,9 +50,9 @@ The web app has none. It reads no environment variables, and the addresses of th
 |---|---|---|
 | `PAYEE` | The example shop. The address that gets paid | None, required |
 | `PAY_ORIGIN` | The example shop. The site that opens the links | `http://localhost:5175` |
-| `RPC_URL` | The example shop | A public node of BNB Chain |
+| `RPC_URL` | The example shop. One node that it believes alone | None: public nodes, and two operators have to agree |
 | `PORT` | The example shop | `5180` |
-| `ORDERS_FILE`, `DEPLOYMENT` | The example shop: where it keeps orders, and the file with the contract addresses | [Its readme](../examples/storefront/README.md) |
+| `ORDERS_FILE` | The example shop: where it keeps orders | [Its readme](../examples/storefront/README.md) |
 | `SKIP_FORK=1` | `forge test`: leave out the tests that need the network | Off |
 | `LIVE=1`, `LIVE_BLOCKCHAIR=1` | The library's tests: also ask the real services, reading only | Off |
 | `ANVIL_RPC` | The library's tests: a local chain, started with `anvil --chain-id 56` after `forge build` | Off |
@@ -59,6 +66,8 @@ None of them is a secret. The project needs no key anywhere.
 ```sh
 pnpm --filter @zecpay/core test
 pnpm --filter @payeeonly/session test
+pnpm --filter @payeeonly/checkout test
+pnpm --filter @payeeonly/example-storefront test
 pnpm --filter @payeeonly/web test
 pnpm --filter @payeeonly/verify test
 pnpm typecheck
@@ -85,6 +94,8 @@ npx tsx drives/flow.ts keys 1440 --dist
 `tour` goes from the first page to a refused cheat, on a desktop and on a phone. `keys` does the same with the keyboard alone.
 The head of each file in `apps/web/drives/` lists its parts.
 
+The button has a drive of its own, over the example shop and a made-up chain: `pnpm --filter @payeeonly/example-storefront drive`. Add a folder, and it puts pictures there.
+
 ## Publish the web app
 
 A host only has to serve files and send the headers in `dist/_headers`. For Vercel, which reads another format, a script packs both:
@@ -93,6 +104,8 @@ A host only has to serve files and send the headers in `dist/_headers`. For Verc
 cd apps/web
 npx tsx scripts/vercel.ts <empty folder outside the repository>
 ```
+
+The public repository goes first and the site second: `/shops` leads to `docs/CHECKOUT.md` and `examples/storefront` on its main branch. Ask for both addresses once before you deploy.
 
 Then, in that folder, `vercel deploy --prebuilt --prod`. Afterwards compare the public site with the build:
 
@@ -126,3 +139,4 @@ The diagrams are drawn by a small program: [docs/diagrams/](diagrams/README.md).
 | [SESSION.md](SESSION.md) | The session package: states, limits, stored data |
 | [WEB.md](WEB.md) | The web app: every state, the simulation, budgets, the host |
 | [API.md](API.md) | Use from code |
+| [CHECKOUT.md](CHECKOUT.md) | The payment button for shops |

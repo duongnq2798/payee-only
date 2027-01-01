@@ -2,7 +2,7 @@
 // drives/path.ts writes the pictures with it, and a test holds them against the module.
 import { drawGround, drawLight, type Ink, type Pen } from './draw.ts';
 import { lightOf } from './light.ts';
-import { FORMS, cameraOf, sceneOf, type FormName, type PathState } from './model.ts';
+import { FORMS, cameraOf, sceneOf, type FormName } from './model.ts';
 
 /** The values of the tokens (styles/app.css). A picture in a file of its own does not see them. */
 export type Values = Record<Ink, string>;
@@ -29,12 +29,8 @@ function penInto(out: string[], values: Values): Pen {
   };
 }
 
-/** The neutral state: nothing is known yet. The light has not left the pool. */
-const NEUTRAL: PathState = {};
-/** For the landing page without a script: the example, paid. */
-export const PAID: PathState = { paidTo: '0x', address: '0x', checks: { terms: 'pass', 'zcash-a': 'pass', 'zcash-b': 'pass', route: 'pass', 'bnb-transfer': 'pass', settlement: 'pass' } };
-
-export function stillOf(name: FormName, values: Values, state: PathState = NEUTRAL): string {
+/** In the neutral state: nothing is known yet. The light has not left the pool. */
+export function stillOf(name: FormName, values: Values): string {
   const form = FORMS[name];
   const [width, height] = form.box;
   const camera = cameraOf(form, width, height);
@@ -42,7 +38,7 @@ export function stillOf(name: FormName, values: Values, state: PathState = NEUTR
   const pen = penInto(out, values);
   drawGround(pen, camera);
   if (name !== 'pool') {
-    const scene = sceneOf(state, camera.world);
+    const scene = sceneOf({}, camera.world);
     const light = lightOf(camera.world);
     light.aim(scene, 0);
     light.settle();

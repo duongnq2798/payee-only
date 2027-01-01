@@ -2,147 +2,6 @@
 @layer theme, base, components, utilities;
 
 @layer components {
-  /* ---- The hero: the picture and the headline over it ---- */
-
-  .hero {
-    position: relative;
-  }
-  .hero-text {
-    position: relative;
-    z-index: var(--layer-over);
-    padding-block-start: var(--spacing-4);
-
-    /* As wide as their words: the names in the picture keep away from these boxes. */
-    > * {
-      inline-size: fit-content;
-    }
-    > h1 {
-      max-inline-size: 11.2em;
-    }
-  }
-  .hero-lead {
-    max-inline-size: 30rem;
-    margin-block-start: var(--spacing-3);
-  }
-  .hero-ways {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--spacing-3);
-    margin-block-start: var(--spacing-4);
-
-    > .button {
-      flex: 1 0 auto;
-      padding-inline: var(--spacing-3);
-    }
-    @media (width < 30rem) {
-      font-size: var(--text-small);
-    }
-    /* Text of twice the size on a phone: a word more than the window is wide goes on under it. */
-    @media (width < 18rem) {
-      > .button {
-        max-inline-size: 100%;
-        white-space: normal;
-      }
-    }
-  }
-  .hero-standing {
-    margin-block-start: var(--spacing-2);
-    color: var(--color-ink-2);
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-  }
-  /* The way to stop the picture stands in its upper corner, over it, and takes no room. */
-  .hero-stop {
-    position: relative;
-    z-index: var(--layer-over);
-    display: flex;
-    block-size: 0;
-    justify-content: flex-end;
-    pointer-events: none;
-
-    > button {
-      display: flex;
-      block-size: 2.75rem;
-      min-inline-size: 2.75rem;
-      gap: var(--spacing-2);
-      align-items: center;
-      justify-content: flex-end;
-      /* A block may come up behind it (see .path-word in path.css). */
-      color: color-mix(in srgb, var(--color-ink) 84%, var(--color-ground));
-      font-size: var(--text-small);
-      cursor: pointer;
-      pointer-events: auto;
-    }
-    @media (hover: hover) {
-      > button:hover {
-        color: var(--color-ink);
-      }
-    }
-    svg {
-      inline-size: 0.875rem;
-      block-size: 0.875rem;
-    }
-    /* As wide as the longer of its words: the sign keeps its place. */
-    span {
-      min-inline-size: 2.75em;
-    }
-    /* Beside the small picture the sign is enough. The button has its name. */
-    @media (width < 40rem) {
-      span {
-        display: none;
-      }
-    }
-    /* What stands above it here would cover the ring of its focus. */
-    @media (width >= 60rem) {
-      > button {
-        margin-block-start: var(--spacing-1);
-      }
-    }
-    /* Nothing moves: nothing to stop. It keeps its box, so the names in the picture stand where they do for everybody. */
-    @media (prefers-reduced-motion: reduce) or (scripting: none) {
-      visibility: hidden;
-    }
-  }
-  @media (width >= 40rem) {
-    .hero-text {
-      padding-block-start: var(--spacing-12);
-    }
-    .hero-lead {
-      margin-block-start: var(--spacing-6);
-      font-size: var(--text-lead);
-      line-height: var(--text-lead--line-height);
-    }
-    .hero-ways {
-      margin-block-start: var(--spacing-6);
-
-      > .button {
-        flex: none;
-        padding-inline: var(--spacing-6);
-      }
-    }
-  }
-  /* From here there is room for them over the picture (path.css has the same width). */
-  @media (width >= 75rem) {
-    .hero-text {
-      position: absolute;
-      inset: 0 0 auto;
-      padding-block-start: 3.5rem;
-      pointer-events: none;
-
-      > * {
-        pointer-events: auto;
-      }
-    }
-    .hero-lead {
-      max-inline-size: 27rem;
-    }
-    /* The whole way stands inside the first screen, also of a low window. */
-    .hero > .hero-path {
-      height: clamp(45rem, 100svh - 4.5rem, 51rem);
-    }
-  }
-
-  /* What is only an example says so beside its title. */
   .example-tag {
     border-radius: var(--radius-field);
     padding: 0.1875rem var(--spacing-2);
@@ -152,179 +11,13 @@
     font-weight: var(--font-weight-medium);
   }
 
-  /* ---- The parts under it ---- */
-
-  .part {
-    padding-block: clamp(2rem, 1.25rem + 2.8vw, 4rem);
-  }
-  .hero + .part {
-    padding-block-start: clamp(4rem, 2.5rem + 6vw, 8rem);
-  }
-  .part-head {
-    display: grid;
-    gap: var(--spacing-4);
-    margin-block-end: clamp(1.5rem, 1rem + 2.2vw, 3rem);
-
-    > h2 {
-      max-inline-size: 13em;
-    }
-  }
-  .part-lead {
-    max-inline-size: 38rem;
-    color: var(--color-ink-2);
-    font-size: var(--text-lead);
-    line-height: var(--text-lead--line-height);
-  }
-  @media (width >= 60rem) {
-    .part > .part-head {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--spacing-12);
-
-      /* On the line of the title. */
-      > .part-lead {
-        padding-block-start: 0.875rem;
-      }
-    }
-  }
-
-  /* What stays shielded and what everyone sees. The pool goes over the edge of the text. */
-  .sides {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--spacing-12);
-
-    @media (width >= 60rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .pool {
-    min-inline-size: 0;
-  }
-  .pool-place {
-    container-type: inline-size;
-    position: relative;
-    margin-block-start: var(--spacing-4);
-
-    @media (width >= 60rem) {
-      margin-inline-start: calc(-0.55 * var(--spacing-page));
-    }
-    /* The names hang over the dome like those in the hero, each on a line down to a point in it. */
-    > ul {
-      position: absolute;
-      inset: 0;
-    }
-    li {
-      position: absolute;
-      border-inline-start: 1px solid;
-      padding-inline-start: var(--spacing-2);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.25rem;
-
-      &::after {
-        content: '';
-        position: absolute;
-        inset: auto auto -3px -3.5px;
-        border-radius: 50%;
-        inline-size: 6px;
-        block-size: 6px;
-        background: currentColor;
-      }
-      &:nth-child(1) {
-        inset: 0 0 38% 24%;
-      }
-      &:nth-child(2) {
-        inset: 0 0 60% 44%;
-      }
-      &:nth-child(3) {
-        inset: 10% 0 32% 61%;
-      }
-    }
-    /* A phone with text of twice the size: no room beside each other. They stand under each other, over the dome. */
-    @container (width < 14rem) {
-      ul,
-      li:nth-child(n) {
-        position: static;
-      }
-      li::after {
-        display: none;
-      }
-    }
-    @media (width < 40rem) {
-      li {
-        font-size: var(--text-small);
-      }
-    }
-  }
-  .path.pool-picture {
-    height: auto;
-    aspect-ratio: 7 / 5;
-  }
-  .public {
-    margin-block-start: var(--spacing-4);
-    border-block-end: 1px solid var(--color-line);
-
-    > div {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: baseline;
-      column-gap: var(--spacing-4);
-      border-block-start: 1px solid var(--color-line);
-      padding-block: var(--spacing-3);
-    }
-    dt {
-      grid-column: 1 / -1;
-      color: var(--color-ink-2);
-      font-size: var(--text-small);
-      line-height: var(--text-small--line-height);
-    }
-    dd {
-      font-size: clamp(1.75rem, 1.3785rem + 1.5238vw, 2.75rem);
-      line-height: calc(1em + 0.375rem);
-      font-weight: var(--font-weight-medium);
-      letter-spacing: -0.04em;
-      white-space: nowrap;
-    }
-    dd.public-time {
-      color: var(--color-ink-2);
-      font-size: var(--text-small);
-      line-height: var(--text-small--line-height);
-      font-weight: var(--font-weight-normal);
-      letter-spacing: 0;
-      font-variant-numeric: tabular-nums;
-      white-space: normal;
-    }
-    /* Too narrow for an amount and its time beside each other. */
-    @media (width < 22.5rem) {
-      > div {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-    @media (width < 18rem) {
-      dd {
-        font-size: 1.375rem;
-      }
-    }
-    /* A phone: two beside each other, and the time under the amount. With large text one under the other again. */
-    @media (22.5rem <= width < 40rem) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: var(--spacing-3);
-
-      > div {
-        grid-template-columns: minmax(0, 1fr);
-        align-content: start;
-      }
-      dd {
-        font-size: 1.375rem;
-      }
-    }
-  }
-
   /* ---- The clear half ---- */
 
   /* Each part of it is a chapter: one distance before it, one between what stands in it. The ground is the containing block of
      the head that passes over it. */
   .clear {
+    /* One grid in a wide window: halves and thirds of the page, with the same gap. So there are four places at which a column begins. */
+    --third: calc((100% - 2 * var(--spacing-12)) / 3);
     position: relative;
     padding-block-end: var(--spacing-before);
   }
@@ -332,19 +25,21 @@
     padding-block-start: var(--spacing-before);
   }
 
-  /* The head of the page once more, where a clear ground passes under it (HeadOver.tsx). What is fixed in a box that is cut is
-     cut with it, so this is seen where its ground is and nowhere else. */
+  /* The head of the page once more, where a clear ground passes under it (HeadOver.tsx). It stays at the top of the window
+     from a window before its ground to a head after it, and is seen on the ground alone: so that the ends of the ground cut it, and
+     do not push it. */
   .head-over {
+    --head: 5rem;
     position: absolute;
-    inset: 0;
+    inset: -100vh 0 calc(-1 * var(--head));
     z-index: var(--layer-head);
-    clip-path: inset(0);
+    clip-path: inset(100vh 0 var(--head));
     pointer-events: none;
     user-select: none;
 
     > .frame-head {
-      position: fixed;
-      inset: 0 0 auto;
+      position: sticky;
+      inset-block-start: 0;
       anchor-name: none;
       background: var(--color-ground);
 
@@ -357,9 +52,13 @@
       display: none;
     }
   }
-  /* The ring of the focus is drawn in the head itself. */
-  .frame:has(> .frame-head :focus-visible) .head-over {
+  /* The ring of the focus is drawn in the head itself, and a menu that hangs from it has its colours. */
+  .frame:has(> .frame-head :focus-visible, > .menu:popover-open) .head-over {
     visibility: hidden;
+  }
+  .frame:has(> .frame-head > .watch:active) .head-over .watch,
+  .frame:has(> .frame-head > .frame-action > .button:active) .head-over .button {
+    transform: scale(0.98);
   }
   /* It answers to the pointer that is on the head. */
   @media (hover: hover) {
@@ -418,7 +117,8 @@
     }
     @media (width >= 60rem) {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) minmax(0, 26rem);
+      grid-template-columns: auto minmax(0, 1fr) var(--third);
+      column-gap: var(--spacing-12);
       margin-block-end: var(--spacing-12);
 
       /* A link to it shows the whole figure beside it. */
@@ -448,16 +148,21 @@
     /* With less room the words stand under the bar, which then is as long as the window. */
     .gold-area {
       inline-size: 100%;
-      block-size: 5rem;
+      block-size: 4rem;
     }
     .paid-time {
-      grid-column: 1 / -1;
-      margin-block-end: var(--spacing-3);
+      flex: 0 0 100%;
     }
     @media (width < 64rem) {
+      .paid-what {
+        margin-block-start: var(--spacing-3);
+      }
       > li {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 0 var(--spacing-4);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        column-gap: var(--spacing-4);
         padding-block-end: var(--spacing-3);
         font-size: var(--text-small);
         line-height: var(--text-small--line-height);
@@ -465,11 +170,12 @@
     }
     @media (width >= 64rem) {
       > li {
-        grid-template-columns: minmax(0, 1fr) 19rem;
+        grid-template-columns: minmax(0, 1fr) var(--third);
         align-content: center;
       }
       .gold-area {
-        inline-size: calc(100% - 19rem - max(var(--spacing-page), (100% - var(--container-page)) / 2) - var(--spacing-8));
+        --side: max(var(--spacing-page), (100% - var(--container-page)) / 2);
+        inline-size: calc(100% - var(--side) - (100% - 2 * var(--side) - 2 * var(--spacing-12)) / 3 - var(--spacing-8));
         block-size: 100%;
       }
       .paid-time {
@@ -481,10 +187,27 @@
       }
     }
   }
+  .paid-links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--spacing-4);
+    font-size: var(--text-small);
+    line-height: 1.75rem;
+
+    /* A phone: the receipt beside what was paid, and the two chains under them. */
+    @media (width < 64rem) {
+      display: contents;
+
+      /* One line under another, and each is a target of its own. */
+      > * {
+        line-height: 2.75rem;
+      }
+    }
+  }
   .paid-time {
     /* The shortest bar is longer than its number. */
     font-size: min(15vw, 3.5rem);
-    line-height: 5rem;
+    line-height: 4rem;
     font-weight: var(--font-weight-medium);
     letter-spacing: -0.05em;
     font-variant-numeric: tabular-nums;
@@ -523,7 +246,7 @@
       }
     }
     @media (width >= 75rem) {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -581,7 +304,7 @@
       max-inline-size: 40rem;
     }
     @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) var(--third);
     }
   }
 
@@ -608,7 +331,7 @@
       max-inline-size: var(--container-text);
     }
     @media (width >= 75rem) {
-      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) var(--third);
 
       > h2 {
         grid-column: 1 / -1;
@@ -698,7 +421,7 @@
     }
   }
 
-  /* The ways on: the one that is made for a shop first and large, then a line for each of the others. */
+  /* The ways on: the one that is made for a shop, and behind a title the others. */
   .ways {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -714,21 +437,17 @@
       > p {
         max-inline-size: var(--container-text);
       }
+      > .folded {
+        justify-self: stretch;
+      }
     }
-    > ul {
-      border-block-end: 1px solid var(--color-line);
+    ul {
 
       > li {
-        display: grid;
-        gap: var(--spacing-1) var(--spacing-8);
         border-block-start: 1px solid var(--color-line);
-        padding-block: var(--spacing-4);
-
-        @media (width >= 40rem) {
-          grid-template-columns: 9rem minmax(0, 1fr);
-        }
+        padding-block: var(--spacing-3) var(--spacing-4);
       }
-      h3 {
+      h4 {
         font-weight: var(--font-weight-medium);
       }
       p {
@@ -766,11 +485,10 @@
     }
     @media (width >= 60rem) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      column-gap: var(--spacing-8);
 
       /* The longest of the three stays on one line. */
       .short-answer {
-        font-size: min(4.3vw, 3.75rem);
+        font-size: min(4.1vw, 3.75rem);
       }
     }
   }
@@ -792,15 +510,54 @@
   }
 
   /* The close: the clear ground ends at an edge, and the dark comes in beside it. The two strokes stand in it at the same angle,
-     from the lower end of the part to its upper one. */
+     over the whole height of the part. Narrow, the words run along the first of them, as the sentence at the top of the page does. */
   .close {
-    --cut: calc(50% + 15rem);
+    --side: max(var(--spacing-page), (100cqw - var(--container-page)) / 2);
+    --type: min(11.5vw, 3.5rem);
+    /* The headline breaks into three lines. The edge is beside the longest, and it begins above the first. */
+    --lines: 3;
+    --wide: 5.6;
+    --cut: calc(var(--side) + var(--wide) * var(--type) + 0.4 * (var(--spacing-inside) + 2 * var(--type)) + 1rem);
+    /* From the edge to the first stroke, from there to the second, and how wide each is. */
+    --first: 3.75rem;
+    --apart: 5.25rem;
+    --bar: 0.75rem;
+    --letter: 1.5rem;
+    /* How high the place of the sentence is, at least. */
+    --words: 11rem;
+    /* Where the words of the cheque stand, so that none of them is outside of the window. */
+    --at: 50%;
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     overflow: clip;
     /* No row of pixels between the two clear grounds, which end and begin at a part of one. */
     margin-block-start: -1px;
+
+    @media (width < 24rem) {
+      --words: 13rem;
+    }
+    @media (width >= 30rem) {
+      --type: min(10.5vw, 5rem);
+      --lines: 2;
+      --wide: 8.2;
+      --cut: calc(var(--side) + var(--wide) * var(--type) + 0.4 * (var(--spacing-inside) + var(--type)) + 1rem);
+      --first: 3rem;
+      --apart: 8rem;
+      --bar: 1.125rem;
+      --letter: min(2.5rem, 4.8vw);
+      --words: 13rem;
+      --at: 74%;
+    }
+    @media (width >= 60rem) {
+      --type: clamp(3rem, 1.9rem + 4.5vw, 6rem);
+      --cut: calc(50cqw + 15rem);
+      --first: 7rem;
+      --apart: 16.5rem;
+      --bar: 2rem;
+      --letter: 4.5rem;
+      --at: 50%;
+    }
   }
   .close-clear {
     position: relative;
@@ -809,11 +566,16 @@
       position: relative;
       z-index: var(--layer-over);
       color: var(--color-dark);
-      font-size: min(15vw, clamp(3rem, 1.9rem + 4.5vw, 6rem));
+      font-size: var(--type);
       line-height: 1;
       font-weight: var(--font-weight-medium);
       letter-spacing: -0.05em;
       padding-block: var(--spacing-inside);
+    }
+    @media (width < 30rem) {
+      > h2 {
+        max-inline-size: calc(2 * var(--side) + 6.4 * var(--type));
+      }
     }
   }
   /* The line goes on below its box, so the slope is the same at every height of it. */
@@ -829,41 +591,91 @@
     }
   }
   .close-words {
+    /* The lower side of the headline. */
+    --from: calc(3 * var(--spacing-inside) + var(--lines) * var(--type));
     position: relative;
     padding-block: var(--spacing-inside);
-  }
-  .close-strokes {
-    order: 1;
-    justify-self: end;
-    block-size: clamp(14rem, 36vw, 20rem);
-    inline-size: auto;
-    margin-inline-end: var(--spacing-page);
 
-    @media (width >= 60rem) {
-      position: absolute;
-      inset-block: 0;
-      inset-inline-end: -6rem;
-      block-size: 100%;
-      margin: 0;
-
-      + .close-clear + .close-words {
-        padding-block-end: var(--spacing-before);
+    @media (width < 60rem) {
+      &::before {
+        --to: calc(var(--cut) + var(--first) - 0.4 * var(--from) - var(--side) - 1rem);
+        content: '';
+        float: right;
+        inline-size: 100%;
+        block-size: var(--words);
+        shape-outside: polygon(var(--to) 0, 100% 0, 100% 100%, calc(var(--to) - 0.4 * var(--words)) 100%);
       }
     }
-    @media (width >= 75rem) {
-      inset-inline-end: max(var(--spacing-page), (100% - var(--container-page)) / 2);
+    @media (width >= 60rem) {
+      padding-block-end: var(--spacing-before);
     }
+  }
+  .close-ways {
+    margin-block-start: var(--spacing-4);
 
-    > path {
-      fill: none;
-      stroke: var(--color-ink);
-      stroke-width: 3.4;
+    > .button {
+      margin: 0 var(--spacing-3) var(--spacing-3) 0;
+      vertical-align: top;
+
+      /* On the narrowest phones it stands on the strokes. */
+      &[data-kind='outline'] {
+        background: var(--color-ground);
+      }
     }
-    > .stroke {
-      stroke-dasharray: 1;
+    @media (width >= 60rem) {
+      margin-block-start: var(--spacing-8);
     }
-    > .stroke-place {
-      stroke: var(--color-line);
+  }
+  .close-strokes {
+    position: absolute;
+    inset: 0;
+
+    > * {
+      position: absolute;
+      inset-block: 0;
+      left: calc(var(--cut) + var(--first));
+      transform: skewX(-21.801deg);
+      transform-origin: 0 0;
+    }
+    > i {
+      inline-size: var(--bar);
+      background: var(--color-ink);
+
+      + i {
+        left: calc(var(--cut) + var(--first) + var(--apart));
+      }
+    }
+    @media (forced-colors: active) {
+      > i {
+        background: CanvasText;
+      }
+    }
+    /* In the middle between them. Its place leans as they do, and the words stand straight on that line. */
+    > b {
+      margin-inline-start: calc((var(--apart) + var(--bar)) / 2);
+    }
+    span {
+      position: absolute;
+      top: var(--at);
+      font-size: var(--letter);
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-weight: var(--font-weight-medium);
+      white-space: nowrap;
+      transform: translate(-50%, -50%) skewX(21.801deg) rotate(-68.199deg);
+    }
+  }
+  /* With letters so large that a phone is narrower than 19 of them, the words need its whole width. */
+  @media (width < 19rem) {
+    .close {
+      --cut: 200%;
+
+      > .close-strokes {
+        display: none;
+      }
+      > .close-words::before {
+        content: none;
+      }
     }
   }
 
@@ -876,41 +688,30 @@
     .points[data-seen='yes'] > :last-of-type {
       animation: open var(--time-scene) var(--ease-move) backwards;
     }
-    .close-strokes[data-seen='no'] > .stroke {
+    .close-strokes[data-seen='no'] > i {
+      background: var(--color-line);
+    }
+    .close-strokes[data-seen='no'] > b {
       visibility: hidden;
     }
-    .close-strokes[data-seen='yes'] > .stroke {
+    .close-strokes[data-seen='yes'] > * {
       animation: stroke var(--time-gather) var(--ease-move) backwards;
 
-      + .stroke {
+      + i {
         animation-delay: var(--time-in);
       }
+    }
+    .close-strokes[data-seen='yes'] > b {
+      animation: appear var(--time-in) var(--ease-move) var(--time-gather) backwards;
     }
   }
 
   @media print {
-    .hero-path,
-    .hero-stop,
     .points,
     .gold-area,
     .head-over,
     .close-strokes {
       display: none;
-    }
-    .hero-text {
-      position: static;
-    }
-    /* Without the dome the names stand under each other. */
-    .pool-place :is(ul, li:nth-child(n)) {
-      position: static;
-    }
-    .pool-place li {
-      border: 0;
-      padding: 0;
-
-      &::after {
-        display: none;
-      }
     }
   }
 }
@@ -922,6 +723,6 @@
 }
 @keyframes stroke {
   from {
-    stroke-dashoffset: 1;
+    clip-path: inset(100% 0 0);
   }
 }

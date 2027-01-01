@@ -21,9 +21,6 @@
   }
 
   /* The place has its height before the script runs. */
-  .path-hero {
-    height: 19rem;
-  }
   .path-strip {
     height: 13rem;
   }
@@ -34,9 +31,6 @@
     height: 20rem;
   }
   @media (width >= 40rem) {
-    .path-hero {
-      height: 26rem;
-    }
     .path-strip,
     .path-card {
       height: 24rem;
@@ -48,12 +42,6 @@
   @media (width >= 64rem) {
     .path-strip {
       height: 22rem;
-    }
-  }
-  /* The headline and the instrument stand over the picture. */
-  @media (width >= 75rem) {
-    .path-hero {
-      height: 50rem;
     }
   }
 
@@ -76,30 +64,9 @@
   .path-strip > .path-still {
     background-image: url('../path/stills/flat.svg');
   }
-  /* Without a script the landing page shows the example, paid. */
-  @media (scripting: none) {
-    .path-hero > .path-still {
-      background-image: url('../path/stills/tall-paid.svg');
-    }
-  }
   @container (width >= 700px) {
     .path > .path-still {
       background-image: url('../path/stills/low.svg');
-    }
-    @media (scripting: none) {
-      .path-hero > .path-still {
-        background-image: url('../path/stills/low-paid.svg');
-      }
-    }
-  }
-  @container (width >= 1160px) {
-    .path-hero > .path-still {
-      background-image: url('../path/stills/hero.svg');
-    }
-    @media (scripting: none) {
-      .path-hero > .path-still {
-        background-image: url('../path/stills/hero-paid.svg');
-      }
     }
   }
   .path-pool > .path-still {

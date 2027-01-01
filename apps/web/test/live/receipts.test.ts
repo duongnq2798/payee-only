@@ -72,7 +72,7 @@ test('without an answer the next one has its turn all the same, and the first is
   p.at.control.set('zcash-down');
   const receipts = table();
   receipts.start();
-  for (let i = 0; i < 40 && now(receipts.getSnapshot()) !== '???'; i++) await vi.advanceTimersByTimeAsync(1000);
+  for (let i = 0; i < 40 && now(receipts.getSnapshot()) !== '???'; i++) await passes(1000);
   expect(now(receipts.getSnapshot())).toBe('???');
   expect(rowOf(receipts.getSnapshot()[0] ?? null).word).toBe('No answer yet');
   p.at.control.clear('zcash-down');

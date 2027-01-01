@@ -48,9 +48,12 @@ export interface Opened {
 }
 export type Open = (path: string, view?: View) => Promise<Opened>;
 
+/** Without a window Chrome may draw WebGL by software, and the stage of the landing page does not take that: it stays still. */
+export const GRAPHICS = ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'];
+
 /** Starts Chrome, hands out a function that opens pages, and closes everything at the end. */
-export async function inChrome<T>(site: Site, work: (open: Open) => Promise<T>): Promise<T> {
-  const browser = await chromium.launch({ channel: 'chrome' });
+export async function inChrome<T>(site: Site, work: (open: Open) => Promise<T>, args: readonly string[] = []): Promise<T> {
+  const browser = await chromium.launch({ channel: 'chrome', args: [...args] });
   try {
     return await work(async (path, view = DESKTOP) => {
       const context = await browser.newContext({

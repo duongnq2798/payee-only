@@ -55,14 +55,28 @@ const finderApart: Plugin = {
   },
   load: (id) => (id.endsWith(APART) ? readFileSync(id.slice(0, -APART.length), 'utf8') : null),
 };
+/** On / one file needs the helper that names what a module exports, and the helper would be a file of its own, of half a kB with its headers. */
+const ASKED = /^import \{ \w+ as __exportAll \} from "[^"]*";$/m;
+const HELPER = 'const __exportAll = (all) => { const names = {}; for (const key in all) Object.defineProperty(names, key, { get: all[key], enumerable: true }); return names; };';
+const helperWithin: Plugin = {
+  name: 'helper-within',
+  // Nobody imports that file then, and nobody has to load it beforehand either.
+  config: () => ({ build: { modulePreload: { resolveDependencies: (_, files) => files.filter((f) => !f.includes('rolldown-runtime')) } } }),
+  renderChunk: (code) => (ASKED.test(code) ? code.replace(ASKED, HELPER) : null),
+};
 /** What the build of a page changes in what is bundled. */
-const pluginsOf = (name: PageName | undefined): Plugin[] => (name === 'index' ? [withoutCurve] : name === 'pay' ? [finderApart] : []);
+const pluginsOf = (name: PageName | undefined): Plugin[] => (name === 'index' ? [withoutCurve, helperWithin] : name === 'pay' ? [finderApart] : []);
 
 /**
  * /pay loads four parts later. What the first load has in common with them would stand in three more files, which are 3 kB
  * larger than one. So all that it needs from the start stays together.
  */
-const splitOf = (name: PageName | undefined) => (name === 'pay' ? { output: { codeSplitting: { groups: [...REACT_FILES, { name: 'first', tags: ['$initial' as const] }] } } } : {});
+const splitOf = (name: PageName | undefined) => {
+  if (name === 'pay') return { output: { codeSplitting: { groups: [...REACT_FILES, { name: 'first', tags: ['$initial' as const] }] } } };
+  // The scenes at the top of / are text in the document, and what draws them comes later. The text asks for some of their measures
+  // too. None of these files does anything by being loaded, so the first load need not ask for one of which it uses nothing.
+  return name === 'index' ? { treeshake: { moduleSideEffects: [{ test: /[\\/]landing[\\/]stage[\\/](?!index)[a-z]+\.ts$/, sideEffects: false }] } } : {};
+};
 
 interface Files {
   script: string;

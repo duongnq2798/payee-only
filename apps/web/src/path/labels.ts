@@ -1,5 +1,5 @@
 // The places of the labels. Each hangs on a thing of the picture by a thin line. None covers another one, a gate, the
-// blocks of the payment, the stream, or what the page keeps clear, whatever the address and the width.
+// blocks of the payment or the stream, whatever the address and the width.
 import { CELL, RAISED, abs, hypot, max, min, type Block, type Camera, type Gate, type GateId, type Scene, type Spot } from './model.ts';
 
 export type LabelId = GateId | 'all' | 'zcash' | 'bnb' | 'home' | 'other';
@@ -126,10 +126,10 @@ const least = (ways: readonly Way[]): number => ways[0]?.cost ?? LEFT_OUT;
 const fits = (a: Way, b: Way): boolean => !touch(a.box, b.box, ROOM) && !(a.lead && touch(b.box, a.lead, 3)) && !(b.lead && touch(a.box, b.lead, 3));
 
 /**
- * The best place for each label: short lines, over as few blocks as can be. `clear` is what the page itself has put over
- * the picture. A label without any place is left out; the tests hold that this never happens at the widths of the app.
+ * The best place for each label: short lines, over as few blocks as can be. A label without any place is left out; the
+ * tests hold that this never happens at the widths of the app.
  */
-export function placesOf(sizes: readonly Size[], camera: Camera, scene: Scene, clear: readonly Box[] = []): readonly Place[] {
+export function placesOf(sizes: readonly Size[], camera: Camera, scene: Scene): readonly Place[] {
   const { world } = camera;
   const { pool: [px, pr] } = world.plan;
   const marks = [...scene.gates.map((g) => ofGate(camera, g.x)), ...[scene.home && world.home, world.payee, scene.other].flatMap((b) => (b ? [ofBlock(camera, b)] : []))];
@@ -146,7 +146,6 @@ export function placesOf(sizes: readonly Size[], camera: Camera, scene: Scene, c
     for (const w of waysOf(size, camera, scene)) {
       const { box, lead } = w;
       if (box.left < 5 || box.top < 4 || box.right > camera.width - 5 || box.bottom > camera.height - 4) continue;
-      if (clear.some((c) => touch(c, box, ROOM * 2) || (lead && touch(c, lead, 2)))) continue;
       if (marks.some((m) => meets(m, box, ROOM)) || meets(pool, box, 0) || stream.some((s) => meets(s, box, 3))) continue;
       // The name of a chain stands on calm ground. Any other goes a little further for it.
       left.push({ ...w, cost: w.cost + field.filter((b) => meets(b, box)).length * (lead ? 16 : 60) });

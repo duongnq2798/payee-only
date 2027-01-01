@@ -7,7 +7,7 @@ import { REPOSITORY } from '../../src/ground/links.ts';
 import { LandingPage } from '../../src/landing/LandingPage.tsx';
 import { PAYMENTS } from '../../src/landing/facts.ts';
 import { STATES } from '../../src/landing/states.tsx';
-import { PRIVACY } from '../../src/landing/Visible.tsx';
+import { PRIVACY } from '../../src/landing/stage/Stage.tsx';
 import { htmlOf, wordsIn } from '../kit/html.ts';
 
 /** With what the sessions make behind it. */
@@ -33,7 +33,7 @@ describe.each([...pages])('%s', (name, html) => {
   });
   test('at most one gold press in a part of the page', () => {
     const parts = html.split(/(?=<section)/).slice(1).map((part) => (part.match(/data-kind="gold"/g) ?? []).length);
-    expect(parts.length).toBeGreaterThanOrEqual(html.includes('class="hero') ? 8 : 0);
+    expect(parts.length).toBeGreaterThanOrEqual(html.includes('class="stage"') ? 10 : 0);
     expect(parts.filter((n) => n > 1)).toEqual([]);
   });
   test('no forbidden word', () => expect(texts(html).match(FORBIDDEN)).toBeNull());
@@ -58,14 +58,14 @@ describe('the page before anything is pressed', () => {
   test('names the amount of the wallet as the most a payment takes, and what the page showed before as less', () => {
     expect(words).toContain('The amount of ZEC that the wallet shows is the most the payment takes, apart from the network fee of Zcash. It can be up to 2% higher than the amount that the page showed before.');
   });
-  test('says under the payments what the contract is not, and then what was counted for others', () => {
-    const order = ['Payments on mainnet', 'Between our own wallets, as a test with real money.', 'Tested, not audited', 'Contract on BNB Chain', 'tests pass.', '472 of 473'].map((name) => words.indexOf(name));
+  test('comes to the payments after the six checks, says under them what the contract is not, and after the example what was counted for others', () => {
+    const order = ['Six checks, one address', 'Payments on mainnet', 'Between our own wallets, as a test with real money.', 'Tested, not audited', 'Contract on BNB Chain', 'tests pass.', 'One cent more is another address', 'One request, three people', '472 of 473', 'Any contract on BNB Chain can wait'].map((name) => words.indexOf(name));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
   test('says that the reviews were made by AI agents', () => expect(words).toContain('Eight hostile reviews by AI agents'));
   test('leads to the command line only where somebody can open it', () => expect(html.includes('/packages/verify-cli"')).toBe(REPOSITORY !== null));
-  test('the gold button of the hero leads to what works today, and the last button of the page too', () => {
+  test('the gold button of the first scene leads to what works today, and the last button of the page too', () => {
     // The copies of the head are pictures of it.
     const own = tagsOf(html.replace(/<div class="head-over"[\s\S]*?<span class="frame-menu">/g, ''));
     const ways = own.filter((t) => t.name === 'a' && t.attributes.get('data-kind') !== undefined && ['/new', '/demo/new'].includes(t.attributes.get('href') ?? ''));
@@ -80,10 +80,10 @@ describe('the page before anything is pressed', () => {
   test('leads to the newest real receipt in the first part, and to all of them at the evidence', () => {
     const at = (receipt: string): number[] => [...main.matchAll(/href="([^"]*)"/g)].filter((m) => m[1] === `/r#${receipt}`).map((m) => m.index);
     expect(PAYMENTS.map((p) => at(p.receipt).length)).toEqual(PAYMENTS.map((_, i) => (i === 0 ? 2 : 1)));
-    expect(at(PAYMENTS[0]!.receipt)[0]).toBeLessThan(html.indexOf('id="three"'));
+    expect(at(PAYMENTS[0]!.receipt)[0]).toBeLessThan(html.indexOf('id="stays"'));
   });
   test('says in the first part, and with a way to the evidence, that nothing is on BNB Chain yet', () => {
-    const first = html.slice(html.indexOf('class="hero'), html.indexOf('id="three"'));
+    const first = html.slice(html.indexOf('id="promise"'), html.indexOf('id="stays"'));
     expect(first.includes('<a class="link" href="#evidence">The contracts are not on BNB Chain yet</a>')).toBe(DEPLOYED === null);
     expect(html).toContain('id="evidence"');
   });
@@ -96,9 +96,10 @@ describe('the page before anything is pressed', () => {
     const parts = (part: string): string[] => [...part.matchAll(/<\w+([^>]*)>([^<]*)/g)].map((m) => ['class', 'href', 'data-kind', 'd'].map((name) => new RegExp(`\\b${name}="([^"]*)"`).exec(m[1]!)?.[1] ?? '').join('|') + m[2]);
     const head = /<header[\s\S]*?<\/header>/.exec(html)![0].replace(/<dialog[\s\S]*?<\/dialog>/, '');
     const copies = html.split(/<div class="head-over"[^>]*>/).slice(1);
-    expect(copies).toHaveLength(2);
+    // Of the four still scenes the three with a clear ground, the page that moves, the clear half, and the close.
+    expect(copies).toHaveLength(6);
     for (const copy of copies) expect(parts(copy).slice(0, parts(head).length)).toEqual(parts(head).map((p) => p.replace(FILM.file, '')));
-    expect(html.match(/<div class="head-over"[^>]*>/g)).toEqual(Array(2).fill('<div class="head-over" aria-hidden="true" inert="">'));
+    expect(html.match(/<div class="head-over"[^>]*>/g)).toEqual(Array(6).fill('<div class="head-over" aria-hidden="true" inert="">'));
   });
   test('says once what the name means', () => expect(words.match(/Two strokes across a cheque/g)).toHaveLength(1));
   test('its headings go down by one level at a time', () => {

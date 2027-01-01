@@ -16,7 +16,7 @@ import type { Page } from 'playwright-core';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { build, createServer, type Rolldown } from 'vite';
-import { PAID, stillOf, type Values } from '../src/path/still.ts';
+import { stillOf, type Values } from '../src/path/still.ts';
 import type { FormName } from '../src/path/model.ts';
 import { APP, inChrome, shot, type Open, type Site } from './harness.ts';
 
@@ -39,8 +39,7 @@ function stills(): void {
     writeFileSync(resolve(STILLS, `${file}.svg`), text);
     console.log(file, `${(text.length / 1000).toFixed(0)} kB, gzipped ${(gzipSync(text).length / 1000).toFixed(1)} kB`);
   };
-  for (const name of ['hero', 'low', 'tall', 'flat', 'pool'] satisfies FormName[]) write(name, stillOf(name, values()));
-  for (const name of ['hero', 'low', 'tall'] satisfies FormName[]) write(`${name}-paid`, stillOf(name, values(), PAID));
+  for (const name of ['low', 'tall', 'flat', 'pool'] satisfies FormName[]) write(name, stillOf(name, values()));
 }
 
 /** What a host serves of the picture: the static HTML and the style sheets, and no script. */
@@ -89,7 +88,7 @@ const widths = args.slice(1).filter((a) => /^\d+$/.test(a)).map(Number);
 const heightAt = (width: number): number => (width < 600 ? 844 : width < 1000 ? 1024 : 900);
 
 async function pictures(open: Open): Promise<void> {
-  for (const name of names.length ? names : ['hero', 'hero-changed']) {
+  for (const name of names.length ? names : ['six', 'six-changed']) {
     for (const width of widths.length ? widths : [390, 768, 1440]) {
       const { page, problems } = await open(`/path#${name}`, { width, height: heightAt(width) });
       if (single >= 0) {
@@ -129,7 +128,7 @@ async function counted(open: Open, name: string, reducedMotion = false): Promise
 }
 
 async function rest(open: Open): Promise<void> {
-  const page = await counted(open, 'hero-run');
+  const page = await counted(open, 'six-run');
   const began = (await framesOf(page)).now;
   const metrics = await page.context().newCDPSession(page);
   await metrics.send('Performance.enable');
@@ -137,7 +136,7 @@ async function rest(open: Open): Promise<void> {
   await page.waitForTimeout(4000);
   const ran = await framesOf(page);
   console.log(`the first run: ${ran.frames} frames, over ${Math.round(ran.last - began)} ms after the first drawing`);
-  for (const to of ['hero-changed', 'hero']) {
+  for (const to of ['six-changed', 'six']) {
     const [before, script] = [await framesOf(page), await busy()];
     const at = await change(page, to);
     await page.waitForTimeout(2500);
@@ -150,22 +149,22 @@ async function rest(open: Open): Promise<void> {
 }
 
 async function reduced(open: Open): Promise<void> {
-  const page = await counted(open, 'hero-run', true);
+  const page = await counted(open, 'six-run', true);
   await page.waitForTimeout(1000);
-  await change(page, 'hero-changed');
+  await change(page, 'six-changed');
   await page.waitForTimeout(1000);
   console.log(`with reduced motion: ${(await framesOf(page)).frames} frames for the first drawing and a change`);
-  const away = await counted(open, 'hero');
+  const away = await counted(open, 'six');
   await away.evaluate(() => { document.body.style.paddingBottom = '3000px'; window.scrollTo(0, 2500); });
   await away.waitForTimeout(500);
   const before = (await framesOf(away)).frames;
-  await change(away, 'hero-changed');
+  await change(away, 'six-changed');
   await away.waitForTimeout(1000);
   console.log(`off screen: ${(await framesOf(away)).frames - before} frames for a change`);
 }
 
 async function film(open: Open): Promise<void> {
-  const [from = 'hero', to = 'hero-changed'] = names;
+  const [from = 'six', to = 'six-changed'] = names;
   const width = widths[0] ?? 1440;
   const { page } = await open('/path', { width, height: heightAt(width) });
   await page.clock.install();
@@ -181,7 +180,7 @@ async function film(open: Open): Promise<void> {
 }
 
 async function before(open: Open): Promise<void> {
-  for (const name of names.length ? names : ['hero']) {
+  for (const name of names.length ? names : ['six']) {
     for (const width of widths.length ? widths : [390, 768, 1440]) {
       for (const script of [true, false]) {
         const { page, problems } = await open(`/static?${name}`, { width, height: heightAt(width), script });
@@ -210,7 +209,7 @@ async function labels(open: Open): Promise<void> {
     }
   }
 }
-const STATES = ['hero', 'hero-changed', 'card-changed', 'strip-4'];
+const STATES = ['six', 'six-changed', 'card-changed', 'strip-4'];
 
 const PARTS: Record<string, (open: Open) => Promise<void>> = { pictures, rest, reduced, film, static: before, labels };
 

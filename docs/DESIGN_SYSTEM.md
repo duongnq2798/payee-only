@@ -52,7 +52,7 @@ Contrast, rounded down, on the planes `ground`, `ground-2`, `sheet`, `field`:
 
 Type on gold has 14.2, under a pointer 15.6 in the dark and 11.0 in the clear. In the clear gold is never text, a line or a mark alone.
 
-The head of the page is dark and lies over everything. Where a clear ground passes under it, it is clear: `HeadOver` is the same head once more, fixed in the same place, in a layer that is cut with its ground (`.head-over`). So the edge of a ground is the edge in the head, also a slanted one, and nothing measures or listens to the scroll. It needs an ancestor with `position: relative` and the ground it shows; a ground with a slanted edge puts it into a box with the same `clip-path` (`src/landing/Close.tsx`). It is hidden from a screen reader, takes no focus and lets every press through to the head itself. While the focus is in the head, only the head itself is seen.
+The head of the page is dark and lies over everything. Where a clear ground passes under it, it is clear: `HeadOver` is the same head once more, sticky in the same place, in a layer that is cut with its ground (`.head-over`). So the edge of a ground is the edge in the head, also a slanted one, and nothing measures or listens to the scroll. It needs an ancestor with `position: relative` and the ground it shows; a ground with a slanted edge puts it into a box with the same `clip-path` (`src/landing/Close.tsx`, and the scenes of the stage that stand still). Only while the stage moves, its script cuts the one that says on which `side` of the edge it is. It is hidden from a screen reader, takes no focus and lets every press through to the head itself. While the focus is in the head or its menu is open, only the head itself is seen.
 
 Gold is never text in the clear. It is an area (`.gold-area`): from the left edge of the window, with a dark line over and under it, its end cut at the angle of the strokes, dark type on it.
 
@@ -77,12 +77,14 @@ Three weights: 400, 500, and 600 for the word of a notice. Figures that are comp
 
 One grid: the page is 1280 wide, with margins of 80 at 1440 and 16 at 390 (`px-frame`). Steps: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128. 44 is the height of a target.
 
-Two distances make the rhythm of a long page. The scenes of `design/v4/DIRECTION.md` use these and no third. On the landing page `.scene` puts the second over a chapter; the picture at its top and the section after it still have their own:
+On the clear half of the landing page a column begins at one of four places: the margin, a third, the half, two thirds (80, 523, 744 and 965 at 1440), with 48 between two columns (`--third` in `src/styles/landing.css`).
+
+Two distances make the rhythm of a long page. The clear half of the landing page uses these and no third: `.scene` puts the second over a chapter. The four scenes before it are as high as the window asks, and their distances are parts of it (`src/styles/stage.css`):
 
 | Name | 390 | 1440 | For |
 |---|---|---|---|
-| `--spacing-inside` | 48 | 80 | Between two parts of one chapter |
-| `--spacing-before` | 96 | 160 | Before a new chapter |
+| `--spacing-inside` | 40 | 80 | Between two parts of one chapter |
+| `--spacing-before` | 72 | 160 | Before a new chapter |
 
 Radius: 8 for a field and a button, 12 for a plane inside a sheet, 20 for a sheet.
 
@@ -113,7 +115,7 @@ Focus: a ring of 2 in `ink`, 2 away, with a ring of the ground inside it, so one
 | `--time-out` | 80 ms | What goes |
 | `--time-in` | 160 ms | What comes |
 | `--time-draw` | 240 ms | A line that is drawn: a stroke, a hover, a fact that is public |
-| `--time-gather` | 480 ms | Points that gather into type; the gold of a track |
+| `--time-gather` | 480 ms | Points that gather into type, or come up with their picture; the gold of a track |
 | `--time-scene` | 900 ms | The one moment of a scene, once per visit |
 | `--ease-move` | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Everything that moves |
 

@@ -1,13 +1,13 @@
-// What is proven: our own payments as bars, as long as they took, what stands behind them, and what the route did for others.
+// What is proven: our own payments as bars, as long as they took, and what stands behind them.
 import { DEPLOYED, DEPLOYMENT } from '../ground/deployment.ts';
-import { REPOSITORY, bnbAddress, bnbSource } from '../ground/links.ts';
+import { bnbAddress, bnbSource, bnbTx, zcashTx } from '../ground/links.ts';
 import { Address, Folded, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
-import { APP_TESTS, CODE_CHANGES, CONTRACT_TESTS, DEFECTS, FORK_TESTS, LIBRARY_TESTS, PAYMENTS, SURVEY, type MainnetPayment } from './facts.ts';
+import { APP_TESTS, CODE_CHANGES, CONTRACT_TESTS, DEFECTS, FORK_TESTS, LIBRARY_TESTS, PAYMENTS, type MainnetPayment } from './facts.ts';
 
 const count = (n: number): string => n.toLocaleString('en-US');
 
-/** From the left edge of the window, each as long as its payment took. The links to the chains stand on the receipt and on /live. */
+/** From the left edge of the window, each as long as its payment took. Beside it the receipt, and the two transactions in the explorers of the chains. */
 const Bars = ({ payments }: { payments: readonly MainnetPayment[] }) => {
   const longest = Math.max(...payments.map((p) => p.seconds));
   return (
@@ -22,8 +22,10 @@ const Bars = ({ payments }: { payments: readonly MainnetPayment[] }) => {
             <span> s</span>
           </p>
           <p className="paid-what">{p.what}</p>
-          <p className="paid-check">
+          <p className="paid-links">
             <Link href={`${pathOf('r')}#${p.receipt}`}>Check the receipt</Link>
+            <Link away href={zcashTx(p.zcashTxid)}>Sent on Zcash</Link>
+            <Link away href={bnbTx(p.settledIn)}>Settled on BNB Chain</Link>
           </p>
         </li>
       ))}
@@ -64,77 +66,27 @@ const Contract = () => (
   </div>
 );
 
-/** One point for each payment that was counted: those that were taken as a full field, and the one that was not, open, after the
- *  last of them. They stand there twice: pale, and counted. */
-function Points({ row, after: [x, y], className }: { row: number; after: readonly [x: number, y: number]; className: string }) {
-  const taken = Array.from({ length: SURVEY.credited }, (_, i) => `M${(i % row) + 0.5} ${Math.floor(i / row) + 0.5}h0`).join('');
-  return (
-    <svg className={`points ${className}`} viewBox={`0 0 ${x + 1} ${y + 1}`} aria-hidden="true">
-      <defs>
-        <g id={className}>
-          <path d={taken} strokeWidth="0.42" strokeLinecap="round" />
-          <circle cx={x + 0.5} cy={y + 0.5} r="0.38" strokeWidth="0.16" />
-        </g>
-      </defs>
-      <use href={`#${className}`} />
-      <use href={`#${className}`} />
-    </svg>
-  );
-}
-
-const Survey = () => (
-  <section aria-labelledby="survey" className="scene px-frame">
-    <div className="survey">
-      <h2 id="survey">
-        <span className="survey-figure">
-          {SURVEY.credited} of {SURVEY.of}
-        </span>{' '}
-        <span className="text-section">payments were taken in full</span>
+export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetPayment[] }) => (
+  <section aria-labelledby="evidence" className="scene">
+    <div className="paid-head px-frame">
+      <p className="paid-count">{payments.length === 0 ? 'None yet' : payments.length}</p>
+      <h2 id="evidence" className="text-section">
+        Payments on mainnet
       </h2>
-      {/* 472 is 8 rows of 59, and 473 is 11 of 43. */}
-      <Points row={59} after={[59, 7]} className="points-wide" />
-      <Points row={43} after={[42, 10]} className="points-narrow" />
-    </div>
-    <div className="survey-text">
-      <p>
-        One point is one payment from shielded ZEC by somebody else that reached the bridge of this route within {SURVEY.hours} hours, on 22 and 23 December 2026. The open one was refused: it was below the minimum. What the route paid out for them is not part of this count.
-      </p>
-      <div>
-        <p className="text-ink-2">The numbers come from the public records of the chains. We counted twice, from different sources.</p>
-        {REPOSITORY !== null && (
+      {payments.length === 0 ? (
+        <p>The first one is being prepared. Its ids on both chains will stand here.</p>
+      ) : (
+        <div>
+          <p>Between our own wallets, as a test with real money. The bars: seconds from the Zcash block to the USDT.</p>
           <p className="mt-2">
-            <Link away href={`${REPOSITORY}/tree/main/${SURVEY.method}`}>How we counted</Link>
+            <Link href={pathOf('live')}>Watch your browser check all of them</Link>
           </p>
-        )}
-      </div>
+        </div>
+      )}
+    </div>
+    {payments.length > 0 && <Bars payments={payments} />}
+    <div className="px-frame">
+      <Contract />
     </div>
   </section>
-);
-
-export const Evidence = ({ payments = PAYMENTS }: { payments?: readonly MainnetPayment[] }) => (
-  <>
-    <section aria-labelledby="evidence" className="scene">
-      <div className="paid-head px-frame">
-        <p className="paid-count">{payments.length === 0 ? 'None yet' : payments.length}</p>
-        <h2 id="evidence" className="text-section">
-          Payments on mainnet
-        </h2>
-        {payments.length === 0 ? (
-          <p>The first one is being prepared. Its ids on both chains will stand here.</p>
-        ) : (
-          <div>
-            <p>Between our own wallets, as a test with real money. The bars: seconds from the Zcash block to the USDT.</p>
-            <p className="mt-2">
-              <Link href={pathOf('live')}>Watch your browser check all of them</Link>
-            </p>
-          </div>
-        )}
-      </div>
-      {payments.length > 0 && <Bars payments={payments} />}
-      <div className="px-frame">
-        <Contract />
-      </div>
-    </section>
-    <Survey />
-  </>
 );

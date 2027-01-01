@@ -48,6 +48,14 @@ const long = (): ReadonlyArray<[question: string, answer: ReactNode]> => [
     </>,
   ],
   [
+    'What does a payment make public?',
+    <>
+      {/* The link under the sentence about privacy leads here. The browser opens what is folded around it. */}
+      <p id="public">From the moment the ZEC is sent, the public record of the route, NEAR Intents, names the refund address, the amount and the address of the request.</p>
+      <p>What comes back to the refund address is public too, and two payments with the same refund address can be linked to each other.</p>
+    </>,
+  ],
+  [
     'Who settles, and what if nobody does?',
     <>
       <p>Anyone who has the link and a wallet for BNB Chain. Most often that is the payee.</p>

@@ -5,15 +5,17 @@ import { HeadOver } from './HeadOver.tsx';
 /** Bills of Exchange Act 1882, section 81A (docs/SPEC.md section 16). */
 const NAME = 'Two strokes across a cheque with the words “account payee” mean that it is paid to the named payee and to nobody else. So is a request.';
 
-/** The edge comes back and brings the dark, in which the page goes on to its foot. The two strokes stand beside it, at its angle. */
+/** The edge comes back and brings the dark, in which the page goes on to its foot. The two strokes stand beside it, at its angle, from the
+ *  upper end of the part to its lower one, and the words of a crossed cheque between them. */
 export const Close = () => (
   <section aria-labelledby="close" className="close">
-    <svg className="close-strokes" viewBox="-2 0 65 80" aria-hidden="true">
-      {/* Longer than the picture: its edges cut the strokes flat. */}
-      <path className="stroke-place" d="M-1.6 85 34.4-5M26.4 85 62.4-5" />
-      <path className="stroke" pathLength="1" d="M-1.6 85 34.4-5" />
-      <path className="stroke" pathLength="1" d="M26.4 85 62.4-5" />
-    </svg>
+    <div className="close-strokes" aria-hidden="true">
+      <i />
+      <i />
+      <b>
+        <span>payee only</span>
+      </b>
+    </div>
     <div className="close-clear">
       <div className="close-cut" data-ground="clear" />
       <div className="close-cut" data-ground="clear" data-head>
@@ -25,7 +27,7 @@ export const Close = () => (
     </div>
     <div className="close-words px-frame">
       <p className="max-w-text text-lead">{NAME}</p>
-      <p className="mt-8 flex flex-wrap gap-3">
+      <p className="close-ways">
         {WAYS_IN.map(({ href, text }, i) => (
           <Button key={href} kind={i === 0 ? 'gold' : 'outline'} href={href}>
             {text}

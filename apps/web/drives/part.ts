@@ -37,14 +37,14 @@ export function see(what: string, found: unknown, expected: unknown): void {
 }
 
 export type Parts = Record<string, (open: Open) => Promise<void>>;
-/** `built`: the parts that look at a build in any case, apps/web/dist without `--dist`. */
-export async function run(parts: Parts, built: readonly string[] = []): Promise<void> {
+/** `built`: the parts that look at a build in any case, apps/web/dist without `--dist`. `browser`: what Chrome is started with. */
+export async function run(parts: Parts, built: readonly string[] = [], browser: readonly string[] = []): Promise<void> {
   const part = args[0] ?? Object.keys(parts)[0] ?? '';
   const work = parts[part];
   if (!work) throw new Error(`the parts are ${Object.keys(parts).join(', ')}`);
   const site = at !== undefined ? { origin: new URL(at).origin, close: async () => undefined } : dist !== undefined || built.includes(part) ? await distSite(dist && resolve(dist)) : await devSite();
   try {
-    await inChrome(site, work);
+    await inChrome(site, work, browser);
   } finally {
     await site.close();
   }

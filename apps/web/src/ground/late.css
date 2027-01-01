@@ -7,16 +7,21 @@
 }
 
 /* start() takes this one away. Where nothing has done that for ten seconds, it comes into view. It moves nothing, so it
-   must come with reduced motion too, which stops every other animation. */
+   must come with reduced motion too, which stops every other animation. With it come the still pictures of the landing page,
+   which its script was to draw (styles/stage.css). */
 #late {
   position: fixed;
   inset: auto 0 0;
   visibility: hidden;
+}
+#late,
+#root:not([data-started]) .stage {
   animation: late 0s 10s forwards !important;
 }
 @keyframes late {
   to {
     visibility: visible;
+    --still: ;
   }
 }
 /* Without JavaScript the other line is there from the beginning, and a reload helps nobody. */

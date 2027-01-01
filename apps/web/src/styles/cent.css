@@ -369,8 +369,7 @@
     margin-block-start: var(--spacing-2);
 
     @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 1fr) clamp(21.5rem, 29vw, 26rem);
-      column-gap: var(--spacing-8);
+      grid-template-columns: minmax(0, 1fr) max(21.5rem, var(--third));
       margin-block-start: clamp(1rem, 4vw - 1.5rem, 2rem);
     }
   }

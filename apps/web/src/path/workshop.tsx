@@ -1,4 +1,4 @@
-// The states of the picture alone, for drives/path.ts: /path#hero. The dev server of that drive only, never built. It asks
+// The states of the picture alone, for drives/path.ts: /path#six. The dev server of that drive only, never built. It asks
 // nothing of the other pages, so it can be looked at while they are being changed.
 import { createRoot } from 'react-dom/client';
 import { useHash } from '../ground/session.ts';

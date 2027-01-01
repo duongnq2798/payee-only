@@ -5,6 +5,7 @@
 @import './parts.css';
 @import './path.css';
 @import './landing.css';
+@import './stage.css';
 @import './cent.css';
 @import './walk.css';
 @import './pay.css';
@@ -104,8 +105,8 @@
   --spacing-page: clamp(1rem, 6.0952vw - 0.4857rem, 5rem);
 
   /* The two distances of a long page: between two parts of one chapter, and before a new one. */
-  --spacing-inside: clamp(3rem, 2.2571rem + 3.0476vw, 5rem);
-  --spacing-before: clamp(6rem, 4.5143rem + 6.0952vw, 10rem);
+  --spacing-inside: clamp(2.5rem, 1.5714rem + 3.8095vw, 5rem);
+  --spacing-before: clamp(4.5rem, 2.4571rem + 8.381vw, 10rem);
 
   /* The page, and a column of text of about 68 characters. */
   --container-page: 80rem;

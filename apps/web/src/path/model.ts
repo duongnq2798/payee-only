@@ -100,7 +100,7 @@ export interface Plan {
   /** How the stream is made: strands, the step from point to point, points beside it. */
   stream: [strands: number, step: number, single: number];
   gate: GateSize;
-  /** How many blocks its corner behind the lane has lost, for the headline that stands there. */
+  /** How many blocks its corner behind the lane has lost: with it the field would be a carpet. */
   cut: number;
 }
 const PLANS: Record<WorldName, Plan> = {
@@ -233,8 +233,8 @@ export function blockOf(address: string, { free }: World): Block {
 
 // ---- The camera ----
 
-export type View = 'hero' | 'strip' | 'card' | 'pool';
-export type FormName = 'hero' | 'low' | 'tall' | 'flat' | 'pool';
+export type View = 'strip' | 'card' | 'pool';
+export type FormName = 'low' | 'tall' | 'flat' | 'pool';
 export interface Form {
   world: WorldName;
   yaw: number;
@@ -246,20 +246,15 @@ export interface Form {
   middle: readonly [x: number, y: number, z: number];
 }
 export const FORMS: Record<FormName, Form> = {
-  hero: { world: 'wide', yaw: 31, pitch: 31, box: [1440, 800], scale: 70, middle: [0.2, 1.7, 0] },
   low: { world: 'wide', yaw: 22, pitch: 21, box: [1200, 405], scale: 56, middle: [0.55, 0.88, 0] },
   tall: { world: 'tall', yaw: 38, pitch: 30, box: [390, 280], scale: 28.4, middle: [1.6, 0.75, 0] },
   flat: { world: 'tall', yaw: 22, pitch: 22, box: [390, 200], scale: 26, middle: [1.35, 0.75, 0] },
   pool: { world: 'wide', yaw: 30, pitch: 24, box: [560, 400], scale: 84, middle: [-7.4, 0.8, 0] },
 };
 /** Narrower than this a view has its tall form. */
-export const NARROW = 700;
-/** From here the hero has its headline and its instrument over the picture. The style sheet gives it the height for that at
- *  a window of 1200: a little more than this, for the scroll bar. */
-export const WIDE = 1160;
+const NARROW = 700;
 export function formOf(view: View, width: number): Form {
   if (view === 'pool') return FORMS.pool;
-  if (view === 'hero' && width >= WIDE) return FORMS.hero;
   if (width >= NARROW) return FORMS.low;
   return view === 'strip' ? FORMS.flat : FORMS.tall;
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { REPOSITORY, bnbTx } from '../ground/links.ts';
-import { Button, Link } from '../kit/index.ts';
+import { Button, Folded, Link } from '../kit/index.ts';
 import { pathOf } from '../pages.ts';
 import { CodeBlock } from '../shared/CodeBlock.tsx';
 import { HANDED_OVER, SALE_TESTS, SHOP_TESTS, SOLIDITY } from './facts.ts';
@@ -56,23 +56,25 @@ export const Developers = () => (
       </ul>
     </div>
     <div className="ways px-frame">
+      <h3 className="text-section">A payment button for your shop</h3>
       <div>
-        <h3 className="text-section">A payment button for your shop</h3>
         <p>Your buyer pays from shielded ZEC. You get USDT on BNB Chain, and your own server reads the contract to know that the order is paid.</p>
         <p>
           <Button kind="outline" href={pathOf('shops')}>
             For shops
           </Button>
         </p>
+        <Folded title={<h3>Locked sale, shop server, check a receipt</h3>}>
+          <ul>
+            {ways().map(([name, text]) => (
+              <li key={name}>
+                <h4>{name}</h4>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+        </Folded>
       </div>
-      <ul>
-        {ways().map(([name, text]) => (
-          <li key={name}>
-            <h3>{name}</h3>
-            <p>{text}</p>
-          </li>
-        ))}
-      </ul>
     </div>
   </section>
 );

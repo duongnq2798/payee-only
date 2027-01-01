@@ -106,12 +106,7 @@ export function drawGround(pen: Pen, camera: Camera): void {
     for (const [x, y, z, light] of world.pool) if (camera.faces(x, y, z)) dot('ink', 0.2 + light * 0.95, s * (0.62 + light * 0.95), camera.at(x, y, z));
     if (!only) for (const [x, y, z] of world.rails) dot('ink', 0.3, s * 0.7, camera.at(x, y, z));
   });
-  if (!only) drawBlocks(pen, camera, () => 0);
-}
-
-/** The blocks, from far to near, each as far over its own height as `up` says. */
-export function drawBlocks(pen: Pen, camera: Camera, up: (b: Block) => number): void {
-  for (const b of camera.world.blocks) block(pen, camera, b, -0.42, b.high + up(b), null);
+  if (!only) for (const b of world.blocks) block(pen, camera, b, -0.42, b.high, null);
 }
 
 function gate(pen: Pen, camera: Camera, g: Gate, light: Light): void {

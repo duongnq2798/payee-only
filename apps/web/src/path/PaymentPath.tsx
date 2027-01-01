@@ -8,17 +8,14 @@ import { CHECK_GATES, GATE_NAMES, GATE_WORDS, STEP_GATES, sceneOf, sentenceOf, w
 import { pictureIn, type Picture } from './picture.ts';
 
 export interface PaymentPathProps extends PathState {
-  /** `hero`: as wide as the page. `strip`: low and wide, for a payment on its way. `card`: beside the terms, in a receipt. */
-  view: 'hero' | 'strip' | 'card';
+  /** `strip`: low and wide, for a payment on its way. `card`: beside the terms, in a receipt. */
+  view: 'strip' | 'card';
   /** The light runs the way once, when the picture is first seen. Else the first state stands at once. */
   run?: boolean;
   /** Another word under the name of a gate, at most about 24 letters. */
   words?: Partial<Record<GateId, string>>;
   className?: string;
-  /** Something that moves along with the picture, from its beginning. It lets go when the picture ends. Always the same function. */
-  along?: Along;
 }
-type Along = (host: HTMLElement, picture: Picture) => void;
 
 function Label({ id, name, word, state }: { id: LabelId; name: string; word?: string | undefined; state?: string | undefined }) {
   return (
@@ -50,13 +47,11 @@ function Labels({ words, ...state }: PathState & { words?: PaymentPathProps['wor
 }
 
 /** The place, and the picture in it. The pool alone has no state and only the canvas that never changes. */
-function Place({ view, className = '', state, words, run = false, along, children }: { view: View; along?: Along | undefined; className?: string | undefined; state?: PathState; words?: PaymentPathProps['words']; run?: boolean | undefined; children?: ReactNode }) {
+function Place({ view, className = '', state, words, run = false, children }: { view: View; className?: string | undefined; state?: PathState; words?: PaymentPathProps['words']; run?: boolean | undefined; children?: ReactNode }) {
   const place = useRef<HTMLDivElement>(null);
   const picture = useRef<Picture>(null);
   useLayoutEffect(() => {
-    const host = place.current as HTMLDivElement;
-    const one = (picture.current = pictureIn(host, view));
-    along?.(host, one);
+    const one = (picture.current = pictureIn(place.current as HTMLDivElement, view));
     return () => one.end();
   }, [view]);
   // After the one above: the first state comes when the picture is there. What it depends on is one text: a caller may make
@@ -74,10 +69,10 @@ function Place({ view, className = '', state, words, run = false, along, childre
   );
 }
 
-export function PaymentPath({ view, run, words, className, along, checks, reach, ended, address, paidTo }: PaymentPathProps) {
+export function PaymentPath({ view, run, words, className, checks, reach, ended, address, paidTo }: PaymentPathProps) {
   const state: PathState = { checks, reach, ended, address, paidTo };
   return (
-    <Place view={view} className={className} state={state} words={words} run={run} along={along}>
+    <Place view={view} className={className} state={state} words={words} run={run}>
       <p className="sr-only">{sentenceOf(state)}</p>
       <Labels {...state} words={words} />
     </Place>

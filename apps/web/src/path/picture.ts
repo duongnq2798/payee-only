@@ -1,7 +1,7 @@
 // The picture on a page: two canvases, one for what never changes and one for what the light touches. It draws when
 // something has changed and then rests: no frame is asked for while everything stands, or while nobody sees it.
 import { drawGround, drawLight } from './draw.ts';
-import { labelsOf, placesOf, type Box } from './labels.ts';
+import { labelsOf, placesOf } from './labels.ts';
 import { lightOf, type Moving } from './light.ts';
 import { between, cameraOf, formOf, min, round, sceneOf, type Camera, type PathState, type Scene, type View } from './model.ts';
 import { inksAt, penOn, type Inks } from './pen.ts';
@@ -16,11 +16,9 @@ export interface Picture {
   /** Shows a state. The first one stands at once, or with `run` the light runs up to it as soon as the picture is seen. */
   show(state: PathState, run: boolean): void;
   end(): void;
-  /** What it stands in just now, for what moves along with it (alive.ts). Null: not made yet. */
-  now(): readonly [camera: Camera | null, scene: Scene | null, light: Moving | null, ratio: number, inks: Inks];
 }
 
-export const fill = (canvas: HTMLCanvasElement, camera: Camera, ratio: number): CanvasRenderingContext2D | null => {
+const fill = (canvas: HTMLCanvasElement, camera: Camera, ratio: number): CanvasRenderingContext2D | null => {
   const [w, h] = [round(camera.width * ratio), round(camera.height * ratio)];
   // Setting a size clears it and takes new memory.
   if (canvas.width !== w) canvas.width = w;
@@ -30,22 +28,13 @@ export const fill = (canvas: HTMLCanvasElement, camera: Camera, ratio: number): 
   return context;
 };
 
-/** What the page has put over the picture: no label stands there. What stands before or behind it takes no room from it. */
-function clearIn(host: HTMLElement): Box[] {
-  const { x, y, height } = host.getBoundingClientRect();
-  return [...(host.parentElement?.querySelectorAll('[data-clear]') ?? [])].map((e) => {
-    const b = e.getBoundingClientRect();
-    return new DOMRect(b.x - x, b.y - y, b.width, b.height);
-  }).filter((b) => b.bottom > 0 && b.y < height);
-}
-
 function hang(host: HTMLElement, camera: Camera, scene: Scene): void {
   const all = new Map([...host.querySelectorAll<HTMLElement>('[data-label]')].map((e) => [e.dataset['label'], e]));
   const sizes = labelsOf(scene, camera).flatMap((id) => {
     const e = all.get(id);
     return e ? [{ id, width: e.offsetWidth, height: e.offsetHeight }] : [];
   });
-  const places = new Map(placesOf(sizes, camera, scene, clearIn(host)).map((p) => [p.id as string, p]));
+  const places = new Map(placesOf(sizes, camera, scene).map((p) => [p.id as string, p]));
   for (const [id, e] of all) {
     const place = places.get(id ?? '');
     e.toggleAttribute('data-shown', !!place);
@@ -165,7 +154,6 @@ export function pictureIn(host: HTMLElement, view: View): Picture {
       hang(host, camera, scene);
       if (!waits) go(ANSWER);
     },
-    now: () => [camera, scene, light, ratio, inks],
     end() {
       camera = null;
       sizes.disconnect();

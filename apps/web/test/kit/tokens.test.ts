@@ -188,8 +188,8 @@ describe('space', () => {
     return Math.round(Math.min(Math.max(16 * least, 16 * rem + (vw * window) / 100), 16 * most));
   };
   test.each([
-    ['inside', 48, 80],
-    ['before', 96, 160],
+    ['inside', 40, 80],
+    ['before', 72, 160],
   ])('%s a chapter: %d on a phone and %d at 1440, and no more', (name, phone, wide) => expect([320, 390, 1440, 1920].map((w) => at(name, w))).toEqual([phone, phone, wide, wide]));
 });
 

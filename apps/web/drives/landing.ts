@@ -1,13 +1,13 @@
-// Drives the landing page and its neighbours in Chrome. `tsx drives/landing.ts <part> [name or width …]` runs one part:
+// Drives the landing page and its neighbours in Chrome. Its first four scenes have a drive of their own: stage.ts.
+// `tsx drives/landing.ts <part> [name or width …]` runs one part:
 //   path      the whole example with the mouse, and what stands on the sheet after each press
 //   keyboard  the same without a mouse, with the focus where it belongs
 //   twice     every press twice, presses in the middle of a movement, and the tabs in every order
 //   wrong     terms that are not right, and one wrong character
-//   first     headline, sentence, both ways in and the picture are in the first window
+//   first     headline, sentence, both ways in, the way to a real payment and the request are in the first window
 //   cent      one cent more: each term changed and put back, by mouse and by keyboard, all in one window and in a place that never moves
 //   once      the points are counted and the strokes drawn when somebody comes to them, by wheel, by a key and by a jump
 //   motion    with reduced motion the path ends the same, and nothing moves for longer than a moment
-//   alive     the picture of the hero goes on by itself, and stands when it is stopped, not seen, covered, or not wanted
 //   steady    the sheet and its button stand still through the example, and nothing on the page shifts
 //   axe       no finding of axe-core on any state at 390 and at 1440
 //   narrow    no sideways scroll at 320 pixels, and none on a phone with text of twice the size
@@ -19,7 +19,7 @@ import { resolve } from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { budgetOf } from '../scripts/check-dist.ts';
 import { pageOf } from '../src/pages.ts';
-import { DESKTOP, PHONE, TABLET, shot } from './harness.ts';
+import { DESKTOP, GRAPHICS, PHONE, TABLET, shot } from './harness.ts';
 import { NARROW, namesAsked, out, run, see, statesOf, viewsOf, type Parts } from './part.ts';
 
 const { each, parts } = statesOf('landing');
@@ -124,7 +124,7 @@ const PARTS: Parts = {
       Object.assign(window, { heard });
     });
     const stops: string[] = [];
-    for (let i = 0; i < 40 && !(await actionOf(page).evaluate((e) => e === document.activeElement)); i++) {
+    for (let i = 0; i < 60 && !(await actionOf(page).evaluate((e) => e === document.activeElement)); i++) {
       await page.keyboard.press('Tab');
       stops.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ((document.activeElement as HTMLInputElement).labels?.[0]?.innerText || (document.activeElement as HTMLElement).innerText).split('\n')[0] ?? ''));
     }
@@ -233,9 +233,8 @@ const PARTS: Parts = {
   async first(open) {
     for (const view of viewsOf([PHONE, { width: 1280, height: 720 }, DESKTOP])) {
       const { page } = await open('/', view);
-      const bottoms = await page.evaluate(() => ['h1', '.hero-lead', '.hero-ways', '.hero .path'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? Infinity));
-      // The last rows of the picture are empty.
-      see(`all of it is in the first window of ${view.width}: ${bottoms.map(Math.round).join(', ')}`, bottoms.slice(0, 3).every((b) => b <= view.height) && (bottoms[3] as number) <= view.height + 80, true);
+      const bottoms = await page.evaluate(() => ['h1', '.stage-lead', '.stage-ways', '.stage-real', '.stage-asked'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? Infinity));
+      see(`all of it is in the first window of ${view.width}: ${bottoms.map(Math.round).join(', ')}`, bottoms.every((b) => b <= view.height), true);
       await page.context().close();
     }
   },
@@ -344,90 +343,6 @@ const PARTS: Parts = {
     await page.context().close();
   },
 
-  async alive(open) {
-    const [GOES, STANDS] = [[false, true, true], [false, false, false]];
-    /** Which of its three canvases change within half a second: what never does, the blocks, the light. */
-    const moves = (page: Page): Promise<boolean[]> =>
-      page.evaluate(async () => {
-        const all = [...document.querySelectorAll<HTMLCanvasElement>('.hero-path > canvas')];
-        const look = (): string[] => all.map((c) => c.toDataURL());
-        const before = look();
-        await new Promise((done) => setTimeout(done, 500));
-        const after = look();
-        return before.map((picture, i) => picture !== after[i]);
-      });
-    /** It has some seconds to come to that: a computer may be busy with something else. */
-    const comes = async (page: Page, what: string, wanted: boolean[]): Promise<void> => {
-      let now = await moves(page);
-      for (let i = 0; i < 8 && String(now) !== String(wanted); i++) now = await moves(page);
-      see(what, now, wanted);
-    };
-    /** Counts how often each canvas is drawn anew. `slow`: the third one needs so many ms for it. */
-    const count = (slow: number): string =>
-      `window.drawn = [0, 0, 0]; { const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) {
-        const i = [...document.querySelectorAll('.hero-path > canvas')].indexOf(this.canvas); if (i >= 0) window.drawn[i]++;
-        if (i === 2) for (const end = performance.now() + ${slow}; performance.now() < end; );
-        return clear.apply(this, a); }; }`;
-    const drawn = (page: Page, ms: number): Promise<number[]> =>
-      page.evaluate(async (time) => {
-        const counts = (window as unknown as { drawn: number[] }).drawn;
-        const [before, began] = [[...counts], performance.now()];
-        await new Promise((done) => setTimeout(done, time));
-        return counts.map((n, i) => ((n - (before[i] as number)) * 1000) / (performance.now() - began));
-      }, ms);
-    for (const view of viewsOf([NARROW, PHONE, TABLET, { width: 1024, height: 768 }, DESKTOP])) {
-      const { page, problems } = await open('/terms', view);
-      await page.addInitScript(count(0));
-      await page.goto(new URL('/', page.url()).href);
-      const button = (name: string): Locator => page.getByRole('button', { name, exact: true });
-      await page.waitForSelector('.hero-path[data-drawn]');
-      await comes(page, 'it goes on by itself', GOES);
-      // By then the light has come in, which the picture draws by itself, at the pace of the screen.
-      await page.waitForTimeout(3000);
-      const rate = await drawn(page, 2000);
-      see(`about thirty pictures a second at most: ${rate.map(Math.round).join(', ')}`, rate[0] === 0 && rate.slice(1).every((n) => n > 0 && n < 34), true);
-      const box = await button('Pause the picture').boundingBox();
-      see('the button is large enough', !!box && box.width >= 44 && box.height >= 44, true);
-      const under = await page.evaluate(() => {
-        const b = document.querySelector('.hero-stop > button')?.getBoundingClientRect() as DOMRect;
-        return [...document.querySelectorAll<HTMLElement>('.hero .path-label[data-shown], .hero [data-clear]:not(.hero-stop > *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.x < b.right && b.x < r.right && r.y < b.bottom && b.y < r.bottom; }).map((e) => e.innerText);
-      });
-      see('it stands over no text', under, []);
-      const sign = (): Promise<number | undefined> => page.locator('.hero-stop svg').boundingBox().then((b) => b?.x);
-      const place = await sign();
-      await button('Pause the picture').click();
-      await comes(page, 'it is stopped', STANDS);
-      see('its sign keeps its place', await sign(), place);
-      see('the focus stays on the button', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Play the picture');
-      await page.setViewportSize({ width: view.width - 20, height: view.height });
-      await page.waitForTimeout(200);
-      see('it is drawn anew for another size, and stands', [await page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('.hero-path > canvas')].every((c) => c.width === Math.round((c.parentElement as HTMLElement).clientWidth * Math.min(2, devicePixelRatio)))), await moves(page)], [true, STANDS]);
-      await button('Play the picture').press('Enter');
-      await comes(page, 'it goes on by keyboard', GOES);
-      await page.locator('a.watch').click();
-      await page.waitForSelector('dialog[open]');
-      await comes(page, 'it stands under the film', STANDS);
-      await page.keyboard.press('Escape');
-      await comes(page, 'it goes on after the film', GOES);
-      await page.evaluate(() => window.scrollTo(0, 4000));
-      await comes(page, 'out of sight it stands', STANDS);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await comes(page, 'back in sight it goes on', GOES);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await comes(page, 'whoever wants less motion has none', STANDS);
-      see('and no button', await page.locator('.hero-stop').isVisible(), false);
-      see('the console', problems, []);
-      await page.context().close();
-    }
-    const { page } = await open('/terms', PHONE);
-    await page.addInitScript(count(30));
-    await page.goto(new URL('/', page.url()).href);
-    await page.waitForSelector('.hero-path[data-drawn]');
-    await page.waitForTimeout(5000);
-    await comes(page, 'where the stream takes too long it stands, and the blocks go on', [false, true, false]);
-    await page.context().close();
-  },
-
   async steady(open) {
     for (const view of viewsOf([NARROW, PHONE, TABLET, DESKTOP])) {
       const { page } = await open('/', view);
@@ -466,17 +381,18 @@ const PARTS: Parts = {
 
   async plain(open) {
     const { page, problems } = await open('/', { ...PHONE, script: false });
-    const text = await page.locator('main').innerText();
+    const textOf = async (): Promise<string> => (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+    const text = await textOf();
     for (const said of [
       'get paid from shielded ZEC', 'Paid on time from shielded funds', 'Address of this request', 'Example. Nothing is sent.', 'the payment reveals no balance, history or shielded address of the payer',
-      'NEAR Intents', 'We take no fee', 'function isPaid', 'Payments on mainnet', 'Tested, not audited', 'Check the receipt', '472 of 473',
+      'We take no fee', 'function isPaid', 'Payments on mainnet', 'Tested, not audited', 'Check the receipt', '472 of 473',
     ])
       see(`without the script it says: ${said}`, text.includes(said), true);
     see('the example is filled in', [await field(page, 'Reference').inputValue(), await field(page, 'Amount').inputValue()], ['Server rent, January', '48.50']);
     const closed = page.locator('main details:not([open]) > summary');
     while ((await closed.count()) > 0) await closed.first().click();
     see('the answers open without the script', await closed.count(), 0);
-    see('it says that it is not audited', /not (?:been )?audited/i.test(await page.locator('main').innerText()), true);
+    see('it says that it is not audited, and which route converts', [/not (?:been )?audited/i.test(await textOf()), (await textOf()).includes('NEAR Intents')], [true, true]);
     for (const name of ['Request a payment', 'Try it without a wallet']) see(`${name} is a link`, await page.locator('main').getByRole('link', { name }).first().getAttribute('href').then(Boolean), true);
     // Chrome names the scripts that it was told not to load.
     see('the console', problems.filter((p) => !p.endsWith('.js csp')), []);
@@ -539,4 +455,4 @@ const PARTS: Parts = {
   },
 };
 
-await run(PARTS, ['plain', 'weight']);
+await run(PARTS, ['plain', 'weight'], GRAPHICS);

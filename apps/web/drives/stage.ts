@@ -386,7 +386,7 @@ const PARTS: Parts = {
         if (stop.on) see(`by Tab at ${view.width}: ${stop.name} is whole and not covered`, stop.ok, true);
       }
       console.log(`by Tab at ${view.width}: ${stops.join(' > ')}`);
-      see(`by Tab at ${view.width}: the ways in and the button`, ['Request a payment', 'Go through a payment', 'Check a real payment', 'Pause the picture'].filter((name) => !stops.includes(name)), []);
+      see(`by Tab at ${view.width}: the ways in and the button`, ['Request a payment', 'Go through a payment', '4 real payments on mainnet', 'Pause the picture'].filter((name) => !stops.includes(name)), []);
       await walk.context().close();
     }
     // 200 percent at 1440 by 900: half the window, with pixels twice as large.

@@ -6,7 +6,7 @@
   <a href="https://payeeonly.xyz"><b>Open the app</b></a> ·
   <a href="https://payeeonly.xyz/demo/new"><b>Try it without a wallet</b></a> ·
   <a href="https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90"><b>Check a real receipt</b></a> ·
-  <a href="https://payeeonly.xyz/live"><b>Live data</b></a> ·
+  <a href="https://payeeonly.xyz/live"><b>Live proof</b></a> ·
   <a href="https://youtu.be/CtShNQ03FH4"><b>Watch the film</b></a> ·
   <a href="docs/JUDGES.md"><b>For judges</b></a>
 </p>
@@ -20,6 +20,26 @@
 
 **Payee Only is a payment link. You ask for an exact amount in USDT on BNB Chain, somebody pays it from shielded ZEC, and anyone can check the receipt without a wallet.**
 
+## Proof: four real payments on mainnet
+
+Real money, no simulation: 1.50 USDT each, paid from shielded ZEC and settled by our contract on BNB Chain. Every link is a public explorer, or a receipt that your own browser checks.
+
+| Date (UTC) | What for | Paid | Sent | Delivered | Settled | Receipt |
+|---|---|---|---|---|---|---|
+| 26 Dec 2026 | Requested, paid and settled on the public app | 0.00189943 ZEC | [Zcash tx](https://zecblock.com/tx/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90) | [USDT in](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) | [USDT to payee](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) | [Check it](https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg4OTQ4MDAsInIiOiJXYWxsZXQgY29ubmVjdGlvbiB0ZXN0IiwicyI6IjB4ZDBkYzMwMmQ0YzQwYmNkNTQzNGU0YWNiZjU4MDljMjU0N2YwMzg3MWI2MjU0OGVmYzc3YTdkYjVjMWE5NTQxNyJ9.t1cAat3gcsVM7pEmh4v3eqCGJ8x5yCyno29.31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90) |
+| 26 Dec 2026 | The NFT of the example sale | 0.00192604 ZEC | [Zcash tx](https://zecblock.com/tx/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) | [USDT in](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) | [USDT to payee](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) | [Check it](https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTg0MTYwMDAsInIiOiJMb2NrZWQgc2FsZSBvZiBpdGVtIDEgb2YgMHhkQjY3MjQ1MjRCMTRBMkU0NDk4RTQ2NkYzNmE4NTlmRjdmM0U4MTlEIiwicyI6IjB4MjA4MjlhZjc4YWY0NjFkMWE3OGVkYzQ5NTM0NDg2MGY0ZGM5YjczNDliY2ZhNjQ0ZTcyZTg3NDRmMjc2ZWJjNyJ9.t1UbhAk3JBBr8bi93GAbJu5UM6x477TbdPu.45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) |
+| 26 Dec 2026 | Second test | 0.00187803 ZEC | [Zcash tx](https://zecblock.com/tx/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) | [USDT in](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) | [USDT to payee](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) | [Check it](https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyNTMzODMsInIiOiJHMSBydW4gMiIsInMiOiIweGJiZmE3OWJhYTg4MjBiYWNhYzEwNzRlYjU3NzY5ZTA1ZTY2ODAzNzZkYWJiMGRiYThjYmQwYTFkMzI3YWFhNmEifQ.t1JrGGKstqoXSyeG1kAtZsBnX9VHzPUbsme.f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) |
+| 25 Dec 2026 | First test | 0.00190857 ZEC | [Zcash tx](https://zecblock.com/tx/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b) | [USDT in](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) | [USDT to payee](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) | [Check it](https://payeeonly.xyz/r#v1.eyJjIjo1NiwidCI6IjB4NTVkMzk4MzI2Zjk5MDU5ZkY3NzU0ODUyNDY5OTkwMjdCMzE5Nzk1NSIsInAiOiIweDMzNkMyMTZFQzFlMWFmOGZGYTRhOWJlZTVGMjc2OGM0YjhiODllNGMiLCJhIjoiMTUwMDAwMDAwMDAwMDAwMDAwMCIsImUiOjE3OTgyMjM3NzIsInIiOiJHMSBydW4gMSIsInMiOiIweDE3ZWFiM2YxYjNjMzMyN2FiYTY4MWUzZDE4ZGQyMDRjMDJjZGY5NDFlMDA5MTQ2ZWE1NTUzMmRjNTJkNTkxY2QifQ.t1fzZ8uX4cKsBBAvN52TpcedRC6qMT6mkP3.1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b) |
+
+All four are between our own wallets. Each time the USDT was at the address of the request less than 3 minutes after the Zcash block, and our verifier says "Paid on time from shielded funds".
+
+- **All four at once:** [payeeonly.xyz/live](https://payeeonly.xyz/live) reads both chains and checks them while you look.
+- **The contract:** [`0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97`](https://bscscan.com/address/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97) on BNB Chain mainnet, [source verified by Sourcify](https://repo.sourcify.dev/56/0x405D8122ccCeb46dC3d133b3CdC33B18d96a6C97).
+- **The rules under attack:** [1,122 transactions on BNB Chain testnet](evidence/testnet/README.md), 30 of them attempts that the contracts had to refuse, and did.
+- **Everything else:** [what is proven today](#what-is-proven-today), and the evidence files of the payments: [first two](evidence/g1/README.md), [sale](evidence/sale), [public app](evidence/app/README.md).
+
+## In one minute
+
 ZEC is the coin of Zcash. *Shielded* ZEC does not show its owner, balance or history on the chain. *Transparent* ZEC shows everything, as USDT does.
 
 Say you rent out a server for 48.50 USDT a month. You type the amount, your wallet and "Server rent, January", and send the link. Your customer opens it with Noir Wallet and approves one payment. They never have to buy USDT or BNB. The USDT arrives at an address made for this bill, and one press, which costs a little BNB, moves exactly 48.50 USDT to your wallet. Your customer sends you the receipt, and your bookkeeper sees which bill was paid.
@@ -28,9 +48,9 @@ Say you rent out a server for 48.50 USDT a month. You type the amount, your wall
 
 <sub>The simulation on the public site: no wallet, no money, no network. The screens and the rules behind them are those of the real app.</sub>
 
-**Where it stands, 1 January 2027.** The contracts are on BNB Chain mainnet and the app is public. Four [real payments](#what-is-proven-today) from shielded ZEC have settled, all between our own wallets, one of them through the public app. The rules of the contracts were also tried in [1,122 transactions on a public testnet](#the-rules-tried-on-a-public-testnet), and all ended as expected. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
+**Where it stands, 2 January 2027.** The contracts are on BNB Chain mainnet, the app is public, and one of the four payments above went through it from the request to the settle. Built for the BNB Privacy Hackathon, track Shielded Labs x NoirWallet.
 
-**Contents:** [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [Proof](#what-is-proven-today) · [Live data](#live-from-both-chains) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
+**Contents:** [Proof](#proof-four-real-payments-on-mainnet) · [Problem](#the-problem) · [How it works](#how-it-works) · [What you get](#what-you-get) · [All evidence](#what-is-proven-today) · [Live data](#live-from-both-chains) · [Architecture](#architecture) · [Get started](#get-started) · [For developers](#for-developers) · [Privacy](#who-sees-what) · [Security](#security-and-reliability) · [Roadmap](#roadmap)
 
 ## The problem
 
@@ -72,28 +92,19 @@ That solves the payer's half. The seller sees a transfer that comes from a bridg
 
 ## What is proven today
 
-**Four payments on mainnet**, 1.50 USDT each, all between our own wallets. For each one our verifier says "Paid on time from shielded funds". In all four the USDT was at the address of the request less than 3 minutes after the Zcash block. The fourth went through the public app from the request to the settle.
-
-| Date (UTC) | From shielded ZEC | What for | On chain |
-|---|---|---|---|
-| 25 Dec 2026 | 0.00190857 | First test | [sent](https://zecblock.com/tx/1c3a19d85e732362ff1912e3983bdeea2cf64de75d8cd0257e4d3dcfb608f86b) · [delivered](https://bscscan.com/tx/0xb3ba287b241ed8c932e78b977a3d05f5822dceef5621d27bb2a8ea31ff8698a3) · [settled](https://bscscan.com/tx/0x5b52d1e2cd44dc6ec7a6076921eca4b94859dba88b5823c03672d820bb31a5dd) |
-| 26 Dec 2026 | 0.00187803 | Second test | [sent](https://zecblock.com/tx/f1fb86d47f3d7315eba59b09a46107696ad57d425df182d35243df6deaa89133) · [delivered](https://bscscan.com/tx/0x7edf7c5532653e59d40b5563d6e57bda55cf44ed1d69efcb5cdeafdba63baad2) · [settled](https://bscscan.com/tx/0x69c4dea929e69a3f5749de3b424937031cc0c9cbb990ff6df755f4d0cb9aea07) |
-| 26 Dec 2026 | 0.00192604 | The NFT of the example sale | [sent](https://zecblock.com/tx/45e94070600418700ae6f19bdbdf0ed53ea2ad1c668c966ade4e8d9d289583ed) · [delivered](https://bscscan.com/tx/0x4f1e7e734435771d55f6189b457ca81576586bdb0a18392ef89b65072538de5e) · [settled](https://bscscan.com/tx/0x9812a76ddc354376402e101ca893d6223ffdfa4ca3fdee4b554690842d872a67) |
-| 26 Dec 2026 | 0.00189943 | Requested, paid and settled on the public app | [sent](https://zecblock.com/tx/31e3d074dd6d9ec6513cc9759b336784b1d4c5f2ed9a7dc4daeb7d070f2e1c90) · [delivered](https://bscscan.com/tx/0x7066a0aea8cde6404014e368999b4dd88acaaf86ff79698b409afa4ff2e1861f) · [settled](https://bscscan.com/tx/0xf3b0b60013ca5152a4f97709217f01a728a7c73271361bdea87696b2726e7f46) |
-
-Evidence files: [evidence/g1/](evidence/g1/README.md), [evidence/sale/](evidence/sale), [evidence/app/](evidence/app/README.md).
+**On mainnet:** [four payments from shielded ZEC](#proof-four-real-payments-on-mainnet), all settled to the payee. The table with every transaction stands at the top of this page.
 
 ### Live from both chains
 
-[**Open the page with live data**](https://payeeonly.xyz/live). It has no server of ours behind it: your browser asks public services while you look, and each number says when it was read or measured. These are pictures of it from 1 January 2027.
-
-[![The newest block of both chains, the ZEC on the bridge over a day as a curve, and our four payments as bars: 125, 173, 80 and 76 seconds](docs/media/live-data.png)](https://payeeonly.xyz/live)
-
-<sub>**Left:** all the ZEC that the bridge of this route holds, read every two hours over a day. This is everybody's. **Right:** our four payments, in seconds from the Zcash block to the USDT at the address of the request.</sub>
+[**Open the proof page**](https://payeeonly.xyz/live). It has no server of ours behind it: your browser asks public services while you look, and each number says when it was read or measured. These are pictures of it from 2 January 2027.
 
 [![A table of our four payments with amount in USDT, amount in ZEC, seconds, and links to both chains. Each one has a tick and the words: Paid on time from shielded funds](docs/media/live-receipts.png)](https://payeeonly.xyz/live)
 
 <sub>**Your browser as the auditor.** This table starts with only the names and the links of the four payments. Amounts and times are read again from public services, and the verdicts are worked out on your device, each time the page is opened.</sub>
+
+[![All the ZEC on the bridge over a day as a curve, and our four payments as bars: 125, 173, 80 and 76 seconds](docs/media/live-data.png)](https://payeeonly.xyz/live)
+
+<sub>**Left:** all the ZEC that the bridge of this route holds, read every two hours over a day. This is everybody's. **Right:** our four payments, in seconds from the Zcash block to the USDT at the address of the request.</sub>
 
 ### How fast the route takes shielded ZEC
 

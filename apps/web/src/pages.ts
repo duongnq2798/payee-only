@@ -66,7 +66,7 @@ export const PAGES: readonly PageInfo[] = /* @__PURE__ */ (() => [
   real('requests', 'Your requests', 'The payment requests this browser has made, and what came in.', RECEIPT),
   real('pay', 'Pay a request', 'Pay a request in USDT on BNB Chain from shielded ZEC.', [...RECEIPT, 'near']),
   real('r', 'Receipt', 'Check a payment from public data, without a wallet.', RECEIPT),
-  real('live', 'Live data from both chains', 'The newest blocks, the ZEC on the bridge, and our real payments, checked by your own browser while you look.', [...RECEIPT, 'near'], true),
+  real('live', 'Proof, live from both chains', 'Our real payments on mainnet with every transaction, checked by your own browser while you look, the newest blocks, and the ZEC on the bridge.', [...RECEIPT, 'near'], true),
   real('shops', 'For shops', 'A payment button for shops: the buyer pays from shielded ZEC, the shop gets USDT on BNB Chain, and its own server reads that an order is paid.', [], true),
   real('terms', 'Terms of use', 'The terms of use, what is public, and which services learn what.', [], true),
   real('404', 'Page not found', 'There is no page at this address.', []),

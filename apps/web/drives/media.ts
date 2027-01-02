@@ -153,8 +153,8 @@ const PARTS: Parts = {
       );
       await page.screenshot({ path: file(name), fullPage: true, clip });
     };
-    await over('live-data.png', 'main h1', '.live-bridge');
-    await over('live-receipts.png', '.live-receipts', '.live-receipts');
+    await over('live-data.png', '.live-bridge', '.live-bridge');
+    await over('live-receipts.png', 'main h1', '.live-receipts');
     await over('live-deposits.png', '.tile:has(.plot-high)', '.tile:has(.plot-high)');
   },
 };

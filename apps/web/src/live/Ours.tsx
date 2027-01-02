@@ -13,7 +13,7 @@ const LONGEST = Math.max(...PAYMENTS.map((p) => p.seconds));
 export const Ours = () => (
   <section className="tile" aria-labelledby="ours">
     <div className="tile-head">
-      <h2 id="ours">Our four payments</h2>
+      <h2 id="ours">How long they took</h2>
       <p className="stamp">Measured 25 and 26 Dec 2026</p>
     </div>
     <p className="tile-number">

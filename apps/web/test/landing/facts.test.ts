@@ -15,6 +15,7 @@ test.each([
   ['app', `| App without its screens | ${count(facts.APP_TESTS)} tests pass`],
   ['defects', `found ${facts.DEFECTS} defects, all fixed`],
   ['survey', `In ${facts.SURVEY.hours} hours ${facts.SURVEY.of} deposits to one-time addresses of the kind our payments use came only from shielded pools. The bridge took ${facts.SURVEY.credited} of them in full`],
+  ['testnet', `we sent ${count(facts.TESTNET_TRANSACTIONS)} transactions to BNB Smart Chain testnet`],
   ['sale', `when the record says paid: ${facts.SALE_TESTS} tests`],
   ['shop', `without a key: ${facts.SHOP_TESTS} tests`],
 ])('README.md says the same: %s', (_, sentence) => expect(README).toContain(sentence));
@@ -46,12 +47,12 @@ test('every payment on the page passed our verifier, and README.md names it', ()
   expect(facts.PAYMENTS.map((p) => p.checkedIn).toSorted()).toEqual(verified.toSorted());
   for (const p of facts.PAYMENTS) {
     const evidence = file(`evidence/${p.checkedIn}`);
-    for (const said of ['PAID_ON_TIME_SHIELDED', p.zcashTxid, p.settledIn]) expect(evidence).toContain(said);
+    for (const said of ['PAID_ON_TIME_SHIELDED', p.zcashTxid, p.deliveredIn, p.settledIn]) expect(evidence).toContain(said);
     const [, came, sent] = /amount reached at (\d+) \(on time\); Zcash block time (\d+) in order/.exec(evidence) ?? [];
     expect(p.seconds).toBe(Number(came) - Number(sent));
     // The address of the app in a link differs from run to run; what is checked stands after the #.
     expect((JSON.parse(evidence) as { receiptLink: string }).receiptLink.split('#')[1]).toBe(p.receipt);
-    for (const id of [p.zcashTxid, p.settledIn]) expect(README).toContain(id);
+    for (const id of [p.zcashTxid, p.deliveredIn, p.settledIn]) expect(README).toContain(id);
   }
 });
 

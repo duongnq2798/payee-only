@@ -19,7 +19,7 @@ After the cases come bills with amounts, dates and payments drawn from a seed: e
 
 **[The run of 29 December 2026, with every transaction](../../evidence/testnet/README.md)**: 47 of 47 cases and 500 of 500 bills ended as expected.
 
-The tokens here are test tokens without value, and no ZEC is involved: the route from Zcash has no testnet. The payments from shielded ZEC are on mainnet, under [What is proven today](../../README.md#what-is-proven-today).
+The tokens here are test tokens without value, and no ZEC is involved: the route from Zcash has no testnet. The payments from shielded ZEC are on mainnet, under [Proof](../../README.md#proof-four-real-payments-on-mainnet).
 
 ## Check a run again
 

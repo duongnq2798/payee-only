@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { tagsOf } from '../../scripts/built.ts';
 import { FILM } from '../../src/film/film.ts';
 import { DEPLOYED } from '../../src/ground/deployment.ts';
-import { REPOSITORY } from '../../src/ground/links.ts';
+import { REPOSITORY, bnbTx, zcashTx } from '../../src/ground/links.ts';
 import { LandingPage } from '../../src/landing/LandingPage.tsx';
 import { PAYMENTS } from '../../src/landing/facts.ts';
 import { STATES } from '../../src/landing/states.tsx';
@@ -78,10 +78,12 @@ describe('the page before anything is pressed', () => {
     expect(words).toContain('Paid on time from shielded funds');
     expect(words).toContain('All six checks pass.');
   });
-  test('leads to the newest real receipt in the first part, and to all of them at the evidence', () => {
-    const at = (receipt: string): number[] => [...main.matchAll(/href="([^"]*)"/g)].filter((m) => m[1] === `/r#${receipt}`).map((m) => m.index);
-    expect(PAYMENTS.map((p) => at(p.receipt).length)).toEqual(PAYMENTS.map((_, i) => (i === 0 ? 2 : 1)));
-    expect(at(PAYMENTS[0]!.receipt)[0]).toBeLessThan(html.indexOf('id="stays"'));
+  test('leads to the proof and the newest real payment in the first part, and to every receipt at the evidence', () => {
+    const first = html.slice(html.indexOf('id="promise"'), html.indexOf('id="stays"'));
+    const newest = PAYMENTS[0]!;
+    for (const to of ['/live', zcashTx(newest.zcashTxid), bnbTx(newest.settledIn)]) expect(first).toContain(`href="${to}"`);
+    expect(wordsIn(first)).toContain(`${PAYMENTS.length} real payments on mainnet`);
+    for (const p of PAYMENTS) expect(main.split(`href="/r#${p.receipt}"`)).toHaveLength(2);
   });
   test('says in the first part, and with a way to the evidence, that nothing is on BNB Chain yet', () => {
     const first = html.slice(html.indexOf('id="promise"'), html.indexOf('id="stays"'));

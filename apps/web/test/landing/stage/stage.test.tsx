@@ -24,7 +24,7 @@ describe('the document', () => {
   });
   test('says the promise, and has both ways in and the way to a real payment', () => {
     const words = wordsOf(scenes['promise']!);
-    for (const said of ['Request USDT, get paid from shielded ZEC', 'Send a link for an exact amount on BNB Chain.', 'Check a real payment', 'USDT on BNB Chain']) expect(words).toContain(said);
+    for (const said of ['Request USDT, get paid from shielded ZEC', 'Send a link for an exact amount on BNB Chain.', '4 real payments on mainnet', 'Zcash tx', 'BNB Chain tx', 'USDT on BNB Chain']) expect(words).toContain(said);
     expect(scenes['promise']!.match(/data-kind="gold"/g)).toHaveLength(1);
   });
   test('says what stays shielded, and the sentence about privacy whole', () => {

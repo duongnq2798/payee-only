@@ -1,7 +1,8 @@
 import type { ReceiptSnapshot } from '@payeeonly/session';
-import { bnbTx, zcashTx } from '../ground/links.ts';
+import { DEPLOYMENT } from '../ground/deployment.ts';
+import { EVIDENCE_PAGE, TESTNET_PAGE, bnbAddress, bnbSource, bnbTx, zcashTx } from '../ground/links.ts';
 import { Holding, Link, Mark } from '../kit/index.ts';
-import { PAYMENTS } from '../landing/facts.ts';
+import { PAYMENTS, TESTNET_TRANSACTIONS } from '../landing/facts.ts';
 import { pathOf } from '../pages.ts';
 import { nameOf } from './Ours.tsx';
 import { isOver, isUnread } from './receipts.ts';
@@ -16,7 +17,7 @@ export function Receipts({ receipts }: { receipts: ReadonlyArray<ReceiptSnapshot
   return (
     <section className="tile live-receipts" aria-labelledby="receipts">
       <div className="tile-head">
-        <h2 id="receipts">Your browser checks our payments now</h2>
+        <h2 id="receipts">Our four real payments</h2>
         <p className="stamp" data-live role="status">
           {checked < PAYMENTS.length ? `${checked} of ${PAYMENTS.length} checked` : `Live, ${passed} of ${PAYMENTS.length} pass${unread > 0 ? `, ${unread} without an answer` : ''}`}
         </p>
@@ -45,8 +46,9 @@ export function Receipts({ receipts }: { receipts: ReadonlyArray<ReceiptSnapshot
                 <td role="cell" data-name="Time">{value(seconds === null ? null : `${seconds}\u00a0s`, '125\u00a0s')}</td>
                 <td role="cell" data-name="Look yourself">
                   <span className="receipts-links">
-                    <Link away href={zcashTx(p.zcashTxid)} name={`${nameOf(p)}: sent on Zcash`}>Zcash</Link>
-                    <Link away href={bnbTx(p.settledIn)} name={`${nameOf(p)}: settled on BNB Chain`}>BNB Chain</Link>
+                    <Link away href={zcashTx(p.zcashTxid)} name={`${nameOf(p)}: sent on Zcash`}>Sent</Link>
+                    <Link away href={bnbTx(p.deliveredIn)} name={`${nameOf(p)}: delivered on BNB Chain`}>Delivered</Link>
+                    <Link away href={bnbTx(p.settledIn)} name={`${nameOf(p)}: settled on BNB Chain`}>Settled</Link>
                     <Link href={`${pathOf('r')}#${p.receipt}`} name={`${nameOf(p)}: its receipt`}>Receipt</Link>
                   </span>
                 </td>
@@ -58,7 +60,13 @@ export function Receipts({ receipts }: { receipts: ReadonlyArray<ReceiptSnapshot
           })}
         </tbody>
       </table>
-      <p className="tile-note">The amounts and the times are answers of the route, of public Zcash explorers and of BNB Chain to this browser, which works out the verdicts from them. This table itself brings only the names and the links.</p>
+      <p className="tile-note">The amounts and the times are answers of the route, of public Zcash explorers and of BNB Chain to this browser, which works out the verdicts from them. This table itself brings only the names and the links. All four are between our own wallets.</p>
+      <p className="tile-note receipts-links">
+        <Link away href={bnbAddress(DEPLOYMENT.factory)}>Contract on BNB Chain</Link>
+        <Link away href={bnbSource(DEPLOYMENT.factory)}>Its verified source</Link>
+        <Link away href={TESTNET_PAGE}>{TESTNET_TRANSACTIONS.toLocaleString('en-US')} testnet transactions</Link>
+        <Link away href={EVIDENCE_PAGE}>All evidence files</Link>
+      </p>
     </section>
   );
 }

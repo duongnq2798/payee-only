@@ -2,6 +2,7 @@
 // stands in the document. stage.ts finds its anchors (`data-at`, `data-side`, `data-scene` …) and draws between them; for who
 // does not get the moving picture, stage.css puts the still ones there.
 import { DEPLOYED } from '../../ground/deployment.ts';
+import { bnbTx, zcashTx } from '../../ground/links.ts';
 import { groups, shortHex, usdt } from '../../ground/format.ts';
 import { Button, Link } from '../../kit/index.ts';
 import { pathOf } from '../../pages.ts';
@@ -132,7 +133,20 @@ const Opening = () => (
       ))}
     </p>
     <p className="stage-real" data-quiet>
-      {PAYMENTS[0] && <Link href={`${pathOf('r')}#${PAYMENTS[0].receipt}`}>Check a real payment</Link>}
+      {PAYMENTS[0] && (
+        <>
+          <Link href={pathOf('live')}>{PAYMENTS.length} real payments<span className="stage-where"> on mainnet</span></Link>
+          {/* The newest of them in the explorers: real before anybody reads on. */}
+          <span className="stage-seen">
+            <Link away href={zcashTx(PAYMENTS[0].zcashTxid)} name="Zcash tx of the newest payment">
+              Zcash tx
+            </Link>
+            <Link away href={bnbTx(PAYMENTS[0].settledIn)} name="BNB Chain tx of the newest payment">
+              BNB Chain tx
+            </Link>
+          </span>
+        </>
+      )}
       {DEPLOYED === null && <Link href="#evidence">The contracts are not on BNB Chain yet</Link>}
     </p>
     {/* Whatever moves by itself for longer than five seconds can be stopped (WCAG 2.2.2). stage.ts listens to it. */}

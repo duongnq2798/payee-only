@@ -81,7 +81,7 @@ export function Foot({ page }: { page: PageName }) {
         <Group name={simulated ? 'In the simulation' : 'Use it'} items={[...navigationOf(page).filter((i) => i.href !== pathOf('live')), ...(simulated ? [] : [wayFrom(page, SIMULATION.href, SIMULATION.text)])]} />
         <Group
           name="See it proven"
-          items={[...(receipt === undefined ? [] : [wayFrom(page, `${pathOf('r')}#${receipt}`, 'Check a real payment')]), wayFrom(page, pathOf('live'), 'Live data'), ...contract]}
+          items={[...(receipt === undefined ? [] : [wayFrom(page, `${pathOf('r')}#${receipt}`, 'Check a real payment')]), wayFrom(page, pathOf('live'), 'All real payments'), ...contract]}
         />
         {REPOSITORY !== null && <Group name="Read" items={documents()} />}
         <Group

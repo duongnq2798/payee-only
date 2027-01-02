@@ -250,15 +250,15 @@ On `/requests` and `/r`, by the part `Settle` of section 8. Money waits when `pe
 
 ### `/live`
 
-What is read now and what was measured before stand side by side, and each says which it is: "Live, read 4 seconds ago" or "Measured 22 and 23 Dec 2026". A page of its own and not a part of `/`: the landing page asks no service and has no room left in its budget. The README shows still pictures of it and leads to the page, where the numbers are read again.
+The page of the proof, "Proof" in the head of every real page. The first scene of `/` leads to it with the number of our real payments, and beside that to both transactions of the newest one. What is read now and what was measured before stand side by side, and each says which it is: "Live, read 4 seconds ago" or "Measured 22 and 23 Dec 2026". A page of its own and not a part of `/`: the landing page asks no service and has no room left in its budget. The README shows still pictures of it and leads to the page, where the numbers are read again.
 
 | Part | From | Says of itself |
 |---|---|---|
+| Our four real payments, the first part of the page: sent, delivered, settled and the receipt of each, then the contract, its source, the testnet run and the evidence files | a receipt session for each, the next one two seconds after the one before at the latest | nothing before it is checked: amounts and times are answers of the services to this browser, and the verdicts are worked out in it |
 | Newest block of Zcash and of BNB Chain | ZecBlock and the nodes of BNB Chain, every 15 seconds | when it was read |
 | ZEC on the bridge over a day | the supply of `zec.omft.near` at 13 blocks, two hours apart; the newest one again every minute | that it is everybody's, not ours |
-| Our four payments | `PAYMENTS` in `src/landing/facts.ts`, held against `evidence/` by a test | measured, on which days, and between wallets of our own |
+| How long they took | `PAYMENTS` in `src/landing/facts.ts`, held against `evidence/` by a test | measured, on which days, and between wallets of our own |
 | How fast the bridge takes shielded ZEC | the points of `spikes/06-shielded-deposit-survey`, imported and not copied | measured, on which days, from payments of others |
-| Your browser checks our payments now | a receipt session for each, the next one two seconds after the one before at the latest | nothing before it is checked: amounts and times are answers of the services to this browser, and the verdicts are worked out in it |
 
 - A service that does not answer has its own sentence. Its last number stays, dimmed, with the time at which it was read. It is never shown as one of now.
 - The public node of NEAR answers 60 questions of one address in a minute (seen on 2026-12-28). A day takes 28 of them. After a refusal the page asks again in 20 seconds.

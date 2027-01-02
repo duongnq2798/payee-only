@@ -401,7 +401,10 @@
   .receipts-links {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--spacing-6);
+    gap: 0 var(--spacing-3);
+  }
+  .tile-note.receipts-links {
+    column-gap: var(--spacing-6);
   }
   /* A row for each payment, or, where six columns have no room, a block with the names beside the values. */
   @media (width >= 60rem) {
@@ -413,7 +416,7 @@
         padding-block: var(--spacing-3);
       }
       :is(th, td):not(:last-child) {
-        padding-inline-end: var(--spacing-6);
+        padding-inline-end: var(--spacing-4);
       }
       :is(td, tbody th) {
         white-space: nowrap;

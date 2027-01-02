@@ -26,6 +26,10 @@ export const REPOSITORY: string | null = 'https://github.com/duongnq2798/payee-o
 /** A document of the repository, by its name there. */
 export const docOf = (name: 'USER_GUIDE' | 'API' | 'JUDGES' | 'CHECKOUT'): string => `${REPOSITORY}/blob/main/docs/${name}.md`;
 
+/** What was checked about every payment, kept in the repository; of the run on the testnet, every transaction. */
+export const EVIDENCE_PAGE = `${REPOSITORY}/tree/main/evidence`;
+export const TESTNET_PAGE = `${REPOSITORY}/blob/main/evidence/testnet/README.md`;
+
 /** The two chains, for who meets one of them here first. */
 export const ZCASH_PAGE = 'https://z.cash';
 export const BNB_CHAIN_PAGE = 'https://www.bnbchain.org';
@@ -51,6 +55,6 @@ export function navigationOf(page: PageName): NavigationItem[] {
     return { href: pathOf(target), text, current: target === page };
   };
   // The simulation asks nobody, so it has nothing that is live.
-  const live: NavigationItem[] = simulated ? [] : [{ href: pathOf('live'), text: 'Live data', current: page === 'live' }];
+  const live: NavigationItem[] = simulated ? [] : [{ href: pathOf('live'), text: 'Proof', current: page === 'live' }];
   return [at('new', 'Request a payment'), at('requests', 'Your requests'), at('r', 'Check a receipt'), ...live];
 }

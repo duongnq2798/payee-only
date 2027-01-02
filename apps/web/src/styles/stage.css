@@ -218,6 +218,11 @@
     font-size: var(--text-small);
     font-weight: var(--font-weight-medium);
   }
+  /* The two transactions of the newest payment: a line of their own on a phone. */
+  .stage-seen {
+    display: flex;
+    gap: 1rem;
+  }
   .stage-pause {
     display: none;
     align-items: center;
@@ -1038,7 +1043,7 @@
         --x: calc(var(--top) - 0.4 * var(--band) - 1.12 * var(--r));
         /* The points keep away from a text, so a text on the dome would tear a hole into its outline. It stands 42 pixels or more from
            every text: in a low window it is the upper end of a dome that is still to come. */
-        --y: max(1.04 * var(--tall), var(--ends) + var(--under, clamp(1.625rem, 13.4rem - 13cqw, 2.625rem)) + var(--r));
+        --y: max(1.04 * var(--tall), var(--ends) + 2.625rem + var(--r));
         /* The picture of the stream goes up by this many radii of its own (still.ts). Standing still, it is as high as the way to the
            band, so that the pool has one place, and does not jump when the picture begins to move. */
         --up: 0.82;
@@ -1082,6 +1087,7 @@
     }
     .stage-real {
       display: inline-flex;
+      column-gap: 1.25rem;
     }
     .stage[data-live] .stage-pause {
       display: inline-flex;
@@ -1226,6 +1232,31 @@
       forced-color-adjust: auto;
     }
   }
+  /* Where the window is just wide, the stream passes beside the links: the button is its sign alone, and its word is only read out. */
+  @container stage (60rem <= width < 75rem) {
+    .stage-where {
+      display: none;
+    }
+    .stage-real {
+      column-gap: 0.875rem;
+    }
+    .stage-seen {
+      gap: 0.75rem;
+    }
+    .stage[data-live] .stage-pause {
+      position: relative;
+      justify-content: center;
+      margin-inline-start: 0;
+
+      [data-word] {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: clip;
+        clip-path: inset(50%);
+      }
+    }
+  }
   /* Where the dome comes close to the links, its name has no room over it. In a wide window it stands at the margin under them, and
      in the others the next scene names the pool. */
   @media (height < 62.5rem) {
@@ -1256,14 +1287,6 @@
           top: calc(var(--r) - 1.9 * var(--way));
           block-size: calc(2.7 * var(--way));
         }
-      }
-    }
-  }
-  /* The dome is small there, and its crown stands beside the links and not under them. */
-  @media (height < 42rem) {
-    @container stage (width >= 80rem) {
-      .stage-promise {
-        --under: clamp(0.25rem, 12.2rem - 14cqw, 1rem);
       }
     }
   }

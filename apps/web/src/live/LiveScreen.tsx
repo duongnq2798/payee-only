@@ -31,18 +31,18 @@ export const LiveScreen = ({ name, pulse, receipts, now }: LiveScreenProps) => (
     <div className="live">
       <header className="live-head">
         <div>
-          <h1 className="text-section">Live data from both chains</h1>
-          <p>Your browser reads these numbers from public services while you look. What we measured earlier carries its date.</p>
+          <h1 className="text-section">Proof, live from both chains</h1>
+          <p>Real payments on mainnet, paid from shielded ZEC. Your browser checks them now, and reads the other numbers from public services while you look. What we measured earlier carries its date.</p>
         </div>
         <dl className="newest">
           <Newest chain="Newest Zcash block" who="ZecBlock" like="3,723,268" reading={pulse.zcash} now={now} />
           <Newest chain="Newest BNB Chain block" who="BNB Chain" like="141,923,380" reading={pulse.bnb} now={now} />
         </dl>
       </header>
+      <Receipts receipts={receipts} />
       <Bridge reading={pulse.bridge} now={now} />
       <Ours />
       <Deposits />
-      <Receipts receipts={receipts} />
     </div>
   </PageFrame>
 );
